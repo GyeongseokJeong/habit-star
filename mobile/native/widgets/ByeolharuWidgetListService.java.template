@@ -23,8 +23,7 @@ public class ByeolharuWidgetListService extends RemoteViewsService {
             boolean sparse=false;
             public void onCreate(){}
             public void onDataSetChanged(){
-                rows=ByeolharuWidgetProvider.rows(c,id,ByeolharuWidgetProvider.read(c),
-                    ByeolharuWidgetProvider.options(c).getBoolean(id+":hide",false));
+                rows=ByeolharuWidgetProvider.visibleRows(c,id,ByeolharuWidgetProvider.read(c));
                 int height=AppWidgetManager.getInstance(c).getAppWidgetOptions(id)
                     .getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT,0);
                 sparse=ByeolharuWidgetProvider.sparseRows(height,rows.size());

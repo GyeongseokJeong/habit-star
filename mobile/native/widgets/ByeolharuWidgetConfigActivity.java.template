@@ -8,6 +8,7 @@ import android.util.SizeF;
 import android.util.TypedValue;
 import android.os.Build;
 import java.util.ArrayList;
+import java.util.List;
 import android.content.Intent;
 import android.content.res.ColorStateList;
 import android.content.res.Configuration;
@@ -40,7 +41,8 @@ public class ByeolharuWidgetConfigActivity extends Activity {
     private int previewMinHeight=0;
     private TextView previewCaption,applyHint;
     private LinearLayout preview;
-    private Switch hide,showIcons;
+    private ByeolharuWidgetCompletionDisplay.Mode completionMode;
+    private Switch showIcons;
     private CheckBox consent;
     private Button save;
     private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
@@ -186,7 +188,7 @@ public class ByeolharuWidgetConfigActivity extends Activity {
         control.setChecked(checked);return control;
     }
     private void refreshPreview(){
-        if(preview==null||hide==null||showIcons==null||consent==null)return;
+        if(preview==null||completionMode==null||showIcons==null||consent==null)return;
         boolean dark=themeIndex==2||(themeIndex==0&&night);
         int fg=color(dark?"#F0EDF5":"#302D38"),sub=color(dark?"#A4AABD":"#716B79"),gold=color(dark?"#E5C78D":"#92703B");
         preview.removeAllViews();preview.setBackground(shape(color(dark?"#1C2233":"#FFFCF7"),color(dark?"#41495B":"#E2D9CC"),18));
@@ -208,11 +210,14 @@ public class ByeolharuWidgetConfigActivity extends Activity {
         header.addView(home,new LinearLayout.LayoutParams(scaled(44),scaled(48)));
         header.addView(previewText(title,14,fg,false),new LinearLayout.LayoutParams(0,scaled(48),1));
         header.addView(previewText("1/"+samples.length,14,gold,true),new LinearLayout.LayoutParams(-2,scaled(48)));preview.addView(header);header.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
-        int visibleCount=samples.length-(hide.isChecked()?1:0);
-        int rowHeight=ByeolharuWidgetProvider.sparseRows(previewMinHeight,visibleCount)?60:48;
-        int shown=0;
-        for(int i=0;i<samples.length&&shown<previewRows;i++){
-            if(i==0&&hide.isChecked())continue;
+        // The first synthetic sample is completed. Use exactly the same
+        // stable display policy as the live collection before preview truncation.
+        List<Integer> sampleIndices=new ArrayList<>();
+        for(int i=0;i<samples.length;i++)sampleIndices.add(i);
+        List<Integer> visible=ByeolharuWidgetCompletionDisplay.apply(sampleIndices,completionMode,i->i==0);
+        int rowHeight=ByeolharuWidgetProvider.sparseRows(previewMinHeight,visible.size())?60:48;
+        for(int shown=0;shown<visible.size()&&shown<previewRows;shown++){
+            int i=visible.get(shown);
             LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setMinimumHeight(scaled(rowHeight));
             if(showIcons.isChecked()){
                 TextView habitIcon=previewText(samples[i][0],16,fg,false);habitIcon.setGravity(Gravity.CENTER);
@@ -222,7 +227,7 @@ public class ByeolharuWidgetConfigActivity extends Activity {
             LinearLayout.LayoutParams nameParams=new LinearLayout.LayoutParams(0,scaled(rowHeight),1);nameParams.setMarginStart(scaled(3));row.addView(name,nameParams);
             ImageView icon=new ImageView(this);icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
             icon.setImageResource(i==0?(dark?R.drawable.byeolharu_widget_check_dark:R.drawable.byeolharu_widget_check_light):(dark?R.drawable.byeolharu_widget_circle_dark:R.drawable.byeolharu_widget_circle_light));
-            row.addView(icon,new LinearLayout.LayoutParams(scaled(22),scaled(22)));preview.addView(row);row.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);shown++;
+            row.addView(icon,new LinearLayout.LayoutParams(scaled(22),scaled(22)));preview.addView(row);row.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
         }
         // All rows and names here are synthetic even before consent. Consent
         // is enforced only for actual widget publication in saveOptions.
@@ -235,8 +240,8 @@ public class ByeolharuWidgetConfigActivity extends Activity {
         applyHint.setVisibility(checked&&existing?View.GONE:View.VISIBLE);
     }
     @Override protected void onSaveInstanceState(Bundle out){
-        super.onSaveInstanceState(out);if(hide==null||showIcons==null||consent==null)return;
-        out.putInt("filter",filterIndex);out.putInt("theme",themeIndex);out.putBoolean("hide",hide.isChecked());out.putBoolean("showIcons",showIcons.isChecked());out.putBoolean("consent",consent.isChecked());
+        super.onSaveInstanceState(out);if(completionMode==null||showIcons==null||consent==null)return;
+        out.putInt("filter",filterIndex);out.putInt("theme",themeIndex);out.putString("completionDisplay",completionMode.value);out.putBoolean("showIcons",showIcons.isChecked());out.putBoolean("consent",consent.isChecked());
     }
     @Override protected void onCreate(Bundle saved){
         super.onCreate(saved);
@@ -255,6 +260,11 @@ public class ByeolharuWidgetConfigActivity extends Activity {
         getWindow().getDecorView().setSystemUiVisibility(flags);
         android.content.SharedPreferences prefs=ByeolharuWidgetProvider.options(this);
         final boolean existing=prefs.contains(id+":consent");
+        completionMode=ByeolharuWidgetProvider.completionDisplay(this,id);
+        if(saved!=null && (saved.containsKey("completionDisplay")||saved.containsKey("hide"))) {
+            completionMode=ByeolharuWidgetCompletionDisplay.resolve(saved.getString("completionDisplay"),
+                true,saved.getBoolean("hide",completionMode==ByeolharuWidgetCompletionDisplay.Mode.HIDE));
+        }
         filterIndex=saved==null?index(FILTERS,prefs.getString(id+":filter","auto")):saved.getInt("filter");
         themeIndex=saved==null?index(THEMES,prefs.getString(id+":theme","system")):saved.getInt("theme");
         LinearLayout root=column();root.setPadding(dp(20),dp(16),dp(20),dp(24));root.setBackgroundColor(bg);
@@ -275,11 +285,12 @@ public class ByeolharuWidgetConfigActivity extends Activity {
         if(filterIndex<2)second.clearCheck();else first.clearCheck();
         first.setOnCheckedChangeListener((g,selected)->{if(selected==-1)return;second.clearCheck();filterIndex=g.indexOfChild(g.findViewById(selected));refreshPreview();});
         second.setOnCheckedChangeListener((g,selected)->{if(selected==-1)return;first.clearCheck();filterIndex=2+g.indexOfChild(g.findViewById(selected));refreshPreview();});
-        space(root,12);LinearLayout displayOptions=column();displayOptions.setBackground(shape(surface(),0,12));root.addView(displayOptions);
-        hide=displaySwitch("완료한 습관 숨기기",saved==null?prefs.getBoolean(id+":hide",false):saved.getBoolean("hide"));
-        displayOptions.addView(hide);
-        View displayDivider=new View(this);displayDivider.setBackgroundColor(color(night?"#343D4D":"#E2D9CC"));
-        LinearLayout.LayoutParams dividerParams=new LinearLayout.LayoutParams(-1,dp(1));dividerParams.setMarginStart(dp(12));dividerParams.setMarginEnd(dp(12));displayOptions.addView(displayDivider,dividerParams);
+        section(root,"완료한 습관");
+        // Vertical single-choice controls retain 48dp touch targets and make
+        // the full labels legible with narrow screens or large system fonts.
+        choices(root,new String[]{"기존 순서 유지","아래로 이동","숨기기"},completionMode.ordinal(),false,null,
+            i->{completionMode=ByeolharuWidgetCompletionDisplay.Mode.values()[i];refreshPreview();});
+        space(root,8);LinearLayout displayOptions=column();displayOptions.setBackground(shape(surface(),0,12));root.addView(displayOptions);
         showIcons=displaySwitch("습관 아이콘 표시",saved==null?ByeolharuWidgetProvider.showHabitIcons(this,id):saved.getBoolean("showIcons",true));
         displayOptions.addView(showIcons);
         section(root,"화면 테마");choices(root,new String[]{"시스템","라이트","다크"},themeIndex,true,new int[]{R.drawable.byeolharu_widget_theme_system,R.drawable.byeolharu_widget_theme_light,R.drawable.byeolharu_widget_theme_dark},i->{themeIndex=i;refreshPreview();});
@@ -295,11 +306,10 @@ public class ByeolharuWidgetConfigActivity extends Activity {
         space(root,8);applyHint=text("",12,muted(),false);applyHint.setGravity(Gravity.CENTER);root.addView(applyHint);
         save.setEnabled(existing || consent.isChecked());save.setAlpha(save.isEnabled()?1f:0.45f);updateApplyHint(existing,consent.isChecked());
         consent.setOnCheckedChangeListener((b,checked)->{save.setEnabled(existing || checked);save.setAlpha(save.isEnabled()?1f:0.45f);updateApplyHint(existing,checked);});
-        hide.setOnCheckedChangeListener((b,checked)->refreshPreview());
         showIcons.setOnCheckedChangeListener((b,checked)->refreshPreview());
         save.setOnClickListener(v->{
             if(!ByeolharuWidgetProvider.owns(this,id)||(!existing && !consent.isChecked()))return;
-            if(!ByeolharuWidgetProvider.saveOptions(this,id,consent.isChecked(),FILTERS[filterIndex],hide.isChecked(),THEMES[themeIndex],showIcons.isChecked()))return;
+            if(!ByeolharuWidgetProvider.saveOptions(this,id,consent.isChecked(),FILTERS[filterIndex],completionMode,THEMES[themeIndex],showIcons.isChecked()))return;
             setResult(RESULT_OK,result);finish();
         });
         refreshPreview();

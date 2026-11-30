@@ -52,6 +52,8 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
+      - name: Test native widget completion display policy
+        run: node mobile/scripts/test-widget-completion-display.mjs
       - name: Verify Android SDK
         run: |
           test -n "$ANDROID_HOME"

@@ -1,0 +1,38 @@
+package __PACKAGE__;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Predicate;
+
+/** Per-widget presentation only; never mutates the shared rows or their handles. */
+final class ByeolharuWidgetCompletionDisplay {
+    enum Mode {
+        KEEP("keep"), BOTTOM("bottom"), HIDE("hide");
+
+        final String value;
+        Mode(String value) { this.value=value; }
+    }
+
+    private ByeolharuWidgetCompletionDisplay() {}
+
+    // Preserve old widgets' hide toggle without a write on read. Newly placed
+    // widgets default to unfinished first. Unknown values use the same fallback.
+    static Mode resolve(String stored, boolean existing, boolean legacyHide) {
+        for (Mode mode:Mode.values()) if (mode.value.equals(stored)) return mode;
+        return existing ? (legacyHide ? Mode.HIDE : Mode.KEEP) : Mode.BOTTOM;
+    }
+
+    // Stable partition: keep each group's original time/registration order.
+    // Reuse the row objects (and their opaque keys), never their positions.
+    static <T> List<T> apply(List<T> source, Mode mode, Predicate<T> completed) {
+        if (mode==Mode.KEEP) return new ArrayList<>(source);
+        List<T> result=new ArrayList<>();
+        List<T> finished=new ArrayList<>();
+        for (T row:source) {
+            if (!completed.test(row)) result.add(row);
+            else if (mode==Mode.BOTTOM) finished.add(row);
+        }
+        result.addAll(finished);
+        return result;
+    }
+}

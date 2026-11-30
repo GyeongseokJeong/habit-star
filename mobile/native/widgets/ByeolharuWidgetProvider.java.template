@@ -87,10 +87,16 @@ public abstract class ByeolharuWidgetProvider extends AppWidgetProvider {
     // Serialize consent changes with publication so a queued snapshot cannot
     // recreate the display cache after the last opt-in is withdrawn.
     static boolean showHabitIcons(Context c,int id) { return options(c).getBoolean(id+":showIcons",true); }
-    static synchronized boolean saveOptions(Context c,int id,boolean consent,String filter,boolean hide,String theme,boolean showIcons) {
-        if (!owns(c,id)) return false;
+    static ByeolharuWidgetCompletionDisplay.Mode completionDisplay(Context c,int id) {
+        SharedPreferences prefs=options(c);
+        return ByeolharuWidgetCompletionDisplay.resolve(prefs.getString(id+":completionDisplay",null),
+            prefs.contains(id+":consent")||prefs.contains(id+":hide"),prefs.getBoolean(id+":hide",false));
+    }
+    static synchronized boolean saveOptions(Context c,int id,boolean consent,String filter,ByeolharuWidgetCompletionDisplay.Mode completionMode,String theme,boolean showIcons) {
+        if (!owns(c,id) || completionMode==null) return false;
         if (!options(c).edit().putBoolean(id+":consent",consent).putString(id+":filter",filter)
-            .putBoolean(id+":hide",hide).putString(id+":theme",theme).putBoolean(id+":showIcons",showIcons).commit()) return false;
+            .putString(id+":completionDisplay",completionMode.value).remove(id+":hide")
+            .putString(id+":theme",theme).putBoolean(id+":showIcons",showIcons).commit()) return false;
         refreshAll(c);
         ByeolharuOfflineMaintenance.widgetOptionsChanged(c);
         return true;
@@ -190,7 +196,7 @@ public abstract class ByeolharuWidgetProvider extends AppWidgetProvider {
                 Icon.createWithResource(c,themeValue(theme,true,light,dark)));
         else v.setImageViewResource(id,themeValue(theme,false,light,dark));
     }
-    static List<JSONObject> rows(Context c,int id,JSONObject data,boolean hide) {
+    static List<JSONObject> filteredRows(Context c,int id,JSONObject data) {
         List<JSONObject> list=new ArrayList<>();
         if (!configured(c,id) || data==null) return list;
         String filter=filter(c,id,data);
@@ -198,10 +204,13 @@ public abstract class ByeolharuWidgetProvider extends AppWidgetProvider {
         if (rows==null) return list;
         for(int i=0;i<rows.length();i++){
             JSONObject row=rows.optJSONObject(i);
-            if(row!=null && ("all".equals(filter)||filter.equals(row.optString("group"))) &&
-                (!hide || !row.optBoolean("completed"))) list.add(row);
+            if(row!=null && ("all".equals(filter)||filter.equals(row.optString("group")))) list.add(row);
         }
         return list;
+    }
+    static List<JSONObject> visibleRows(Context c,int id,JSONObject data) {
+        return ByeolharuWidgetCompletionDisplay.apply(filteredRows(c,id,data),completionDisplay(c,id),
+            row->row.optBoolean("completed"));
     }
     static String label(String group) {
         switch(group){case "morning":return "아침";case "day":return "낮";case "night":return "저녁";default:return "오늘";}
@@ -244,7 +253,7 @@ public abstract class ByeolharuWidgetProvider extends AppWidgetProvider {
     @Override public void onDeleted(Context c,int[] ids) {
         synchronized (ByeolharuWidgetProvider.class) {
             SharedPreferences.Editor e=options(c).edit();
-            for(int id:ids)for(String k:new String[]{":consent",":filter",":hide",":theme",":showIcons"})e.remove(id+k);
+            for(int id:ids)for(String k:new String[]{":consent",":filter",":hide",":completionDisplay",":theme",":showIcons"})e.remove(id+k);
             e.commit();
             refreshAll(c);
             ByeolharuOfflineMaintenance.widgetOptionsChanged(c);
@@ -266,7 +275,7 @@ public abstract class ByeolharuWidgetProvider extends AppWidgetProvider {
     static synchronized boolean practicePending(){return pending!=null;}
     private static boolean currentKey(Context c,int id,String key) {
         if(!directPracticeEnabled(c)||!configured(c,id)||!validKey(key))return false;
-        for(JSONObject row:rows(c,id,read(c),options(c).getBoolean(id+":hide",false)))
+        for(JSONObject row:visibleRows(c,id,read(c)))
             if(key.equals(row.optString("actionKey")))return true;
         return false;
     }
@@ -285,7 +294,7 @@ public abstract class ByeolharuWidgetProvider extends AppWidgetProvider {
         if(intent.getBooleanExtra("editInApp",false)) {
             broadcast.finish();
             if(directPracticeEnabled(c)&&configured(c,id)&&key==null) {
-                for(JSONObject row:rows(c,id,read(c),options(c).getBoolean(id+":hide",false))) {
+                for(JSONObject row:visibleRows(c,id,read(c))) {
                     if(!validKey(row.optString("actionKey"))) {
                         message(c,"세부 기록은 앱에서 수정할 수 있어요.");break;
                     }
@@ -392,7 +401,7 @@ public abstract class ByeolharuWidgetProvider extends AppWidgetProvider {
         textColor(v,R.id.widget_count,theme,"#92703B","#E5C78D");
         textColor(v,R.id.widget_empty,theme,"#716B79","#A4AABD");
         textColor(v,R.id.widget_private,theme,"#716B79","#A4AABD");
-        List<JSONObject> all=rows(c,id,data,false);
+        List<JSONObject> all=filteredRows(c,id,data);
         int done=0;for(JSONObject row:all)if(row.optBoolean("completed"))done++;
         v.setTextViewText(R.id.widget_label,label(filter(c,id,data)));
         v.setTextViewText(R.id.widget_count,ready?done+"/"+all.size():"—");
@@ -412,11 +421,12 @@ public abstract class ByeolharuWidgetProvider extends AppWidgetProvider {
         v.setOnClickPendingIntent(R.id.widget_home,openApp);
         v.setOnClickPendingIntent(R.id.widget_load,consent&&!ready?openApp:null);
         boolean showIcons=showHabitIcons(c,id);
-        // Include the display preference in adapter identity: extras alone
+        ByeolharuWidgetCompletionDisplay.Mode completionMode=completionDisplay(c,id);
+        // Include the display preferences in adapter identity: extras alone
         // are not part of Intent.filterEquals in the launcher collection cache.
         Intent service=new Intent(c,ByeolharuWidgetListService.class).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,id)
             .putExtra("renderTheme",theme).putExtra("showIcons",showIcons)
-            .setData(Uri.parse("byeolharu-widget://list/"+id+"/v12/"+theme+"/"+(ready?"visible":"hidden")+"/"+(showIcons?"icons":"text")));
+            .setData(Uri.parse("byeolharu-widget://list/"+id+"/v12/"+theme+"/"+(ready?"visible":"hidden")+"/"+(showIcons?"icons":"text")+"/"+completionMode.value));
         v.setRemoteAdapter(R.id.widget_list,service);
         if(directPracticeEnabled(c)&&ready) {
             Intent tap=new Intent(c,Mini.class).setAction(PRACTICE)
