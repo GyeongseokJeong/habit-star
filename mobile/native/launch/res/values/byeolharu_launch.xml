@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <color name="byeolharu_launch_background">#F7F6F2</color>
+  <color name="byeolharu_launch_wordmark">#303847</color>
+  <color name="byeolharu_launch_star_highlight">#FFF3B8</color>
+  <color name="byeolharu_launch_star_gold">#E5AD49</color>
+  <color name="byeolharu_launch_star_shadow">#B97422</color>
+  <color name="byeolharu_launch_halo">#24D69C44</color>
+  <bool name="byeolharu_launch_light_bars">true</bool>
+  <style name="Byeolharu.LaunchBase" parent="Theme.SplashScreen">
+    <item name="windowSplashScreenBackground">@color/byeolharu_launch_background</item>
+    <item name="windowSplashScreenAnimatedIcon">@drawable/byeolharu_launch_icon</item>
+    <item name="windowSplashScreenAnimationDuration">450</item>
+    <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>
+    <item name="android:statusBarColor">@color/byeolharu_launch_background</item>
+    <item name="android:navigationBarColor">@color/byeolharu_launch_background</item>
+    <item name="android:windowLightStatusBar">@bool/byeolharu_launch_light_bars</item>
+    <item name="android:windowLightNavigationBar">@bool/byeolharu_launch_light_bars</item>
+  </style>
+  <style name="Byeolharu.LaunchTheme" parent="Byeolharu.LaunchBase" />
+</resources>

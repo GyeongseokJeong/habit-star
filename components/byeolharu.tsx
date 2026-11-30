@@ -1975,7 +1975,8 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
   );
 
   return (
-    <div className={`byeolharu ${theme} ${compactView ? "compact-view" : ""} ${reflectionOpen ? "reflection-layout" : ""} ${routineReady ? "" : "is-startup-loading"}`}>
+    <div className={`byeolharu ${theme} ${compactView ? "compact-view" : ""} ${reflectionOpen ? "reflection-layout" : ""} ${routineReady ? "" : "is-startup-loading"}`}
+      data-launch-surface={startup.kind === "loading" ? "preparing" : "presentable"}>
       <a href="#main" className="skip-link">
         본문으로 건너뛰기
       </a>
