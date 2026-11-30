@@ -33,7 +33,11 @@ test("Android guest backup exports through user-selected FileProvider destinatio
   // Existing local repository remains the final authority for detailed
   // entity checks and refuses overwriting a nonempty data store.
   const repository = read("lib/habits/repository.ts");
-  assert.match(repository,/parsed\.scope !== this\.scope/);
+  const validator = read("lib/habits/restore-backup.ts");
+  assert.match(repository,/parseRestorableState\(content, this\.scope\)/);
+  assert.match(validator,/parsed\.scope !== expectedScope/);
+  assert.match(account,/app\.storageEpoch !== selected\.epoch/);
+  assert.match(repository,/if \(!active\(\)\) throw Error/);
   assert.match(repository,/기록이 없는 같은 계정·새 브라우저에서 복원해주세요/);
   assert.doesNotMatch(read("app/page.tsx"),/Filesystem|Share\.share|nativeBackupExport/);
 });

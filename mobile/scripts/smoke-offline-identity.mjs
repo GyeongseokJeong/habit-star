@@ -144,7 +144,8 @@ export async function assertOfflineIdentity(browser, origin) {
 export async function assertForegroundSync(browser, origin) {
   const page=await browser.newPage({viewport:{width:393,height:852},isMobile:true,hasTouch:true,timezoneId:"Asia/Seoul"});
   const rpc=[], auth=[], applied=new Map(), changes=[];
-  let revision=1, failPrepare=false, logoutRequests=0;
+  let revision=1, failPrepare=false, logoutRequests=0, successfulLogout=false;
+  let lateOperationId;
   let holdPrepare;
   const holdNextPrepare=()=>{
     let release;
@@ -176,6 +177,31 @@ export async function assertForegroundSync(browser, origin) {
       }
       if(url.pathname==="/auth/v1/logout"){
         logoutRequests++;
+        if (successfulLogout) {
+          // Model a transaction already queued in a second tab before local
+          // sign-out. The remote response is held until that write commits.
+          lateOperationId = await page.evaluate(scope => new Promise((resolve,reject) => {
+            const open=indexedDB.open("byeolharu-v2",1);
+            open.onerror=()=>reject(open.error);
+            open.onsuccess=()=>{
+              const db=open.result,tx=db.transaction("scopes","readwrite"),store=tx.objectStore("scopes");
+              const request=store.get(scope);
+              const id=crypto.randomUUID();
+              request.onsuccess=()=>{
+                const s=request.result;
+                const base=Object.values(s.entities).find(row=>row.kind==="habit_entries");
+                const data={...base.data,memo:"로그아웃 직전 다른 탭 기록"};
+                s.entities[base.key]={...base,data};
+                s.outbox.push({id,createdAt:new Date().toISOString(),changes:[{...base,data,base}]});
+                s.localRevision=(s.localRevision??0)+1;
+                store.put(s,scope);
+              };
+              tx.oncomplete=()=>{db.close();resolve(id);};
+              tx.onerror=()=>{db.close();reject(tx.error);};
+            };
+          }),scope);
+          return route.fulfill({status:204,headers});
+        }
         // The pinned SDK has already removed the local session when remote
         // refresh-token revocation fails. It must not resurrect that member.
         return route.fulfill({status:503,headers,body:JSON.stringify({message:"synthetic logout failure"})});
@@ -370,5 +396,31 @@ export async function assertForegroundSync(browser, origin) {
     assert.equal(await page.evaluate(marker=>localStorage.getItem(marker),marker),null);
     assert.deepEqual((await readState(page)).entities,recovered.entities);
     console.log("PASS: remote revocation error after local SIGNED_OUT retains the old data without reopening its scope");
+
+    // A successful sign-out must also retain new local work that arrives
+    // between the user's approved snapshot and actual cleanup.
+    successfulLogout=true;
+    revision=1; changes.length=0; applied.clear();
+    await seed(page,origin,false);
+    await page.goto(origin+"/",{waitUntil:"domcontentloaded"});
+    await star(4).waitFor({timeout:8000});
+    await page.evaluate(()=>{
+      window.__syncOnline=true;
+      window.dispatchEvent(new Event("online"));
+    });
+    await waitState(s=>s.outbox.length===0&&s.sync?.phase==="succeeded");
+    await page.getByRole("button",{name:"계정 및 데이터 관리"}).click();
+    await page.getByRole("button",{name:"계정 관리",exact:true}).click();
+    await page.getByRole("button",{name:"로그아웃",exact:true}).click();
+    await page.getByText("같은 계정으로 다시 로그인해 확인해주세요.",{exact:false}).waitFor({timeout:10000});
+    assert.equal(logoutRequests,2);
+    assert.ok(lateOperationId);
+    const retained=await readState(page);
+    assert.ok(retained.outbox.some(op=>op.id===lateOperationId));
+    assert.ok(entries(retained).some(row=>row.data.memo==="로그아웃 직전 다른 탭 기록"));
+    assert.equal(await page.evaluate(marker=>localStorage.getItem(marker),marker),null);
+    assert.equal(await star(4).count(),0);
+    console.log("PASS: successful logout retains a late committed member operation and hides that member scope");
+
   } finally {await page.close();}
 }

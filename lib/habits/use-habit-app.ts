@@ -2,6 +2,7 @@
 import { failurePhase, syncStatus } from "./sync-status";
 import type { RecordErrorSource } from "./record-storage-view";
 import { captureLegacy } from "./migration";
+import { parseRestorableState } from "./restore-backup";
 import { SYNC_CONNECTION_WAITING } from "./sync-notice-policy";
 import type { WidgetPracticeCommand, WidgetPracticeResult } from "./widget-practice";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -44,6 +45,7 @@ export function useHabitApp(samples: () => Habit[], nativeBackupExport?: (conten
   }, []);
   const [syncingEngine, setSyncingEngine] = useState<SyncEngine | null>(null);
   const [deletionNotice, setDeletionNotice] = useState("");
+  const [logoutNotice, setLogoutNotice] = useState("");
   const [deletingAccount, setDeletingAccount] = useState(false);
   const deletionInFlight = useRef(false);
   const deletedIdentity = useRef<string | null>(null);
@@ -265,7 +267,7 @@ export function useHabitApp(samples: () => Habit[], nativeBackupExport?: (conten
         }
         repo.current = r;
         setUser(u);
-        if (u) setDeletionNotice("");
+        if (u) { setDeletionNotice(""); setLogoutNotice(""); }
         unsubscribe = r.subscribe(() => {
           void refresh(r).catch(() => {
             if (repo.current === r) {
@@ -595,21 +597,28 @@ export function useHabitApp(samples: () => Habit[], nativeBackupExport?: (conten
     }
   }, [refresh]);
   const backupEpoch = epoch.current;
+  const isBackupScopeCurrent = (target: LocalRepository, token: number) => {
+    const expected = user?.id ?? null;
+    if (!snapshot || repo.current !== target || epoch.current !== token ||
+        token !== backupEpoch || activeIdentity.current !== expected ||
+        target.scope !== (expected ? "member:" + expected : "guest")) return false;
+    if (!cloudEnabled()) return true;
+    if (!androidPackaged) {
+      // A web auth event invalidates identity readiness even before the
+      // asynchronous verification/scope switch has finished.
+      if (!widgetIdentityReady.current) return false;
+      try { return !expected || localStorage.getItem(VERIFIED_USER_KEY) === expected; }
+      catch { return false; }
+    }
+    const local = readAndroidLocalIdentity(localStorage);
+    return local.kind === "member" ? target.scope === "member:" + local.user.id :
+      local.kind === "guest" && target.scope === "guest";
+  };
   const backup = async () => {
     const target = repo.current, token = epoch.current;
-    const expected = user?.id ?? null;
-    const allowed = () => {
-      if (!snapshot || !target || repo.current !== target || epoch.current !== token ||
-          token !== backupEpoch || activeIdentity.current !== expected ||
-          target.scope !== (expected ? "member:" + expected : "guest")) return false;
-      if (!androidPackaged || !cloudEnabled()) return true;
-      const local = readAndroidLocalIdentity(localStorage);
-      return local.kind === "member" ? target.scope === "member:" + local.user.id :
-        local.kind === "guest" && target.scope === "guest";
-    };
-    if (!allowed() || !target) throw Error("기록이 준비된 뒤 백업해주세요.");
+    if (!target || !isBackupScopeCurrent(target, token)) throw Error("기록이 준비된 뒤 백업해주세요.");
     const content = await target.exportBackup();
-    if (!allowed()) throw Error("계정이 변경되어 백업을 중단했습니다.");
+    if (!isBackupScopeCurrent(target, token)) throw Error("계정이 변경되어 백업을 중단했습니다.");
     if (nativeBackupExport) await nativeBackupExport(content);
     else downloadBackup(content);
   };
@@ -711,15 +720,16 @@ export function useHabitApp(samples: () => Habit[], nativeBackupExport?: (conten
     }
   };
   const restore = async (content: string) => {
-    if (!repo.current) throw Error("저장소 준비가 끝난 뒤 복원해주세요.");
-    const target = repo.current,
-      token = epoch.current;
+    const target = repo.current, token = epoch.current;
+    const active = () => !!target && isBackupScopeCurrent(target, token) &&
+      !deletionInFlight.current && !widgetLogoutPending.current;
+    if (!target || !active()) throw Error("현재 계정의 저장소가 준비된 뒤 복원해주세요.");
+    // Reject corrupt/wrong-account input before exporting the safety backup.
+    parseRestorableState(content, target.scope);
     await backup();
-    if (repo.current !== target || epoch.current !== token)
-      throw Error("계정이 변경되어 작업을 중단했습니다.");
-    await target.restoreBackup(content);
-    if (repo.current !== target || epoch.current !== token)
-      throw Error("계정이 변경되어 작업을 중단했습니다.");
+    if (!active()) throw Error("계정이 변경되어 작업을 중단했습니다.");
+    await target.restoreBackup(content, active);
+    if (!active()) throw Error("계정이 변경되어 작업을 중단했습니다.");
     await refresh(target);
     if (androidPackaged) coordinator.current?.start();
     else void sync(false);
@@ -757,7 +767,7 @@ export function useHabitApp(samples: () => Habit[], nativeBackupExport?: (conten
     if (
       s.outbox.length ||
       s.conflicts.some((c) => !c.resolved) ||
-      s.importJournal
+      s.importJournal || s.sync?.finalPullPending
     ) {
       await backup();
       if (
@@ -811,7 +821,16 @@ export function useHabitApp(samples: () => Habit[], nativeBackupExport?: (conten
       }
       throw logoutError;
     }
-    await LocalRepository.purgeScope(r.scope);
+    // Another tab, widget or unfinished sync may have written after the
+    // user approved the backup. Never purge such a newer snapshot.
+    const memberId = r.scope.slice("member:".length);
+    let cleared = false;
+    try {
+      cleared = await LocalRepository.purgeScopeIfUnchanged(r.scope, s, () =>
+        localStorage.getItem(VERIFIED_USER_KEY) !== memberId &&
+        !(activeIdentity.current === memberId && repo.current !== r));
+    } catch { /* Preserve the cache if we cannot verify safe cleanup. */ }
+    if (!cleared) setLogoutNotice("로그아웃했어요. 변경되었거나 정리가 끝나지 않은 회원 기록은 이 기기에 남겼어요. 같은 계정으로 다시 로그인해 확인해주세요.");
     } finally { widgetLogoutPending.current = false; }
   };
   const deleteAccount = async (password: string, expectedUserId: string) => {
@@ -866,6 +885,8 @@ export function useHabitApp(samples: () => Habit[], nativeBackupExport?: (conten
     syncInProgress: !!snapshot && syncingEngine !== null && syncingEngine === engine.current,
     deletingAccount,
     deletionNotice,
+    logoutNotice,
+    storageEpoch: backupEpoch,
     deleteAccount,
     setHabits,
     applyWidgetPractice,
