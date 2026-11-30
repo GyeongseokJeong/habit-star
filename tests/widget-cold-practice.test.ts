@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { IDBFactory } from "fake-indexeddb";
+import { blockWidgetPractice, widgetPracticeBlocked, WIDGET_PRACTICE_BLOCK_KEY } from "../lib/habits/widget-practice";
 import { LocalRepository } from "../lib/habits/repository";
 import { buildWidgetActionProjection } from "../lib/habits/widget-summary";
 import { newWidgetCommandGeneration, recoverableWidgetProjection } from "../lib/habits/widget-command-recovery";
@@ -70,16 +71,42 @@ describe("debug cold widget practice",()=>{
     const {r,values,key}=await setup(member);
     try{
       const before=await r.state();
+      const dailyGeneration=await readWidgetCommandGeneration(origin);
       const input={origin,actionKey:key,deadline:Date.now()+7500,storage:storage(values),nativeAllowed:()=>true};
       const result=await runColdWidgetPractice(input);
       expect(result.status).toBe("saved");
       expect((await r.load()).habits[0]).toMatchObject({completed:true,rating:5,memo:"보존"});
       expect((await r.state()).outbox).toHaveLength(before.outbox.length+(member?1:0));
       expect(result.summary?.rows[0].completed).toBe(true);
+      expect(await readWidgetCommandGeneration(origin)).toEqual(dailyGeneration);
+      expect(result.summary?.rows[0].actionKey).not.toBe(key);
       expect((await runColdWidgetPractice(input)).status).not.toBe("saved");
       expect((await runColdWidgetPractice({...input,actionKey:result.summary!.rows[0].actionKey!,deadline:Date.now()+7500})).status).toBe("saved");
       expect((await r.load()).habits[0]).toMatchObject({completed:false,rating:0,memo:"보존"});
       expect((await r.state()).outbox).toHaveLength(before.outbox.length+(member?2:0));
+    }finally{r.close();await writeWidgetCommandGeneration(origin,null);}
+  });
+  it("blocks stopped-runtime writes throughout sign-out/deletion and recovers after the same operation ends",async()=>{
+    const {r,values,key}=await setup(true);
+    const local={...storage(values),setItem:(k:string,v:string)=>{values[k]=v;},removeItem:(k:string)=>{delete values[k];}};
+    try {
+      const before=await r.state();
+      const identity=coldWidgetIdentity(local)!;
+      const unblock=blockWidgetPractice(local);
+      expect(widgetPracticeBlocked(local)).toBe(true);
+      expect(identity.unchanged()).toBe(false);
+      expect(coldWidgetIdentity(local)).toBeNull();
+      const input={origin,actionKey:key,deadline:Date.now()+7500,storage:local,nativeAllowed:()=>true};
+      expect((await runColdWidgetPractice(input)).status).toBe("not-ready");
+      expect(await r.state()).toEqual(before);
+      // An old operation cannot release a newer guard.
+      const newer=blockWidgetPractice(local);
+      unblock();
+      expect(values[WIDGET_PRACTICE_BLOCK_KEY]).toBeTruthy();
+      newer();
+      expect(widgetPracticeBlocked(local)).toBe(false);
+      expect((await runColdWidgetPractice(input)).status).toBe("saved");
+      expect((await r.state()).outbox).toHaveLength(before.outbox.length+1);
     }finally{r.close();await writeWidgetCommandGeneration(origin,null);}
   });
   it("rejects mismatched auth, revoked native guard, stale snapshot and malformed origin without writes",async()=>{
@@ -95,7 +122,10 @@ describe("debug cold widget practice",()=>{
       const habit=(await r.load()).habits[0];
       await r.update(habit.id,{completed:true,rating:3});
       const edited=await r.state();
-      expect((await runColdWidgetPractice(input)).status).toBe("stale");
+      const stale=await runColdWidgetPractice(input);
+      expect(stale.status).toBe("stale");
+      expect(stale.summary?.rows[0].completed).toBe(true);
+      expect(stale.summary?.rows[0].actionKey).not.toBe(key);
       expect(await r.state()).toEqual(edited);
     }finally{r.close();await writeWidgetCommandGeneration(origin,null);}
   });
@@ -347,7 +377,7 @@ describe("debug cold widget practice",()=>{
       const prepare=vi.fn(async()=>{
         if(failure==="transport")throw Error("native_unavailable");
         if(failure==="preferences") f.values[WRAPUP_REMINDER_STORAGE_PREFIX+f.r.scope]=JSON.stringify({night:{enabled:true,time:"22:00"}});
-        if(failure==="generation") await writeWidgetCommandGeneration(origin,f.generation);
+        if(failure==="generation") await writeWidgetCommandGeneration(origin,{...f.generation,nonce:crypto.randomUUID()});
         if(failure==="revision"||failure==="transport-race") await f.r.update(f.habit.id,{memo:"변경"});
         if(failure==="transport-race") throw Error("native_unavailable");
         if(failure==="owner") f.values[verified]=crypto.randomUUID();

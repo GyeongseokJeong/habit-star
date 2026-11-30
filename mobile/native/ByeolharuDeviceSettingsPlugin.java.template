@@ -33,7 +33,7 @@ public class ByeolharuDeviceSettingsPlugin extends Plugin {
     static boolean dispatchWidgetPractice(JSObject request) {
         ByeolharuDeviceSettingsPlugin plugin = active.get();
         if (plugin == null || plugin.getActivity() == null || plugin.getActivity().isDestroyed()
-            || !plugin.hasListeners("widgetPracticeRequest")) return false;
+            || plugin.getActivity().isFinishing() || !plugin.hasListeners("widgetPracticeRequest")) return false;
         plugin.notifyListeners("widgetPracticeRequest", request);
         return true;
     }
@@ -64,18 +64,19 @@ public class ByeolharuDeviceSettingsPlugin extends Plugin {
     @PluginMethod public void claimWidgetPractice(PluginCall call) {
         JSObject result = new JSObject();
         result.put("accepted", ByeolharuWidgetProvider.claim(getContext(), call.getData()));
+        result.put("background", ByeolharuWidgetColdPractice.detachedPracticeAllowed());
         call.resolve(result);
     }
     @PluginMethod public void finishWidgetPractice(PluginCall call) {
-        ByeolharuWidgetProvider.complete(getContext(), call.getString("requestId", ""), call.getString("result", "error"));
+        ByeolharuWidgetProvider.completeWarm(getContext(), call.getString("requestId", ""), call.getString("result", "error"));
         call.resolve();
     }
     /** Widget bridge accepts only a minimal, opted-in display projection. */
     @PluginMethod
     public void publishWidgetSummary(PluginCall call) {
         try {
-            ByeolharuWidgetProvider.publish(getContext(), call.getData());
-            call.resolve();
+            if(ByeolharuWidgetProvider.publishFromActivity(getContext(), call.getData())) call.resolve();
+            else call.reject("Widget request in progress");
         } catch (Exception e) {
             call.reject("Cannot refresh home widgets", e);
         }

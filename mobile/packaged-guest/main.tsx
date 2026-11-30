@@ -14,7 +14,7 @@ import { wantsBackgroundBackup } from "../../lib/habits/sync-queue";
 import { buildWidgetSummary, buildWidgetActionProjection, widgetExpiry, type WidgetSummary } from "../../lib/habits/widget-summary";
 import { seedWidgetRuntimeProbe } from "./widget-runtime-probe";
 import { newWidgetCommandGeneration, recoverableWidgetProjection } from "../../lib/habits/widget-command-recovery";
-import { writeWidgetCommandGeneration } from "./widget-command-generation";
+import { readWidgetCommandGeneration, writeWidgetCommandGeneration } from "./widget-command-generation";
 import type { WidgetPracticeCommand, WidgetPracticeResult } from "../../lib/habits/widget-practice";
 import type { PluginListenerHandle } from "@capacitor/core";
 import type { NativeReminderControls, ReminderPermissionScope, WrapupSettings, WrapupGroup } from "../../lib/habits/native-reminder-controls";
@@ -65,7 +65,7 @@ type DeviceSettings = {
   addListener(event: "localDayRefresh", listener: () => void): Promise<PluginListenerHandle>;
   updateBackgroundBackup: (hint: {pending: boolean}) => Promise<void>;
   updateOfflineMaintenance: (hint: {reminders:boolean;nextAt:number}) => Promise<void>;
-  claimWidgetPractice: (request: WidgetPracticeRequest) => Promise<{ accepted: boolean }>;
+  claimWidgetPractice: (request: WidgetPracticeRequest) => Promise<{ accepted: boolean; background: boolean }>;
   finishWidgetPractice: (result: { requestId: string; result: string }) => Promise<void>;
   publishWidgetSummary: (summary: WidgetSummary | { ready: false }) => Promise<void>;
   openNotificationSettings: () => Promise<void>;
@@ -268,8 +268,9 @@ function GuestNativeApp() {
   }, [schedule, refreshPermission]);
 
   const widgetQueue = useRef(Promise.resolve());
+  const widgetPublication = useRef(0);
   const widgetCommands = useRef(new Map<string, WidgetPracticeCommand>());
-  const widgetHandler = useRef<((command: WidgetPracticeCommand, deadline: number) => Promise<WidgetPracticeResult>) | null>(null);
+  const widgetHandler = useRef<((command: WidgetPracticeCommand, deadline: number, background: boolean) => Promise<WidgetPracticeResult>) | null>(null);
   const registerWidgetPractice = useCallback<NonNullable<NativeReminderControls["registerWidgetPractice"]>>((handler) => {
     widgetHandler.current = handler;
     return () => { if (widgetHandler.current === handler) widgetHandler.current = null; };
@@ -284,9 +285,9 @@ function GuestNativeApp() {
         const command = widgetCommands.current.get(request.actionKey);
         if (!disposed && command && widgetHandler.current && Date.now() < request.deadline) {
           const claim = await bridge.claimWidgetPractice(request);
-          if (claim.accepted && !disposed && widgetCommands.current.get(request.actionKey) === command && Date.now() < request.deadline) {
+          if (claim.accepted && !disposed && Date.now() < request.deadline) {
             const handler = widgetHandler.current;
-            if (handler) result = await handler(command, request.deadline);
+            if (handler) result = await handler(command, request.deadline, claim.background === true);
           }
         }
       } catch { result = "error"; }
@@ -320,9 +321,13 @@ function GuestNativeApp() {
     if (deviceSettings) {
       let summary: WidgetSummary | { ready: false } = { ready: false };
       let commands = new Map<string, WidgetPracticeCommand>();
-      // Invalidate handles immediately on account/snapshot changes, not only
-      // when the asynchronous native publication finishes.
-      widgetCommands.current.clear();
+      // Keep the last published map until its replacement is ready. Native
+      // claim still checks the displayed key; the repository independently
+      // checks identity, day, revision and version. Clear immediately on loss
+      // of authority, rather than exposing an unpublished random map.
+      const publication = ++widgetPublication.current;
+      const current = () => widgetPublication.current === publication;
+      if (!next) widgetCommands.current.clear();
       try {
         if (widgetDirectPractice && next) {
           const projection = buildWidgetActionProjection(next, memberUserId);
@@ -330,34 +335,44 @@ function GuestNativeApp() {
           commands = projection.commands;
         } else summary = buildWidgetSummary(next, memberUserId) ?? summary;
       } catch {}
-      widgetCommands.current = commands;
       widgetQueue.current = widgetQueue.current.catch(() => {}).then(async () => {
-        if (widgetCommands.current !== commands) return;
+        if (!current()) return;
         if (widgetDirectPractice) {
           // Serialize generation replacement before publishing corresponding
           // handles. Warm dispatch uses this in-memory map; the isolated
-          // debug cold runtime re-derives them from committed state.
+          // cold runtime re-derives them from committed state.
           try {
             if (summary.ready && commands.size > 0) {
-              const generation = newWidgetCommandGeneration(summary);
+              const existing = await readWidgetCommandGeneration(window.location.origin);
+              if (!current()) return;
+              // Same-day equivalent projections have identical signed handles.
+              // The signature covers scope, date, revision, version and target.
+              const generation = existing?.expiresAt === summary.expiresAt ? existing : newWidgetCommandGeneration(summary);
               const recovered = await recoverableWidgetProjection({ summary, commands }, generation);
-              if (widgetCommands.current !== commands) return;
-              await writeWidgetCommandGeneration(window.location.origin, generation);
-              if (widgetCommands.current !== commands) return;
+              if (!current()) return;
+              if (generation !== existing) await writeWidgetCommandGeneration(window.location.origin, generation, current);
+              if (!current()) return;
               summary = recovered.summary ?? summary;
-              widgetCommands.current = recovered.commands;
+              commands = recovered.commands;
             } else {
-              await writeWidgetCommandGeneration(window.location.origin, null);
-              if (widgetCommands.current !== commands) return;
+              await writeWidgetCommandGeneration(window.location.origin, null, current);
+              if (!current()) return;
             }
           } catch {
             // Storage/crypto failure must not break verified warm actions.
             // Publish the original random handles, never a partial remapping.
-            await writeWidgetCommandGeneration(window.location.origin, null).catch(() => {});
-            if (widgetCommands.current !== commands) return;
+            await writeWidgetCommandGeneration(window.location.origin, null, current).catch(() => {});
+            if (!current()) return;
           }
         }
-        return deviceSettings.publishWidgetSummary(summary);
+        if (!current()) return;
+        // A native rejection (e.g. detached record in progress) cannot make
+        // these unpublished handles authoritative. Restore the prior map only
+        // if it has not already been superseded/cleared.
+        const previous = widgetCommands.current;
+        widgetCommands.current = commands;
+        try { await deviceSettings.publishWidgetSummary(summary); }
+        catch { if (current() && widgetCommands.current === commands) widgetCommands.current = previous; }
       }).catch(() => {});
     }
     // A null snapshot with no member identity is the initial/auth transition

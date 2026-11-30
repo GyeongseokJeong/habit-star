@@ -36,6 +36,10 @@ describe("widget recoverable handles (no cold write)", () => {
       expect(stored).toEqual(generation);
       expect(Object.keys(stored!).sort()).toEqual(["expiresAt","nonce"]);
       expect(await recoverWidgetPracticeCommand(await r.load(),id,key,stored!)).toEqual(projected.commands.get(key));
+      // An unchanged committed snapshot, independently loaded by another
+      // runtime, retains the same launcher handles for this valid daily secret.
+      const identical=await recoverableWidgetProjection(buildWidgetActionProjection(await r.load(),id),stored!);
+      expect(identical.summary).toEqual(projected.summary);
       expect(await r.state()).toEqual(before);
       expect(await recoverWidgetPracticeCommand(snapshot,"other-account",key,generation)).toBeNull();
       expect(await recoverWidgetPracticeCommand(snapshot,id,key,newWidgetCommandGeneration(original.summary!))).toBeNull();

@@ -48,5 +48,5 @@ export type NativeReminderControls = {
   diagnostic: string;
   /** Verified account identity comes from the shared app repository, never raw storage. */
   onSnapshot: (snapshot: Snapshot | null, memberUserId: string | null) => void;
-  registerWidgetPractice?: (handler: (command: WidgetPracticeCommand, deadline: number) => Promise<WidgetPracticeResult>) => () => void;
+  registerWidgetPractice?: (handler: (command: WidgetPracticeCommand, deadline: number, background: boolean) => Promise<WidgetPracticeResult>) => () => void;
 };

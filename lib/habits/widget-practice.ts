@@ -2,6 +2,22 @@ import { entityKey, isScheduled, validDay, view, type Entity } from "./domain";
 import { getFirstUseState } from "./onboarding";
 import type { Snapshot, State } from "./repository";
 
+// A stopped Activity can retain a pending sign-out/deletion operation.
+// This is a negative, non-identifying fence, never permission to select a scope.
+export const WIDGET_PRACTICE_BLOCK_KEY = "byeolharu_widget_practice_block_v1";
+export function widgetPracticeBlocked(storage: Pick<Storage, "getItem">): boolean {
+  try { return storage.getItem(WIDGET_PRACTICE_BLOCK_KEY) !== null; }
+  catch { return true; }
+}
+export function blockWidgetPractice(storage: Pick<Storage, "getItem" | "setItem" | "removeItem">): () => void {
+  const token = crypto.randomUUID();
+  storage.setItem(WIDGET_PRACTICE_BLOCK_KEY, token);
+  return () => {
+    try { if (storage.getItem(WIDGET_PRACTICE_BLOCK_KEY) === token) storage.removeItem(WIDGET_PRACTICE_BLOCK_KEY); }
+    catch { /* Fail closed until identity has been reverified. */ }
+  };
+}
+
 /** Internal command only. Never expose account identifiers to the launcher. */
 export type WidgetPracticeCommand = {
   scope: string;

@@ -120,7 +120,19 @@ public final class LeaseVectors {
     ByeolharuWidgetBridgeLease book=new ByeolharuWidgetBridgeLease();
     check(book,"new-process");
     var first=book.started();var w1=new Worker(book,first);
-    check(book,"live-activity");book.destroyed(first);check(book,"worker-draining");
+    check(book,"live-activity");
+    if(!book.hasVisibleActivity())throw new AssertionError("created activity must block detached practice");
+    book.activityHidden(first);
+    if(book.hasVisibleActivity())throw new AssertionError("stopped activity must permit detached record");
+    check(book,"live-activity"); // alarm/maintenance exclusivity stays closed
+    var visible=book.started();
+    if(!book.hasVisibleActivity())throw new AssertionError("second visible activity must block");
+    book.activityHidden(visible);
+    if(book.hasVisibleActivity())throw new AssertionError("all activities stopped");
+    book.activityVisible(first);
+    if(!book.hasVisibleActivity())throw new AssertionError("onStart must revoke detached record");
+    var w0=new Worker(book,visible);book.destroyed(visible);w0.finish();
+    book.destroyed(first);check(book,"worker-draining");
     var second=book.started();var w2=new Worker(book,second);
     check(book,"live-activity");book.destroyed(second);w2.finish();check(book,"worker-draining");
     w1.finish();check(book,"drained-process");
@@ -177,3 +189,6 @@ ${waitHelper[1]}
   execFileSync("java",["-cp",root,"coldreminder.CancelVectors"],{stdio:"inherit"});
   console.log("PASS: target-only cancellation inventory and bounded worker wait vectors");
 } finally {rmSync(root,{recursive:true,force:true});}
+
+// The same Android CI step also exercises single-owner native request routing.
+await import("./test-widget-practice-routing.mjs");
