@@ -406,11 +406,15 @@ export function AccountPanel({
               <span>{storage.scope === "member" ? app.user?.email : storage.scope === "guest" ? "비회원으로 사용 중" : storage.scope === "locked" ? "로그인 확인 필요" : "기록 확인 중"}</span>
             </div>
           </div>
-          <div className={"account-status-line is-" + storage.home.tone} role={critical ? "alert" : "status"} aria-live={critical ? "assertive" : "polite"}>
-            <StorageStatusIcon tone={storage.home.tone} />
-            <span>{storage.home.title}</span>
-            {critical && <button type="button" onClick={() => navigate("records")}>상태 확인</button>}
-          </div>
+          {/* The active loader is the status summary while records are being
+              prepared. Never hide an independent storage/conflict error. */}
+          {(startup.kind !== "loading" || critical) && (
+            <div className={"account-status-line is-" + storage.home.tone} role={critical ? "alert" : "status"} aria-live={critical ? "assertive" : "polite"}>
+              <StorageStatusIcon tone={storage.home.tone} />
+              <span>{storage.home.title}</span>
+              {critical && <button type="button" onClick={() => navigate("records")}>상태 확인</button>}
+            </div>
+          )}
           {startup.kind !== "ready" && (app.user || startup.kind === "loading") && (
             <StarlightLoading
               view={startup} embedded

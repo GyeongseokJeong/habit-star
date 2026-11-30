@@ -102,3 +102,14 @@ test("approved minimalist launch artwork fits the system safe circle and keeps t
     assert.equal(parseInt(color[1], 16), expectedAlpha, "subtle halo in both system themes");
   }
 });
+
+test("in-app loading mark uses the approved launch star silhouette and proportions", () => {
+  const native = readFileSync(join(root, "native/launch/res/drawable/byeolharu_launch_stars.xml"), "utf8");
+  const loader = readFileSync(join(root, "../components/starlight-loading.tsx"), "utf8");
+  const outline = native.match(/android:name="mainStar"\s+android:pathData="([^"]+)"/)?.[1];
+  assert.ok(outline);
+  assert.ok(loader.includes(`const STAR_OUTLINE = "${outline}"`));
+  assert.ok(loader.includes('transform="translate(52.8 54) scale(.219)"'));
+  assert.ok(loader.includes('transform="translate(67.45 37) scale(.05037)"'));
+  assert.ok(loader.includes('clipPath={`url(#${clip})`}'));
+});

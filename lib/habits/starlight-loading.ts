@@ -11,7 +11,7 @@ export const loadingPhaseLabel: Record<LoadingPhase, string> = {
   "opening-device": "이 기기의 기록을 확인하고 있어요",
   "waiting-for-sync": "회원 기록을 불러올 준비를 하고 있어요",
   "checking-account": "계정 정보를 확인하고 있어요",
-  fetching: "습관과 기록을 불러오고 있어요",
+  fetching: "클라우드 기록을 가져오고 있어요",
   saving: "이 기기에 기록을 저장하고 있어요",
   "preparing-today": "오늘의 하루를 준비하고 있어요",
   syncing: "클라우드 기록과 변경사항을 확인하고 있어요",

@@ -184,13 +184,56 @@ export async function assertOfflineIdentity(browser, origin) {
       await page.clock.install({time:new Date()});
       await page.goto(origin+"/",{waitUntil:"domcontentloaded"});
       const loader=page.locator(".starlight-loading-full");
-      const progress=loader.getByRole("progressbar",{name:"습관과 기록을 불러오고 있어요"});
+      const progress=loader.getByRole("progressbar",{name:"클라우드 기록을 가져오고 있어요"});
       await progress.waitFor({timeout:10000});
       assert.equal(await page.locator(".byeolharu").getAttribute("data-launch-surface"), "preparing");
       assert.equal(await progress.getAttribute("aria-valuenow"),null);
       assert.equal(await loader.locator(".starlight-track-comet").evaluate(e=>getComputedStyle(e).animationName),"none");
       assert.equal(await page.getByRole("button",{name:"새 습관 추가",exact:true}).count(),0);
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+      // The account hub uses the approved compact card, even though its
+      // generic section styles would otherwise reset the card's padding/border.
+      await loader.getByRole("button",{name:"계정 및 데이터 관리",exact:true}).click();
+      const hub=page.getByRole("dialog",{name:"내 계정",exact:true});
+      const embedded=hub.getByRole("region",{name:"별하루 기록 준비",exact:true});
+      await embedded.getByRole("progressbar",{name:"클라우드 기록을 가져오고 있어요",exact:true}).waitFor();
+      assert.equal(await hub.locator(".account-status-line").count(),0);
+      assert.equal(await embedded.getByText("회원 기록 가져오기 필요",{exact:true}).count(),0);
+      assert.equal(await embedded.getByText("BYEOLHARU",{exact:true}).count(),0);
+      assert.equal(await embedded.locator(".starlight-loading-message p").count(),1);
+      assert.equal(await hub.getByRole("button",{name:"데이터 관리",exact:true}).isEnabled(),true);
+      // Underlying full loader stays mounted during the native modal, so
+      // SVG gradients/clip paths have to be unique across both instances.
+      const markIds=await page.locator(".starlight-loading-mark defs [id]").evaluateAll(nodes=>nodes.map(n=>n.id));
+      assert.equal(markIds.length,6);
+      assert.equal(new Set(markIds).size,markIds.length);
+      for(const colorScheme of ["dark","light"]){
+        await page.emulateMedia({colorScheme,reducedMotion:"reduce"});
+        await page.waitForFunction(theme=>document.querySelector(".byeolharu")?.classList.contains(theme)&&document.documentElement.dataset.byeolharuTheme===theme,colorScheme);
+        for(const width of [320,390,430]){
+          await page.setViewportSize({width,height:852});
+          const geometry=await embedded.evaluate(e=>{
+            const rect=e.getBoundingClientRect(),mark=e.querySelector(".starlight-loading-mark").getBoundingClientRect();
+            const track=e.querySelector(".starlight-track").getBoundingClientRect(),style=getComputedStyle(e);
+            return {height:rect.height,padding:style.paddingTop,border:style.borderTopWidth,radius:style.borderTopLeftRadius,
+              inside:mark.top-rect.top>=15&&rect.bottom-track.bottom>=15&&track.left-rect.left>=16&&rect.right-track.right>=16,
+              overflow:e.scrollWidth>e.clientWidth||document.documentElement.scrollWidth>innerWidth,
+              markHeight:mark.height,trackHeight:track.height,highlight:getComputedStyle(e.querySelector(".starlight-mark-highlight")).stopColor};
+          });
+          assert.equal(geometry.padding,"16px");
+          assert.equal(geometry.border,"1px");
+          assert.equal(geometry.radius,"14px");
+          assert.equal(geometry.inside,true);
+          assert.equal(geometry.overflow,false);
+          assert.equal(geometry.markHeight,34);
+          assert.equal(geometry.trackHeight,4);
+          assert.equal(geometry.highlight,colorScheme==="dark"?"rgb(255, 244, 193)":"rgb(255, 243, 184)");
+          assert.ok(geometry.height<190,`Compact loading card at ${width}px/${colorScheme}: ${geometry.height}px`);
+        }
+      }
+      await page.setViewportSize({width:320,height:680});
+      await page.emulateMedia({colorScheme:"dark",reducedMotion:"reduce"});
+      await hub.getByRole("button",{name:"닫기",exact:true}).click();
       await page.clock.fastForward(8100);
       await loader.getByText(/조금 오래 걸리고 있어요/).waitFor({timeout:5000});
       await loader.getByRole("button",{name:"데이터 관리",exact:true}).waitFor();

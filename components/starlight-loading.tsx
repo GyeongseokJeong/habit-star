@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Sparkles } from "lucide-react";
 import { loadingPhaseLabel, type StartupLoadingView, type SyncProgressPhase } from "@/lib/habits/starlight-loading";
 
@@ -12,10 +12,50 @@ const recovery = {
   storage: { title: "기기 기록을 확인해 주세요", note: "데이터 관리에서 저장 상태를 확인할 수 있어요.", action: "records" },
 } as const;
 
+// Same outline, proportions and clipped facets as the approved Android launch
+// drawable (byeolharu_launch_stars.xml), cropped to the small in-app mark.
+const STAR_OUTLINE = "M-1.5,-101 Q0,-105 1.5,-101 C13,-57 35,-23 90,-2 Q94,0 90,2 C35,23 13,57 1.5,101 Q0,105 -1.5,101 C-13,57 -35,23 -90,2 Q-94,0 -90,-2 C-35,-23 -13,-57 -1.5,-101 Z";
+
+function StarlightMark() {
+  // Full and embedded loaders can coexist. Their SVG paint servers must not collide.
+  const id = useId();
+  const gold = id + "-gold";
+  const facet = id + "-facet";
+  const clip = id + "-clip";
+  return (
+    <svg className="starlight-loading-mark" viewBox="30 29 46 49" aria-hidden="true" focusable="false">
+      <defs>
+        <linearGradient id={gold} gradientUnits="userSpaceOnUse" x1="-59" y1="-103" x2="44" y2="103">
+          <stop offset="0" className="starlight-mark-highlight" />
+          <stop offset=".43" className="starlight-mark-gold" />
+          <stop offset="1" className="starlight-mark-shadow" />
+        </linearGradient>
+        <linearGradient id={facet} gradientUnits="userSpaceOnUse" x1="-44" y1="-120" x2="44" y2="8">
+          <stop offset="0" className="starlight-mark-gold" />
+          <stop offset="1" className="starlight-mark-highlight" />
+        </linearGradient>
+        <clipPath id={clip}><path d={STAR_OUTLINE} /></clipPath>
+      </defs>
+      <g transform="translate(52.8 54) scale(.219)">
+        <path d={STAR_OUTLINE} fill={`url(#${gold})`} />
+        <g clipPath={`url(#${clip})`}>
+          <path d="M-110,-120 H110 V2 C60,-15 25,-14 0,0 C-25,12 -65,12 -110,0 Z" fill={`url(#${facet})`} fillOpacity=".84" />
+          <path d="M-110,0 C-62,13 -25,12 0,0 C-10,26 -4,66 0,115 H-110 Z" className="starlight-mark-facet" fillOpacity=".5" />
+        </g>
+      </g>
+      <g transform="translate(67.45 37) scale(.05037)">
+        <path d={STAR_OUTLINE} fill={`url(#${gold})`} />
+      </g>
+    </svg>
+  );
+}
+
 function StarlightTrack({ label }: { label: string }) {
   return (
     <div className="starlight-track" role="progressbar" aria-label={label}>
-      <span className="starlight-track-comet" aria-hidden="true"><Sparkles size={18} strokeWidth={1.8} /></span>
+      <span className="starlight-track-comet" aria-hidden="true">
+        <svg viewBox="-96 -106 192 212" width="13" height="14" focusable="false"><path d={STAR_OUTLINE} fill="currentColor" /></svg>
+      </span>
     </div>
   );
 }
@@ -44,13 +84,10 @@ export function StarlightLoading({ view, onRetry, onLogin, onRecords, onAccount,
   return (
     <section className={`starlight-loading ${embedded ? "starlight-loading-embedded" : "starlight-loading-full"}`} aria-label="별하루 기록 준비">
       <div className="starlight-loading-content">
-        <div className="starlight-loading-brand" aria-hidden="true">
-          <span className="starlight-loading-star"><Sparkles size={44} strokeWidth={1.55} /></span>
-          <strong>별하루</strong><small>BYEOLHARU</small>
-        </div>
-        <div role="status" aria-live="polite" aria-atomic="true">
+        <StarlightMark />
+        <div className="starlight-loading-message" role="status" aria-live="polite" aria-atomic="true">
           <Heading>{title}</Heading>
-          <p>{copy?.note ?? "나의 소중한 기록을 이 기기에 준비하고 있어요."}</p>
+          {copy && <p>{copy.note}</p>}
           {loading && <p className="starlight-phase">{phase}</p>}
           {loading && longWait && <p className="starlight-loading-wait">조금 오래 걸리고 있어요. 연결을 확인하거나 데이터 관리에서 상태를 확인할 수 있어요.</p>}
         </div>

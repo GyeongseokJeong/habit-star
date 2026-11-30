@@ -767,8 +767,15 @@ test("fresh member resolves startup tab only after cloud hydration, unless manua
           const hub = second.getByRole("dialog", { name: "내 계정", exact: true });
           const embeddedLoader = hub.getByRole("region", { name: "별하루 기록 준비", exact: true });
           await expect(embeddedLoader.getByRole("progressbar", {
-            name: "습관과 기록을 불러오고 있어요", exact: true,
+            name: "클라우드 기록을 가져오고 있어요", exact: true,
           })).toBeVisible();
+          await expect(hub.locator(".account-status-line")).toHaveCount(0);
+          await expect(embeddedLoader.getByText("BYEOLHARU", { exact: true })).toHaveCount(0);
+          await expect(embeddedLoader.locator(".starlight-loading-message p.starlight-phase")).toHaveText(
+            "클라우드 기록을 가져오고 있어요",
+          );
+          await expect(embeddedLoader.getByRole("progressbar")).not.toHaveAttribute("aria-valuenow", /.+/);
+          await expect(hub.getByRole("button", { name: "데이터 관리", exact: true })).toBeEnabled();
           await hub.getByRole("button", { name: "닫기", exact: true }).click();
           const main = second.getByRole("main");
           const loader = main.getByRole("region", { name: "별하루 기록 준비", exact: true });
@@ -776,7 +783,7 @@ test("fresh member resolves startup tab only after cloud hydration, unless manua
             name: "습관과 기록을 불러오는 중이에요", exact: true,
           })).toBeVisible();
           await expect(loader.getByRole("progressbar", {
-            name: "습관과 기록을 불러오고 있어요", exact: true,
+            name: "클라우드 기록을 가져오고 있어요", exact: true,
           })).toBeVisible();
           await expect(main.getByRole("tablist", { name: "시간대별 루틴", exact: true })).toHaveCount(0);
           await expect(main.getByText("다른 시간대 비회원 루틴", { exact: true })).toHaveCount(0);
