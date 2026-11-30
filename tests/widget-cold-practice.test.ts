@@ -28,7 +28,7 @@ async function setup(member: boolean) {
   // existing memo through the ordinary record editor before publishing.
   await r.update(habit.id, { memo: "보존" });
   expect((await r.load()).habits[0]).toMatchObject({ completed: false, rating: 0, memo: "보존" });
-  const values:Record<string,string> = id ? {[verified]:id,[auth]:JSON.stringify({user:{id,email_confirmed_at:"2026-01-01"},expires_at:Math.floor(Date.now()/1000)+3600,access_token:"test"})} : {};
+  const values:Record<string,string> = id ? {[verified]:id,[auth]:JSON.stringify({user:{id,email_confirmed_at:"2026-01-01"},expires_at:Math.floor(Date.now()/1000)+3600,access_token:"test",refresh_token:"test-refresh"})} : {};
   const projection=buildWidgetActionProjection(await r.load(),id);
   const generation=newWidgetCommandGeneration(projection.summary!);
   const recovered=await recoverableWidgetProjection(projection,generation);
@@ -82,7 +82,7 @@ describe("debug cold widget practice",()=>{
       expect((await r.state()).outbox).toHaveLength(before.outbox.length+(member?2:0));
     }finally{r.close();await writeWidgetCommandGeneration(origin,null);}
   });
-  it("rejects mismatched or expired auth, revoked native guard, stale snapshot and malformed origin without writes",async()=>{
+  it("rejects mismatched auth, revoked native guard, stale snapshot and malformed origin without writes",async()=>{
     const {r,values,key}=await setup(true);
     try{
       const before=await r.state();
@@ -98,6 +98,28 @@ describe("debug cold widget practice",()=>{
       expect((await runColdWidgetPractice(input)).status).toBe("stale");
       expect(await r.state()).toEqual(edited);
     }finally{r.close();await writeWidgetCommandGeneration(origin,null);}
+  });
+  it("completes and undoes with expired cloud credentials, preserving the memo and local Outbox", async () => {
+    const {r,values,key}=await setup(true);
+    try {
+      values[auth]=JSON.stringify({...JSON.parse(values[auth]), expires_at:1});
+      const before=await r.state();
+      const input={origin,actionKey:key,deadline:Date.now()+7500,storage:storage(values),nativeAllowed:()=>true};
+      const completed=await runColdWidgetPractice(input);
+      expect(completed.status).toBe("saved");
+      expect((await r.load()).habits[0]).toMatchObject({completed:true,rating:5,memo:"보존"});
+      expect((await r.state()).outbox).toHaveLength(before.outbox.length+1);
+      const undo={...input,actionKey:completed.summary!.rows[0].actionKey!,deadline:Date.now()+7500};
+      const pending=await r.state();
+      const marker=values[verified];
+      delete values[verified];
+      expect((await runColdWidgetPractice(undo)).status).toBe("not-ready");
+      expect(await r.state()).toEqual(pending);
+      values[verified]=marker;
+      expect((await runColdWidgetPractice(undo)).status).toBe("saved");
+      expect((await r.load()).habits[0]).toMatchObject({completed:false,rating:0,memo:"보존"});
+      expect((await r.state()).outbox).toHaveLength(before.outbox.length+2);
+    } finally { r.close(); await writeWidgetCommandGeneration(origin,null); }
   });
   it("reopens committed cold records, retries the same outbox operation after lost acknowledgement, and derives today's reminder plan",async()=>{
     // Control wall clock only: fake IndexedDB still uses real async events.
@@ -361,6 +383,6 @@ describe("debug cold widget practice",()=>{
     expect(coldWidgetIdentity(storage())?.memberId).toBeNull();
     expect(coldWidgetIdentity(storage({[verified]:id}))).toBeNull();
     expect(coldWidgetIdentity(storage({[auth]:"bad"}))).toBeNull();
-    expect(coldWidgetIdentity(storage({[verified]:id,[auth]:JSON.stringify({user:{id,email_confirmed_at:"yes"},expires_at:1,access_token:"test"})}))).toBeNull();
+    expect(coldWidgetIdentity(storage({[verified]:id,[auth]:JSON.stringify({user:{id,email_confirmed_at:"yes"},expires_at:1,access_token:"test",refresh_token:"test-refresh"})}))?.memberId).toBe(id);
   });
 });

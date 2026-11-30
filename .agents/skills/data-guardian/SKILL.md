@@ -17,6 +17,8 @@ description: 별하루 IndexedDB, 비회원 기록 이전, Supabase 스키마·R
 
 원본→IndexedDB scopes/backup→Outbox→Supabase RPC/RLS→화면 소비자를 추적한다. v1 로컬 호환성과 비회원 원본 보존·명시적 가져오기 동의를 확인한다. 사용자별 격리, 오프라인 재시도·충돌 사본, 이전 버전 클라이언트를 검토한다. DB 변경은 신규 파일로 순차 마이그레이션하고 별도 테스트 DB에서 호환성·RLS·복구를 검증한다.
 
+Android Offline-First 변경은 [명세](../../../docs/ANDROID_OFFLINE_FIRST.md)를 함께 검토한다. 만료된 서버 토큰은 로컬 접근과 독립적이며 초기 서버 검증 marker + 동일 SDK 저장 세션 + 기존 hydrated scope만 허용한다. 동일 계정 원본·미전송 작업 보존, 명시적 인증 거부/로그아웃/계정 전환 차단, partial cache fail closed, warm/cold guard 및 서버 소유자 검증을 각각 검증한다. 초기 동기화 없이 신규 회원 scope를 오프라인에서 생성하거나 SDK 토큰을 별도 복제하지 않는다.
+
 하네스의 data modifier로 QA·보안 역할을 포함하여 계정 격리 및 테스트 근거를 독립 검토한다. 보안 전문 역할은 위협·최소 권한·개인정보 노출을 평가하되 이 스킬의 원본·기록·마이그레이션 불변식이나 운영 변경 승인 게이트를 완화하지 않는다.
 
 ## 금지 사항

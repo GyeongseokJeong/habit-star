@@ -1018,7 +1018,7 @@ test("member cold widget completion and undo reach actual cloud and independent 
   }
 });
 
-test("member cold widget rejects expired cache and account changes; real auth protects queued operation", async ({ page, browser, request }) => {
+test("member cold widget permits expired local credentials but rejects account changes; real auth protects queued operation", async ({ page, browser, request }) => {
   test.setTimeout(150000);
   const a = await register(page, request);
   const bContext = await browser.newContext();
@@ -1033,13 +1033,9 @@ test("member cold widget rejects expired cache and account changes; real auth pr
     const handle = await publishWidgetHandle(repo, session.user.id, habit.title);
     const before = await repo.state();
     // Real session with simulated expired local metadata: NOT a server JWT expiry.
+    // Local recording uses the previous verified identity, while server writes
+    // still require real authentication. Missing/mismatched proof never unlocks.
     storage.values[androidAuth] = JSON.stringify({ ...session, expires_at: Math.floor(Date.now() / 1000) - 1 });
-    expect((await offlineWidget(handle, storage)).status).toBe("not-ready");
-    expect(await repo.state()).toEqual(before);
-    storage.values[androidAuth] = JSON.stringify({ ...session, expires_at: Math.floor(Date.now() / 1000) + 5 });
-    expect((await offlineWidget(handle, storage)).status).toBe("not-ready");
-    expect(await repo.state()).toEqual(before);
-    storage.values[androidAuth] = JSON.stringify(session);
     delete storage.values[verifiedUser];
     expect((await offlineWidget(handle, storage)).status).toBe("not-ready");
     expect(await repo.state()).toEqual(before);
