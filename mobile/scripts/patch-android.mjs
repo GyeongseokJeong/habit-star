@@ -91,6 +91,12 @@ for (const name of ["ByeolharuWidgetProvider", "ByeolharuWidgetConfigActivity", 
   writeFileSync(join(dirname(path), name + ".java"),
     readFileSync(join(widgetNative, name + ".java.template"), "utf8").replaceAll("__PACKAGE__", targetPackage));
 }
+// OF-04 network-capable detached job is a Debug-only feasibility experiment.
+const cloudOrigin = JSON.parse(readFileSync(resolve(mobileRoot, "public-auth-config.json"), "utf8")).supabaseUrl;
+assert.match(cloudOrigin, /^https:\/\/[a-z0-9-]+\.supabase\.co$/);
+writeFileSync(join(dirname(path), "ByeolharuBackgroundSync.java"),
+  readFileSync(join(widgetNative, "ByeolharuBackgroundSync.java.template"), "utf8")
+    .replaceAll("__PACKAGE__", targetPackage).replaceAll("__CLOUD_ORIGIN__", cloudOrigin));
 mkdirSync(join(mainRoot, "assets"), { recursive: true });
 copyFileSync(join(widgetNative, "widget-runtime-probe.html"), join(mainRoot, "assets", "byeolharu-widget-runtime-probe.html"));
 for (const folder of ["layout", "xml", "drawable"]) {
@@ -159,6 +165,17 @@ assert.ok(applicationTag, "Missing application tag");
 if (!applicationTag[0].includes('android:name=".ByeolharuWidgetApplication"')) {
   assert.ok(!/android:name\s*=/.test(applicationTag[0]), "Refusing to replace an existing Application class");
   returnManifest = returnManifest.replace(applicationTag[0], applicationTag[0].replace("<application", '<application android:name=".ByeolharuWidgetApplication"'));
+}
+// Do not enable or register the network-capable job in Release, including
+// when reusing a generated tree. Only the system may bind the Debug service.
+returnManifest = returnManifest.replace(/<service\b[^>]*android:name="\.ByeolharuBackgroundSync"[^>]*\/>\s*/g, "");
+if (androidVariant() === "debug") {
+  if (!returnManifest.includes("android.permission.ACCESS_NETWORK_STATE"))
+    returnManifest = returnManifest.replace(/<manifest\b[^>]*>/, header => header + '\n    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />');
+  returnManifest = returnManifest.replace("</application>", `
+    <service android:name=".ByeolharuBackgroundSync" android:exported="true" android:directBootAware="false"
+      android:permission="android.permission.BIND_JOB_SERVICE" />
+    </application>`);
 }
 returnManifest = patchWidgetPracticeManifest(returnManifest, widgetPracticeMode(androidVariant()));
 if (returnManifest !== initialManifest) writeFileSync(returnManifestPath, returnManifest);

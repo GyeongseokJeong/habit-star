@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { buildInfoFor } from "./build-info.mjs";
 import { validateWidgetManifest } from "./check-guest-boot-manifest.mjs";
-import { parseApkBadging, parseBundleDebuggable, parseApkWidgetPractice, parseBundleWidgetPractice, verifyArtifactMetadata, verifyPackagedAssetBytes } from "./check-android-artifact.mjs";
+import { parseApkBadging, parseBundleDebuggable, parseApkWidgetPractice, parseBundleWidgetPractice, verifyArtifactMetadata, verifyPackagedAssetBytes, validateBackgroundManifest } from "./check-android-artifact.mjs";
 
 import { WIDGET_RELEASE_META, WIDGET_LEGACY_CANDIDATE_META } from "./widget-practice-mode.mjs";
 
@@ -13,7 +13,7 @@ function fixture(variant, kind, mode = variant === "debug" ? "debug" : "release-
   return {
     expected, embedded: { ...expected }, kind,
     metadata: { applicationId: expected.applicationId, versionCode: "7", versionName: "0.2.0", minSdk: "24", targetSdk: "36", debuggable: variant === "debug", widgetReleaseDirectPractice: mode === "release-enabled", label: variant === "debug" ? "별하루 비회원 STEP 9" : "별하루" },
-    assets: ["app.js", "app.css", "index.html", "build-info.json", "widget-cold-runtime.js", "offline-maintenance-runtime.js"].map(name => prefix + name),
+    assets: ["app.js", "app.css", "index.html", "build-info.json", "widget-cold-runtime.js", "offline-maintenance-runtime.js", ...(variant === "debug" ? ["background-backup-runtime.js"] : [])].map(name => prefix + name),
   };
 }
 
@@ -182,4 +182,24 @@ test("normal Release artifacts are the only Play signing inputs; old candidate p
   assert.match(play,/unzip -p unsigned\/app-release.aab base\/assets\/public\/build-info.json \| cmp unsigned\/build-info.json -/);
   assert.match(play,/unzip -p byeolharu-internal.aab base\/assets\/public\/build-info.json \| cmp unsigned\/build-info.json -/);
   assert.match(play,/sourceBuildInfo\(process.cwd\(\),true,"release"\)/);
+});
+
+test("background job is absent in Release and protected in Debug", () => {
+  const tree = `E: manifest
+  E: uses-permission
+    A: android:name="android.permission.ACCESS_NETWORK_STATE"
+  E: application
+    E: service
+      A: android:name="app.example.ByeolharuBackgroundSync"
+      A: android:permission="android.permission.BIND_JOB_SERVICE"
+      A: android:exported=(type 0x12)0xffffffff
+      A: android:directBootAware=(type 0x12)0x0`;
+  validateBackgroundManifest(tree, "debug");
+  validateBackgroundManifest("E: manifest", "release");
+  assert.throws(() => validateBackgroundManifest(tree, "release"));
+  assert.throws(() => validateBackgroundManifest(tree.replace("android.permission.BIND_JOB_SERVICE", "other"), "debug"));
+  assert.throws(() => validateBackgroundManifest(tree + '\n      A: android:process=":separate"', "debug"));
+  const leak = fixture("release", "aab");
+  leak.assets.push("base/assets/public/background-backup-runtime.js");
+  assert.throws(() => verifyArtifactMetadata(leak), /Release leak/);
 });

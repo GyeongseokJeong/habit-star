@@ -1,4 +1,6 @@
 import { errorCode, failurePhase } from "./sync-status";
+import { nextSendableOperation } from "./sync-queue";
+export { nextSendableOperation } from "./sync-queue";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { canUseOfflineVerifiedSession } from "../supabase/offline-auth";
 import { LocalRepository, type State } from "./repository";
@@ -16,9 +18,12 @@ export interface CloudTransport {
   apply(op: Operation): Promise<SyncResult>;
   pull(cursor: number): Promise<PullResult>;
 }
+type TransportClient = Pick<SupabaseClient, "rpc"> & {
+  auth: Pick<SupabaseClient["auth"], "getSession" | "getUser">;
+};
 export class SupabaseTransport implements CloudTransport {
   constructor(
-    private client: SupabaseClient,
+    private client: TransportClient,
     private userId: string,
     private onAuthRejected?: () => void,
     private requestGuard?: () => void,
@@ -161,18 +166,15 @@ export function acknowledge(state: State, op: Operation, result: SyncResult) {
     }
   overlay(state, result.entities);
 }
-/** Conflicted keys stay blocked; a user-selected resolution may still send.
- * The scheduler uses the same predicate as the actual Outbox consumer. */
-export function nextSendableOperation(state: State): Operation | undefined {
-  const blocked = new Set(state.conflicts.filter(c => !c.resolved)
-    .flatMap(c => c.operation.changes.map(x => x.key)));
-  return state.outbox.find(o => o.conflictId || !o.changes.some(c => blocked.has(c.key)));
-}
 type EngineOptions = {
   /** Android hydrated idle sessions only: initial hydration and all sent
    * operations still require the full existing final-pull contract. */
   singlePullWhenIdle?: boolean;
   active?: () => boolean;
+  /** Smaller bounded detached jobs may leave the rest in the durable queue. */
+  maxOperations?: number;
+  /** Re-evaluate detached-job eligibility after acquiring the shared lock. */
+  canStart?: (state: State) => boolean;
 };
 export class SyncEngine {
   private stopped = false;
@@ -197,6 +199,8 @@ export class SyncEngine {
     const attemptId = crypto.randomUUID();
     const work = async () => {
       if (!this.active()) return;
+      if (this.options.canStart && !this.options.canStart(await this.repo.state()))
+        return { status: "skipped" as const };
       try {
         await this.mutate((s) => {
           s.sync = {
@@ -229,7 +233,7 @@ export class SyncEngine {
           s.cursor = Math.max(s.cursor, pulled.cursor);
         });
         let sent = false;
-        for (let i = 0; i < 100 && this.active(); i++) {
+        for (let i = 0; i < Math.min(100, this.options.maxOperations ?? 100) && this.active(); i++) {
           const s = await this.repo.state();
           if (!this.active()) return;
           const op = nextSendableOperation(s);

@@ -89,6 +89,15 @@ public final class ByeolharuOfflineMaintenance extends BroadcastReceiver {
             else if(scheduledAt==0)arm(c,System.currentTimeMillis()+RETRY,false);
         });
     }
+    // Cloud work may change row versions, definitions or conflicts. Renew
+    // the existing local projections using the network-blocked runtime.
+    static void refreshAfterCloudSync(Context context) {
+        Context c=context.getApplicationContext();
+        MAIN.post(()->{
+            if(active==null&&!ByeolharuWidgetColdPractice.hasActivity()&&eligible(c))
+                arm(c,System.currentTimeMillis()+1000L,true);
+        });
+    }
     static void activityStarted(){
         Job current=active;
         if(current!=null)current.finish(null);
@@ -174,6 +183,9 @@ public final class ByeolharuOfflineMaintenance extends BroadcastReceiver {
         }
         void open() {
             if(finished||!allowed()){finish(null);return;}
+            // active closes the worker gate before this posted callback.
+            // Do not destroy a renderer inside the widget provider monitor.
+            ByeolharuBackgroundSync.preempt();
             MAIN.postDelayed(timeout,Math.max(0,elapsedDeadline-SystemClock.elapsedRealtime()));
             try(InputStream in=context.getAssets().open("public/offline-maintenance-runtime.js");
                 Scanner scanner=new Scanner(in,"UTF-8")){
@@ -229,6 +241,7 @@ public final class ByeolharuOfflineMaintenance extends BroadcastReceiver {
                     next=result.optLong("nextAt");
                     if(validNext(next,System.currentTimeMillis())) {
                         ready=true;
+                        if(result.optBoolean("backupPending",false))ByeolharuBackgroundSync.hint(context,true);
                         JSONObject summary=result.optJSONObject("summary");
                         if(widgets&&ByeolharuWidgetProvider.anyConfigured(context)) {
                             if(summary==null||summary.optLong("expiresAt")!=next||!allowed())ready=false;

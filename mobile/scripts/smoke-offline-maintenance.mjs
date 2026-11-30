@@ -1,7 +1,7 @@
 /** Execute the exact detached bundles at the same secure origin as the Android
  * WebView, using synthetic state. Android receiver/OS delivery is separate. */
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 const origin="https://localhost";
 const memberId="8fd494cf-00e6-47a3-8c2b-a87a96000001";
 const habitId="8fd494cf-00e6-47a3-8c2b-a87a96000002";
@@ -81,5 +81,53 @@ export async function assertOfflineMaintenance(browser) {
     assert.deepEqual(errors,[]);
     assert.deepEqual(external,[]);
     console.log("PASS: detached packaged maintenance at member midnight opens expired local identity, seeds once, renews plan and issues a working cold widget key without network");
+    // The same durable operations from the two detached offline paths must
+    // reach the real packaged backup SDK unchanged. All HTTP is synthetic.
+    const backup=new URL("../www-packaged-guest/background-backup-runtime.js",import.meta.url);
+    if(existsSync(backup)){
+      const {supabaseUrl}=JSON.parse(readFileSync(new URL("../public-auth-config.json",import.meta.url),"utf8"));
+      const calls=[],ids=[];
+      await page.unroute("**/*");
+      await page.route("**/*",async route=>{
+        const request=route.request(),target=new URL(request.url()),method=request.method();
+        if(target.origin!==supabaseUrl){external.push(request.url());return route.abort();}
+        const headers={"access-control-allow-origin":origin,"access-control-allow-methods":"GET,POST,OPTIONS",
+          "access-control-allow-headers":request.headers()["access-control-request-headers"]??"*"};
+        if(method==="OPTIONS")return route.fulfill({status:204,headers});
+        calls.push({path:target.pathname,bearer:request.headers().authorization});
+        let payload;
+        if(target.pathname==="/auth/v1/user"&&method==="GET")payload={id:memberId,email_confirmed_at:"2025-01-01"};
+        else if(target.pathname.endsWith("/initialize_profile")&&method==="POST")payload="Asia/Seoul";
+        else if(target.pathname.endsWith("/pull_changes")&&method==="POST")payload={entities:[],cursor:1,conflicts:[],snapshot:null,next_offset:null};
+        else if(target.pathname.endsWith("/apply_operation")&&method==="POST"){
+          const op=request.postDataJSON().p_operation;
+          ids.push(op.id);
+          payload={status:"applied",entities:op.changes.map(c=>({...c,version:1})),revision:2};
+        }else{external.push(request.url());return route.abort();}
+        return route.fulfill({headers,contentType:"application/json",body:JSON.stringify(payload)});
+      });
+      await page.evaluate(()=>{
+        const key="byeolharu_android_auth_v1",session=JSON.parse(localStorage.getItem(key));
+        session.expires_at=Math.floor(Date.now()/1000)+3600;
+        localStorage.setItem(key,JSON.stringify(session));
+        window.ByeolharuBackgroundGate={allowed:()=>true,clearRejectedDisplay:()=>true};
+      });
+      const sessionBefore=await page.evaluate(()=>localStorage.getItem("byeolharu_android_auth_v1"));
+      await page.addScriptTag({content:readFileSync(backup,"utf8")});
+      await page.evaluate(()=>window.__byeolharuBackgroundStart(Date.now()+39000));
+      await page.waitForFunction(()=>Boolean(window.__byeolharuBackgroundResult),null,{timeout:12000});
+      assert.equal(await page.evaluate(()=>window.__byeolharuBackgroundResult),"done");
+      assert.deepEqual(ids,saved.outbox.map(op=>op.id));
+      assert.ok(calls.every(call=>call.bearer==="Bearer synthetic"));
+      assert.equal(await page.evaluate(()=>localStorage.getItem("byeolharu_android_auth_v1")),sessionBefore);
+      const backedUp=await getState(page);
+      assert.equal(backedUp.outbox.length,0);
+      assert.equal(backedUp.entities["habit_entries:2026-11-30:"+habitId].data.rating,5);
+      assert.equal(backedUp.entities["habit_entries:2026-11-29:"+habitId].data.memo,"이전 날짜 기록");
+      assert.deepEqual(external,[]);
+      assert.deepEqual(errors,[]);
+      console.log("PASS: actual Debug detached backup bundle uploads original midnight/widget operation IDs via pinned synthetic HTTP and retains local history/session");
+    }
+
   } finally { await page.close(); }
 }

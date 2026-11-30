@@ -9,6 +9,7 @@ import { usePlayAppUpdate } from "./native-app-update";
 import { shareStarlightPngOnAndroid } from "./native-starlight-share";
 import { exportGuestBackupOnAndroid } from "./native-guest-backup";
 import type { Snapshot } from "../../lib/habits/repository";
+import { wantsBackgroundBackup } from "../../lib/habits/sync-queue";
 import { buildWidgetSummary, buildWidgetActionProjection, widgetExpiry, type WidgetSummary } from "../../lib/habits/widget-summary";
 import { seedWidgetRuntimeProbe } from "./widget-runtime-probe";
 import { newWidgetCommandGeneration, recoverableWidgetProjection } from "../../lib/habits/widget-command-recovery";
@@ -61,6 +62,7 @@ type WidgetPracticeRequest = { requestId: string; actionKey: string; deadline: n
 type DeviceSettings = {
   addListener(event: "widgetPracticeRequest", listener: (request: WidgetPracticeRequest) => void): Promise<PluginListenerHandle>;
   addListener(event: "localDayRefresh", listener: () => void): Promise<PluginListenerHandle>;
+  updateBackgroundBackup: (hint: {pending: boolean}) => Promise<void>;
   updateOfflineMaintenance: (hint: {reminders:boolean;nextAt:number}) => Promise<void>;
   claimWidgetPractice: (request: WidgetPracticeRequest) => Promise<{ accepted: boolean }>;
   finishWidgetPractice: (result: { requestId: string; result: string }) => Promise<void>;
@@ -299,7 +301,19 @@ function GuestNativeApp() {
     }).catch(()=>null);
     return()=>{disposed=true;void listener.then(h=>h?.remove());};
   },[]);
+  const backupHint = useRef<boolean | undefined>(undefined);
   const onSnapshot = useCallback((next: Snapshot | null, memberUserId: string | null) => {
+    // Only a boolean wake-up hint, decoupled from widget/alarm publication.
+    // Null/guest/auth transitions cancel the old pending OS job. No IDs.
+    if (deviceSettings && debugWidgetProbe) {
+      const pending = !!(memberUserId && next && wantsBackgroundBackup(next.state));
+      if (backupHint.current !== pending) {
+        backupHint.current = pending;
+        void deviceSettings.updateBackgroundBackup({pending}).catch(() => {
+          if (backupHint.current === pending) backupHint.current = undefined;
+        });
+      }
+    }
     // Serialize projections, including a clear during auth transitions.
     // Widget failures must never interrupt the primary record/sync path.
     if (deviceSettings) {

@@ -42,6 +42,13 @@ public class ByeolharuDeviceSettingsPlugin extends Plugin {
         if(plugin!=null&&hasWidgetActivity()&&plugin.hasListeners("localDayRefresh"))
             plugin.notifyListeners("localDayRefresh",new JSObject());
     }
+    @PluginMethod public void updateBackgroundBackup(PluginCall call) {
+        Boolean pending=call.getBoolean("pending");
+        if(pending==null){call.reject("Invalid backup hint");return;}
+        if(getActivity()!=null&&!getActivity().isDestroyed()&&!getActivity().isFinishing())
+            ByeolharuBackgroundSync.hint(getContext(),pending);
+        call.resolve();
+    }
     @PluginMethod public void updateOfflineMaintenance(PluginCall call) {
         // Only a bounded wake-up hint; the detached renderer independently
         // checks the actual local scope, preferences and OS permission.

@@ -1,0 +1,233 @@
+package __PACKAGE__;
+
+import android.app.job.JobInfo;
+import android.app.job.JobParameters;
+import android.app.job.JobScheduler;
+import android.app.job.JobService;
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.pm.ApplicationInfo;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
+import android.net.Uri;
+import android.net.http.SslError;
+import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
+import android.os.UserManager;
+import android.util.Log;
+import android.webkit.JavascriptInterface;
+import android.webkit.RenderProcessGoneDetail;
+import android.webkit.SslErrorHandler;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import java.io.ByteArrayInputStream;
+import java.io.InputStream;
+import java.util.Scanner;
+import org.json.JSONTokener;
+
+/** OF-04 Debug experiment. One pending-only job, constraints managed by OS.
+ * No token/data in native storage, extras, logs or bridges. The existing
+ * foreground and offline widget/maintenance work always have priority. */
+public final class ByeolharuBackgroundSync extends JobService {
+    private static final int ID=8114;
+    private static final long LIMIT=40000L, MIN_DELAY=60000L, BACKOFF=900000L;
+    private static final String ORIGIN="https://localhost/", CLOUD="__CLOUD_ORIGIN__";
+    private static final Handler MAIN=new Handler(Looper.getMainLooper());
+    private static volatile Run active;
+    private static boolean enabled(Context c) {
+        return Build.VERSION.SDK_INT>=28&&c.getPackageName().equals("io.github.gyeongseokjeong.byeolharu.packagedgueststep9") &&
+            (c.getApplicationInfo().flags&ApplicationInfo.FLAG_DEBUGGABLE)!=0;
+    }
+    private static boolean unlocked(Context c) {
+        UserManager u=c.getSystemService(UserManager.class);
+        return u!=null&&u.isUserUnlocked();
+    }
+    private static boolean exclusive() {
+        return !ByeolharuWidgetColdPractice.hasActivity()&&
+            ByeolharuWidgetColdPractice.reminderProcessExclusive()&&
+            !ByeolharuWidgetProvider.practicePending()&&!ByeolharuOfflineMaintenance.running();
+    }
+    private static boolean connected(Context c,JobParameters params) {
+        try {
+            ConnectivityManager cm=c.getSystemService(ConnectivityManager.class);
+            if(cm==null)return false;
+            Network network=cm.getActiveNetwork();
+            if(network==null)return false;
+            // WebView uses the default network. Do not bind the whole process
+            // or use a different network than the one assigned to this job.
+            if(Build.VERSION.SDK_INT>=28&&!network.equals(params.getNetwork()))return false;
+            NetworkCapabilities caps=cm.getNetworkCapabilities(network);
+            return caps!=null&&caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)&&
+                caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED);
+        }catch(RuntimeException e){return false;}
+    }
+    /** A boolean hint, not authority. Persist the system job, not user state. */
+    static void hint(Context context,boolean pending) {
+        Context c=context.getApplicationContext();
+        if(!enabled(c))return;
+        MAIN.post(()->{
+            try {
+                JobScheduler scheduler=c.getSystemService(JobScheduler.class);
+                if(scheduler==null)return;
+                if(!pending) {
+                    Run current=active;
+                    if(current!=null)current.finish("deferred",false,true);
+                    scheduler.cancel(ID);return;
+                }
+                if(!unlocked(c)||active!=null||scheduler.getPendingJob(ID)!=null)return;
+                JobInfo job=new JobInfo.Builder(ID,new ComponentName(c,ByeolharuBackgroundSync.class))
+                    .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+                    .setRequiresBatteryNotLow(true)
+                    .setMinimumLatency(MIN_DELAY)
+                    .setBackoffCriteria(BACKOFF,JobInfo.BACKOFF_POLICY_EXPONENTIAL)
+                    .setPersisted(true).build();
+                scheduler.schedule(job);
+            }catch(RuntimeException ignored){/* Outbox remains the source of truth. */}
+        });
+    }
+    /** Main-thread preemption before Activity/other isolated runtime creation.
+     * The native gate closes before the detached renderer is destroyed. */
+    static void preempt() {
+        Run current=active;
+        if(current!=null)current.finish("retry",true,true);
+    }
+    @Override public boolean onStartJob(JobParameters params) {
+        if(params.getJobId()!=ID||!enabled(this)||!unlocked(this))return false;
+        if(active!=null)return false; // One fixed job ID.
+        Run job=new Run(params);
+        active=job;
+        MAIN.post(job::open);
+        return true;
+    }
+    @Override public boolean onStopJob(JobParameters params) {
+        Run job=active;
+        if(job==null||job.owner()!=this||job.params.getJobId()!=params.getJobId())return false;
+        // System already stopped the job; never call jobFinished again.
+        job.finish("retry",true,false);
+        return true;
+    }
+    @Override public void onDestroy() {
+        Run job=active;
+        if(job!=null&&job.owner()==this)job.finish("retry",true,false);
+        super.onDestroy();
+    }
+    private static boolean cloudRequest(WebResourceRequest request) {
+        Uri url=request.getUrl();
+        if(!"https".equals(url.getScheme())||!Uri.parse(CLOUD).getHost().equals(url.getHost())||
+            url.getUserInfo()!=null||(url.getPort()!=-1&&url.getPort()!=443)||url.getFragment()!=null)return false;
+        String path=url.getEncodedPath(),method=request.getMethod();
+        if("/auth/v1/user".equals(path))return "GET".equals(method)||"OPTIONS".equals(method);
+        if("/rest/v1/rpc/initialize_profile".equals(path)||"/rest/v1/rpc/pull_changes".equals(path)||
+            "/rest/v1/rpc/apply_operation".equals(path))return "POST".equals(method)||"OPTIONS".equals(method);
+        return false;
+    }
+    private static WebResourceResponse blocked() {
+        return new WebResourceResponse("text/plain","UTF-8",403,"Forbidden",
+            java.util.Collections.emptyMap(),new ByteArrayInputStream(new byte[0]));
+    }
+    private final class Run {
+        final JobParameters params;
+        final long deadline=System.currentTimeMillis()+LIMIT;
+        final long elapsedDeadline=SystemClock.elapsedRealtime()+LIMIT;
+        private WebView view;
+        private volatile boolean finished;
+        private boolean started;
+        private final Runnable timeout=()->finish("retry",true,true);
+        private final Runnable poll=this::readResult;
+        Run(JobParameters p){params=p;}
+        ByeolharuBackgroundSync owner(){return ByeolharuBackgroundSync.this;}
+        boolean allowed(){
+            return active==this&&!finished&&SystemClock.elapsedRealtime()<elapsedDeadline&&
+                System.currentTimeMillis()<deadline&&unlocked(owner())&&exclusive()&&connected(owner(),params);
+        }
+        public final class Gate {
+            @JavascriptInterface public boolean allowed(){return Run.this.allowed();}
+            @JavascriptInterface public boolean clearRejectedDisplay(){
+                // Fixed native signal only. Clear the old projection before
+                // JS removes its verification marker. No caller-supplied IDs.
+                if(!ByeolharuWidgetProvider.clearForBackground(owner(),Run.this::allowed))return false;
+                MAIN.post(()->ByeolharuWidgetProvider.refreshAll(owner()));
+                return Run.this.allowed();
+            }
+        }
+        void open(){
+            if(!allowed()){finish("retry",true,true);return;}
+            MAIN.postDelayed(timeout,Math.max(0,elapsedDeadline-SystemClock.elapsedRealtime()));
+            try(InputStream in=getAssets().open("public/background-backup-runtime.js");
+                Scanner scanner=new Scanner(in,"UTF-8")){
+                String script=scanner.useDelimiter("\\A").next();
+                view=new WebView(owner().getApplicationContext());
+                WebSettings settings=view.getSettings();
+                settings.setJavaScriptEnabled(true);
+                settings.setDomStorageEnabled(true);
+                settings.setAllowFileAccess(false);
+                settings.setAllowContentAccess(false);
+                settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+                settings.setBlockNetworkLoads(false); // Only this Debug worker, pinned allowlist below.
+                settings.setSupportMultipleWindows(false);
+                settings.setJavaScriptCanOpenWindowsAutomatically(false);
+                view.addJavascriptInterface(new Gate(),"ByeolharuBackgroundGate");
+                view.setWebViewClient(new WebViewClient(){
+                    @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest req){return true;}
+                    @Override public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest req){
+                        return allowed()&&cloudRequest(req)?null:blocked();
+                    }
+                    @Override public void onReceivedSslError(WebView v,SslErrorHandler handler,SslError error){
+                        handler.cancel();finish("retry",true,true);
+                    }
+                    @Override public boolean onRenderProcessGone(WebView v,RenderProcessGoneDetail detail){
+                        finish("retry",true,true);return true;
+                    }
+                    @Override public void onPageFinished(WebView v,String url){
+                        if(finished||started)return;
+                        if(!ORIGIN.equals(url)||!allowed()){finish("retry",true,true);return;}
+                        started=true;
+                        v.evaluateJavascript(script+"\n;window.__byeolharuBackgroundStart("+deadline+");",ignored->{
+                            if(!finished)MAIN.postDelayed(poll,100L);
+                        });
+                    }
+                });
+                // Trusted empty same-origin document. Only the pinned
+                // project's API may be contacted; navigation, subframes,
+                // remote scripts, files, and arbitrary egress remain blocked.
+                view.loadDataWithBaseURL(ORIGIN,"<!doctype html><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; connect-src "+
+                    CLOUD+"; base-uri 'none'; form-action 'none'; frame-src 'none'; worker-src 'none'\">","text/html","UTF-8",null);
+            }catch(RuntimeException|java.io.IOException e){finish("retry",true,true);}
+        }
+        private void readResult(){
+            if(finished||view==null)return;
+            if(!allowed()){finish("retry",true,true);return;}
+            try {
+                view.evaluateJavascript("window.__byeolharuBackgroundResult||null",value->{
+                    if(finished)return;
+                    try {
+                        Object parsed=new JSONTokener(value).nextValue();
+                        if(parsed==org.json.JSONObject.NULL){MAIN.postDelayed(poll,150);return;}
+                        if(!(parsed instanceof String)){finish("deferred",false,true);return;}
+                        String result=(String)parsed;
+                        if("done".equals(result)||"auth-denied".equals(result)||"deferred".equals(result)||"blocked".equals(result))
+                            finish(result,false,true);
+                        else finish("retry",true,true);
+                    }catch(Exception e){finish("retry",true,true);}
+                });
+            }catch(RuntimeException e){finish("retry",true,true);}
+        }
+        void finish(String result,boolean retry,boolean notifyScheduler){
+            if(finished)return;
+            finished=true;
+            MAIN.removeCallbacks(timeout);MAIN.removeCallbacks(poll);
+            WebView old=view;view=null;
+            if(old!=null)try{old.removeJavascriptInterface("ByeolharuBackgroundGate");old.destroy();}catch(RuntimeException ignored){}
+            if(active==this)active=null;
+            if(started&&!"deferred".equals(result))ByeolharuOfflineMaintenance.refreshAfterCloudSync(owner());
+            if(notifyScheduler)jobFinished(params,retry);
+            Log.i("ByeolharuBackground","result="+result);
+        }
+    }
+}

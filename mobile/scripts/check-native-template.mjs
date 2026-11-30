@@ -650,3 +650,31 @@ assert.match(maintenanceAlarms,/foreign\/corrupt collision/);
 assert.match(maintenanceAlarms,/manager.currentlyVisibleIds\(\).contains\(id\)/);
 assert.doesNotMatch(maintenanceAlarms,/cancelAll\(|dismissVisibleNotification\(id\)|@JavascriptInterface/);
 console.log("Offline maintenance manifest, exclusive lease, bounded offline runtime and alarm source contracts OK (not an Android device test)");
+
+// OF-04: the only network-capable worker is an explicitly Debug-gated,
+// fixed, bounded JobService. This is source checking, not OS execution.
+const background=readFileSync(resolve(root,"native/widgets/ByeolharuBackgroundSync.java.template"),"utf8");
+assert.match(background,/extends JobService/);
+assert.match(background,/Build.VERSION.SDK_INT>=28/);
+assert.match(background,/FLAG_DEBUGGABLE/);
+assert.match(background,/setPersisted\(true\)/);
+assert.match(background,/setRequiredNetworkType\(JobInfo.NETWORK_TYPE_ANY\)/);
+assert.match(background,/setRequiresBatteryNotLow\(true\)/);
+assert.match(background,/setBackoffCriteria\(BACKOFF,JobInfo.BACKOFF_POLICY_EXPONENTIAL\)/);
+assert.match(background,/NET_CAPABILITY_VALIDATED/);
+assert.match(background,/network.equals\(params.getNetwork\(\)\)/);
+assert.match(background,/reminderProcessExclusive\(\)/);
+assert.match(background,/!ByeolharuWidgetProvider.practicePending\(\)/);
+assert.match(background,/!ByeolharuOfflineMaintenance.running\(\)/);
+assert.match(background,/SystemClock.elapsedRealtime\(\)<elapsedDeadline/);
+assert.match(background,/public\/background-backup-runtime.js/);
+assert.match(background,/default-src 'none'; connect-src/);
+assert.match(background,/shouldInterceptRequest/);
+assert.match(background,/handler.cancel\(\)/);
+assert.match(background,/onStopJob\(JobParameters params\)/);
+assert.match(background,/finished=true;[\s\S]*?old.destroy\(\)/);
+assert.match(java,/ByeolharuBackgroundSync.preempt\(\)/);
+assert.match(maintenance,/ByeolharuBackgroundSync.preempt\(\)/);
+assert.match(patcher,/if \(androidVariant\(\) === "debug"\) \{[\s\S]*?android:name="\.ByeolharuBackgroundSync"[\s\S]*?android:permission="android.permission.BIND_JOB_SERVICE"/);
+assert.equal([...background.matchAll(/@JavascriptInterface/g)].length,2);
+console.log("Debug-only background job source, lifecycle/egress boundaries and fixed native lease bridge OK (not an Android device test)");

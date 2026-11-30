@@ -11,6 +11,8 @@ const root = resolve(fileURLToPath(new URL("../../", import.meta.url)));
 const run = (command, args) => execFileSync(command, args, { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 });
 const readArchive = (filename, path) => execFileSync("unzip", ["-p", filename, path], { maxBuffer: 16 * 1024 * 1024 });
 const requiredAssets = ["app.js", "app.css", "index.html", "build-info.json", "widget-cold-runtime.js", "offline-maintenance-runtime.js"];
+const backgroundAsset = "background-backup-runtime.js";
+const backgroundService = "ByeolharuBackgroundSync";
 const assetPrefix = kind => kind === "aab" ? "base/assets/public/" : "assets/public/";
 
 export function parseApkBadging(badging) {
@@ -102,13 +104,14 @@ export function verifyArtifactMetadata({ metadata, embedded, assets, expected, k
     assert.equal(assets.filter(name => name === prefix + file).length, 1, "Missing or duplicate asset: " + file);
   }
 
+  assert.equal(assets.filter(name => name === prefix + backgroundAsset).length, expected.variant === "debug" ? 1 : 0, "Missing or duplicate Debug background asset, or Release leak");
 }
 
 // Compare the archive bytes to the verified same-job staging inputs, not
 // merely the self-reported build-info stamp. Do not print bundle contents.
 export function verifyPackagedAssetBytes({ kind, widgetPractice, readEmbedded, readStaged }) {
   assert.ok(["debug", "release-enabled"].includes(widgetPractice), "Invalid expected widget practice mode");
-  for (const file of requiredAssets) {
+  for (const file of [...requiredAssets, ...(widgetPractice === "debug" ? [backgroundAsset] : [])]) {
     const embedded = readEmbedded(assetPrefix(kind) + file);
     const staged = readStaged(file);
     assert.ok(Buffer.isBuffer(embedded) && Buffer.isBuffer(staged) && staged.length > 0,
@@ -117,19 +120,36 @@ export function verifyPackagedAssetBytes({ kind, widgetPractice, readEmbedded, r
   }
 }
 
+export function validateBackgroundManifest(tree, variant) {
+  const services = tree.split(/\n(?=\s*E: )/).filter(section => /^\s*E: service\b/.test(section) &&
+    section.includes(backgroundService));
+  assert.equal(services.length, variant === "debug" ? 1 : 0, "Background service must be Debug-only");
+  if (variant === "debug") {
+    const service = services[0];
+    assert.match(service, /android:permission(?:\(0x[0-9a-f]+\))?="android.permission.BIND_JOB_SERVICE"/i);
+    assert.match(service, /android:exported(?:\(0x[0-9a-f]+\))?=\(type 0x12\)0x(?:ffffffff|1)\s*$/mi);
+    assert.match(service, /android:directBootAware(?:\(0x[0-9a-f]+\))?=\(type 0x12\)0x0\s*$/mi);
+    assert.doesNotMatch(service, /android:(?:process|isolatedProcess)\b/);
+    assert.ok(tree.includes("android.permission.ACCESS_NETWORK_STATE"), "Missing network state permission");
+  }
+}
 function verifyArtifact(kind, filename, tool) {
   assert.ok(kind === "apk" || kind === "aab", "Expected apk or aab");
   assert.ok(filename && tool, "Usage: check-android-artifact.mjs apk|aab ARTIFACT AAPT_OR_BUNDLETOOL");
   const expected = sourceBuildInfo(root, true);
   let metadata;
   if (kind === "apk") {
+    const tree = run(tool, ["dump", "xmltree", filename, "AndroidManifest.xml"]);
+    validateBackgroundManifest(tree, expected.variant);
     metadata = { ...parseApkBadging(run(tool, ["dump", "badging", filename])),
-      widgetReleaseDirectPractice: parseApkWidgetPractice(run(tool, ["dump", "xmltree", filename, "AndroidManifest.xml"])) };
+      widgetReleaseDirectPractice: parseApkWidgetPractice(tree) };
   } else {
     assert.equal(expected.variant, "release", "AAB must use release variant");
     assert.equal(expected.widgetPractice, "release-enabled", "AAB must include direct practice");
     run("java", ["-jar", tool, "validate", "--bundle=" + filename]);
     const dump = path => run("java", ["-jar", tool, "dump", "manifest", "--bundle=" + filename, "--xpath=" + path]).trim();
+    const xml = run("java", ["-jar", tool, "dump", "manifest", "--bundle=" + filename]);
+    assert.ok(!xml.includes(backgroundService), "Release AAB background service leak");
     metadata = {
       applicationId: dump("/manifest/@package"),
       versionCode: dump("/manifest/@android:versionCode"),
@@ -138,7 +158,7 @@ function verifyArtifact(kind, filename, tool) {
       targetSdk: dump("/manifest/uses-sdk/@android:targetSdkVersion"),
       debuggable: parseBundleDebuggable(dump("/manifest/application/@android:debuggable")),
       widgetReleaseDirectPractice: parseBundleWidgetPractice(dump("/manifest/application/meta-data/@android:name"),
-        run("java", ["-jar", tool, "dump", "manifest", "--bundle=" + filename])),
+        xml),
     };
   }
   const prefix = assetPrefix(kind);

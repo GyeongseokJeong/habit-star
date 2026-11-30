@@ -1,5 +1,6 @@
 import { readAndroidLocalIdentity } from "../../lib/supabase/android-local-identity";
 import { LocalRepository } from "../../lib/habits/repository";
+import { wantsBackgroundBackup } from "../../lib/habits/sync-queue";
 import { buildWidgetActionProjection, buildWidgetSummary, widgetExpiry, type WidgetSummary } from "../../lib/habits/widget-summary";
 import { newWidgetCommandGeneration, recoverableWidgetProjection } from "../../lib/habits/widget-command-recovery";
 import { readWidgetCommandGeneration, writeWidgetCommandGeneration } from "./widget-command-generation";
@@ -12,7 +13,7 @@ import { HABIT_REMINDER_OPT_IN_KEY, WRAPUP_REMINDER_STORAGE_PREFIX } from "./rem
 type ReminderNotification = ReturnType<typeof diffScopedNotifications>["schedule"][number];
 export type MaintenanceResult =
   | {status:"not-ready" | "error"}
-  | {status:"ready"; nextAt: number; summary?: WidgetSummary;
+  | {status:"ready"; nextAt: number; backupPending?: true; summary?: WidgetSummary;
       reminders?: {scope: string; day: string; timeZone: string; exact: boolean; enabled: boolean; notifications: ReminderNotification[]}};
 
 /** Offline, request-bound maintenance of an EXISTING scope. Opening a widget
@@ -102,6 +103,10 @@ export async function runOfflineMaintenance(input: {
         !isReminderSnapshotReady(fresh, memberId) || Date.now() >= nextAt) return {status:"not-ready"};
     if (!prefsUnchanged()) delete result.reminders;
     if (!widgetGuard()) delete result.summary;
+    // Only new durable daily work earns a scheduling hint. A refresh after
+    // a failed cloud job must not reset the OS backoff or create a loop.
+    if (memberId && fresh.state.localRevision !== state.localRevision &&
+        wantsBackgroundBackup(fresh.state)) result.backupPending = true;
     return result;
   } catch { return {status:"error"}; }
   finally { repo?.close(); }

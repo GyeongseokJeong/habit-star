@@ -65,7 +65,11 @@ describe("Android detached offline maintenance",()=>{
       const seeded=await repo.state();
       expect(seeded.outbox).toHaveLength(before.outbox.length+(member?1:0));
       const retry=await runOfflineMaintenance(inputs(storage));
-      expect(retry).toEqual(result);
+      expect(result.backupPending).toBe(member?true:undefined);
+      if(retry.status!=="ready")throw Error("retry projection missing");
+      expect(retry.backupPending).toBeUndefined();
+      const {backupPending: _hint,...expectedRetry}=result;
+      expect(retry).toEqual(expectedRetry);
       expect(await repo.state()).toEqual(seeded);
       const tap={origin,actionKey:previousKey,deadline:Date.now()+6500,storage,nativeAllowed:()=>true};
       expect((await runColdWidgetPractice(tap)).status).not.toBe("saved");
