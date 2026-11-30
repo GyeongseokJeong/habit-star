@@ -1,0 +1,49 @@
+package __PACKAGE__;
+
+import java.util.Arrays;
+import java.util.List;
+
+/** Synthetic, local-only settings examples. Never reads a widget or user cache. */
+final class ByeolharuWidgetPreview {
+    static final class Sample {
+        final String icon, title;
+        final boolean completed;
+        Sample(String icon,String title,boolean completed) {
+            this.icon=icon;this.title=title;this.completed=completed;
+        }
+    }
+
+    private final List<Sample> samples;
+    private ByeolharuWidgetPreview(Sample first,Sample second,Sample third,Sample fourth) {
+        samples=Arrays.asList(first,second,third,fourth);
+    }
+
+    // Each group has a deliberately interleaved completion pattern so all
+    // three modes have visibly distinct results even on a 2×2 widget setup.
+    static ByeolharuWidgetPreview forGroup(String group) {
+        switch(group) {
+            case "morning": return new ByeolharuWidgetPreview(
+                new Sample("💧","물 한 잔 마시기",true),new Sample("☀️","아침 햇빛 쬐기",false),
+                new Sample("🪥","양치하기",true),new Sample("📝","오늘 계획 세우기",false));
+            case "day": return new ByeolharuWidgetPreview(
+                new Sample("🥗","점심 챙겨 먹기",true),new Sample("🚶","산책하기",false),
+                new Sample("💧","물 마시기",true),new Sample("🧘","스트레칭",false));
+            case "night": return new ByeolharuWidgetPreview(
+                new Sample("📚","독서 30분",true),new Sample("🧘","가벼운 스트레칭",false),
+                new Sample("📝","하루 돌아보기",true),new Sample("🛏️","일찍 잠들기",false));
+            default: return new ByeolharuWidgetPreview(
+                new Sample("💧","물 한 잔 마시기",true),new Sample("🚶","산책하기",false),
+                new Sample("📚","독서 30분",true),new Sample("🛏️","일찍 잠들기",false));
+        }
+    }
+
+    String progress() {
+        int count=0;
+        for(Sample sample:samples)if(sample.completed)count++;
+        return count+"/"+samples.size();
+    }
+
+    List<Sample> visible(ByeolharuWidgetCompletionDisplay.Mode mode) {
+        return ByeolharuWidgetCompletionDisplay.apply(samples,mode,sample->sample.completed);
+    }
+}

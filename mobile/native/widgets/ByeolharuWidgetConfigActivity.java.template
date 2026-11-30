@@ -2,13 +2,8 @@ package __PACKAGE__;
 
 import android.app.Activity;
 import android.appwidget.AppWidgetManager;
-import android.appwidget.AppWidgetProviderInfo;
 import android.graphics.drawable.Drawable;
-import android.util.SizeF;
-import android.util.TypedValue;
 import android.os.Build;
-import java.util.ArrayList;
-import java.util.List;
 import android.content.Intent;
 import android.content.res.ColorStateList;
 import android.content.res.Configuration;
@@ -19,6 +14,7 @@ import android.graphics.drawable.StateListDrawable;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
+import android.view.WindowInsets;
 import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.LinearLayout;
@@ -33,12 +29,9 @@ import android.widget.ImageView;
 public class ByeolharuWidgetConfigActivity extends Activity {
     private static final String[] FILTERS={"auto","all","morning","day","night"};
     private static final String[] THEMES={"system","light","dark"};
-    private static final String[] LABELS={"시간대 자동","전체","아침","낮","저녁"};
+    private static final String[] LABELS={"자동","전체","아침","낮","저녁"};
     private boolean night;
     private int filterIndex,themeIndex;
-    private float previewScale=1f;
-    private int previewRows=1;
-    private int previewMinHeight=0;
     private TextView previewCaption,applyHint;
     private LinearLayout preview;
     private ByeolharuWidgetCompletionDisplay.Mode completionMode;
@@ -75,7 +68,7 @@ public class ByeolharuWidgetConfigActivity extends Activity {
     }
     private LinearLayout column(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.VERTICAL);return l;}
     private void space(LinearLayout l,int n){View v=new View(this);l.addView(v,new LinearLayout.LayoutParams(1,dp(n)));}
-    private void section(LinearLayout root,String title){space(root,20);root.addView(text(title,14,ink(),true));space(root,8);}
+    private void section(LinearLayout root,String title){space(root,10);root.addView(text(title,13,ink(),true));space(root,4);}
     private int index(String[] list,String value){for(int i=0;i<list.length;i++)if(list[i].equals(value))return i;return 0;}
     private ColorStateList controlTint(){return new ColorStateList(new int[][]{new int[]{android.R.attr.state_checked},new int[]{}},new int[]{accent(),muted()});}
     private StateListDrawable choiceBackground(){
@@ -83,14 +76,14 @@ public class ByeolharuWidgetConfigActivity extends Activity {
         int focus=night?color("#E5C78D"):color("#654D79");
         for(boolean selected:new boolean[]{true,false}){
             int checked=selected?android.R.attr.state_checked:-android.R.attr.state_checked;
-            int fill=selected?plum():surface();
-            GradientDrawable focused=shape(fill,selected?Color.WHITE:focus,12);
+            int fill=selected?plum():Color.TRANSPARENT;
+            GradientDrawable focused=shape(fill,selected?Color.WHITE:focus,9);
             focused.setStroke(dp(3),selected?Color.WHITE:focus);
-            GradientDrawable pressed=shape(fill,selected?Color.WHITE:focus,12);
+            GradientDrawable pressed=shape(fill,selected?Color.WHITE:focus,9);
             pressed.setStroke(dp(2),selected?Color.WHITE:focus);
             states.addState(new int[]{android.R.attr.state_enabled,checked,android.R.attr.state_focused},focused);
             states.addState(new int[]{android.R.attr.state_enabled,checked,android.R.attr.state_pressed},pressed);
-            states.addState(new int[]{checked},shape(fill,0,12));
+            states.addState(new int[]{checked},shape(fill,0,9));
         }
         return states;
     }
@@ -100,75 +93,54 @@ public class ByeolharuWidgetConfigActivity extends Activity {
         b.setTextColor(b.isChecked()?Color.WHITE:ink());
         b.setCompoundDrawableTintList(ColorStateList.valueOf(b.isChecked()?Color.WHITE:muted()));
     }
-    private RadioGroup choices(LinearLayout root,String[] labels,int selected,boolean horizontal,int[] icons,java.util.function.IntConsumer change){
-        RadioGroup group=new RadioGroup(this);group.setOrientation(horizontal?LinearLayout.HORIZONTAL:LinearLayout.VERTICAL);
+    private void syncChoices(RadioGroup group,String[] labels) {
+        // RadioGroup owns checked state; refresh EVERY label from that state
+        // after a change (including the initial check). No stale secondary ticks.
+        for(int i=0;i<labels.length;i++)updateChoice((RadioButton)group.getChildAt(i),labels[i]);
+    }
+    private RadioGroup choices(LinearLayout root,String[] labels,int selected,int[] icons,java.util.function.IntConsumer change){
+        RadioGroup group=new RadioGroup(this);
+        group.setBackground(shape(surface(),color(night?"#343D4D":"#E2D9CC"),12));
+        group.setPadding(dp(2),dp(2),dp(2),dp(2));
+        // Measure the longest *selected* label at the actual font scale.
+        // On narrow/large-font screens a single vertical native group is
+        // preferable to clipped text or two independent groups.
+        TextView measure=text("",13,ink(),true);
+        float required=dp(48);
+        for(String label:labels)required=Math.max(required,measure.getPaint().measureText("✓ "+label)+dp(8+(icons==null?0:22)));
+        int available=dp(getResources().getConfiguration().screenWidthDp-32-4);
+        boolean horizontal=required*labels.length+dp(2*(labels.length-1))<=available;
+        group.setOrientation(horizontal?LinearLayout.HORIZONTAL:LinearLayout.VERTICAL);
         for(int i=0;i<labels.length;i++){
-            RadioButton b=new RadioButton(this);b.setId(View.generateViewId());b.setText(labels[i]);b.setTextColor(ink());b.setTextSize(14);
-            // Preserve native RadioButton checked semantics and keyboard focus.
-            b.setButtonDrawable((Drawable)null);b.setMinHeight(dp(48));b.setPadding(dp(6),dp(8),dp(6),dp(8));b.setGravity(Gravity.CENTER);
-            b.setContentDescription(labels[i]);
-            if(icons!=null){b.setCompoundDrawablesRelativeWithIntrinsicBounds(0,icons[i],0,0);b.setCompoundDrawablePadding(dp(4));b.setMinHeight(dp(72));}
+            RadioButton b=new RadioButton(this);b.setId(View.generateViewId());b.setTextSize(13);
+            b.setButtonDrawable((Drawable)null);b.setMinWidth(0);b.setMinHeight(dp(48));b.setPadding(dp(4),dp(4),dp(4),dp(4));b.setGravity(Gravity.CENTER);
+            b.setContentDescription(i==0&&labels==LABELS?"시간대 자동":labels[i]);b.setSaveEnabled(false);
+            if(icons!=null){
+                Drawable icon=getDrawable(icons[i]).mutate();icon.setBounds(0,0,dp(18),dp(18));
+                b.setCompoundDrawablesRelative(icon,null,null,null);b.setCompoundDrawablePadding(dp(4));
+            }
             b.setBackgroundTintList(null);b.setBackground(choiceBackground());
-            final String label=labels[i];
-            b.setOnCheckedChangeListener((button,checked)->updateChoice(b,label));
-            updateChoice(b,label);
             RadioGroup.LayoutParams lp=new RadioGroup.LayoutParams(horizontal?0:-1,-2,horizontal?1:0);
-            lp.setMargins(0,0,dp(horizontal&&i<labels.length-1?8:0),dp(horizontal?0:8));group.addView(b,lp);
+            lp.setMargins(0,0,dp(horizontal&&i<labels.length-1?2:0),dp(!horizontal&&i<labels.length-1?2:0));group.addView(b,lp);
         }
-        group.check(group.getChildAt(selected).getId());
-        group.setOnCheckedChangeListener((g,id)->{for(int i=0;i<g.getChildCount();i++)if(g.getChildAt(i).getId()==id){change.accept(i);break;}});
+        group.check(group.getChildAt(selected).getId());syncChoices(group,labels);
+        group.setOnCheckedChangeListener((g,id)->{
+            syncChoices(g,labels);
+            if(id!=-1)change.accept(g.indexOfChild(g.findViewById(id)));
+        });
         root.addView(group);return group;
     }
-    // Options are host-provided dp, not guessed grid cells. Legacy ranges
-    // describe portrait/landscape; API 31+ may offer exact candidate pairs.
-    static float previewScaleFor(float width,float height,float maxWidth){
-        return Math.min(1f,Math.min(maxWidth/width,200f/height));
-    }
-    static int previewRowCapacity(float height){
-        return Math.max(0,(int)((height-60f)/48f));
-    }
-    private boolean validSize(float w,float h){
-        return Float.isFinite(w)&&Float.isFinite(h)&&w>0&&h>0&&w<=2000&&h<=2000;
-    }
-    private void sizePreview(int id){
-        AppWidgetManager manager=AppWidgetManager.getInstance(this);
-        AppWidgetProviderInfo info=manager.getAppWidgetInfo(id);
-        float density=getResources().getDisplayMetrics().density;
-        float fallbackW=info==null?110f:info.minWidth/density;
-        float fallbackH=info==null?110f:info.minHeight/density;
-        if(!validSize(fallbackW,fallbackH)){fallbackW=110;fallbackH=110;}
-        Bundle options=manager.getAppWidgetOptions(id);
-        boolean landscape=getResources().getConfiguration().orientation==Configuration.ORIENTATION_LANDSCAPE;
-        float width=options.getInt(landscape?AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH:AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH,0);
-        float height=options.getInt(landscape?AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT:AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT,0);
-        if(!validSize(width,height)){width=fallbackW;height=fallbackH;}
-        if(Build.VERSION.SDK_INT>=31){
-            ArrayList<SizeF> sizes=options.getParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES);
-            if(sizes!=null){
-                SizeF best=null;double distance=Double.POSITIVE_INFINITY;
-                for(SizeF size:sizes){
-                    if(size==null||!validSize(size.getWidth(),size.getHeight()))continue;
-                    double d=Math.abs(Math.log(size.getWidth()/width))+Math.abs(Math.log(size.getHeight()/height));
-                    if(d<distance){distance=d;best=size;}
-                }
-                if(best!=null){width=best.getWidth();height=best.getHeight();}
-            }
-        }
-        float maxWidth=Math.min(220f,Math.max(80f,getResources().getConfiguration().screenWidthDp-48f));
-        previewScale=previewScaleFor(width,height,maxWidth);
-        previewRows=previewRowCapacity(height);
-        previewMinHeight=Math.min((int)height,options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT,0));
-        LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(scaled(width),scaled(height));
+    private void sizePreview(){
+        // A settings illustration, NOT a host-size replica. Show every
+        // sample regardless of the widget's current/initial launcher size.
+        int width=Math.min(280,Math.max(1,getResources().getConfiguration().screenWidthDp-64));
+        LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(dp(width),-2);
         pp.gravity=Gravity.CENTER_HORIZONTAL;preview.setLayoutParams(pp);
-        preview.setPadding(scaled(6),scaled(4),scaled(8),scaled(4));
+        preview.setPadding(dp(12),dp(8),dp(12),dp(8));
+        preview.setMinimumHeight(dp(36+4*32+16));
     }
-    private int scaled(float value){return Math.max(1,Math.round(value*previewScale*getResources().getDisplayMetrics().density));}
     private TextView previewText(String value,int size,int tint,boolean bold){
-        TextView v=text(value,size,tint,bold);
-        // This is a scaled, non-interactive illustration. The real controls
-        // and the caption continue to respect the system font setting.
-        v.setTextSize(TypedValue.COMPLEX_UNIT_DIP,size*previewScale);
-        v.setGravity(Gravity.CENTER_VERTICAL);return v;
+        TextView v=text(value,size,tint,bold);v.setGravity(Gravity.CENTER_VERTICAL);return v;
     }
     private Switch displaySwitch(String label,boolean checked){
         Switch control=new Switch(this);control.setText(label);control.setTextColor(ink());control.setTextSize(14);
@@ -196,43 +168,33 @@ public class ByeolharuWidgetConfigActivity extends Activity {
         // uses device local time, explicitly labeled, not a member timezone.
         String group=filterIndex==0?ByeolharuWidgetProvider.group(null):FILTERS[filterIndex];
         String title=ByeolharuWidgetProvider.label(group);
-        String[][] samples;
-        switch(group){
-            case "morning":samples=new String[][]{{"💧","물 한 잔"},{"🌱","영양제 챙기기"},{"🧘","스트레칭"}};break;
-            case "day":samples=new String[][]{{"🥗","건강한 식사"},{"🚶","산책하기"},{"💧","물 마시기"}};break;
-            case "night":samples=new String[][]{{"💪","운동하기"},{"📚","독서 30분"},{"🌙","일찍 잠들기"}};break;
-            default:samples=new String[][]{{"💧","물 한 잔"},{"🌱","영양제 챙기기"},{"🥗","건강한 식사"},{"🚶","산책하기"},{"📚","독서 30분"},{"🌙","일찍 잠들기"}};
-        }
+        ByeolharuWidgetPreview samples=ByeolharuWidgetPreview.forGroup(group);
         LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);
-        ImageView home=new ImageView(this);home.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        ImageView home=new ImageView(this);home.setScaleType(ImageView.ScaleType.CENTER);
         home.setImageResource(dark?R.drawable.byeolharu_widget_home_dark:R.drawable.byeolharu_widget_home_light);
-        home.setPadding(scaled(11),scaled(13),scaled(11),scaled(13));
-        header.addView(home,new LinearLayout.LayoutParams(scaled(44),scaled(48)));
-        header.addView(previewText(title,14,fg,false),new LinearLayout.LayoutParams(0,scaled(48),1));
-        header.addView(previewText("1/"+samples.length,14,gold,true),new LinearLayout.LayoutParams(-2,scaled(48)));preview.addView(header);header.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
-        // The first synthetic sample is completed. Use exactly the same
-        // stable display policy as the live collection before preview truncation.
-        List<Integer> sampleIndices=new ArrayList<>();
-        for(int i=0;i<samples.length;i++)sampleIndices.add(i);
-        List<Integer> visible=ByeolharuWidgetCompletionDisplay.apply(sampleIndices,completionMode,i->i==0);
-        int rowHeight=ByeolharuWidgetProvider.sparseRows(previewMinHeight,visible.size())?60:48;
-        for(int shown=0;shown<visible.size()&&shown<previewRows;shown++){
-            int i=visible.get(shown);
-            LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setMinimumHeight(scaled(rowHeight));
+        header.addView(home,new LinearLayout.LayoutParams(dp(32),dp(36)));
+        header.addView(previewText(title,14,fg,true),new LinearLayout.LayoutParams(0,-2,1));
+        header.addView(previewText(samples.progress(),14,gold,true),new LinearLayout.LayoutParams(-2,-2));preview.addView(header);
+        header.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        // Exactly the same stable display policy as live widgets; no clipping
+        // by host row capacity. Synthetic completed and unfinished rows interleave.
+        StringBuilder description=new StringBuilder("예시 위젯, "+title+", 완료 "+samples.progress()+". ");
+        for(ByeolharuWidgetPreview.Sample sample:samples.visible(completionMode)){
+            LinearLayout row=new LinearLayout(this);row.setGravity(Gravity.CENTER_VERTICAL);row.setMinimumHeight(dp(32));
             if(showIcons.isChecked()){
-                TextView habitIcon=previewText(samples[i][0],16,fg,false);habitIcon.setGravity(Gravity.CENTER);
-                row.addView(habitIcon,new LinearLayout.LayoutParams(scaled(20),scaled(rowHeight)));
+                TextView habitIcon=previewText(sample.icon,16,fg,false);habitIcon.setGravity(Gravity.CENTER);
+                row.addView(habitIcon,new LinearLayout.LayoutParams(dp(26),-2));
             }
-            TextView name=previewText(samples[i][1],14,i==0?sub:fg,false);name.setMaxLines(2);name.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            LinearLayout.LayoutParams nameParams=new LinearLayout.LayoutParams(0,scaled(rowHeight),1);nameParams.setMarginStart(scaled(3));row.addView(name,nameParams);
+            TextView name=previewText(sample.title,14,sample.completed?sub:fg,false);
+            LinearLayout.LayoutParams nameParams=new LinearLayout.LayoutParams(0,-2,1);nameParams.setMarginStart(dp(3));nameParams.setMarginEnd(dp(5));row.addView(name,nameParams);
             ImageView icon=new ImageView(this);icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
-            icon.setImageResource(i==0?(dark?R.drawable.byeolharu_widget_check_dark:R.drawable.byeolharu_widget_check_light):(dark?R.drawable.byeolharu_widget_circle_dark:R.drawable.byeolharu_widget_circle_light));
-            row.addView(icon,new LinearLayout.LayoutParams(scaled(22),scaled(22)));preview.addView(row);row.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+            icon.setImageResource(sample.completed?(dark?R.drawable.byeolharu_widget_check_dark:R.drawable.byeolharu_widget_check_light):(dark?R.drawable.byeolharu_widget_circle_dark:R.drawable.byeolharu_widget_circle_light));
+            row.addView(icon,new LinearLayout.LayoutParams(dp(22),dp(22)));preview.addView(row);row.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+            description.append(sample.title).append(sample.completed?", 완료. ":", 미완료. ");
         }
-        // All rows and names here are synthetic even before consent. Consent
-        // is enforced only for actual widget publication in saveOptions.
+        // Samples never depend on the consent switch or real records.
         previewCaption.setText(filterIndex==0?"미리보기 · 예시 습관 (기기 시간 기준)":"미리보기 · 예시 습관");
-        preview.setContentDescription("예시 위젯, "+title+", 완료 1개, 전체 "+samples.length+"개");
+        preview.setContentDescription(description.toString());
     }
     private void updateApplyHint(boolean existing,boolean checked){
         applyHint.setText(!checked?(existing?"적용하면 홈 화면의 습관이 숨겨집니다.":"표시 동의 후 위젯을 추가할 수 있어요."):
@@ -267,43 +229,56 @@ public class ByeolharuWidgetConfigActivity extends Activity {
         }
         filterIndex=saved==null?index(FILTERS,prefs.getString(id+":filter","auto")):saved.getInt("filter");
         themeIndex=saved==null?index(THEMES,prefs.getString(id+":theme","system")):saved.getInt("theme");
-        LinearLayout root=column();root.setPadding(dp(20),dp(16),dp(20),dp(24));root.setBackgroundColor(bg);
-        ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setBackgroundColor(bg);scroll.addView(root);setContentView(scroll);
+        LinearLayout screen=column();screen.setBackgroundColor(bg);
+        // Target SDK edge-to-edge: keep the pinned footer above system bars,
+        // including gesture/three-button navigation and landscape cutouts.
+        if(Build.VERSION.SDK_INT>=30){
+            getWindow().setDecorFitsSystemWindows(false);
+            screen.setOnApplyWindowInsetsListener((v,insets)->{
+                android.graphics.Insets bars=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());
+                v.setPadding(bars.left,bars.top,bars.right,bars.bottom);
+                return insets;
+            });
+        }
+        LinearLayout root=column();root.setPadding(dp(16),dp(4),dp(16),dp(8));root.setBackgroundColor(bg);
+        ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setBackgroundColor(bg);scroll.addView(root);
+        screen.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));setContentView(screen);
+        if(Build.VERSION.SDK_INT>=30)screen.requestApplyInsets();
         LinearLayout bar=new LinearLayout(this);bar.setGravity(Gravity.CENTER_VERTICAL);
         Button back=new Button(this);back.setText("‹");back.setTextSize(24);back.setTextColor(ink());back.setContentDescription("뒤로가기");back.setBackgroundTintList(null);back.setBackground(controlBackground(Color.TRANSPARENT,0,12,accent()));back.setOnClickListener(v->finish());
         bar.addView(back,new LinearLayout.LayoutParams(dp(48),dp(48)));bar.addView(text("위젯 설정",22,ink(),true));root.addView(bar);
-        space(root,12);preview=column();root.addView(preview);sizePreview(id);
+        space(root,4);
+        previewCaption=text("미리보기 · 예시 습관",12,muted(),false);root.addView(previewCaption);
+        space(root,5);LinearLayout stage=column();stage.setPadding(dp(10),dp(8),dp(10),dp(8));
+        stage.setBackground(shape(color(night?"#151925":"#EDE8E1"),color(night?"#343D4D":"#E2D9CC"),16));
+        root.addView(stage,new LinearLayout.LayoutParams(-1,-2));preview=column();stage.addView(preview);sizePreview();
         preview.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
-        // One description for the illustrative panel, no fake clickable rows.
-        preview.setFocusable(true);
-        space(root,8);previewCaption=text("미리보기 · 예시 습관",12,muted(),false);previewCaption.setGravity(Gravity.CENTER);root.addView(previewCaption);
+        preview.setFocusable(true);preview.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        TextView previewNote=text("실제 표시 개수는 홈 화면 위젯 크기에 따라 달라집니다.",12,muted(),false);
+        previewNote.setGravity(Gravity.CENTER);space(stage,6);stage.addView(previewNote);
         section(root,"습관 표시");
-        // Two direct-choice groups share one logical filter; native radio semantics.
-        RadioGroup first=choices(root,new String[]{LABELS[0],LABELS[1]},Math.min(filterIndex,1),true,null,i->{});
-        space(root,8);
-        RadioGroup second=choices(root,new String[]{LABELS[2],LABELS[3],LABELS[4]},Math.max(0,filterIndex-2),true,null,i->{});
-        if(filterIndex<2)second.clearCheck();else first.clearCheck();
-        first.setOnCheckedChangeListener((g,selected)->{if(selected==-1)return;second.clearCheck();filterIndex=g.indexOfChild(g.findViewById(selected));refreshPreview();});
-        second.setOnCheckedChangeListener((g,selected)->{if(selected==-1)return;first.clearCheck();filterIndex=2+g.indexOfChild(g.findViewById(selected));refreshPreview();});
+        choices(root,LABELS,filterIndex,null,i->{filterIndex=i;refreshPreview();});
         section(root,"완료한 습관");
-        // Vertical single-choice controls retain 48dp touch targets and make
-        // the full labels legible with narrow screens or large system fonts.
-        choices(root,new String[]{"기존 순서 유지","아래로 이동","숨기기"},completionMode.ordinal(),false,null,
+        choices(root,new String[]{"기존 순서","아래로 이동","숨기기"},completionMode.ordinal(),null,
             i->{completionMode=ByeolharuWidgetCompletionDisplay.Mode.values()[i];refreshPreview();});
-        space(root,8);LinearLayout displayOptions=column();displayOptions.setBackground(shape(surface(),0,12));root.addView(displayOptions);
+        section(root,"화면 테마");
+        choices(root,new String[]{"시스템","라이트","다크"},themeIndex,new int[]{R.drawable.byeolharu_widget_theme_system,R.drawable.byeolharu_widget_theme_light,R.drawable.byeolharu_widget_theme_dark},i->{themeIndex=i;refreshPreview();});
+        space(root,4);LinearLayout displayOptions=column();
         showIcons=displaySwitch("습관 아이콘 표시",saved==null?ByeolharuWidgetProvider.showHabitIcons(this,id):saved.getBoolean("showIcons",true));
-        displayOptions.addView(showIcons);
-        section(root,"화면 테마");choices(root,new String[]{"시스템","라이트","다크"},themeIndex,true,new int[]{R.drawable.byeolharu_widget_theme_system,R.drawable.byeolharu_widget_theme_light,R.drawable.byeolharu_widget_theme_dark},i->{themeIndex=i;refreshPreview();});
-        space(root,20);View line=new View(this);line.setBackgroundColor(color(night?"#343D4D":"#E2D9CC"));root.addView(line,new LinearLayout.LayoutParams(-1,dp(1)));space(root,8);LinearLayout privacy=column();root.addView(privacy);
+        displayOptions.addView(showIcons);root.addView(displayOptions);
+        View line=new View(this);line.setBackgroundColor(color(night?"#343D4D":"#E2D9CC"));root.addView(line,new LinearLayout.LayoutParams(-1,dp(1)));LinearLayout privacy=column();root.addView(privacy);
         consent=new CheckBox(this);consent.setText("홈 화면에 습관 표시");consent.setTextColor(ink());consent.setButtonTintList(controlTint());consent.setMinHeight(dp(48));consent.setChecked(saved==null?prefs.getBoolean(id+":consent",false):saved.getBoolean("consent"));privacy.addView(consent);
         privacy.addView(text("습관 이름과 완료 상태가 홈 화면에 표시됩니다.",13,muted(),false));
         // Keep a truthful limitation only while release is display-only.
         // Debug supports direct practice even after process termination.
         if(!ByeolharuWidgetProvider.directPracticeEnabled(this)){
-            space(privacy,6);privacy.addView(text("기록은 앱에서 할 수 있어요.",12,muted(),false));
+            space(privacy,4);privacy.addView(text("기록은 앱에서 할 수 있어요.",12,muted(),false));
         }
-        space(root,20);save=new Button(this);save.setText("적용하기");save.setAllCaps(false);save.setTextSize(16);save.setMinHeight(dp(52));save.setTextColor(color(night?"#302D38":"#FFFFFF"));save.setBackgroundTintList(null);save.setBackground(controlBackground(accent(),0,14,color(night?"#302D38":"#FFFFFF")));root.addView(save,new LinearLayout.LayoutParams(-1,-2));
-        space(root,8);applyHint=text("",12,muted(),false);applyHint.setGravity(Gravity.CENTER);root.addView(applyHint);
+        LinearLayout footer=column();footer.setPadding(dp(16),dp(8),dp(16),dp(8));footer.setBackgroundColor(bg);
+        View footerLine=new View(this);footerLine.setBackgroundColor(color(night?"#343D4D":"#E2D9CC"));screen.addView(footerLine,new LinearLayout.LayoutParams(-1,dp(1)));
+        screen.addView(footer,new LinearLayout.LayoutParams(-1,-2));
+        save=new Button(this);save.setText("적용하기");save.setAllCaps(false);save.setTextSize(16);save.setMinHeight(dp(48));save.setTextColor(color(night?"#302D38":"#FFFFFF"));save.setBackgroundTintList(null);save.setBackground(controlBackground(color(night?"#AA9ACB":"#62547E"),0,12,color(night?"#302D38":"#FFFFFF")));footer.addView(save,new LinearLayout.LayoutParams(-1,-2));
+        space(footer,4);applyHint=text("",12,muted(),false);applyHint.setGravity(Gravity.CENTER);footer.addView(applyHint);
         save.setEnabled(existing || consent.isChecked());save.setAlpha(save.isEnabled()?1f:0.45f);updateApplyHint(existing,consent.isChecked());
         consent.setOnCheckedChangeListener((b,checked)->{save.setEnabled(existing || checked);save.setAlpha(save.isEnabled()?1f:0.45f);updateApplyHint(existing,checked);});
         showIcons.setOnCheckedChangeListener((b,checked)->refreshPreview());
