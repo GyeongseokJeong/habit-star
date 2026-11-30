@@ -14,10 +14,9 @@ import {
   entry,
   view,
   same,
-  isHabit,
-  validDay,
 } from "./domain";
 import { captureLegacy, migrateLegacy, type Migration } from "./migration";
+import { parseRestorableState } from "./restore-backup";
 export type State = {
   entities: Record<string, Entity>;
   outbox: Operation[];
@@ -473,167 +472,69 @@ export class LocalRepository implements HabitRepository {
   }
   async exportBackup() {
     const db = await this.dbPromise;
-    return JSON.stringify(
-      {
-        format: "byeolharu-backup-v2",
-        scope: this.scope,
-        exportedAt: new Date().toISOString(),
-        state: await this.state(),
-        legacy: await db.getAll("backups"),
-      },
-      null,
-      2,
-    );
+    const tx = db.transaction(["scopes", "backups"], "readonly");
+    const state = (await tx.objectStore("scopes").get(this.scope)) as State | undefined;
+    if (!state) throw Error("storage_unavailable");
+    // Legacy originals belong to the guest recovery path, not to a member
+    // backup (even if the guest and member share a device).
+    const legacy = this.member ? [] : await tx.objectStore("backups").getAll();
+    await tx.done;
+    return JSON.stringify({
+      format: "byeolharu-backup-v2", scope: this.scope,
+      exportedAt: new Date().toISOString(), state, legacy,
+    }, null, 2);
   }
   async acknowledgeRecovery() {
     await this.mutate((s) => {
       s.recoveryAcknowledged = true;
     });
   }
-  async restoreBackup(content: string) {
-    const parsed = JSON.parse(content);
-    if (
-      parsed.format !== "byeolharu-backup-v2" ||
-      parsed.scope !== this.scope ||
-      !parsed.state ||
-      !parsed.state.entities
-    )
-      throw Error("같은 계정 또는 비회원 백업만 복원할 수 있어요.");
-    const incoming = parsed.state as State;
-    for (const e of Object.values(incoming.entities)) {
-      if (
-        !["habits", "habit_entries", "days"].includes(e.kind) ||
-        e.key !== entityKey(e.kind, e.id, e.day) ||
-        !e.data ||
-        typeof e.deleted !== "boolean" ||
-        !Number.isSafeInteger(e.version)
-      )
-        throw Error("잘못된 백업 형식입니다.");
-    }
-    if (
-      !Array.isArray(incoming.outbox) ||
-      !Array.isArray(incoming.conflicts) ||
-      !Number.isSafeInteger(incoming.cursor) ||
-      typeof incoming.timezone !== "string"
-    )
-      throw Error("잘못된 백업 형식입니다.");
-    new Intl.DateTimeFormat("en", { timeZone: incoming.timezone }).format();
-    for (const e of Object.values(incoming.entities)) {
-      if (e.version < 0 || !Number.isInteger(e.data.position ?? 0))
-        throw Error("잘못된 백업 형식입니다.");
-      if (e.kind === "days") {
-        if (!validDay(e.day) || e.id !== e.day)
-          throw Error("잘못된 날짜입니다.");
-        continue;
-      }
-      if (
-        !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(
-          e.id,
-        ) ||
-        (e.kind === "habit_entries" && !validDay(e.day)) ||
-        (e.kind === "habits" && e.day !== "")
-      )
-        throw Error("잘못된 백업 식별자입니다.");
-      const habit = {
-        id: e.id,
-        ...(e.kind === "habits"
-          ? { completed: false, rating: 0, memo: "" }
-          : {}),
-        ...e.data,
-        scheduledTime: e.data.scheduledTime ?? undefined,
-      };
-      if (!isHabit(habit)) throw Error("잘못된 습관 기록입니다.");
-    }
-    const validEntity = (value: unknown): value is Entity => {
-      if (!value || typeof value !== "object") return false;
-      const e = value as Entity;
-      if (
-        !["habits", "habit_entries", "days"].includes(e.kind) ||
-        typeof e.id !== "string" ||
-        typeof e.day !== "string" ||
-        e.key !== entityKey(e.kind, e.id, e.day) ||
-        !e.data ||
-        typeof e.data !== "object" ||
-        Array.isArray(e.data) ||
-        typeof e.deleted !== "boolean" ||
-        !Number.isSafeInteger(e.version) ||
-        e.version < 0
-      )
-        return false;
-      if (e.kind === "days") return validDay(e.day) && e.id === e.day;
-      return (
-        (e.kind === "habits" ? e.day === "" : validDay(e.day)) &&
-        isHabit({
-          id: e.id,
-          ...(e.kind === "habits"
-            ? { completed: false, rating: 0, memo: "" }
-            : {}),
-          ...e.data,
-          scheduledTime: e.data.scheduledTime ?? undefined,
-        })
-      );
-    };
-    const validOperation = (value: unknown): value is Operation => {
-      if (!value || typeof value !== "object") return false;
-      const op = value as Operation;
-      return (
-        typeof op.id === "string" &&
-        Array.isArray(op.changes) &&
-        op.changes.length > 0 &&
-        op.changes.every((c) => {
-          if (!c || typeof c !== "object") return false;
-          return (
-            validEntity({ ...c, version: 0 }) &&
-            (c.base === null || (validEntity(c.base) && c.base.key === c.key))
-          );
-        })
-      );
-    };
-    if (
-      Object.entries(incoming.entities).some(([key, e]) => key !== e.key) ||
-      !incoming.outbox.every(validOperation) ||
-      !incoming.conflicts.every(
-        (c) =>
-          c &&
-          typeof c.id === "string" &&
-          typeof c.resolved === "boolean" &&
-          validOperation(c.operation) &&
-          Array.isArray(c.remote) &&
-          c.remote.every(validEntity),
-      )
-    )
-      throw Error("잘못된 백업 명령 또는 충돌 형식입니다.");
-    if (
-      incoming.importJournal &&
-      (!incoming.importJournal.id ||
-        typeof incoming.importJournal.hash !== "string" ||
-        !Array.isArray(incoming.importJournal.items) ||
-        !incoming.importJournal.items.every(validEntity))
-    )
-      throw Error("잘못된 이전 백업 형식입니다.");
-    // Existing data is never replaced by a restore. Use the empty account/device.
-    await this.mutate((s) => {
-      const meaningful = Object.values(s.entities).some(
-        (e) => e.kind !== "days",
-      );
-      const freshGuest =
-        !this.member &&
-        s.migration &&
-        [
-          "byeolharu_v1_habits",
-          "byeolharu_v1_history",
-          "byeolharu_v1_day",
-        ].every((k) => s.migration!.backup.raw[k] === null) &&
-        !s.hasUserEdits;
-      if ((meaningful && !freshGuest) || s.outbox.length)
-        throw Error(
-          "기록이 없는 같은 계정·새 브라우저에서 복원해주세요. 기존 기록은 덮어쓰지 않았습니다.",
-        );
-      Object.assign(s, structuredClone(incoming), { cursor: 0 });
-      delete s.importLock;
-      // A restored success receipt describes another cache/run, not this connection.
-      s.sync = { phase: "waiting" };
+  async restoreBackup(content: string, active: () => boolean = () => true) {
+    const incoming = parseRestorableState(content, this.scope);
+    const write = () => this.mutate(s => {
+      // The scope can change while queued behind an IDB transaction or a
+      // sync/import lock. Do not write to a stale, logged-out account.
+      if (!active()) throw Error("계정이 변경되어 복원을 중단했습니다.");
+      const meaningful = Object.values(s.entities).some(e => e.kind !== "days");
+      const freshGuest = !this.member && s.migration &&
+        ["byeolharu_v1_habits", "byeolharu_v1_history", "byeolharu_v1_day"]
+          .every(k => s.migration!.backup.raw[k] === null) &&
+        !s.hasUserEdits && !s.demoConfirmedDailyEntryKeys?.length;
+      const pending = s.outbox.length || s.conflicts.some(c => !c.resolved) ||
+        s.importJournal || s.sync?.finalPullPending ||
+        (s.importLock && s.importLock.until > Date.now());
+      if (pending || (meaningful && !freshGuest) || s.hasUserEdits ||
+          s.demoConfirmedDailyEntryKeys?.length)
+        throw Error("기록이 없는 같은 계정·새 브라우저에서 복원해주세요. 기존 기록은 덮어쓰지 않았습니다.");
+      // If Web Locks are unavailable, a persisted running attempt is not
+      // safe to replace. A subsequent successful sync can settle it.
+      if (this.member && (typeof navigator === "undefined" || !navigator.locks) && s.sync?.phase === "syncing")
+        throw Error("동기화 상태를 확인한 뒤 다시 시도해주세요.");
+      // Replace rather than merge; optional metadata from the empty target
+      // must not masquerade as imported data or a recovery receipt.
+      for (const key of Object.keys(s)) Reflect.deleteProperty(s, key);
+      Object.assign(s, structuredClone(incoming));
     });
+    if (this.member && typeof navigator !== "undefined" && navigator.locks) {
+      await navigator.locks.request("sync:" + this.scope, { ifAvailable: true }, async lock => {
+        if (!lock) throw Error("동기화 또는 기록 이전이 진행 중이에요. 완료 후 다시 시도해주세요.");
+        await write();
+      });
+    } else await write();
+  }
+  /** Only a logout may use this conditional purge. Account withdrawal uses
+   * the unconditional, explicitly authorized purge of its confirmed scope.
+   */
+  static async purgeScopeIfUnchanged(scope: string, approved: State, canPurge: () => boolean = () => true) {
+    const db = await openDB("byeolharu-v2", 1);
+    try {
+      const tx = db.transaction("scopes", "readwrite");
+      const current = await tx.store.get(scope) as State | undefined;
+      const unchanged = canPurge() && (!current || same(current, approved));
+      if (unchanged && current) await tx.store.delete(scope);
+      await tx.done;
+      return unchanged;
+    } finally { db.close(); }
   }
   static async purgeScope(scope: string) {
     const db = await openDB("byeolharu-v2", 1);

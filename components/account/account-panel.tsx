@@ -146,6 +146,7 @@ export function AccountPanel({
   const [pendingRestore, setPendingRestore] = useState<{
     content: string;
     scope: string;
+    epoch: number;
     habitCount: number;
     entryCount: number;
   } | null>(null);
@@ -316,7 +317,7 @@ export function AccountPanel({
         // displaying a confirmation. Do not restore during file selection.
         const scope = app.user ? "member:" + app.user.id : "guest";
         const { habitCount, entryCount } = inspectPortableBackup(content, scope);
-        setPendingRestore({ content, scope, habitCount, entryCount });
+        setPendingRestore({ content, scope, epoch: app.storageEpoch, habitCount, entryCount });
         return;
       }
       await app.restore(content);
@@ -331,7 +332,7 @@ export function AccountPanel({
     if (!pendingRestore || backupBusy || app.busy || activeAction.current) return;
     const selected = pendingRestore;
     const currentScope = app.user ? "member:" + app.user.id : "guest";
-    if (currentScope !== selected.scope) {
+    if (currentScope !== selected.scope || app.storageEpoch !== selected.epoch || !app.snapshot) {
       setPendingRestore(null);
       setMessage("계정이 변경되어 복원을 중단했습니다. 백업 파일을 다시 선택해주세요.");
       return;
@@ -440,6 +441,7 @@ export function AccountPanel({
             <button type="button" aria-label="사용 안내" onClick={() => navigate("help")}><CircleHelp size={19} /><span>사용 안내<small>기록 · 성장 · 데이터 보관</small></span><ChevronRight size={17} /></button>
           </nav>
           {!app.user && app.deletionNotice && <p className="auth-feedback account-feedback" role="status">{app.deletionNotice}</p>}
+          {!app.user && app.logoutNotice && <p className="auth-feedback account-feedback" role="status">{app.logoutNotice}</p>}
         </>
       )}
 
@@ -788,7 +790,7 @@ export function AccountPanel({
               {workingAction === "logout" ? <LoaderCircle size={18} className="is-spinning" aria-hidden="true"/> : <LogOut size={18} aria-hidden="true"/>}
               {workingAction === "logout" ? "로그아웃 중…" : "로그아웃"}
             </button>
-            {!!(storage.pending || storage.unresolved || state?.importJournal) && <p className="account-note">미전송 기록이나 충돌이 있어요. 백업을 확인한 후 로그아웃합니다.</p>}
+            {!!(storage.pending || storage.unresolved || state?.importJournal || state?.sync?.finalPullPending) && <p className="account-note">미전송 기록, 충돌 또는 확인되지 않은 백업이 있어요. 백업을 확인한 후 로그아웃합니다.</p>}
           </div>
           <AccountSectionTitle>계정 삭제</AccountSectionTitle>
           <div className="account-ui-card account-security-danger">
