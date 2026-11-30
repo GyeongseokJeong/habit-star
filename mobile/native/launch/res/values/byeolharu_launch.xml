@@ -5,7 +5,7 @@
   <color name="byeolharu_launch_star_highlight">#FFF3B8</color>
   <color name="byeolharu_launch_star_gold">#E5AD49</color>
   <color name="byeolharu_launch_star_shadow">#B97422</color>
-  <color name="byeolharu_launch_halo">#24D69C44</color>
+  <color name="byeolharu_launch_halo">#14D69C44</color>
   <bool name="byeolharu_launch_light_bars">true</bool>
   <style name="Byeolharu.LaunchBase" parent="Theme.SplashScreen">
     <item name="windowSplashScreenBackground">@color/byeolharu_launch_background</item>

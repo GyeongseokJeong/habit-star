@@ -5,6 +5,6 @@
   <color name="byeolharu_launch_star_highlight">#FFF4C1</color>
   <color name="byeolharu_launch_star_gold">#EBC67B</color>
   <color name="byeolharu_launch_star_shadow">#D68B31</color>
-  <color name="byeolharu_launch_halo">#55E5B76E</color>
+  <color name="byeolharu_launch_halo">#2EE5B76E</color>
   <bool name="byeolharu_launch_light_bars">false</bool>
 </resources>
