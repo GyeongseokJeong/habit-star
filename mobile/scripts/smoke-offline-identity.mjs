@@ -123,6 +123,13 @@ export async function assertOfflineIdentity(browser, origin) {
       await page.waitForFunction(marker=>localStorage.getItem(marker)===null,marker,{timeout:10000});
       await star.waitFor({state:"hidden",timeout:10000});
       assert.ok(authRequests>0);
+      await page.getByRole("button",{name:"계정 및 데이터 관리"}).click();
+      await page.getByRole("button",{name:"데이터 관리",exact:true}).click();
+      const local=page.getByRole("region",{name:"기기 기록",exact:true});
+      await local.getByText("로그인 확인 필요",{exact:true}).waitFor({timeout:8000});
+      assert.equal(await local.getByText("이 기기에 기록 보관 중",{exact:true}).count(),0);
+      assert.equal(await page.getByRole("button",{name:/기록 백업 (파일 내보내기|내려받기)/}).isEnabled(),false);
+      assert.equal(await page.getByRole("button",{name:"로그인 확인",exact:true}).count(),1);
       const after=await readState(page);
       assert.deepEqual(after.entities,before.entities);
       assert.deepEqual(after.outbox,before.outbox);
@@ -212,9 +219,13 @@ export async function assertForegroundSync(browser, origin) {
     await page.getByRole("button",{name:"계정 및 데이터 관리"}).click();
     await page.getByRole("button",{name:"데이터 관리",exact:true}).click();
     await page.getByRole("button",{name:"지금 동기화",exact:true}).click();
-    const waiting=page.locator(".account-sync-overview.is-waiting");
+    const waiting=page.getByRole("region",{name:"클라우드 백업",exact:true});
+    await page.getByRole("region",{name:"기기 기록",exact:true}).getByText("이 기기에 기록 보관 중",{exact:true}).waitFor({timeout:5000});
+    await waiting.getByText("인터넷 연결 대기",{exact:true}).waitFor({timeout:5000});
+    await waiting.getByText("전송 대기 변경사항 "+local.outbox.length+"건",{exact:true}).waitFor({timeout:5000});
     await waiting.getByText("인터넷에 연결되면 동기화할 수 있어요. 기기 기록은 보존됩니다.",{exact:true}).waitFor({timeout:5000});
-    assert.equal(await waiting.getAttribute("role"),"status");
+    assert.equal(await waiting.getByRole("status").count(),1);
+    assert.equal(await waiting.getByRole("alert").count(),0);
     assert.equal(rpc.length,0);
     await page.keyboard.press("Escape");await page.keyboard.press("Escape");
     await page.evaluate(()=>{
@@ -228,6 +239,13 @@ export async function assertForegroundSync(browser, origin) {
     assert.deepEqual([...applied.keys()],ids);
     assert.equal(entries(synced).at(-1).data.rating,4);
     assert.equal(entries(synced)[0].data.memo,"과거 기록");
+    await page.getByRole("button",{name:"계정 및 데이터 관리"}).click();
+    await page.getByRole("button",{name:"데이터 관리",exact:true}).click();
+    const cloud=page.getByRole("region",{name:"클라우드 백업",exact:true});
+    await cloud.getByText("클라우드 동기화 완료",{exact:true}).waitFor({timeout:8000});
+    assert.equal(await cloud.getByText(/전송 대기 변경사항/).count(),0);
+    assert.match(await cloud.innerText(),/마지막 동기화 성공 · 20/);
+    await page.keyboard.press("Escape");await page.keyboard.press("Escape");
     // Simulated elapsed minute: the old 30s idle poll would have run twice.
     await page.clock.fastForward(60000);
     assert.equal(count("initialize_profile"),1);

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
   ArrowDownToLine, ChevronRight, CheckCircle2, CloudOff,
   Database, Download, RefreshCw, Settings2, ShieldCheck, Sparkles, UserRound, UserRoundX, CircleHelp,
@@ -18,7 +18,7 @@ import { AuthForm, type AuthMode } from "./auth-form";
 import { PasswordInput } from "./password-input";
 import { AccountSectionTitle } from "./account-design";
 import { accountFeedbackTone } from "./account-feedback-tone";
-import { SYNC_CONNECTION_WAITING } from "@/lib/habits/sync-notice-policy";
+import { recordStorageView, type StorageTone } from "@/lib/habits/record-storage-view";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { useReminderPermissionGuide } from "@/components/reminder-permission-dialog";
 import type { ThemePreference } from "@/lib/theme-preference";
@@ -31,6 +31,27 @@ const wrapupPeriods: { group: WrapupGroup; name: string; range: string; times: s
 ];
 type App = ReturnType<typeof useHabitApp>;
 export type AccountPage = "home" | "records" | "import" | "settings" | "help" | "security" | "privacy" | "withdraw" | AuthMode;
+
+function subscribeConnectivity(onChange: () => void) {
+  window.addEventListener("online", onChange);
+  window.addEventListener("offline", onChange);
+  return () => {
+    window.removeEventListener("online", onChange);
+    window.removeEventListener("offline", onChange);
+  };
+}
+const onlineSnapshot = () => navigator.onLine !== false;
+const serverOnlineSnapshot = () => true;
+const statusIcons = { success: CheckCircle2, waiting: Clock3, syncing: LoaderCircle, error: AlertCircle, neutral: CloudOff };
+function StorageStatusIcon({ tone }: { tone: StorageTone }) {
+  const Icon = statusIcons[tone];
+  return <Icon size={19} aria-hidden="true" className={tone === "syncing" ? "is-spinning" : ""} />;
+}
+function formatStorageTime(value?: string) {
+  return value ? new Date(value).toLocaleString("ko-KR", {
+    year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit",
+  }) : "아직 없음";
+}
 
 const zoneLabels: Record<string, string> = {
   "Asia/Seoul": "한국 · 서울",
@@ -111,7 +132,7 @@ export function AccountPanel({
   };
   const [message, setMessage] = useState("");
   const [feedbackVisible, setFeedbackVisible] = useState(true);
-  const accountFeedback = app.error || message;
+  const accountFeedback = page === "home" || page === "records" ? message : app.error || message;
   const feedbackTone = accountFeedbackTone(accountFeedback);
   useEffect(() => {
     setFeedbackVisible(true);
@@ -151,15 +172,12 @@ export function AccountPanel({
     (zone + " " + zoneName(zone)).toLocaleLowerCase().includes(zoneQuery.toLocaleLowerCase()),
   ).slice(0, 28);
   const conflicts = state?.conflicts.filter((conflict) => !conflict.resolved) ?? [];
-  const unresolved = conflicts.length;
-  const pending = state?.outbox.length ?? 0;
-  const status = app.user ? app.status : "이 기기에 기록 저장 중";
-  const connectionWaiting = app.error === SYNC_CONNECTION_WAITING;
-  const critical = Boolean((app.error && !connectionWaiting) || unresolved || state?.importJournal || /실패|만료|충돌/.test(status));
-  const syncing = app.user && /동기화 중/.test(status);
-  const waiting = app.user && (connectionWaiting || pending > 0 || /대기/.test(status));
-  const statusTone = critical ? "error" : syncing ? "syncing" : waiting ? "waiting" : "success";
-  const StatusIcon = critical ? AlertCircle : syncing ? LoaderCircle : waiting ? CloudOff : CheckCircle2;
+  const online = useSyncExternalStore(subscribeConnectivity, onlineSnapshot, serverOnlineSnapshot);
+  const storage = recordStorageView({
+    member: !!app.user, state, status: app.status, error: app.error, online,
+    cloudEnabled: cloudEnabled(), syncInProgress: app.syncInProgress,
+  });
+  const critical = storage.home.tone === "error";
   // Only show a fresh verification receipt. Old receipts remain in the data
   // model without displaying a repeated success note on every visit.
   useEffect(() => {
@@ -246,10 +264,6 @@ export function AccountPanel({
       throw Error(patch.time === undefined ? "알림 설정을 저장하지 못했어요. Android 알림 권한을 확인해 주세요." : "알림 시간을 변경하지 못했어요.");
     }
   };
-
-  const lastSyncAt = state?.sync?.lastSuccessAt
-    ? new Date(state.sync.lastSuccessAt).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit" })
-    : null;
 
   const navigate = (to: AccountPage) => {
     if (to !== "records" || page !== "import") setShowImportReceipt(false);
@@ -381,13 +395,13 @@ export function AccountPanel({
           <div className="account-hero">
             <span className="account-hero-icon"><Sparkles size={24} aria-hidden="true" /></span>
             <div className="account-hero-text">
-              <strong>{app.user ? "별하루 회원" : "나의 별하루"}</strong>
-              <span>{app.user ? app.user.email : "비회원으로 사용 중"}</span>
+              <strong>{storage.scope === "member" ? "별하루 회원" : "나의 별하루"}</strong>
+              <span>{storage.scope === "member" ? app.user?.email : storage.scope === "guest" ? "비회원으로 사용 중" : storage.scope === "locked" ? "로그인 확인 필요" : "기록 확인 중"}</span>
             </div>
           </div>
-          <div className={"account-status-line is-" + statusTone} role={critical ? "alert" : "status"} aria-live={critical ? "assertive" : "polite"}>
-            <StatusIcon size={18} aria-hidden="true" className={syncing ? "is-spinning" : ""}/>
-            <span>{app.error || status}</span>
+          <div className={"account-status-line is-" + storage.home.tone} role={critical ? "alert" : "status"} aria-live={critical ? "assertive" : "polite"}>
+            <StorageStatusIcon tone={storage.home.tone} />
+            <span>{storage.home.title}</span>
             {critical && <button type="button" onClick={() => navigate("records")}>상태 확인</button>}
           </div>
           {app.user && guestAvailable && !state?.importReceipt && !state?.importJournal && (
@@ -395,13 +409,20 @@ export function AccountPanel({
               <Database size={18} aria-hidden="true" /><span>남아 있는 비회원 기록<small>확인 후 내 계정으로 가져오기</small></span><ChevronRight size={17} aria-hidden="true"/>
             </button>
           )}
-          {!app.user && cloudEnabled() && (
-            <div className="account-entry">
-              <button type="button" className="account-login-action" onClick={() => navigate("login")}>로그인</button>
-              <button type="button" className="account-signup-link" onClick={() => navigate("signup")}>회원가입</button>
+          {storage.scope === "guest" && cloudEnabled() && (
+            <div className="account-member-benefits">
+              <p><strong>회원가입은 선택이에요.</strong> 로그인 없이도 습관을 기록할 수 있어요.</p>
+              <p>회원은 클라우드 백업 · 새 기기 복원 · 웹과 다른 기기에서 동기화를 이용할 수 있어요.</p>
+              <div className="account-entry">
+                <button type="button" className="account-login-action" onClick={() => navigate("login")}>로그인</button>
+                <button type="button" className="account-signup-link" onClick={() => navigate("signup")}>회원가입</button>
+              </div>
             </div>
           )}
-          {!app.user && !cloudEnabled() && <p className="account-note">클라우드 연결이 아직 설정되지 않았습니다. 비회원 기록은 계속 사용할 수 있어요.</p>}
+          {storage.authRequired && cloudEnabled() && (
+            <div className="account-entry"><button type="button" className="account-login-action" onClick={() => navigate("login")}>로그인 확인</button></div>
+          )}
+          {storage.scope === "guest" && !cloudEnabled() && <p className="account-note">클라우드 연결이 아직 설정되지 않았습니다. 비회원 기록은 계속 사용할 수 있어요.</p>}
           <nav className="account-menu" aria-label="계정 메뉴">
             <button type="button" aria-label="데이터 관리" onClick={() => navigate("records")}><Database size={19} /><span>데이터 관리<small>동기화 · 백업 · 복원</small></span><ChevronRight size={17} /></button>
             <button type="button" aria-label="앱 설정" onClick={() => navigate("settings")}><Settings2 size={19} /><span>앱 설정<small>{nativeReminders ? "알림 · 화면 · 기록" : "테마 · 간편 보기 · 시간대"}</small></span><ChevronRight size={17} /></button>
@@ -414,21 +435,40 @@ export function AccountPanel({
 
       {page === "records" && (
         <section className="account-detail" aria-label="데이터 관리">
-          <div className={"account-ui-card account-ui-status-card account-sync-overview is-" + statusTone} role={critical ? "alert" : "status"} aria-live={critical ? "assertive" : "polite"}>
-            <div className="account-sync-heading">
-              <StatusIcon size={20} aria-hidden="true" className={syncing ? "is-spinning" : ""}/>
-              <strong>{app.user ? (app.error || status) : "이 기기에 기록을 저장하고 있어요"}</strong>
-            </div>
-            <p>{app.user ? "기기 기록 보관 중" : "기기 저장 · 비회원 모드"}</p>
-            {app.user && <div className="account-sync-footer">
-              <span>마지막 성공 · {lastSyncAt ?? "아직 없음"}</span>
-              <button type="button" className="secondary" disabled={app.busy || workingAction !== null} aria-busy={workingAction === "sync"} onClick={() => void runOnce("sync", async () => { await app.sync(); })} aria-label="지금 동기화"><RefreshCw size={16} className={workingAction === "sync" ? "is-spinning" : ""} aria-hidden="true" />{workingAction === "sync" ? "동기화 중…" : "지금 동기화"}</button>
-            </div>}
+          <div className="account-ui-card account-ui-status-card account-sync-overview">
+            <section className={"account-storage-status is-" + storage.local.tone} aria-label="기기 기록">
+              <h4>기기 기록</h4>
+              <div role={storage.local.tone === "error" ? "alert" : "status"}>
+                <div className="account-sync-heading">
+                  <StorageStatusIcon tone={storage.local.tone} />
+                  <strong>{storage.local.title}</strong>
+                </div>
+                <p>{storage.local.detail}</p>
+                {storage.localSavedAt && <p>마지막 기기 변경 · {formatStorageTime(storage.localSavedAt)}</p>}
+              </div>
+            </section>
+            <section className={"account-storage-status is-" + storage.cloud.tone} aria-label="클라우드 백업">
+              <h4>클라우드 백업</h4>
+              <div role={storage.cloud.tone === "error" ? "alert" : "status"}>
+                <div className="account-sync-heading">
+                  <StorageStatusIcon tone={storage.cloud.tone} />
+                  <strong>{storage.cloud.title}</strong>
+                </div>
+                <p>{storage.cloud.detail}</p>
+                {storage.pending > 0 && <p>전송 대기 변경사항 {storage.pending}건</p>}
+                {storage.finalPullPending && <p>전송한 변경사항의 최종 확인 대기</p>}
+              </div>
+              {storage.scope === "member" && <div className="account-sync-footer">
+                <span>마지막 동기화 성공 · {formatStorageTime(storage.lastSuccessAt)}</span>
+                <button type="button" className="secondary" disabled={!app.snapshot || app.busy || workingAction !== null || app.syncInProgress} aria-busy={workingAction === "sync" || app.syncInProgress} onClick={() => void runOnce("sync", async () => { await app.sync(); })} aria-label="지금 동기화"><RefreshCw size={16} className={workingAction === "sync" || app.syncInProgress ? "is-spinning" : ""} aria-hidden="true" />{workingAction === "sync" || app.syncInProgress ? "동기화 중…" : "지금 동기화"}</button>
+              </div>}
+              {storage.authRequired && cloudEnabled() && <button type="button" className="secondary account-storage-login" onClick={() => navigate("login")}>로그인 확인</button>}
+            </section>
           </div>
-          {(pending > 0 || unresolved > 0 || state?.importJournal) && (
-            <p className="account-sync-alert" role="alert">{pending > 0 ? "미전송 기록 " + pending + "개 · 기기 보존 중" : ""}
-              {unresolved > 0 ? " · 확인할 기록 충돌 " + unresolved + "개" : ""}
-              {state?.importJournal ? " · 기록 가져오기 확인 필요" : ""}</p>
+          {(storage.unresolved > 0 || state?.importJournal) && (
+            <p className="account-sync-alert" role="alert">{storage.unresolved > 0 ? "확인할 기록 충돌 " + storage.unresolved + "개" : ""}
+              {storage.unresolved > 0 && state?.importJournal ? " · " : ""}
+              {state?.importJournal ? "기록 가져오기 확인 필요" : ""}</p>
           )}
           {!!conflicts.length && (
             <section className="account-extra">
@@ -466,7 +506,7 @@ export function AccountPanel({
           <div className="account-divider" />
           <AccountSectionTitle className="account-section-title">백업 및 복원</AccountSectionTitle>
           <div className="account-ui-card account-action-group">
-          <button type="button" className="account-action-row" disabled={backupBusy || app.busy || workingAction !== null || (nativeBackup && !app.snapshot)} aria-busy={workingAction === "backup"} onClick={() => void runOnce("backup", exportBackup)}>
+          <button type="button" className="account-action-row" disabled={backupBusy || app.busy || workingAction !== null || !app.snapshot} aria-busy={workingAction === "backup"} onClick={() => void runOnce("backup", exportBackup)}>
             <Download size={18} /><span>{workingAction === "backup" ? "백업 준비 중…" : nativeBackup ? "기록 백업 파일 내보내기" : "기록 백업 내려받기"}</span><ChevronRight size={16} />
           </button>
           <details className="account-restore-details">
@@ -694,9 +734,9 @@ export function AccountPanel({
               </summary>
               <div className="account-help-copy">
                 <p>
-                  <span>비회원 기록은 현재 기기에만 보관돼요.</span>
-                  <span>로그인하면 회원 기록을 클라우드에 동기화해요.</span>
-                  <span>비회원 기록은 확인 후 직접 가져올 수 있어요.</span>
+                  <span>비회원 기록은 기기에 보관하고 파일로 백업할 수 있어요.</span>
+                  <span>회원은 인터넷 연결 시 클라우드 백업·새 기기 복원·다른 기기 동기화를 이용할 수 있어요.</span>
+                  <span>비회원 기록은 로그인 후 확인하여 직접 가져올 수 있어요.</span>
                 </p>
               </div>
             </details>
@@ -729,7 +769,7 @@ export function AccountPanel({
               {workingAction === "logout" ? <LoaderCircle size={18} className="is-spinning" aria-hidden="true"/> : <LogOut size={18} aria-hidden="true"/>}
               {workingAction === "logout" ? "로그아웃 중…" : "로그아웃"}
             </button>
-            {!!(pending || unresolved || state?.importJournal) && <p className="account-note">미전송 기록이나 충돌이 있어요. 백업을 확인한 후 로그아웃합니다.</p>}
+            {!!(storage.pending || storage.unresolved || state?.importJournal) && <p className="account-note">미전송 기록이나 충돌이 있어요. 백업을 확인한 후 로그아웃합니다.</p>}
           </div>
           <AccountSectionTitle>계정 삭제</AccountSectionTitle>
           <div className="account-ui-card account-security-danger">

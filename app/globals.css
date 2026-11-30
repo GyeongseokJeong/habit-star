@@ -5315,3 +5315,27 @@ html[data-byeolharu-theme="dark"] .byeolharu.light .closing-copy p { color: #e1d
 .account-panel .account-withdraw-submit:disabled {
   opacity: 1; background: var(--control-bg); color: var(--muted); border-color: var(--control-border); cursor: default;
 }
+
+/* Local storage and cloud verification are independent, including offline. */
+.account-panel .account-member-benefits { margin: 12px 0 15px; }
+.account-panel .account-member-benefits p,
+.account-panel .account-storage-status p {
+  color: var(--body); font-size: 13px; line-height: 1.65; margin: 5px 0 0;
+  overflow-wrap: anywhere;
+}
+.account-panel .account-member-benefits strong { color: var(--ink); font-weight: 650; }
+.account-panel .account-member-benefits .account-entry { margin: 10px 0 0; }
+.account-panel .account-storage-status { min-width: 0; }
+.account-panel .account-storage-status + .account-storage-status {
+  border-top: 1px solid var(--line); margin-top: 14px; padding-top: 14px;
+}
+.account-panel .account-storage-status h4 {
+  margin: 0 0 8px; color: var(--muted); font-size: 12px; font-weight: 650;
+}
+.account-panel .account-storage-status.is-waiting .account-sync-heading > svg,
+.account-panel .account-storage-status.is-neutral .account-sync-heading > svg,
+.account-panel .account-status-line.is-waiting > svg { color: var(--body); }
+.account-panel .account-storage-status.is-error .account-sync-heading > svg { color: var(--danger); }
+.account-panel .account-storage-status.is-syncing .account-sync-heading > svg { color: var(--accent); }
+.account-panel .account-storage-login { min-height: 44px; margin-top: 10px; }
+.account-panel .account-sync-footer > span { overflow-wrap: anywhere; line-height: 1.6; }

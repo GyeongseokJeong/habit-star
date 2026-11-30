@@ -36,6 +36,7 @@ export function useHabitApp(samples: () => Habit[], nativeBackupExport?: (conten
     [error, setError] = useState(""),
     [statusMessage, setStatus] = useState("준비 중"),
     [busy, setBusy] = useState(false);
+  const [syncingEngine, setSyncingEngine] = useState<SyncEngine | null>(null);
   const [deletionNotice, setDeletionNotice] = useState("");
   const [deletingAccount, setDeletingAccount] = useState(false);
   const deletionInFlight = useRef(false);
@@ -139,10 +140,14 @@ export function useHabitApp(samples: () => Habit[], nativeBackupExport?: (conten
       };
       const promise = task();
       running.current = { engine: activeEngine, promise };
+      setSyncingEngine(activeEngine);
       try {
         return await promise;
       } finally {
-        if (running.current?.promise === promise) running.current = null;
+        if (running.current?.promise === promise) {
+          running.current = null;
+          setSyncingEngine(previous => previous === activeEngine ? null : previous);
+        }
       }
     },
     [refresh],
@@ -832,6 +837,7 @@ export function useHabitApp(samples: () => Habit[], nativeBackupExport?: (conten
     error,
     status: snapshot ? syncStatus(!!user, snapshot.state) : statusMessage,
     busy,
+    syncInProgress: !!snapshot && syncingEngine !== null && syncingEngine === engine.current,
     deletingAccount,
     deletionNotice,
     deleteAccount,

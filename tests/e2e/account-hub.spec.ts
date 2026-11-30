@@ -228,3 +228,30 @@ test("three account detail views reuse common card design without navigation reg
   expect(await page.locator(".account-screen-body").evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
   await expect(page.getByRole("button", { name: "기록 저장에 문제가 있나요?" })).toBeVisible();
 });
+
+test("guest data management distinguishes local records and optional cloud backup", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 780 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "계정 및 데이터 관리" }).click();
+  await expect(page.getByText("회원가입은 선택이에요.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "회원가입", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "데이터 관리", exact: true }).click();
+  const local = page.getByRole("region", { name: "기기 기록", exact: true });
+  const cloud = page.getByRole("region", { name: "클라우드 백업", exact: true });
+  await expect(local.getByText("이 기기에 기록 보관 중", { exact: true })).toBeVisible();
+  await expect(cloud.getByText("클라우드 백업 사용 안 함", { exact: true })).toBeVisible();
+  await expect(cloud.getByRole("alert")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "지금 동기화", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "기록 백업 내려받기" })).toBeEnabled();
+  await page.context().setOffline(true);
+  await expect(local.getByText("이 기기에 기록 보관 중", { exact: true })).toBeVisible();
+  await expect(cloud.getByText("클라우드 백업 사용 안 함", { exact: true })).toBeVisible();
+  expect(await page.locator(".account-screen-body").evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await page.getByRole("button", { name: "내 계정으로" }).click();
+  await page.getByRole("button", { name: "앱 설정", exact: true }).click();
+  await page.getByRole("group", { name: "화면 테마" }).getByRole("button", { name: "다크" }).click();
+  await page.getByRole("button", { name: "내 계정으로" }).click();
+  await page.getByRole("button", { name: "데이터 관리", exact: true }).click();
+  await expect(local.getByRole("status")).toBeVisible();
+  expect(await page.locator(".account-screen-body").evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+});

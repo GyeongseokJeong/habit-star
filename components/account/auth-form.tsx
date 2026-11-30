@@ -99,7 +99,7 @@ export function AuthForm({
           : mode === "reset" ? <Mail size={26} className="gold" aria-hidden="true" />
           : <LockKeyhole size={26} className="gold" aria-hidden="true" />}
         <h3>{mode === "login" ? "다시, 나의 별하루로" : mode === "signup" ? "별하루에 오신 걸 환영해요" : "비밀번호를 다시 설정해요"}</h3>
-        <p>{mode === "login" ? "기록해 온 작은 실천을 이어가세요." : mode === "signup" ? "오늘부터 나만의 작은 실천을 모아보세요." : "가입한 이메일로 재설정 링크를 보내드려요."}</p>
+        <p>{mode === "login" ? "기록해 온 작은 실천을 이어가세요." : mode === "signup" ? "클라우드 백업과 새 기기 복원, 웹·다른 기기 동기화를 이용할 수 있어요. 습관 기록에 회원가입은 필수가 아니에요." : "가입한 이메일로 재설정 링크를 보내드려요."}</p>
       </div>
       <form onSubmit={async (e) => {
         e.preventDefault();
