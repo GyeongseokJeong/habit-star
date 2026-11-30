@@ -1,5 +1,7 @@
 "use client";
 import { failurePhase, syncStatus } from "./sync-status";
+import type { RecordErrorSource } from "./record-storage-view";
+import { captureLegacy } from "./migration";
 import { SYNC_CONNECTION_WAITING } from "./sync-notice-policy";
 import type { WidgetPracticeCommand, WidgetPracticeResult } from "./widget-practice";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -16,15 +18,15 @@ import {
   MemberRepository,
   type Snapshot,
 } from "./repository";
-import { SyncEngine, SupabaseTransport, importGuest, nextSendableOperation } from "./sync";
+import { SyncEngine, SupabaseTransport, importGuest, ImportWorkflowError, nextSendableOperation } from "./sync";
 import { AndroidSyncCoordinator, type SyncAttempt } from "./android-sync-coordinator";
-export function downloadBackup(content: string) {
+export function downloadBackup(content: string, prefix = "byeolharu-backup") {
   const url = URL.createObjectURL(
     new Blob([content], { type: "application/json" }),
   );
   const a = document.createElement("a");
   a.href = url;
-  a.download = `byeolharu-backup-${Date.now()}.json`;
+  a.download = `${prefix}-${Date.now()}.json`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
@@ -33,9 +35,14 @@ const androidPackaged = process.env.NEXT_PUBLIC_ANDROID_PACKAGED_GUEST === "true
 export function useHabitApp(samples: () => Habit[], nativeBackupExport?: (content: string) => Promise<void>) {
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null),
     [user, setUser] = useState<User | null>(null),
-    [error, setError] = useState(""),
+    [problem, setProblem] = useState<{ message: string; source?: RecordErrorSource }>({ message: "" }),
     [statusMessage, setStatus] = useState("준비 중"),
     [busy, setBusy] = useState(false);
+  const { message: error, source: errorSource } = problem;
+  const setError = useCallback((message: string, source?: RecordErrorSource) => {
+    setProblem(previous => previous.message === message && previous.source === source ? previous : { message, source });
+  }, []);
+  const [syncingEngine, setSyncingEngine] = useState<SyncEngine | null>(null);
   const [deletionNotice, setDeletionNotice] = useState("");
   const [deletingAccount, setDeletingAccount] = useState(false);
   const deletionInFlight = useRef(false);
@@ -139,10 +146,14 @@ export function useHabitApp(samples: () => Habit[], nativeBackupExport?: (conten
       };
       const promise = task();
       running.current = { engine: activeEngine, promise };
+      setSyncingEngine(activeEngine);
       try {
         return await promise;
       } finally {
-        if (running.current?.promise === promise) running.current = null;
+        if (running.current?.promise === promise) {
+          running.current = null;
+          setSyncingEngine(previous => previous === activeEngine ? null : previous);
+        }
       }
     },
     [refresh],
@@ -583,23 +594,36 @@ export function useHabitApp(samples: () => Habit[], nativeBackupExport?: (conten
       await refresh(r);
     }
   }, [refresh]);
+  const backupEpoch = epoch.current;
   const backup = async () => {
-    const target = repo.current,
-      token = epoch.current;
-    if (target) {
-      const content = await target.exportBackup();
-      if (repo.current !== target || epoch.current !== token)
-        throw Error("계정이 변경되어 백업을 중단했습니다.");
-      if (nativeBackupExport) await nativeBackupExport(content);
-      else downloadBackup(content);
-    } else {
-      // On Android, only an initialized, validated v2 guest store can be
-      // exported to another app. Do not claim a raw legacy snapshot is portable.
-      if (nativeBackupExport) throw Error("기록이 준비된 뒤 백업해주세요.");
-      const { captureLegacy } = await import("./migration");
-      if (!repo.current && epoch.current === token)
-        downloadBackup(JSON.stringify(captureLegacy(localStorage), null, 2));
-    }
+    const target = repo.current, token = epoch.current;
+    const expected = user?.id ?? null;
+    const allowed = () => {
+      if (!snapshot || !target || repo.current !== target || epoch.current !== token ||
+          token !== backupEpoch || activeIdentity.current !== expected ||
+          target.scope !== (expected ? "member:" + expected : "guest")) return false;
+      if (!androidPackaged || !cloudEnabled()) return true;
+      const local = readAndroidLocalIdentity(localStorage);
+      return local.kind === "member" ? target.scope === "member:" + local.user.id :
+        local.kind === "guest" && target.scope === "guest";
+    };
+    if (!allowed() || !target) throw Error("기록이 준비된 뒤 백업해주세요.");
+    const content = await target.exportBackup();
+    if (!allowed()) throw Error("계정이 변경되어 백업을 중단했습니다.");
+    if (nativeBackupExport) await nativeBackupExport(content);
+    else downloadBackup(content);
+  };
+  // A failed web guest initialization can still rescue the four allowlisted
+  // legacy keys. Never read IndexedDB or SDK/session keys in this path.
+  const canRecoverLegacy = () => !androidPackaged && !nativeBackupExport &&
+    !snapshot && statusMessage === "저장 확인 필요" && !repo.current &&
+    activeIdentity.current === null && epoch.current === backupEpoch;
+  const legacyBackupAvailable = canRecoverLegacy();
+  const backupLegacy = () => {
+    if (!canRecoverLegacy()) throw Error("이전 기록 원문을 백업할 수 없는 상태예요.");
+    const content = JSON.stringify(captureLegacy(localStorage), null, 2);
+    if (!canRecoverLegacy()) throw Error("계정이 변경되어 백업을 중단했습니다.");
+    downloadBackup(content, "byeolharu-legacy-original");
   };
   const previewImport = async () => {
     const guest = new GuestRepository(samples);
@@ -632,16 +656,22 @@ export function useHabitApp(samples: () => Habit[], nativeBackupExport?: (conten
     } catch (e) {
       if (active()) {
         const code = e instanceof Error ? e.message : "";
+        const source = e instanceof ImportWorkflowError ? "import" : "storage";
         setError(
-          code === "auth_required"
-            ? "인증이 만료되었습니다. 다시 로그인 후 가져오기를 재개해주세요."
-            : code.startsWith("import_verification")
-              ? "서버와 기기의 기록을 확인하지 못했습니다. 원본과 중단 지점을 보존했으니 동기화 후 재개해주세요."
-              : /[가-힣]/.test(code)
-                ? code
-                : "가져오기에 실패했습니다. 원본과 중단 지점은 보존됩니다. 연결을 확인하고 재개해주세요.",
+          source === "storage"
+            ? "저장하지 못했습니다. 기록 저장소와 백업을 확인한 뒤 가져오기를 재개해주세요."
+            : code === "auth_required"
+              ? "인증이 만료되었습니다. 다시 로그인 후 가져오기를 재개해주세요."
+              : code.startsWith("import_verification")
+                ? "서버와 기기의 기록을 확인하지 못했습니다. 원본과 중단 지점을 보존했으니 동기화 후 재개해주세요."
+                : /[가-힣]/.test(code)
+                  ? code
+                  : "가져오기에 실패했습니다. 원본과 중단 지점은 보존됩니다. 연결을 확인하고 재개해주세요.",
+          source,
         );
-        await refresh(target);
+        try { await refresh(target); } catch {
+          if (active()) setError("저장소를 열지 못했어요. 기록과 백업을 확인해주세요.", "storage");
+        }
       }
       return undefined;
     } finally {
@@ -830,8 +860,10 @@ export function useHabitApp(samples: () => Habit[], nativeBackupExport?: (conten
     snapshot,
     user,
     error,
+    errorSource,
     status: snapshot ? syncStatus(!!user, snapshot.state) : statusMessage,
     busy,
+    syncInProgress: !!snapshot && syncingEngine !== null && syncingEngine === engine.current,
     deletingAccount,
     deletionNotice,
     deleteAccount,
@@ -839,6 +871,8 @@ export function useHabitApp(samples: () => Habit[], nativeBackupExport?: (conten
     applyWidgetPractice,
     ensureDay,
     backup,
+    legacyBackupAvailable,
+    backupLegacy,
     sync,
     previewImport,
     migrate,

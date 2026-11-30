@@ -123,6 +123,14 @@ export async function assertOfflineIdentity(browser, origin) {
       await page.waitForFunction(marker=>localStorage.getItem(marker)===null,marker,{timeout:10000});
       await star.waitFor({state:"hidden",timeout:10000});
       assert.ok(authRequests>0);
+      await page.getByRole("button",{name:"계정 및 데이터 관리"}).click();
+      await page.getByRole("button",{name:"데이터 관리",exact:true}).click();
+      const local=page.getByRole("region",{name:"기기 기록",exact:true});
+      await local.getByText("로그인 확인 필요",{exact:true}).waitFor({timeout:8000});
+      assert.equal(await local.getByText("이 기기에 기록 보관 중",{exact:true}).count(),0);
+      assert.equal(await page.getByRole("button",{name:/기록 백업 (파일 내보내기|내려받기)/}).isEnabled(),false);
+      assert.equal(await page.getByRole("button",{name:"이전 기록 원문 백업"}).count(),0);
+      assert.equal(await page.getByRole("button",{name:"로그인 확인",exact:true}).count(),1);
       const after=await readState(page);
       assert.deepEqual(after.entities,before.entities);
       assert.deepEqual(after.outbox,before.outbox);
@@ -137,6 +145,13 @@ export async function assertForegroundSync(browser, origin) {
   const page=await browser.newPage({viewport:{width:393,height:852},isMobile:true,hasTouch:true,timezoneId:"Asia/Seoul"});
   const rpc=[], auth=[], applied=new Map(), changes=[];
   let revision=1, failPrepare=false, logoutRequests=0;
+  let holdPrepare;
+  const holdNextPrepare=()=>{
+    let release;
+    holdPrepare=new Promise(resolve=>{release=resolve;});
+    return release;
+  };
+  const releasePrepare=holdNextPrepare();
   const user={id:memberId,email:"offline@example.invalid",email_confirmed_at:"2025-01-01"};
   const waitState=async predicate=>{
     for(let i=0;i<100;i++){
@@ -172,6 +187,7 @@ export async function assertForegroundSync(browser, origin) {
       const args=request.postDataJSON();rpc.push({name,args});
       let data;
       if(name==="initialize_profile"){
+        if(holdPrepare){const gate=holdPrepare;holdPrepare=undefined;await gate;}
         if(failPrepare){
           failPrepare=false;
           return route.fulfill({status:503,headers,body:JSON.stringify({message:"synthetic preflight failure"})});
@@ -212,22 +228,35 @@ export async function assertForegroundSync(browser, origin) {
     await page.getByRole("button",{name:"계정 및 데이터 관리"}).click();
     await page.getByRole("button",{name:"데이터 관리",exact:true}).click();
     await page.getByRole("button",{name:"지금 동기화",exact:true}).click();
-    const waiting=page.locator(".account-sync-overview.is-waiting");
+    const waiting=page.getByRole("region",{name:"클라우드 백업",exact:true});
+    await page.getByRole("region",{name:"기기 기록",exact:true}).getByText("이 기기에 기록 보관 중",{exact:true}).waitFor({timeout:5000});
+    await waiting.getByText("인터넷 연결 대기",{exact:true}).waitFor({timeout:5000});
+    await waiting.getByText("전송 대기 변경사항 "+local.outbox.length+"건",{exact:true}).waitFor({timeout:5000});
     await waiting.getByText("인터넷에 연결되면 동기화할 수 있어요. 기기 기록은 보존됩니다.",{exact:true}).waitFor({timeout:5000});
-    assert.equal(await waiting.getAttribute("role"),"status");
+    assert.equal(await waiting.getByRole("status").count(),1);
+    assert.equal(await waiting.getByRole("alert").count(),0);
     assert.equal(rpc.length,0);
-    await page.keyboard.press("Escape");await page.keyboard.press("Escape");
     await page.evaluate(()=>{
       window.__syncOnline=true;
       window.dispatchEvent(new Event("online"));
       window.dispatchEvent(new Event("online"));
       window.dispatchEvent(new Event("byeolharu:native-resume"));
     });
+    await waiting.getByText("클라우드 동기화 중",{exact:true}).waitFor({timeout:8000});
+    assert.equal(await waiting.getByText("인터넷 연결 대기",{exact:true}).count(),0);
+    assert.equal(await page.getByRole("button",{name:"지금 동기화",exact:true}).isDisabled(),true);
+    assert.deepEqual((await readState(page)).outbox.map(x=>x.id),ids);
+    releasePrepare();
     const synced=await waitState(s=>s.outbox.length===0&&s.sync?.phase==="succeeded");
     assert.equal(count("initialize_profile"),1);
     assert.deepEqual([...applied.keys()],ids);
     assert.equal(entries(synced).at(-1).data.rating,4);
     assert.equal(entries(synced)[0].data.memo,"과거 기록");
+    const cloud=page.getByRole("region",{name:"클라우드 백업",exact:true});
+    await cloud.getByText("클라우드 동기화 완료",{exact:true}).waitFor({timeout:8000});
+    assert.equal(await cloud.getByText(/전송 대기 변경사항/).count(),0);
+    assert.match(await cloud.innerText(),/마지막 동기화 성공 · 20/);
+    await page.keyboard.press("Escape");await page.keyboard.press("Escape");
     // Simulated elapsed minute: the old 30s idle poll would have run twice.
     await page.clock.fastForward(60000);
     assert.equal(count("initialize_profile"),1);
@@ -262,7 +291,19 @@ export async function assertForegroundSync(browser, origin) {
     assert.equal(count("initialize_profile"),3);
     assert.equal(count("pull_changes"),pulls+1);
     assert.ok(auth.length>0);
-    console.log("PASS: packaged foreground sync — offline manual/no RPC, reconnect coalescing, durable IDs, idle silence, independent native gate, explicit single pull");
+    // A failed explicit retry stays actionable, then a real next attempt
+    // supersedes the old error while its RPC is in flight.
+    failPrepare=true;
+    await page.getByRole("button",{name:"지금 동기화",exact:true}).click();
+    await waitState(s=>s.sync?.phase==="failed");
+    await cloud.getByText("동기화 실패",{exact:true}).waitFor({timeout:8000});
+    const releaseRetry=holdNextPrepare();
+    await page.getByRole("button",{name:"지금 동기화",exact:true}).click();
+    await cloud.getByText("클라우드 동기화 중",{exact:true}).waitFor({timeout:8000});
+    assert.equal(await cloud.getByText("동기화 실패",{exact:true}).count(),0);
+    releaseRetry();
+    await cloud.getByText("클라우드 동기화 완료",{exact:true}).waitFor({timeout:8000});
+    console.log("PASS: packaged foreground sync — offline manual/no RPC, reconnect and failed retry progress, durable IDs, idle silence, native gate, explicit single pull");
 
     // Exercise the hook's actual failure recovery without changing the
     // production SDK or reviving a signed-out session: simulate a delayed

@@ -347,13 +347,30 @@ export class SyncEngine {
 export type ImportOutcome =
   { status: "applied" } | { status: "conflict"; conflict: Conflict };
 export type ImportTransport = Pick<SupabaseTransport, "rpc" | "pull">;
+/** A failure of the import workflow, not an IndexedDB read/write failure.
+ * Keep the original message used by retry/auth classification.
+ */
+export class ImportWorkflowError extends Error {}
+
+async function importRemote<T>(request: () => Promise<T>): Promise<T> {
+  try {
+    return await request();
+  } catch (error) {
+    throw new ImportWorkflowError(errorCode(error), { cause: error });
+  }
+}
 export async function importGuest(
   guest: LocalRepository,
   member: LocalRepository,
   cloud: ImportTransport,
   active: () => boolean = () => true,
 ): Promise<ImportOutcome> {
-  const run = () => performImport(guest, member, cloud, active);
+  const importTransport: ImportTransport = {
+    rpc: <T>(name: string, args: Record<string, unknown>) =>
+      importRemote(() => cloud.rpc<T>(name, args)),
+    pull: (cursor: number) => importRemote(() => cloud.pull(cursor)),
+  };
+  const run = () => performImport(guest, member, importTransport, active);
   // Import verification and the normal sync loop share the same account lock.
   if (typeof navigator !== "undefined" && navigator.locks)
     return navigator.locks.request(`sync:${member.scope}`, run);
@@ -372,7 +389,7 @@ async function performImport(
   assertActive();
   await guest.mutate((s) => {
     if (s.importLock && s.importLock.until > Date.now())
-      throw Error("다른 창에서 기록을 이전하고 있어요.");
+      throw new ImportWorkflowError("다른 창에서 기록을 이전하고 있어요.");
     s.importLock = { owner, until: Date.now() + 60000 };
   });
   try {
@@ -410,7 +427,7 @@ async function importGuestUnlocked(
   const source = await guest.state();
   assertActive();
   if (source.migration?.issues.length && !source.recoveryAcknowledged)
-    throw Error("복구 항목을 먼저 백업·확인해주세요.");
+    throw new ImportWorkflowError("복구 항목을 먼저 백업·확인해주세요.");
   let journal = (await member.state()).importJournal;
   if (!journal) {
     const items = Object.values(source.entities).filter(
@@ -441,7 +458,7 @@ async function importGuestUnlocked(
     assertActive();
     await guest.mutate((s) => {
       if (s.importLock?.owner !== owner || s.importLock.until <= Date.now())
-        throw Error("import_lease_lost");
+        throw new ImportWorkflowError("import_lease_lost");
       s.importLock.until = Date.now() + 60000;
     });
     await cloud.rpc("stage_import", {
@@ -468,7 +485,7 @@ async function importGuestUnlocked(
     return result;
   }
   if (result.status !== "applied" || result.verified !== true)
-    throw Error("import_verification_failed");
+    throw new ImportWorkflowError("import_verification_failed");
   await member.mutate((s) => {
     if (s.importJournal) s.importJournal.phase = "verifying";
   });
@@ -479,13 +496,13 @@ async function importGuestUnlocked(
     snapshot.cursor < result.revision ||
     result.entities.length !== frozen.items.length
   )
-    throw Error("import_verification_failed");
+    throw new ImportWorkflowError("import_verification_failed");
   const sourceKeys = new Set(frozen.items.map((e) => e.key));
   if (
     new Set(result.entities.map((e) => e.key)).size !== frozen.items.length ||
     result.entities.some((e) => !sourceKeys.has(e.key))
   )
-    throw Error("import_verification_failed");
+    throw new ImportWorkflowError("import_verification_failed");
   for (const expected of result.entities) {
     const actual = rows.get(expected.key);
     if (
@@ -495,7 +512,7 @@ async function importGuestUnlocked(
         (!same(actual.data, expected.data) ||
           actual.deleted !== expected.deleted))
     )
-      throw Error("import_verification_failed");
+      throw new ImportWorkflowError("import_verification_failed");
   }
   await member.mutate((s) => {
     // No async work inside this transaction: equality and success are committed atomically.
@@ -509,12 +526,12 @@ async function importGuestUnlocked(
           c.operation.changes.some((x) => importedKeys.has(x.key)),
       )
     )
-      throw Error("import_verification_pending");
+      throw new ImportWorkflowError("import_verification_pending");
     overlay(s, snapshot.entities);
     for (const expected of result.entities) {
       const actual = rows.get(expected.key)!;
       if (!same(s.entities[actual.key], actual))
-        throw Error("import_verification_failed");
+        throw new ImportWorkflowError("import_verification_failed");
     }
     s.cursor = Math.max(s.cursor, snapshot.cursor);
     s.hydrated = true;

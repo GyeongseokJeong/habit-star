@@ -14,7 +14,7 @@ const fixture = `
   import { createRoot } from "react-dom/client";
   import { AccountPanel } from "@/components/account/account-panel";
   const theme = new URLSearchParams(location.search).get("theme") || "dark";
-  const app = { user: null, snapshot: null, busy: false, status: "", error: null };
+  const app = { user: null, snapshot: null, busy: false, status: "", error: "", syncInProgress: false };
   let finish;
   let calls = [];
   let display = "granted";

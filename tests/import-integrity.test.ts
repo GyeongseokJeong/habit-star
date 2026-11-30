@@ -2,6 +2,7 @@ import { it, expect, vi } from "vitest";
 import { LocalRepository } from "../lib/habits/repository";
 import {
   importGuest,
+  ImportWorkflowError,
   SupabaseTransport,
   type SyncResult,
   type PullResult,
@@ -330,4 +331,46 @@ it("the real PostgREST builder preserves the pinned bearer even if SDK accessTok
     new SupabaseTransport(client, uid).rpc("apply_operation", {}),
   ).resolves.toBe("ok");
   expect(sent).toBe("Bearer fixture-A");
+});
+
+it("tags only workflow failures and keeps hydrated records, guest source and Outbox intact", async () => {
+  const f = await fixture();
+  try {
+    await f.member.mutate(s => { s.hydrated = true; s.outbox = [f.conflict.operation]; });
+    const before = await f.member.state();
+    f.setResult({ status: "applied", entities: f.rows, revision: 1 });
+    f.pull.mockResolvedValueOnce({ entities: [], cursor: 0, conflicts: [] });
+    const failure = importGuest(f.guest, f.member, f.cloud);
+    await expect(failure).rejects.toBeInstanceOf(ImportWorkflowError);
+    await expect(failure).rejects.toThrow("import_verification_failed");
+    const after = await f.member.state();
+    expect(after).toMatchObject({ hydrated: true, outbox: before.outbox, entities: before.entities,
+      importJournal: { phase: "failed", items: f.items } });
+    expect(Object.values((await f.guest.state()).entities)).toEqual(f.items);
+    // Another tab can hold the guest lock even before any new journal is created.
+    await f.guest.mutate(s => { s.importLock = { owner: "other-window", until: Date.now() + 60_000 }; });
+    const calls = f.rpc.mock.calls.length;
+    await expect(importGuest(f.guest, f.member, f.cloud)).rejects.toBeInstanceOf(ImportWorkflowError);
+    expect(f.rpc.mock.calls).toHaveLength(calls);
+    expect(await f.member.state()).toEqual(after);
+    expect(Object.values((await f.guest.state()).entities)).toEqual(f.items);
+  } finally {
+    f.close();
+  }
+});
+
+it("does not tag an IndexedDB member transaction failure as a cloud/import workflow failure", async () => {
+  const f = await fixture();
+  try {
+    await f.member.mutate(s => { s.hydrated = true; s.outbox = [f.conflict.operation]; });
+    const before = await f.member.state();
+    const diskError = new DOMException("synthetic write failure", "QuotaExceededError");
+    vi.spyOn(f.member, "mutate").mockRejectedValueOnce(diskError);
+    await expect(importGuest(f.guest, f.member, f.cloud)).rejects.toBe(diskError);
+    expect(diskError).not.toBeInstanceOf(ImportWorkflowError);
+    expect(await f.member.state()).toEqual(before);
+    expect(Object.values((await f.guest.state()).entities)).toEqual(f.items);
+  } finally {
+    f.close();
+  }
 });

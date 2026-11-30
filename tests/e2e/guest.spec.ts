@@ -304,3 +304,78 @@ test("editing, star cancellation, plain completion, deferred reminders, theme an
     page.getByRole("heading", { name: "수정된 습관", exact: true }),
   ).not.toBeVisible();
 });
+
+test("guest IndexedDB open failure keeps explicit legacy original rescue and login available", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 780 });
+  const raw = {
+    byeolharu_v1_habits: '[{"title":"보존해야 할 원문"}]',
+    byeolharu_v1_history: '{"2026-01-01":["손상된 원문도 그대로"]}',
+    byeolharu_v1_day: "2026-01-01",
+    byeolharu_v1_theme: "light",
+  };
+  await page.addInitScript((data) => {
+    Object.entries(data).forEach(([key, value]) => localStorage.setItem(key, value));
+    localStorage.setItem("unrelated-private-key", "not a habit backup");
+    const open = IDBFactory.prototype.open;
+    IDBFactory.prototype.open = function (name, version) {
+      if (name === "byeolharu-v2") throw new DOMException("synthetic IndexedDB outage", "UnknownError");
+      return open.call(this, name, version);
+    };
+  }, raw);
+  await page.goto("/");
+  await page.getByRole("button", { name: "계정 및 데이터 관리" }).click();
+  await expect(page.getByText("기기 기록 확인 필요", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "로그인", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "로그인", exact: true }).click();
+  await expect(page.getByRole("button", { name: "로그인", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "내 계정으로" }).click();
+  await page.getByRole("button", { name: "데이터 관리", exact: true }).click();
+  await expect(page.getByRole("button", { name: "기록 백업 내려받기", exact: true })).toBeDisabled();
+  const rescue = page.getByRole("button", { name: "이전 기록 원문 백업", exact: true });
+  await expect(rescue).toBeEnabled();
+  expect(await rescue.evaluate(el => el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
+  expect(await page.locator(".account-screen-body").evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  const downloadEvent = page.waitForEvent("download");
+  await rescue.click();
+  const download = await downloadEvent;
+  expect(download.suggestedFilename()).toMatch(/^byeolharu-legacy-original-/);
+  const exported = JSON.parse(await readFile((await download.path())!, "utf8"));
+  expect(exported.raw).toEqual(raw);
+  expect(exported.format).toBeUndefined();
+  expect(await page.evaluate(keys => Object.fromEntries(keys.map(key => [key, localStorage.getItem(key)])), Object.keys(raw))).toEqual(raw);
+
+  // A successfully authenticated member's failed initialization is not a
+  // guest recovery scope. Use only synthetic Auth responses; no live account.
+  const uid = "ba7e56c7-78fa-4f5e-9482-a9b4bdf90003";
+  const expiry = Math.floor(Date.now() / 1000) + 3600;
+  const member = { id: uid, aud: "authenticated", role: "authenticated",
+    email: "recovery-test@example.invalid", email_confirmed_at: "2026-01-01T00:00:00Z",
+    created_at: "2026-01-01T00:00:00Z", app_metadata: {}, user_metadata: {} };
+  const jwt = [Buffer.from(JSON.stringify({ alg: "HS256", typ: "JWT" })).toString("base64url"),
+    Buffer.from(JSON.stringify({ sub: uid, exp: expiry, aud: "authenticated" })).toString("base64url"),
+    "synthetic-signature"].join(".");
+  await page.route("http://127.0.0.1:54321/**", route => {
+    const req = route.request();
+    const headers = { "access-control-allow-origin": "*", "access-control-allow-methods": "GET, POST, OPTIONS",
+      "access-control-allow-headers": req.headers()["access-control-request-headers"] ?? "*", "content-type": "application/json" };
+    if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers });
+    const path = new URL(req.url()).pathname;
+    if (path === "/auth/v1/token") return route.fulfill({ status: 200, headers, json: {
+      access_token: jwt, refresh_token: "synthetic-refresh", expires_in: 3600,
+      expires_at: expiry, token_type: "bearer", user: member,
+    } });
+    if (path === "/auth/v1/user") return route.fulfill({ status: 200, headers, json: member });
+    return route.abort();
+  });
+  await page.getByRole("button", { name: "내 계정으로" }).click();
+  await page.getByRole("button", { name: "로그인", exact: true }).click();
+  await page.getByLabel("이메일", { exact: true }).fill(member.email);
+  await page.getByLabel("비밀번호", { exact: true }).fill("Synthetic-Only-123!");
+  await page.getByRole("button", { name: "로그인", exact: true }).last().click();
+  await page.waitForFunction(id => localStorage.getItem("byeolharu_verified_user") === id, uid);
+  await expect(page.getByText("기기 기록 확인 필요", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "데이터 관리", exact: true }).click();
+  await expect(page.getByRole("button", { name: "기록 백업 내려받기", exact: true })).toBeDisabled();
+  await expect(rescue).toHaveCount(0);
+  expect(await page.evaluate(keys => Object.fromEntries(keys.map(key => [key, localStorage.getItem(key)])), Object.keys(raw))).toEqual(raw);
+});
