@@ -2,6 +2,8 @@ import type { State } from "./repository";
 export type SyncMetadata = {
   phase: "syncing" | "succeeded" | "waiting" | "failed" | "auth_required";
   attemptId?: string;
+  /** An acknowledged operation still requires a durable post-ACK pull. */
+  finalPullPending?: true;
   lastAttemptAt?: string;
   lastSuccessAt?: string;
   lastSuccessLocalRevision?: number;
@@ -20,6 +22,7 @@ export function syncStatus(member: boolean, state: State): string {
   if (state.sync?.phase === "syncing") return "클라우드 동기화 중";
   if (
     !state.hydrated ||
+    state.sync?.finalPullPending === true ||
     state.outbox.length ||
     state.importJournal ||
     state.sync?.phase !== "succeeded" ||

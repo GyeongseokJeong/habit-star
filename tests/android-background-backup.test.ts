@@ -24,7 +24,7 @@ async function fixture(count=1) {
   const storage = {getItem:(key:string)=>values.get(key)??null,removeItem:(key:string)=>{values.delete(key);}};
   const original = (await repo.state()).outbox;
   let allowed=true;
-  let behavior:"ok"|"lost"|"switch"|"denied"="ok";
+  let behavior:"ok"|"lost"|"switch"|"denied"|"lost-final"|"stop-final"|"gateway-401"="ok";
   const calls:string[]=[],operations:Operation[]=[];
   const clearRejectedDisplay=vi.fn(()=>true);
   const http:typeof fetch=vi.fn(async(resource,init)=>{
@@ -33,8 +33,12 @@ async function fixture(count=1) {
     expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer synthetic-bearer");
     expect(init?.redirect).toBe("error");
     if(path==="/auth/v1/user")return behavior==="denied"?json({message:"invalid token",code:"bad_jwt"},401):json(user);
-    if(path.endsWith("/initialize_profile"))return json("Asia/Seoul");
-    if(path.endsWith("/pull_changes"))return json({entities:[],cursor:1,conflicts:[],snapshot:null,next_offset:null});
+    if(path.endsWith("/initialize_profile"))return behavior==="gateway-401"?json({message:"JWT expired",code:"PGRST301"},401):json("Asia/Seoul");
+    if(path.endsWith("/pull_changes")){
+      if(operations.length&&behavior==="lost-final")throw new TypeError("network failure");
+      if(operations.length&&behavior==="stop-final")allowed=false;
+      return json({entities:[],cursor:1,conflicts:[],snapshot:null,next_offset:null});
+    }
     if(path.endsWith("/apply_operation")){
       const op=JSON.parse(String(init?.body)).p_operation as Operation;
       operations.push(op);
@@ -46,7 +50,7 @@ async function fixture(count=1) {
   });
   const run=()=>runBackgroundBackup({origin:"https://localhost",deadline:Date.now()+39000,storage,nativeAllowed:()=>allowed,
     clearRejectedDisplay,supabaseUrl:url,publishableKey:"sb_publishable_synthetic",fetch:http});
-  return {repo,values,original,calls,operations,run,clearRejectedDisplay,setBehavior:(v:typeof behavior)=>{behavior=v;}};
+  return {repo,values,original,calls,operations,run,clearRejectedDisplay,setBehavior:(v:typeof behavior)=>{behavior=v;allowed=true;}};
 }
 describe("Android pending-only detached backup",()=>{
   beforeEach(()=>{vi.stubGlobal("indexedDB",new IDBFactory());lock();});
@@ -68,7 +72,7 @@ describe("Android pending-only detached backup",()=>{
       expect(f.calls).toHaveLength(count);
     }finally{f.repo.close();}
   });
-  for(const scenario of ["guest","unverified","expired","unhydrated","terminal","import","import-lock","conflict","offline","busy"] as const)
+  for(const scenario of ["guest","unverified","expired","unhydrated","terminal","unknown-terminal","import","import-lock","conflict","offline","busy"] as const)
     it("makes no HTTP for "+scenario,async()=>{
       const f=await fixture();
       try {
@@ -77,6 +81,7 @@ describe("Android pending-only detached backup",()=>{
         if(scenario==="expired")f.values.set(ANDROID_AUTH_KEY,JSON.stringify({...JSON.parse(session()),expires_at:1}));
         if(scenario==="unhydrated")await f.repo.mutate(s=>{s.hydrated=false;});
         if(scenario==="terminal")await f.repo.mutate(s=>{s.sync={phase:"failed",error:"operation_id_reused"};});
+        if(scenario==="unknown-terminal")await f.repo.mutate(s=>{s.sync={phase:"failed",error:"unknown_rpc_error"};});
         if(scenario==="import")await f.repo.mutate(s=>{s.importJournal={id:"batch",hash:"hash",items:[]};});
         if(scenario==="import-lock")await f.repo.mutate(s=>{s.importLock={owner:"other",until:Date.now()+10000};});
         if(scenario==="conflict")await f.repo.mutate(s=>{s.conflicts=[{id:"conflict",operation:s.outbox[0],remote:[],resolved:false}];});
@@ -106,6 +111,82 @@ describe("Android pending-only detached backup",()=>{
       expect(await f.run()).toBe("retry");
       expect(f.operations.map(o=>o.id)).toEqual(f.original.map(o=>o.id));
       expect((await f.repo.state()).outbox).toEqual(f.original);
+    }finally{f.repo.close();}
+  });
+  for(const behavior of ["lost-final","stop-final"] as const)it("reconciles an ACKed operation after "+behavior+" without replay",async()=>{
+    const f=await fixture();
+    try{
+      f.setBehavior(behavior);
+      expect(await f.run()).toBe("retry");
+      const acked=await f.repo.state();
+      expect(acked.outbox).toEqual([]);
+      expect(acked.sync?.phase).not.toBe("succeeded");
+      expect(acked.sync?.finalPullPending).toBe(true);
+      f.setBehavior("ok");
+      const count=f.calls.length;
+      expect(await f.run()).toBe("done");
+      expect(f.calls.slice(count)).toEqual(["/auth/v1/user","/rest/v1/rpc/pull_changes"]);
+      expect(f.operations.map(o=>o.id)).toEqual(f.original.map(o=>o.id));
+      const settled=await f.repo.state();
+      expect(settled.sync?.phase).toBe("succeeded");
+      expect(settled.sync?.finalPullPending).toBeUndefined();
+      expect(settled.entities).toEqual(acked.entities);
+      const settledCount=f.calls.length;
+      expect(await f.run()).toBe("deferred");
+      expect(f.calls).toHaveLength(settledCount);
+    }finally{f.repo.close();}
+  });
+  it.each(["expired","auth-required","import","import-lock","terminal","busy"] as const)("settlement-only retry respects %s gate",async scenario=>{
+    const f=await fixture();
+    try{
+      f.setBehavior("lost-final");
+      expect(await f.run()).toBe("retry");
+      f.setBehavior("ok");
+      if(scenario==="expired")f.values.set(ANDROID_AUTH_KEY,JSON.stringify({...JSON.parse(session()),expires_at:1}));
+      if(scenario==="auth-required")await f.repo.mutate(s=>{s.sync={...s.sync!,phase:"auth_required"};});
+      if(scenario==="import")await f.repo.mutate(s=>{s.importJournal={id:"batch",hash:"hash",items:[]};});
+      if(scenario==="import-lock")await f.repo.mutate(s=>{s.importLock={owner:"other",until:Date.now()+10000};});
+      if(scenario==="terminal")await f.repo.mutate(s=>{s.sync={...s.sync!,phase:"failed",error:"invalid_operation"};});
+      if(scenario==="busy")lock(false);
+      const count=f.calls.length;
+      expect(await f.run()).toBe(scenario==="busy"?"retry":"deferred");
+      expect(f.calls).toHaveLength(count);
+      expect((await f.repo.state()).sync?.finalPullPending).toBe(true);
+      expect((await f.repo.state()).outbox).toEqual([]);
+    }finally{f.repo.close();}
+  });
+  it("settles once even if an acknowledged conflict is unresolved, then stops",async()=>{
+    const f=await fixture();
+    try{
+      f.setBehavior("lost-final");
+      expect(await f.run()).toBe("retry");
+      await f.repo.mutate(s=>{s.conflicts=[{id:"conflict",operation:f.original[0],remote:[],resolved:false}];});
+      f.setBehavior("ok");
+      expect(await f.run()).toBe("done");
+      const state=await f.repo.state();
+      expect(state.sync?.phase).toBe("waiting");
+      expect(state.sync?.finalPullPending).toBeUndefined();
+      expect(state.conflicts).toHaveLength(1);
+      const count=f.calls.length;
+      expect(await f.run()).toBe("deferred");
+      expect(f.calls).toHaveLength(count);
+      expect(f.operations).toHaveLength(1);
+    }finally{f.repo.close();}
+  });
+  it("retries a bare gateway 401 without clearing identity or rotating tokens",async()=>{
+    const f=await fixture();
+    try{
+      const oldSession=f.values.get(ANDROID_AUTH_KEY);
+      f.setBehavior("gateway-401");
+      expect(await f.run()).toBe("retry");
+      expect((await f.repo.state()).sync).toMatchObject({phase:"waiting",error:"sync_auth_retry"});
+      expect((await f.repo.state()).outbox).toEqual(f.original);
+      expect(f.clearRejectedDisplay).not.toHaveBeenCalled();
+      expect(f.values.get(VERIFIED_USER_KEY)).toBe(memberId);
+      f.setBehavior("ok");
+      expect(await f.run()).toBe("done");
+      expect(f.operations.map(o=>o.id)).toEqual(f.original.map(o=>o.id));
+      expect(f.values.get(ANDROID_AUTH_KEY)).toBe(oldSession);
     }finally{f.repo.close();}
   });
   it("clears projection and marker only on explicit Auth rejection, preserving records",async()=>{

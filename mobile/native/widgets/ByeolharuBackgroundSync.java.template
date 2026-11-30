@@ -67,28 +67,41 @@ public final class ByeolharuBackgroundSync extends JobService {
                 caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED);
         }catch(RuntimeException e){return false;}
     }
-    /** A boolean hint, not authority. Persist the system job, not user state. */
-    static void hint(Context context,boolean pending) {
+    /** A boolean hint, not authority. Persist the system job, not user state.
+     * All scheduler access is serialized on main; never replace an existing
+     * pending/running job (schedule on the same ID would reset its backoff). */
+    static boolean ensureHint(Context context,boolean pending) {
         Context c=context.getApplicationContext();
-        if(!enabled(c))return;
+        if(!enabled(c))return true; // Production/unsupported device: no job.
+        if(Looper.myLooper()!=Looper.getMainLooper())return false;
+        try {
+            JobScheduler scheduler=c.getSystemService(JobScheduler.class);
+            if(scheduler==null)return false;
+            if(!pending) {
+                Run current=active;
+                if(current!=null)current.finish("deferred",false,true);
+                scheduler.cancel(ID);return true;
+            }
+            if(active!=null||scheduler.getPendingJob(ID)!=null)return true;
+            if(!unlocked(c))return false;
+            JobInfo job=new JobInfo.Builder(ID,new ComponentName(c,ByeolharuBackgroundSync.class))
+                .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+                .setRequiresBatteryNotLow(true)
+                .setMinimumLatency(MIN_DELAY)
+                .setBackoffCriteria(BACKOFF,JobInfo.BACKOFF_POLICY_EXPONENTIAL)
+                .setPersisted(true).build();
+            return scheduler.schedule(job)==JobScheduler.RESULT_SUCCESS;
+        }catch(RuntimeException ignored){return false;}
+    }
+    static void hint(Context context,boolean pending) {hint(context,pending,null);}
+    static void hint(Context context,boolean pending,java.util.function.Consumer<Boolean> complete) {
+        Context c=context.getApplicationContext();
         MAIN.post(()->{
-            try {
-                JobScheduler scheduler=c.getSystemService(JobScheduler.class);
-                if(scheduler==null)return;
-                if(!pending) {
-                    Run current=active;
-                    if(current!=null)current.finish("deferred",false,true);
-                    scheduler.cancel(ID);return;
-                }
-                if(!unlocked(c)||active!=null||scheduler.getPendingJob(ID)!=null)return;
-                JobInfo job=new JobInfo.Builder(ID,new ComponentName(c,ByeolharuBackgroundSync.class))
-                    .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
-                    .setRequiresBatteryNotLow(true)
-                    .setMinimumLatency(MIN_DELAY)
-                    .setBackoffCriteria(BACKOFF,JobInfo.BACKOFF_POLICY_EXPONENTIAL)
-                    .setPersisted(true).build();
-                scheduler.schedule(job);
-            }catch(RuntimeException ignored){/* Outbox remains the source of truth. */}
+            boolean accepted=ensureHint(c,pending);
+            // Do not claim handoff succeeded on OS rejection. A configured
+            // widget/reminder can recover during bounded offline maintenance.
+            if(!accepted&&pending)ByeolharuOfflineMaintenance.retryBackupHandoff(c);
+            if(complete!=null)complete.accept(accepted);
         });
     }
     /** Main-thread preemption before Activity/other isolated runtime creation.

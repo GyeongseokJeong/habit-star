@@ -2,7 +2,7 @@ import { createClient, type Session } from "@supabase/supabase-js";
 import { ANDROID_AUTH_KEY, VERIFIED_USER_KEY, readAndroidLocalIdentity } from "../../lib/supabase/android-local-identity";
 import { LocalRepository } from "../../lib/habits/repository";
 import { SyncEngine, SupabaseTransport } from "../../lib/habits/sync";
-import { wantsBackgroundBackup } from "../../lib/habits/sync-queue";
+import { isRetryableBackgroundSyncError, wantsBackgroundBackup } from "../../lib/habits/sync-queue";
 
 /** Debug feasibility only. The OS job has a separate bounded lifetime, no
  * UI, no session refresh, no second credential store and no native record IO.
@@ -109,7 +109,7 @@ export async function runBackgroundBackup(input: Input): Promise<BackgroundBacku
     // changed local state; the native side refreshes projections only
     // after actual work. Unknown/terminal failures wait for foreground.
     if (!engine) return "deferred";
-    return /network_unavailable|sync_server_error|sync_rate_limited|sync_deferred/.test(message)
+    return isRetryableBackgroundSyncError(message)
       ? "retry" : "blocked";
   } finally { engine?.stop(); repo?.close(); }
 }
