@@ -46,3 +46,59 @@ test("both clean Capacitor variants receive the same static/night/Android 12 lau
     rmSync(generated, { recursive: true, force: true });
   }
 });
+
+test("approved minimalist launch artwork fits the system safe circle and keeps the companion inside the main width", () => {
+  const vector = readFileSync(join(root, "native/launch/res/drawable/byeolharu_launch_stars.xml"), "utf8");
+  assert.match(vector, /android:width="288dp" android:height="288dp"/);
+  assert.match(vector, /android:viewportWidth="108" android:viewportHeight="108"/);
+  function attribute(tag, name) {
+    const match = tag.match(new RegExp(`android:${name}="([^"]+)"`));
+    assert.ok(match, `missing Android attribute: ${name}`);
+    return match[1];
+  }
+  function named(kind, name) {
+    const tag = vector.match(new RegExp(`<${kind} android:name="${name}"[^>]*>`));
+    assert.ok(tag, `missing ${kind} ${name}`);
+    return tag[0];
+  }
+  function shape(groupName, pathName) {
+    const group = named("group", groupName);
+    const path = attribute(named("path", pathName), "pathData");
+    const sx = Number(attribute(group, "scaleX"));
+    const sy = Number(attribute(group, "scaleY"));
+    const tx = Number(attribute(group, "translateX"));
+    const ty = Number(attribute(group, "translateY"));
+    // M/C/Q/Z only: collect vertices and Bézier control points.
+    // Convexity of the safe circle makes this a conservative safety bound
+    // for the entire outline, not just the endpoints.
+    assert.match(path, /^[MCQZ0-9., -]+$/);
+    const numbers = path.match(/-?\d+(?:\.\d+)?/g).map(Number);
+    assert.equal(numbers.length % 2, 0);
+    const points = numbers.filter((_, i) => i % 2 === 0).map((x, i) =>
+      [x * sx + tx, numbers[i * 2 + 1] * sy + ty]);
+    assert.ok(points.every(([x, y]) => Math.hypot(x - 54, y - 54) < 36), "outline must not hit the platform mask");
+    const minX = Math.min(...points.map(p => p[0])), maxX = Math.max(...points.map(p => p[0]));
+    const minY = Math.min(...points.map(p => p[1])), maxY = Math.max(...points.map(p => p[1]));
+    return {path, sx, sy, tx, ty, minX, maxX, minY, maxY, width: maxX - minX, height: maxY - minY};
+  }
+  const main = shape("minimalMain", "mainStar");
+  const companion = shape("minimalCompanion", "smallStar");
+  assert.equal(main.path, companion.path, "one cohesive four-point silhouette");
+  assert.ok(main.width >= 39 && main.width <= 42, "compact width vs previous 56-unit outline");
+  assert.ok(main.width / main.height >= 0.86 && main.width / main.height <= 0.92, "slender, not stretched horizontally");
+  assert.ok(Math.abs(main.tx - 54) < 2 && main.ty === 54, "main optical center near screen center");
+  assert.ok(companion.sx / main.sx >= 0.22 && companion.sx / main.sx <= 0.24, "companion about 23%");
+  assert.ok(companion.maxX < main.maxX && companion.ty < main.ty && companion.tx > main.tx,
+    "small star is tucked inside right edge, positioned upper-right");
+  const clip = vector.match(/<clip-path[^>]+>/);
+  assert.ok(clip);
+  assert.equal(attribute(clip[0], "pathData"), main.path, "reflective facets are clipped to outline");
+  const halo = named("path", "halo");
+  assert.match(attribute(halo, "pathData"), /M24,54 A29,29 .*82,54 A29,29 .*24,54 Z/);
+  assert.ok(29 + Math.hypot(53 - 54, 54 - 54) < 36, "halo remains inside safe circle");
+  for (const [mode, expectedAlpha] of [["values", 0x14], ["values-night", 0x2e]]) {
+    const values = readFileSync(join(root, "native/launch/res", mode, "byeolharu_launch.xml"), "utf8");
+    const color = values.match(/name="byeolharu_launch_halo">#([0-9A-F]{2})[0-9A-F]{6}</);
+    assert.equal(parseInt(color[1], 16), expectedAlpha, "subtle halo in both system themes");
+  }
+});

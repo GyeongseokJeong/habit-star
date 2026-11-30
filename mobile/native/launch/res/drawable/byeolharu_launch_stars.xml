@@ -1,39 +1,56 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The approved four-point launcher motif, without the square/horizon.
-     288dp canvas; every visible point and halo stays inside the 192dp mask. -->
+<!-- User-approved minimalist launch symbol. Keep the same 288dp system canvas
+     and 192dp safe circle; only the artwork within the canvas is refined. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt"
     android:width="288dp" android:height="288dp"
     android:viewportWidth="108" android:viewportHeight="108">
-  <path android:name="halo" android:pathData="M18,54 A36,36 0,1 1,90,54 A36,36 0,1 1,18,54 Z">
+  <path android:name="halo" android:pathData="M24,54 A29,29 0,1 1,82,54 A29,29 0,1 1,24,54 Z">
     <aapt:attr name="android:fillColor">
-      <gradient android:type="radial" android:centerX="54" android:centerY="54" android:gradientRadius="36"
+      <gradient android:type="radial" android:centerX="53" android:centerY="54" android:gradientRadius="29"
         android:startColor="@color/byeolharu_launch_halo" android:endColor="#00E5B76E" />
     </aapt:attr>
   </path>
-  <path android:name="mainStar" android:pathData="M49,26 C54,43 60,49 77,54 C60,59 54,65 49,82 C44,65 38,59 21,54 C38,49 44,43 49,26 Z">
-    <aapt:attr name="android:fillColor">
-      <gradient android:startX="29" android:startY="33" android:endX="66" android:endY="76"
-        android:startColor="@color/byeolharu_launch_star_highlight"
-        android:centerColor="@color/byeolharu_launch_star_gold"
-        android:endColor="@color/byeolharu_launch_star_shadow" />
-    </aapt:attr>
-  </path>
-  <path android:name="upperFacet" android:fillAlpha=".88"
-    android:pathData="M49,26 C54,43 60,49 77,54 C60,50 55,51 49,54 C39,58 31,56 21,54 C38,49 44,43 49,26 Z">
-    <aapt:attr name="android:fillColor">
-      <gradient android:startX="35" android:startY="28" android:endX="58" android:endY="58"
-        android:startColor="@color/byeolharu_launch_star_gold"
-        android:endColor="@color/byeolharu_launch_star_highlight" />
-    </aapt:attr>
-  </path>
-  <path android:fillColor="@color/byeolharu_launch_star_gold" android:fillAlpha=".70"
-    android:pathData="M21,54 C38,59 44,65 49,82 C47,66 46,58 49,54 C39,58 31,56 21,54 Z" />
-  <path android:name="smallStar" android:pathData="M75,25 C77,30 79,32 83,34 C79,36 77,38 75,43 C73,38 71,36 67,34 C71,32 73,30 75,25 Z">
-    <aapt:attr name="android:fillColor">
-      <gradient android:startX="69" android:startY="27" android:endX="81" android:endY="42"
-        android:startColor="@color/byeolharu_launch_star_highlight"
-        android:endColor="@color/byeolharu_launch_star_shadow" />
-    </aapt:attr>
-  </path>
+  <!-- Local symmetric outline matches the approved mock: narrower waist,
+       gently rounded tips, and a subtly taller aspect ratio. -->
+  <group android:name="minimalMain" android:scaleX="0.219" android:scaleY="0.219"
+      android:translateX="52.8" android:translateY="54">
+    <path android:name="mainStar"
+        android:pathData="M-1.5,-101 Q0,-105 1.5,-101 C13,-57 35,-23 90,-2 Q94,0 90,2 C35,23 13,57 1.5,101 Q0,105 -1.5,101 C-13,57 -35,23 -90,2 Q-94,0 -90,-2 C-35,-23 -13,-57 -1.5,-101 Z">
+      <aapt:attr name="android:fillColor">
+        <gradient android:startX="-59" android:startY="-103" android:endX="44" android:endY="103">
+          <item android:offset="0" android:color="@color/byeolharu_launch_star_highlight" />
+          <item android:offset="0.43" android:color="@color/byeolharu_launch_star_gold" />
+          <item android:offset="1" android:color="@color/byeolharu_launch_star_shadow" />
+        </gradient>
+      </aapt:attr>
+    </path>
+    <!-- Clip both reflective facets to the silhouette: no gold slivers or
+         protruding edges beyond its rounded tips. -->
+    <clip-path android:pathData="M-1.5,-101 Q0,-105 1.5,-101 C13,-57 35,-23 90,-2 Q94,0 90,2 C35,23 13,57 1.5,101 Q0,105 -1.5,101 C-13,57 -35,23 -90,2 Q-94,0 -90,-2 C-35,-23 -13,-57 -1.5,-101 Z" />
+    <path android:name="upperFacet" android:fillAlpha=".84"
+        android:pathData="M-110,-120 H110 V2 C60,-15 25,-14 0,0 C-25,12 -65,12 -110,0 Z">
+      <aapt:attr name="android:fillColor">
+        <gradient android:startX="-44" android:startY="-120" android:endX="44" android:endY="8"
+          android:startColor="@color/byeolharu_launch_star_gold"
+          android:endColor="@color/byeolharu_launch_star_highlight" />
+      </aapt:attr>
+    </path>
+    <path android:name="lowerFacet" android:fillColor="@color/byeolharu_launch_star_gold" android:fillAlpha=".50"
+        android:pathData="M-110,0 C-62,13 -25,12 0,0 C-10,26 -4,66 0,115 H-110 Z" />
+  </group>
+  <!-- 23% of the main star, tucked inside its rightmost extent. -->
+  <group android:name="minimalCompanion" android:scaleX="0.05037" android:scaleY="0.05037"
+      android:translateX="67.45" android:translateY="37">
+    <path android:name="smallStar"
+        android:pathData="M-1.5,-101 Q0,-105 1.5,-101 C13,-57 35,-23 90,-2 Q94,0 90,2 C35,23 13,57 1.5,101 Q0,105 -1.5,101 C-13,57 -35,23 -90,2 Q-94,0 -90,-2 C-35,-23 -13,-57 -1.5,-101 Z">
+      <aapt:attr name="android:fillColor">
+        <gradient android:startX="-59" android:startY="-103" android:endX="44" android:endY="103">
+          <item android:offset="0" android:color="@color/byeolharu_launch_star_highlight" />
+          <item android:offset="0.43" android:color="@color/byeolharu_launch_star_gold" />
+          <item android:offset="1" android:color="@color/byeolharu_launch_star_shadow" />
+        </gradient>
+      </aapt:attr>
+    </path>
+  </group>
 </vector>
