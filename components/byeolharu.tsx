@@ -72,6 +72,8 @@ import { hasMemoKeyword, toggleMemoKeyword } from "@/lib/habits/memo-keywords";
 import { WeeklyReflectionView } from "@/components/weekly-reflection-view";
 import { StarlitClosingFooter } from "@/components/starlit-closing-footer";
 import { SyncNotice } from "@/components/sync-notice";
+import { StarlightLoading, StarlightSyncProgress } from "@/components/starlight-loading";
+import { startupLoadingView } from "@/lib/habits/starlight-loading";
 export type { Habit, TimeGroup } from "@/lib/habits/domain";
 const FIRST_PRACTICE_FEEDBACK_MS = 3400;
 const FIRST_PRACTICE_HOLD_MS = 3600;
@@ -1238,6 +1240,11 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
   const habits = app.snapshot?.habits ?? [];
   const history = app.snapshot?.history ?? {};
   const ready = !!app.snapshot;
+  const startup = startupLoadingView({
+    snapshot: app.snapshot, member: !!app.user, status: app.status, error: app.error,
+    errorSource: app.errorSource, online: app.online, syncPhase: app.syncPhase, startupPhase: app.startupPhase,
+  });
+  const routineReady = startup.kind === "ready";
   const setHabits = app.setHabits;
   const onAccountSnapshot = nativeReminders?.onSnapshot;
   useEffect(() => {
@@ -1968,10 +1975,23 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
   );
 
   return (
-    <div className={`byeolharu ${theme} ${compactView ? "compact-view" : ""} ${reflectionOpen ? "reflection-layout" : ""}`}>
+    <div className={`byeolharu ${theme} ${compactView ? "compact-view" : ""} ${reflectionOpen ? "reflection-layout" : ""} ${routineReady ? "" : "is-startup-loading"}`}>
       <a href="#main" className="skip-link">
         본문으로 건너뛰기
       </a>
+      {startup.kind !== "ready" ? (
+        <main id="main">
+          <StarlightLoading
+            key={scope}
+            view={startup}
+            onRetry={() => { void app.sync(); }}
+            onLogin={() => { setAccountPage("login"); setAccountOpen(true); }}
+            onRecords={() => { setAccountPage("records"); setAccountOpen(true); }}
+            onAccount={() => { setAccountPage("home"); setAccountOpen(true); }}
+          />
+        </main>
+      ) : (
+      <>
       <header className="site-header">
         <div className="header-inner">
           <a href="/" className="brand" aria-label="별하루 홈">
@@ -2025,6 +2045,9 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
         </div>
       </header>
       <main id="main" className={`main-container ${reflectionOpen ? "reflection-main" : ""}`}>
+        {app.online && app.syncPhase && !reflectionOpen && activeTab !== "matrix" && !storageWarning && app.errorSource !== "storage" && (
+          <StarlightSyncProgress phase={app.syncPhase} />
+        )}
         {nativeUpdates?.notice && startupPermissionContext && !startupPermissionOpen && !app.busy && !storageWarning && (
           <AppUpdateNotice update={nativeUpdates} />
         )}
@@ -2551,6 +2574,8 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
           />
         </Modal>
       )}
+      </>
+      )}
       {accountOpen && (
         <Modal
           accountScreen
@@ -2576,7 +2601,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
             onCompactViewChange={updateCompactView}
             nativeReminders={nativeReminders}
             nativeUpdates={nativeUpdates}
-            updateBlocked={Boolean(app.busy || ratingOverrides.size || storageWarning || !ready)}
+            updateBlocked={Boolean(app.busy || ratingOverrides.size || storageWarning || !routineReady)}
             nativeBackup={Boolean(nativeBackupExport)}
             onInstall={installEvent ? () => {
               void (async () => {
@@ -2593,7 +2618,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
           />
         </Modal>
       )}
-      {pastDate && (
+      {routineReady && pastDate && (
         <Modal
           title={`${Number(pastDate.slice(5, 7))}월 ${Number(pastDate.slice(8))}일의 별 기록`}
           onClose={() => setPastDate(null)}
@@ -2642,14 +2667,14 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
           {toast}
         </div>
       )}
-      <SyncNotice
+      {routineReady && <SyncNotice
         error={app.error}
         storageWarning={storageWarning}
         scope={scope}
         onRetry={() => app.sync()}
         onOpenLogin={() => { setAccountPage("login"); setAccountOpen(true); }}
         onOpenRecords={() => { setAccountPage("records"); setAccountOpen(true); }}
-      />
+      />}
     </div>
   );
 }

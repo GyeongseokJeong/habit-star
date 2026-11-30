@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./starlight-loading.css";
 
 /* The previous SVG-only color font loaded but painted blank in Chromium. Use local COLRv1 after native emoji fonts. */
 @font-face {

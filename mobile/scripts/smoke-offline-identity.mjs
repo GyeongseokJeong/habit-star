@@ -10,9 +10,9 @@ const scope = "member:" + memberId;
 const authKey = "byeolharu_android_auth_v1";
 const marker = "byeolharu_verified_user";
 
-async function seed(page, origin, expired) {
+async function seed(page, origin, expired, hydrated = true) {
   await page.goto(origin + "/__wrapup_fixture__");
-  await page.evaluate(async ({memberId,habitId,title,scope,authKey,marker,expired}) => {
+  await page.evaluate(async ({memberId,habitId,title,scope,authKey,marker,expired,hydrated}) => {
     localStorage.setItem(authKey,JSON.stringify({
       access_token:"synthetic-not-a-server-credential",refresh_token:"synthetic-refresh",
       expires_at:expired?1:Math.floor(Date.now()/1000)+3600,
@@ -32,13 +32,13 @@ async function seed(page, origin, expired) {
       open.onerror=()=>reject(open.error);
       open.onsuccess=()=>{
         const db=open.result,tx=db.transaction("scopes","readwrite");
-        tx.objectStore("scopes").put({entities:Object.fromEntries(rows.map(row=>[row.key,row])),
-          outbox:[],conflicts:[],cursor:1,hydrated:true,timezone:"Asia/Seoul"},scope);
+        tx.objectStore("scopes").put({entities:hydrated ? Object.fromEntries(rows.map(row=>[row.key,row])) : {},
+          outbox:[],conflicts:[],cursor:hydrated ? 1 : 0,hydrated,timezone:"Asia/Seoul"},scope);
         tx.oncomplete=()=>{db.close();resolve();};
         tx.onerror=()=>{db.close();reject(tx.error);};
       };
     });
-  },{memberId,habitId,title,scope,authKey,marker,expired});
+  },{memberId,habitId,title,scope,authKey,marker,expired,hydrated});
 }
 
 async function readState(page) {
@@ -123,18 +123,92 @@ export async function assertOfflineIdentity(browser, origin) {
       await page.waitForFunction(marker=>localStorage.getItem(marker)===null,marker,{timeout:10000});
       await star.waitFor({state:"hidden",timeout:10000});
       assert.ok(authRequests>0);
+      // Auth lock has an actionable login entry on the full-screen loader.
+      const loader=page.locator(".starlight-loading-full");
+      const loaderLogin=loader.getByRole("button",{name:"로그인 확인",exact:true});
+      await loaderLogin.waitFor({state:"visible",timeout:8000});
+      assert.equal(await loaderLogin.count(),1);
+      await loaderLogin.click({trial:true});
       await page.getByRole("button",{name:"계정 및 데이터 관리"}).click();
-      await page.getByRole("button",{name:"데이터 관리",exact:true}).click();
-      const local=page.getByRole("region",{name:"기기 기록",exact:true});
+      await page.getByRole("dialog",{name:"내 계정",exact:true}).getByRole("button",{name:"데이터 관리",exact:true}).click();
+      // The native modal leaves the loader mounted but inert underneath.
+      // Assert the active data-management screen, not the background DOM.
+      const records=page.getByRole("dialog",{name:"데이터 관리",exact:true});
+      const local=records.getByRole("region",{name:"기기 기록",exact:true});
+      const cloud=records.getByRole("region",{name:"클라우드 백업",exact:true});
       await local.getByText("로그인 확인 필요",{exact:true}).waitFor({timeout:8000});
       assert.equal(await local.getByText("이 기기에 기록 보관 중",{exact:true}).count(),0);
-      assert.equal(await page.getByRole("button",{name:/기록 백업 (파일 내보내기|내려받기)/}).isEnabled(),false);
-      assert.equal(await page.getByRole("button",{name:"이전 기록 원문 백업"}).count(),0);
-      assert.equal(await page.getByRole("button",{name:"로그인 확인",exact:true}).count(),1);
+      assert.equal(await records.getByRole("button",{name:/기록 백업 (파일 내보내기|내려받기)/}).isEnabled(),false);
+      assert.equal(await records.getByRole("button",{name:"이전 기록 원문 백업"}).count(),0);
+      const recordsLogin=cloud.getByRole("button",{name:"로그인 확인",exact:true});
+      assert.equal(await recordsLogin.count(),1);
+      await recordsLogin.click({trial:true});
       const after=await readState(page);
       assert.deepEqual(after.entities,before.entities);
       assert.deepEqual(after.outbox,before.outbox);
       console.log("PASS: slow Auth does not delay local display; explicit server denial locks the prior scope without purging it");
+    } finally {release();await page.close();}
+  }
+  {
+    const page=await browser.newPage({viewport:{width:320,height:680},isMobile:true,hasTouch:true,colorScheme:"dark",reducedMotion:"reduce"});
+    let release;
+    const gate=new Promise(resolve=>{release=resolve;});
+    const user={id:memberId,email:"offline@example.invalid",email_confirmed_at:"2025-01-01"};
+    const definition={title,icon:"📚",timeGroup:"night",scheduledTime:null,alarmEnabled:false,position:0};
+    try {
+      await page.route("**/*",async route=>{
+        const request=route.request(),url=new URL(request.url());
+        if(request.url().startsWith(origin+"/"))return route.continue();
+        const headers={"access-control-allow-origin":"*","access-control-allow-methods":"GET, POST, OPTIONS",
+          "access-control-allow-headers":request.headers()["access-control-request-headers"]??"*","content-type":"application/json"};
+        if(request.method()==="OPTIONS")return route.fulfill({status:204,headers});
+        if(url.pathname==="/auth/v1/user")return route.fulfill({status:200,headers,body:JSON.stringify(user)});
+        const name=url.pathname.replace("/rest/v1/rpc/","");
+        let data;
+        if(name==="initialize_profile")data="Asia/Seoul";
+        else if(name==="pull_changes"){
+          await gate;
+          data={entities:[{key:"habits::"+habitId,kind:"habits",id:habitId,day:"",data:definition,version:1,deleted:false}],
+            cursor:1,conflicts:[],snapshot:null,next_offset:null};
+        } else if(name==="apply_operation"){
+          const op=request.postDataJSON().p_operation;
+          data={status:"applied",entities:op.changes.map(c=>({...c,version:2})),revision:2};
+        } else return route.abort();
+        return route.fulfill({status:200,headers,body:JSON.stringify(data)});
+      });
+      await seed(page,origin,false,false);
+      await page.addInitScript(()=>{
+        window.__starlightOnline=true;
+        Object.defineProperty(navigator,"onLine",{get:()=>window.__starlightOnline});
+      });
+      await page.clock.install({time:new Date()});
+      await page.goto(origin+"/",{waitUntil:"domcontentloaded"});
+      const loader=page.locator(".starlight-loading-full");
+      const progress=loader.getByRole("progressbar",{name:"습관과 기록을 불러오고 있어요"});
+      await progress.waitFor({timeout:10000});
+      assert.equal(await progress.getAttribute("aria-valuenow"),null);
+      assert.equal(await loader.locator(".starlight-track-comet").evaluate(e=>getComputedStyle(e).animationName),"none");
+      assert.equal(await page.getByRole("button",{name:"새 습관 추가",exact:true}).count(),0);
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+      await page.clock.fastForward(8100);
+      await loader.getByText(/조금 오래 걸리고 있어요/).waitFor({timeout:5000});
+      await loader.getByRole("button",{name:"데이터 관리",exact:true}).waitFor();
+      assert.equal(await loader.getByRole("button",{name:"다시 시도",exact:true}).count(),0);
+      await page.evaluate(()=>{
+        window.__starlightOnline=false;
+        window.dispatchEvent(new Event("offline"));
+      });
+      await loader.getByText("인터넷 연결을 기다리고 있어요",{exact:true}).waitFor({timeout:5000});
+      assert.equal(await loader.getByRole("progressbar").count(),0);
+      await page.evaluate(()=>{
+        window.__starlightOnline=true;
+        window.dispatchEvent(new Event("online"));
+      });
+      release();
+      await page.getByRole("button",{name:title+" 4점",exact:true}).waitFor({timeout:10000});
+      assert.equal(await loader.count(),0);
+      assert.equal((await readState(page)).hydrated,true);
+      console.log("PASS: first member restore shows actual indeterminate progress, accessible reduced motion, slow/offline recovery, then local habits");
     } finally {release();await page.close();}
   }
 }
@@ -272,6 +346,15 @@ export async function assertForegroundSync(browser, origin) {
     assert.equal(await waiting.getByText("인터넷 연결 대기",{exact:true}).count(),0);
     assert.equal(await page.getByRole("button",{name:"지금 동기화",exact:true}).isDisabled(),true);
     assert.deepEqual((await readState(page)).outbox.map(x=>x.id),ids);
+    const manualProgress=waiting.getByRole("progressbar",{name:"계정 정보를 확인하고 있어요"});
+    await manualProgress.waitFor({timeout:5000});
+    assert.equal(await manualProgress.getAttribute("aria-valuenow"),null);
+    await page.keyboard.press("Escape");await page.keyboard.press("Escape");
+    await page.locator(".starlight-sync-progress").getByRole("progressbar").waitFor({timeout:5000});
+    assert.equal(await page.getByRole("button",{name:"새 습관 추가",exact:true}).isEnabled(),true);
+    assert.equal(await page.locator(".starlight-loading-full").count(),0);
+    await page.getByRole("button",{name:"계정 및 데이터 관리"}).click();
+    await page.getByRole("button",{name:"데이터 관리",exact:true}).click();
     releasePrepare();
     const synced=await waitState(s=>s.outbox.length===0&&s.sync?.phase==="succeeded");
     assert.equal(count("initialize_profile"),1);
