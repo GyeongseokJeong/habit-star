@@ -11,6 +11,10 @@ final class ByeolharuColdReminderKey {
     static int id(String scope,String habit,String day) {
         return 1000000000+(int)(hash(scope+":"+habit+":"+day)%900000000L);
     }
+    static String wrapupFingerprint(String scope,String habit,String day,String title,String localTime,long at,boolean exact,int count) {
+        return hash(habit+":"+day+":"+title+":"+localTime+":prefer-exact-v3")+":wrapup-v1:"+count+":"+at+":"+scope+
+            (exact?":exact-v1":"");
+    }
     static String fingerprint(String scope,String habit,String day,String title,String localTime,long at,boolean exact) {
         return hash(habit+":"+day+":"+title+":"+localTime+":prefer-exact-v3")+":"+at+":"+scope+
             (exact?":exact-v1":"");

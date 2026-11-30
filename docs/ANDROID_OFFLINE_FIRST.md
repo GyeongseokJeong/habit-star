@@ -10,7 +10,7 @@
 - 회원 최초 로그인·가입·최초 원격 기록 가져오기·비밀번호 복구·회원 탈퇴·클라우드 동기화는 서버 인증 필요. 비회원 기록의 회원 공간 이전은 명시적으로 선택. 기존 사용자가 기록을 잃도록 강제로 로그아웃/초기화하지 않는다.
 - 운영 DB/정식 배포/유료화는 별도 승인. 미구현 기능을 스토어 설명에서 보장하지 않는다.
 
-## STEP OF-01 — 로컬 실행 및 인증 경계 (이번 범위)
+## STEP OF-01 — 로컬 실행 및 인증 경계 (#249 병합)
 
 | 상태 | 단말 접근 | 서버 접근 |
 |---|---|---|
@@ -25,12 +25,32 @@
 - native cold WebView network 차단 그대로. 자동 동기화는 OS offline을 알고 있는 Android에서 시도하지 않으며, 일시적 SDK refresh 전송 오류는 network_unavailable로 구분한다. 웹의 제품 동작 및 RLS/API/DB 스키마는 변경하지 않는다(공유 transport의 일시 오류 분류는 보완).
 - 최초 인증 이후 로컬 접근 상태, 로그인/회원 탈퇴 및 백업/복원 UX의 표현 정리는 후속 OF-05~06. 미확인 오류를 정상화로 표현하지 않는다.
 
+## STEP OF-02 — 앱 미실행 로컬 날짜 갱신 (이번 범위)
+
+- 원본은 기존 IndexedDB의 scope별 기록/Outbox. 위젯 표시 사본이나 알림 큐를 원본으로 읽지 않는다. Android 로컬 identity(OF-01), hydrated 회원 scope 및 guest existing store를 사용하여 기존 idempotent 날짜 생성 transaction만 실행한다. 이미 존재하는 날짜·습관 entry(별점/메모/삭제 포함)를 덮어쓰지 않는다. 날짜/계정/원본 revision/동의가 변경될 때는 현재 작업 결과를 폐기한다.
+- 앱이 살아 있으면 기존 WebView에 local-day-refresh 이벤트만 전달; 서버 요청을 유발하지 않는다. 앱이 없으면 6.5초 작업 예산의 network 차단 WebView로 동일 origin의 기존 저장소를 읽는다. 위젯이나 리마인더가 설정된 기기에서만 동작. 단말이 잠금 해제된 뒤의 BOOT_COMPLETED, MY_PACKAGE_REPLACED, 날짜/시간/시간대 변경 이벤트, 명시적 inexact 자정 예약 및 기존 위젯 호스트 갱신을 사용한다. 비회원의 단말 시간대 및 회원의 저장된 시간대 기준을 유지하고, 새 날짜에 새 위젯 action key를 생성한다. 만료된 클릭을 새 날짜 기록에 자동 재생하지 않는다.
+- 기존 8일/48개 한도와 동일한 습관·마무리 알림 planner 및 현재 사용자 동의를 사용한다. 잘못된 scope/ID 충돌·알 수 없는 예약·손상된 설정·권한/실행 lease 변경 시에는 작업을 중단한다. 다른 앱/알림 종류 및 이미 표시된 알림은 취소하지 않는다. 이전 별하루 scope의 소유권이 확인된 미래 예약은 기존 foreground diff 정책과 동일하게 제거할 수 있다. 알림 권한·채널·정확 예약 권한을 자동 요청/생성하지 않는다. 과거/이미 발화한 ID 재생 금지, 가까운 발화 시간은 보수적으로 보존, 미래 ID는 하나씩 교체한다. OS 예약 호출은 원자 transaction이 아니므로 부분 실패 시 실패로 기록하고 다음 로컬 갱신에서 복구한다.
+- 새로운 원격 endpoint, DB schema, 백그라운드 sync, 인증 복제, exact alarm 권한과 상시 foreground service는 추가하지 않는다. native의 새로운 영속 값은 리마인더 갱신 대상 여부 boolean뿐이다. 기존 위젯 단일 실천의 same-day 대상 습관 알림 처리 계약은 유지하며 마무리 알림은 날짜 갱신/정상 앱 reconcile에서 재계산한다.
+- Android 정책상 inexact 예약, 위젯 호스트 갱신 및 시스템 broadcast는 best effort이다. 강제 중지, Doze, 제조사 배터리 제한, 아직 첫 잠금 해제하지 않은 경우, OS 권한 철회에서 정확한 자정·알림 전달을 보장하지 않는다. [Android alarms](https://developer.android.com/develop/background-work/services/alarms/schedule), [broadcast exceptions](https://developer.android.com/develop/background-work/background-tasks/broadcasts/broadcast-exceptions).
+
+### OF-02 검토 및 검증 기준 (동일 모델의 구조화된 2회 검토)
+
+| 관점 | 1차 설계 및 수용 | 2차 반례 검토 / 반영 |
+|---|---|---|
+| PM / UX / 사용자 | 오프라인 자정 이후 새 날짜를 별도 실행/로그인 없이 사용; 원래 입력 유지 | 만료된 위젯 체크를 어제/오늘에 자동 재생하지 않고 새 표시를 요청. 강제중지/OS 지연을 정상 보장으로 표현하지 않음 |
+| 아키텍처 / Android | 전용 native 원본/알림 복제 및 상시 서비스 대신 OF-01과 기존 WebView/Capacitor planner 재사용 | 살아 있는 bridge와 detached runtime 경쟁, 부팅 복구 순서, 회원 고정 시간대와 단말 시간 변경, 중복 trigger, 위젯 미설정/알림 미동의를 검토. main exclusive lease 및 제한 시간, 명시적 비공개 receiver, 단일 예약/재시도 적용 |
+| 데이터 보호 / 보안 | existingOnly, 회원 hydration, 네이티브 consent와 날짜/계정 guard | 원본 entry가 존재하지만 day metadata가 없는 반례에서 보존. 원격 네트워크 차단, native 결과 canonicality/ID/scope/권한/가시 ID 확인, 날짜/시간 역행 시 이전 ID 재생 방지 |
+| 풀스택 / 클린코드 | 공통 날짜 seed와 planner 재사용, 오늘 projection만 계산 | action history 전체 재구축 회피, 기존 회원 hydration 계약/guest 동작 회귀 보존, 예약 교체 단위 제한, malformed 설정이면 기존 예약 유지 |
+| QA / 품질 | fake IndexedDB 및 고정 시간으로 guest/member/계정/반복·마무리 정책 검증 | 실제 패키징 JS Chromium 테스트에서 네트워크 차단, 토큰 만료, 자정 후 key로 원본 기록 갱신 확인. native fingerprint 벡터 확장 및 static 검증. 실제 Java/Gradle·기기 전달 및 boot/시간 변경 인수 시험은 별도 게이트 |
+
+인수 체크리스트: 위젯 Mini/Compact 모두 비행기모드에서 자정 전후 조회/새 키 실천·취소; 재부팅 첫 unlock 후 표시·기록; guest 시간대 변경 및 회원 고정 시간대; 오전/낮/밤 마무리와 반복 요일·권한 철회·정확 권한 변경; 앱이 열려 있거나 닫혀 있을 때 동시 갱신/이전 클릭 안전성; 8일 이상 미실행, Doze/강제 종료, 기존 설치 업데이트. 이 환경은 Android SDK/JDK compiler·실기기·실서비스 자격 증명이 없으므로 실제 OS/서명 앱/운영 DB 검증은 NOT RUN. 테스트 통과는 해당 범위에 한정하며 출시 승인은 아님.
+
 ## 남은 실행 순서
 
 | 단계 | 범위 | 선행 / 게이트 |
 |---|---|---|
-| OF-01 P0 | 로컬 기동/회원 오프라인 인증 정책, 동일 위젯 계정 경계 | 본 PR |
-| OF-02 P0 | 앱 미실행 자정/날짜·시간대 변경 및 재부팅 위젯 갱신, 알림 정합성 및 회귀 | OF-01, #189 연계 |
+| OF-01 P0 | 로컬 기동/회원 오프라인 인증 정책, 동일 위젯 계정 경계 | #249 병합 완료 |
+| OF-02 P0 | 앱 미실행 자정/날짜·시간대 변경 및 재부팅 위젯 갱신, 알림 정합성 및 회귀 | 이번 구현 PR; OF-01, #189 연계 |
 | OF-03 P0 | 온라인 재연결/복귀/수동/주기/배치 변경 동기화, 오류/충돌/idle 비용 | OF-01~02 |
 | OF-04 P1 | 앱 미실행 백그라운드 동기화 feasibility, 안전한 단일 worker/권한 경계 | OF-03; 네이티브 원본/인증 복제 금지, OS 강제중지 보장 금지 |
 | OF-05 P0 | 회원 가치·데이터 관리 UX, 조용한 로컬 저장/동기화 상태 | OF-03 |
@@ -39,7 +59,7 @@
 
 기존 #187 Phase 0~4 백로그는 중복 구현하지 않는다. #190/#196 일정 관리, #193/#194 기록 분석, #191 무료 테마 컬렉션, #192/#195 성장 기록, #198 템플릿, #197 공유는 안정화 이후 순차 개발(기획은 병행 가능). #199 프리미엄 사업 모델은 수요 검증부터; 기존 기본 기능 및 무료 테마 정책 보존, 별빛 스토어/디자인 팩·기록집·공동 성장 등을 가설로 검토하며 결제/그룹/구독/수집은 별도 승인.
 
-## 검토 / 수용 조건 (동일 모델의 구조화된 관점, 독립 사용자/전문가 시험 아님)
+## OF-01 검토 / 수용 조건 (동일 모델의 구조화된 관점, 독립 사용자/전문가 시험 아님)
 
 Route architecture + data + android + implementation 및 new-feature + data + android. PM·UX·사용자·아키텍트·풀스택·클린코드·QA·Android·보안 관련 기준 및 data-guardian/quality-gate 적용.
 

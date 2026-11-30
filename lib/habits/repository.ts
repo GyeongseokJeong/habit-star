@@ -180,6 +180,13 @@ export class LocalRepository implements HabitRepository {
         history[e.day] = view(entities, e.day);
     return { day, habits: view(entities, day), history, state };
   }
+  /** Today's projection only; cold runtime does not calculate every historical day. */
+  async loadToday(): Promise<Snapshot> {
+    const state = await this.state(), day = dateKey(new Date(), this.member ? state.timezone : undefined);
+    const habits = view(Object.values(state.entities), day);
+    const row = state.entities[entityKey("days", day, day)];
+    return { day, habits, history: row && !row.deleted ? { [day]: habits } : {}, state };
+  }
   private apply(s: State, changes: Change[], conflictId?: string) {
     if (!changes.length) return;
     if (!this.member && s.importLock && s.importLock.until > Date.now())
@@ -232,8 +239,10 @@ export class LocalRepository implements HabitRepository {
         conflictId,
       });
   }
-  async ensureDay() {
+  async ensureDay(stillAllowed = () => true, requireHydration = this.member && this.existingOnly) {
     await this.mutate((s) => {
+      if (!stillAllowed()) throw Error("account_changed");
+      if (requireHydration && !s.hydrated) return;
       const day = dateKey(new Date(), this.member ? s.timezone : undefined),
         key = entityKey("days", day, day);
       if (s.entities[key]) return;
@@ -251,9 +260,12 @@ export class LocalRepository implements HabitRepository {
       ];
       for (const e of Object.values(s.entities).filter(
         (e) => e.kind === "habits" && !e.deleted,
-      ))
+      )) {
+        const entryKey = entityKey("habit_entries", e.id, day);
+        // Missing day metadata must never overwrite an existing entry.
+        if (s.entities[entryKey]) continue;
         changes.push({
-          key: entityKey("habit_entries", e.id, day),
+          key: entryKey,
           kind: "habit_entries",
           id: e.id,
           day,
@@ -262,6 +274,7 @@ export class LocalRepository implements HabitRepository {
           deleted: false,
           seed: true,
         });
+      }
       this.apply(s, changes);
     });
   }
@@ -671,9 +684,8 @@ export class GuestRepository extends LocalRepository {
 }
 /** Member cache/Outbox identity is fixed for the lifetime of the adapter. */
 export class MemberRepository extends LocalRepository {
-  override async ensureDay() {
-    if (!(await this.state()).hydrated) return;
-    await super.ensureDay();
+  override async ensureDay(stillAllowed = () => true) {
+    await super.ensureDay(stillAllowed, true);
   }
   override async changeHabits(update: (habits: Habit[]) => Habit[], stillAllowed = () => true) {
     if (!(await this.state()).hydrated)

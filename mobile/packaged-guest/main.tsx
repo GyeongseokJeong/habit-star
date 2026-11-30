@@ -9,7 +9,7 @@ import { usePlayAppUpdate } from "./native-app-update";
 import { shareStarlightPngOnAndroid } from "./native-starlight-share";
 import { exportGuestBackupOnAndroid } from "./native-guest-backup";
 import type { Snapshot } from "../../lib/habits/repository";
-import { buildWidgetSummary, buildWidgetActionProjection, type WidgetSummary } from "../../lib/habits/widget-summary";
+import { buildWidgetSummary, buildWidgetActionProjection, widgetExpiry, type WidgetSummary } from "../../lib/habits/widget-summary";
 import { seedWidgetRuntimeProbe } from "./widget-runtime-probe";
 import { newWidgetCommandGeneration, recoverableWidgetProjection } from "../../lib/habits/widget-command-recovery";
 import { writeWidgetCommandGeneration } from "./widget-command-generation";
@@ -59,7 +59,9 @@ const debugWidgetProbe = isAndroid && process.env.NEXT_PUBLIC_ANDROID_RELEASE !=
 if (debugWidgetProbe) void seedWidgetRuntimeProbe(window.location.origin).catch(() => {});
 type WidgetPracticeRequest = { requestId: string; actionKey: string; deadline: number };
 type DeviceSettings = {
-  addListener: (event: "widgetPracticeRequest", listener: (request: WidgetPracticeRequest) => void) => Promise<PluginListenerHandle>;
+  addListener(event: "widgetPracticeRequest", listener: (request: WidgetPracticeRequest) => void): Promise<PluginListenerHandle>;
+  addListener(event: "localDayRefresh", listener: () => void): Promise<PluginListenerHandle>;
+  updateOfflineMaintenance: (hint: {reminders:boolean;nextAt:number}) => Promise<void>;
   claimWidgetPractice: (request: WidgetPracticeRequest) => Promise<{ accepted: boolean }>;
   finishWidgetPractice: (result: { requestId: string; result: string }) => Promise<void>;
   publishWidgetSummary: (summary: WidgetSummary | { ready: false }) => Promise<void>;
@@ -150,6 +152,11 @@ function GuestNativeApp() {
       // operation. Do not replay obsolete account/record snapshots.
       if (currentOnly && (snapshot.current !== next ||
           currentScope !== reminderIdentityKey(identityRef.current))) return;
+      if (context.snapshot && deviceSettings) {
+        const reminders = (context.optIn && hasConfiguredHabitReminders(next)) || hasEnabledWrapup(context.wrapupSettings);
+        await deviceSettings.updateOfflineMaintenance({reminders,nextAt:widgetExpiry(new Date(),context.snapshot.timeZone)}).catch(()=>{});
+        if(currentOnly && (snapshot.current !== next || currentScope !== reminderIdentityKey(identityRef.current))) return;
+      }
       const action = guestReminderAction(context.optIn || hasEnabledWrapup(context.wrapupSettings), context.snapshot);
       // The existing Android queue belongs to this package. Missing or stale
       // IndexedDB hydration must not silently revoke already planned alarms.
@@ -284,6 +291,14 @@ function GuestNativeApp() {
     }).catch(() => null);
     return () => { disposed = true; widgetCommands.current.clear(); void listener.then(h => h?.remove()); };
   }, []);
+  useEffect(() => {
+    if (!deviceSettings) return;
+    let disposed=false;
+    const listener=deviceSettings.addListener("localDayRefresh",()=>{
+      if(!disposed)window.dispatchEvent(new Event("byeolharu:local-day-refresh"));
+    }).catch(()=>null);
+    return()=>{disposed=true;void listener.then(h=>h?.remove());};
+  },[]);
   const onSnapshot = useCallback((next: Snapshot | null, memberUserId: string | null) => {
     // Serialize projections, including a clear during auth transitions.
     // Widget failures must never interrupt the primary record/sync path.

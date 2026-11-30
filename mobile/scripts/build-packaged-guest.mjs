@@ -72,6 +72,14 @@ if (widgetDirectPractice) {
     platform: "browser", format: "iife", bundle: true, minify: true, target: "es2022",
   });
 }
+// Detached offline maintenance shares the existing repository and planner.
+await build({
+  absWorkingDir: root,
+  entryPoints: [resolve(mobile, "packaged-guest/offline-maintenance-entry.ts")],
+  outfile: resolve(out, "offline-maintenance-runtime.js"),
+  tsconfig: resolve(root, "tsconfig.json"),
+  platform: "browser", format: "iife", bundle: true, minify: true, target: "es2022",
+});
 // Reuse the actual design CSS, not an invented look-alike.
 const cssPath = resolve(root, "app/globals.css");
 const result = await postcss([tailwind({base:root})]).process(

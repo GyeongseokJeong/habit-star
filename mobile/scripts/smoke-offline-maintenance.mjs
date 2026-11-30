@@ -1,0 +1,85 @@
+/** Execute the exact detached bundles at the same secure origin as the Android
+ * WebView, using synthetic state. Android receiver/OS delivery is separate. */
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+const origin="https://localhost";
+const memberId="8fd494cf-00e6-47a3-8c2b-a87a96000001";
+const habitId="8fd494cf-00e6-47a3-8c2b-a87a96000002";
+const scope="member:"+memberId;
+const opt="byeolharu_android_guest_reminders_optin_v1";
+
+async function getState(page) {
+  return page.evaluate(scope=>new Promise((resolve,reject)=>{
+    const open=indexedDB.open("byeolharu-v2",1);
+    open.onerror=()=>reject(open.error);
+    open.onsuccess=()=>{
+      const db=open.result,tx=db.transaction("scopes","readonly"),get=tx.objectStore("scopes").get(scope);
+      get.onsuccess=()=>resolve(get.result);get.onerror=()=>reject(get.error);tx.oncomplete=()=>db.close();
+    };
+  }),scope);
+}
+export async function assertOfflineMaintenance(browser) {
+  const page=await browser.newPage({timezoneId:"Asia/Seoul"});
+  const external=[],errors=[];
+  page.on("pageerror",e=>errors.push(e.message));
+  try {
+    await page.route("**/*",route=>{
+      if(route.request().url()===origin+"/")return route.fulfill({contentType:"text/html",body:"<!doctype html><html><body></body></html>"});
+      external.push(route.request().url());return route.abort();
+    });
+    await page.clock.setFixedTime(new Date("2026-11-29T15:00:01Z")); // Seoul midnight, Monday
+    await page.goto(origin+"/");
+    await page.evaluate(async ({memberId,habitId,scope,opt})=>{
+      localStorage.setItem("byeolharu_android_auth_v1",JSON.stringify({user:{id:memberId,email_confirmed_at:"2025-01-01"},expires_at:1,
+        access_token:"synthetic",refresh_token:"synthetic"}));
+      localStorage.setItem("byeolharu_verified_user",memberId);
+      localStorage.setItem(opt,"1");
+      const day="2026-11-29",definition={title:"새 날짜 독서",icon:"📚",timeGroup:"morning",scheduledTime:"08:00",alarmEnabled:true,position:0};
+      const rows=[
+        {key:"habits::"+habitId,kind:"habits",id:habitId,day:"",data:definition,version:1,deleted:false},
+        {key:"days:"+day+":"+day,kind:"days",id:day,day,data:{timezone:"Asia/Seoul"},version:1,deleted:false},
+        {key:"habit_entries:"+day+":"+habitId,kind:"habit_entries",id:habitId,day,data:{...definition,completed:true,rating:4,memo:"이전 날짜 기록"},version:1,deleted:false},
+      ];
+      await new Promise((resolve,reject)=>{
+        const open=indexedDB.open("byeolharu-v2",1);
+        open.onupgradeneeded=()=>{open.result.createObjectStore("scopes");open.result.createObjectStore("backups");};
+        open.onerror=()=>reject(open.error);
+        open.onsuccess=()=>{
+          const db=open.result,tx=db.transaction("scopes","readwrite");
+          tx.objectStore("scopes").put({entities:Object.fromEntries(rows.map(r=>[r.key,r])),outbox:[],conflicts:[],cursor:1,hydrated:true,timezone:"Asia/Seoul"},scope);
+          tx.oncomplete=()=>{db.close();resolve();};tx.onerror=()=>reject(tx.error);
+        };
+      });
+      window.ByeolharuMaintenanceGate={allowed:()=>true,widgetAllowed:()=>true};
+    },{memberId,habitId,scope,opt});
+    await page.addScriptTag({content:readFileSync(new URL("../www-packaged-guest/offline-maintenance-runtime.js",import.meta.url),"utf8")});
+    await page.evaluate(()=>window.__byeolharuMaintenanceStart(Date.now()+6500,true,true,true,false));
+    await page.waitForFunction(()=>Boolean(window.__byeolharuMaintenanceResult),null,{timeout:8000});
+    const result=JSON.parse(await page.evaluate(()=>JSON.stringify(window.__byeolharuMaintenanceResult)));
+    assert.equal(result.status,"ready");
+    assert.equal(result.nextAt,Date.parse("2026-11-30T15:00:00Z"));
+    assert.equal(result.summary.rows[0].completed,false);
+    assert.match(result.summary.rows[0].actionKey,/^[0-9a-f-]{36}$/);
+    assert.equal(result.reminders.notifications.length,8);
+    assert.equal(result.reminders.notifications[0].schedule.at,"2026-11-29T23:00:00.000Z");
+    const seeded=await getState(page);
+    assert.equal(seeded.outbox.length,1);
+    assert.equal(seeded.entities["habit_entries:2026-11-29:"+habitId].data.memo,"이전 날짜 기록");
+    assert.equal(seeded.entities["habit_entries:2026-11-30:"+habitId].data.rating,0);
+    // The cold practice runtime must accept the newly issued opaque key.
+    // Opt out of alarms here; this smoke verifies the original record path,
+    // not a simulated native reservation inventory.
+    await page.evaluate(opt=>{localStorage.setItem(opt,"0");window.ByeolharuColdGate={allowed:()=>true};},opt);
+    await page.addScriptTag({content:readFileSync(new URL("../www-packaged-guest/widget-cold-runtime.js",import.meta.url),"utf8")});
+    await page.evaluate(key=>window.__byeolharuColdStart(key,Date.now()+6500,Date.now()+6000),result.summary.rows[0].actionKey);
+    await page.waitForFunction(()=>Boolean(window.__byeolharuColdResult),null,{timeout:8000});
+    assert.equal(await page.evaluate(()=>window.__byeolharuColdResult.status),"saved");
+    const saved=await getState(page);
+    assert.equal(saved.outbox.length,2);
+    assert.equal(saved.entities["habit_entries:2026-11-30:"+habitId].data.rating,5);
+    assert.equal(saved.entities["habit_entries:2026-11-29:"+habitId].data.rating,4);
+    assert.deepEqual(errors,[]);
+    assert.deepEqual(external,[]);
+    console.log("PASS: detached packaged maintenance at member midnight opens expired local identity, seeds once, renews plan and issues a working cold widget key without network");
+  } finally { await page.close(); }
+}

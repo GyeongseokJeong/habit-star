@@ -37,6 +37,20 @@ public class ByeolharuDeviceSettingsPlugin extends Plugin {
         plugin.notifyListeners("widgetPracticeRequest", request);
         return true;
     }
+    static void dispatchLocalDayRefresh() {
+        ByeolharuDeviceSettingsPlugin plugin=active.get();
+        if(plugin!=null&&hasWidgetActivity()&&plugin.hasListeners("localDayRefresh"))
+            plugin.notifyListeners("localDayRefresh",new JSObject());
+    }
+    @PluginMethod public void updateOfflineMaintenance(PluginCall call) {
+        // Only a bounded wake-up hint; the detached renderer independently
+        // checks the actual local scope, preferences and OS permission.
+        Boolean reminders=call.getBoolean("reminders");
+        Long next=call.getData().optLong("nextAt",0L);
+        if(reminders==null||next<=0){call.reject("Invalid maintenance hint");return;}
+        ByeolharuOfflineMaintenance.updateFromApp(getContext(),reminders,next);
+        call.resolve();
+    }
     @PluginMethod public void claimWidgetPractice(PluginCall call) {
         JSObject result = new JSObject();
         result.put("accepted", ByeolharuWidgetProvider.claim(getContext(), call.getData()));
