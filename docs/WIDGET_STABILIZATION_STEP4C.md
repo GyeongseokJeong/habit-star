@@ -1,5 +1,7 @@
 # STEP 4C — 회원 위젯 기록의 실제 클라우드 동기화 통합 검증
 
+> 이 문서는 당시 STEP 4C 검증 이력이다. Android Offline-First 1단계부터 **서버 credential 단순 만료만으로 기존 검증 계정의 로컬 위젯 실천을 거절하지 않는다.** 검증 marker·계정·원본/날짜 guard, 실제 서버 인증과 Outbox 보호는 유지한다. 변경된 정책과 새 테스트는 [Offline-First 명세](ANDROID_OFFLINE_FIRST.md)를 참조한다.
+
 기준 main a13df69 / #228 병합, #189, STEP 4A/4B. V12.2 디자인 동결. **Debug 직접 기록의 서버 계약을 확인하는 테스트 PR**이며, Release 직접 기록을 활성화하거나 cold WebView에서 통신하지 않는다.
 
 ## 결정 및 하네스

@@ -13,6 +13,10 @@ Habit Configuration은 `title`, `icon`, `timeGroup`, `repeatDays`, `scheduledTim
 - `lib/habits/sync.ts`: 인증된 회원의 로컬 Outbox → 소유자 고정 RPC `apply_operation`, 서버 변경 → `pull_changes` → 로컬 반영. 버전·작업 ID·충돌 사본을 유지한다. `supabase/migrations/20261110012142_cloud.sql`부터 003까지 RLS/RPC/검증이 누적된다. 직접 테이블 쓰기를 대체 경로로 열지 않는다.
 - 비회원 기록을 회원 공간으로 가져오는 동작은 자동 동기화가 아닌 명시적 동의·검증·staging/commit 절차다. 계정 변경·오프라인·충돌·응답 유실 시 원본과 미전송 작업을 잃지 않아야 한다. 상세 불변식과 순차 마이그레이션 주의사항은 [구현 기록](implementation.md) 및 [운영·복구](operations.md)를 참조한다.
 
+### Android Offline-First — 기반 확립
+
+Android packaged UI의 최초 로컬 실행은 `lib/supabase/android-local-identity.ts`로 SDK의 기존 세션과 서버 검증 marker가 일치하는지 확인한다. 비회원은 양쪽이 모두 없는 상태이고, 회원은 동일 ID의 기존 **hydrated** scope만 열 수 있다. 토큰 만료는 로컬 기록 권한을 만료시키지 않지만, 서버 getUser/RPC 인증은 그대로 적용한다. 새 계정, 부분/손상된 캐시, 명시적 서버 거부·로그아웃은 회원 접근을 허용하지 않으며 원본·Outbox는 자동 삭제하지 않는다. 원격 거부를 아직 알 수 없는 오프라인에서는 이전에 검증한 계정의 로컬 접근만 가능하다. warm/cold 위젯 동일 판정 및 기존 명령·날짜·동의·revision guard 유지. 자정 이후 독립 갱신과 앱 미실행 클라우드 동기화는 후속 과제. [상세 정책 및 검증](ANDROID_OFFLINE_FIRST.md).
+
 ## 검증·배포 경계
 
 `tests/*.test.ts`는 도메인/저장/동기화, `supabase/tests/*.sql`은 PostgreSQL RLS/RPC, `tests/e2e/*.spec.ts`는 Playwright 브라우저 시나리오다. `.github/workflows/ci.yml`은 verify와 별도 로컬 Supabase cloud job을 실행한다. `public/sw.js`는 앱 셸 PWA 캐시를 다루며 개인 데이터·인증 응답은 캐시하지 않는다. v0.app Publish는 기존 Vercel 배포 방식이며 이 하네스는 호스팅·환경변수·DB 설정을 바꾸지 않는다. 실행 조건은 [개발 규칙](DEVELOPMENT_RULES.md)을 따른다.

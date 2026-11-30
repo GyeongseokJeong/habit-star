@@ -1,6 +1,6 @@
 # 별하루 개발 헌장
 
-모든 변경은 **Project Constitution → Agent Skills → Validation → GitHub CI** 순서로 검토한다. 제품 판단은 [제품 철학](docs/PRODUCT_PHILOSOPHY.md), 화면은 [디자인 시스템](docs/DESIGN_SYSTEM.md), 데이터 흐름은 [아키텍처](docs/ARCHITECTURE.md), 검증·배포는 [개발 규칙](docs/DEVELOPMENT_RULES.md)을 따른다. **V3.2 별자리 성장의 확정 정책·아트 합격 기준은 [시그니처 별자리 설계](docs/CONSTELLATION_V3_2.md)를 우선 확인한다.** 사용자 기록을 동의 없이 삭제·초기화·이전하지 않는다.
+모든 변경은 **Project Constitution → Agent Skills → Validation → GitHub CI** 순서로 검토한다. 제품 판단은 [제품 철학](docs/PRODUCT_PHILOSOPHY.md), 화면은 [디자인 시스템](docs/DESIGN_SYSTEM.md), 데이터 흐름은 [아키텍처](docs/ARCHITECTURE.md), 검증·배포는 [개발 규칙](docs/DEVELOPMENT_RULES.md)을 따른다. **V3.2 별자리 성장의 확정 정책·아트 합격 기준은 [시그니처 별자리 설계](docs/CONSTELLATION_V3_2.md)를 우선 확인한다.** 사용자 기록을 동의 없이 삭제·초기화·이전하지 않는다. **Android Offline-First 정책 및 단계별 작업**은 [기준 명세](docs/ANDROID_OFFLINE_FIRST.md)를 따른다. 핵심 로컬 기능에 로그인/네트워크/결제를 강제하지 않고, 서버 인증과 로컬 접근을 분리하되 계정 전환·명시적 거부·원본/Outbox 보호 경계를 유지한다.
 
 ## 하네스 3.2 — 이해관계자 검토
 

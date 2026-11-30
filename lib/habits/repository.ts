@@ -79,7 +79,7 @@ export class LocalRepository implements HabitRepository {
     private samples: () => Habit[] = () => [],
     private storage?: Pick<Storage, "getItem">,
     readonly timezone = Intl.DateTimeFormat().resolvedOptions().timeZone,
-    existingOnly = false,
+    private readonly existingOnly = false,
   ) {
     this.dbPromise = openDB("byeolharu-v2", 1, {
       upgrade(db, _old, _new, tx) {
@@ -125,6 +125,7 @@ export class LocalRepository implements HabitRepository {
   async initialize() {
     const db = await this.dbPromise;
     if (await db.get("scopes", this.scope)) return;
+    if (this.existingOnly) throw Error("storage_unavailable");
     const state = empty(this.timezone);
     if (!this.member) {
       const backup = captureLegacy(this.storage ?? localStorage);
@@ -376,8 +377,9 @@ export class LocalRepository implements HabitRepository {
       throw error;
     }
   }
-  async changeHabits(update: (habits: Habit[]) => Habit[]) {
+  async changeHabits(update: (habits: Habit[]) => Habit[], stillAllowed = () => true) {
     await this.mutate((s) => {
+      if (!stillAllowed()) throw Error("account_changed");
       const day = dateKey(new Date(), this.member ? s.timezone : undefined),
         before = view(Object.values(s.entities), day),
         after = update(structuredClone(before));
@@ -673,13 +675,13 @@ export class MemberRepository extends LocalRepository {
     if (!(await this.state()).hydrated) return;
     await super.ensureDay();
   }
-  override async changeHabits(update: (habits: Habit[]) => Habit[]) {
+  override async changeHabits(update: (habits: Habit[]) => Habit[], stillAllowed = () => true) {
     if (!(await this.state()).hydrated)
       throw Error("처음 로그인할 때는 한 번의 동기화가 필요해요.");
-    await super.changeHabits(update);
+    await super.changeHabits(update, stillAllowed);
   }
-  constructor(userId: string) {
+  constructor(userId: string, existingOnly = false) {
     if (!/^[0-9a-f-]{36}$/.test(userId)) throw Error("invalid_user_id");
-    super(`member:${userId}`);
+    super(`member:${userId}`, undefined, undefined, undefined, existingOnly);
   }
 }

@@ -1,3 +1,4 @@
+import { readAndroidLocalIdentity } from "../../lib/supabase/android-local-identity";
 import { LocalRepository } from "../../lib/habits/repository";
 import { buildWidgetActionProjection, buildWidgetSummary, type WidgetSummary } from "../../lib/habits/widget-summary";
 import { newWidgetCommandGeneration, recoverableWidgetProjection, recoverWidgetPracticeCommand } from "../../lib/habits/widget-command-recovery";
@@ -5,8 +6,6 @@ import { decideCommittedColdReminder, type ColdReminderDecision, type ColdRemind
 import { readWidgetCommandGeneration, writeWidgetCommandGeneration } from "./widget-command-generation";
 
 const ORIGIN = "https://localhost";
-const AUTH = "byeolharu_android_auth_v1";
-const VERIFIED = "byeolharu_verified_user";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 type StorageRead = Pick<Storage, "getItem">;
 type Identity = { memberId: string | null; unchanged: () => boolean };
@@ -14,22 +13,10 @@ type Identity = { memberId: string | null; unchanged: () => boolean };
  * member cache. Never infer identity from a widget key, refresh a session,
  * copy tokens to native, or silently fall back to guest on corrupt auth.
  */
-export function coldWidgetIdentity(storage: StorageRead, now = Date.now()): Identity | null {
-  try {
-    const raw = storage.getItem(AUTH), verified = storage.getItem(VERIFIED);
-    const unchanged = () => {
-      try { return storage.getItem(AUTH) === raw && storage.getItem(VERIFIED) === verified; }
-      catch { return false; }
-    };
-    if (raw === null && verified === null) return { memberId: null, unchanged };
-    if (raw === null || verified === null || !UUID.test(verified)) return null;
-    const session = JSON.parse(raw);
-    if (!session || session.user?.id !== verified || !session.user?.email_confirmed_at ||
-        typeof session.expires_at !== "number" || !Number.isFinite(session.expires_at) ||
-        session.expires_at * 1000 <= now + 10000 ||
-        typeof session.access_token !== "string" || !session.access_token) return null;
-    return { memberId: verified, unchanged: () => unchanged() && session.expires_at * 1000 > Date.now() };
-  } catch { return null; }
+export function coldWidgetIdentity(storage: StorageRead): Identity | null {
+  const identity = readAndroidLocalIdentity(storage);
+  if (identity.kind === "unverified") return null;
+  return { memberId: identity.kind === "member" ? identity.user.id : null, unchanged: identity.unchanged };
 }
 
 export type ColdWidgetResult = { status: "saved" | "not-ready" | "stale" | "error"; summary?: WidgetSummary; alarm?: ColdReminderDecision };

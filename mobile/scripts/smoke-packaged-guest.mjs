@@ -10,6 +10,7 @@ import { resolve, extname, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "@playwright/test";
 import { assertWrapupSettingsStable } from "./smoke-wrapup-settings.mjs";
+import { assertOfflineIdentity } from "./smoke-offline-identity.mjs";
 
 const dir = resolve(fileURLToPath(new URL("../www-packaged-guest/", import.meta.url)));
 const mime = { ".js":"application/javascript", ".html":"text/html; charset=utf-8", ".css":"text/css; charset=utf-8", ".svg":"image/svg+xml", ".png":"image/png", ".woff2":"font/woff2", ".webp":"image/webp", ".json":"application/json" };
@@ -140,6 +141,7 @@ try {
     "Sticky action footer cannot be transparent");
   if(errors.length)throw new Error("Packaged app runtime exceptions: "+errors.join("\n")+"\nFailed resources: "+requests.join(", "));
   console.log("PASS: first-party guest UI mounted from packaged assets, no JS startup errors");
+  await assertOfflineIdentity(browser, "http://127.0.0.1:"+port);
   await assertWrapupSettingsStable(browser, "http://127.0.0.1:"+port);
 } finally {
   if(browser)await browser.close();

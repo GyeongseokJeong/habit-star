@@ -23,7 +23,8 @@ test("Android uses existing website email-confirm redirect and never auto-import
  assert.match(form,/웹 브라우저에서 인증한 뒤 앱에서 로그인해주세요/);
  assert.match(build,/"process\.env\.NEXT_PUBLIC_CLOUD_ENABLED": '"true"'/);
  assert.match(build,/"process\.env\.NEXT_PUBLIC_SITE_URL": JSON\.stringify\(publicAuth\.siteOrigin\)/);
- assert.match(hook,/new MemberRepository\(u\.id\) : new GuestRepository\(samples\)/);
+ assert.match(hook,/localOnly \? new MemberRepository\(u\.id, true\) : new MemberRepository\(u\.id\)/);
+ assert.match(hook,/new GuestRepository\(samples\)/);
  assert.match(hook,/const migrate = async \(\) =>/);
  assert.doesNotMatch(hook,/if \(u\) await migrate\(/);
  const android=read("mobile/packaged-guest/main.tsx");

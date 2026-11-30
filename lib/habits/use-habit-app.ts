@@ -7,6 +7,7 @@ import { cloudEnabled, supabase } from "../supabase/client";
 import { clearDeletedMemberLocalData } from "./member-deletion-cache";
 import { requestAccountDeletion } from "../supabase/delete-account";
 import { canUseOfflineVerifiedSession } from "../supabase/offline-auth";
+import { readAndroidLocalIdentity, VERIFIED_USER_KEY } from "../supabase/android-local-identity";
 import { type Habit, type Conflict } from "./domain";
 import {
   LocalRepository,
@@ -25,6 +26,8 @@ export function downloadBackup(content: string) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+const androidPackaged = process.env.NEXT_PUBLIC_ANDROID_PACKAGED_GUEST === "true";
+
 export function useHabitApp(samples: () => Habit[], nativeBackupExport?: (content: string) => Promise<void>) {
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null),
     [user, setUser] = useState<User | null>(null),
@@ -57,7 +60,8 @@ export function useHabitApp(samples: () => Habit[], nativeBackupExport?: (conten
     retryAt = useRef(0);
   const sync = useCallback(
     async (force = true) => {
-      if (deletionInFlight.current || (!force && Date.now() < retryAt.current)) return;
+      if (deletionInFlight.current || (!force && (Date.now() < retryAt.current ||
+          (androidPackaged && navigator.onLine === false)))) return;
       const current = repo.current,
         activeEngine = engine.current;
       if (!current || !activeEngine) return;
@@ -72,6 +76,8 @@ export function useHabitApp(samples: () => Habit[], nativeBackupExport?: (conten
               retryAt.current = 0;
               setError("");
             }
+            // Initial pull can hydrate a member that had no local day yet.
+            if (result?.status === "completed") await current.ensureDay();
             await refresh(current);
           }
         } catch (e) {
@@ -106,20 +112,19 @@ export function useHabitApp(samples: () => Habit[], nativeBackupExport?: (conten
   );
   useEffect(() => {
     let disposed = false,
+      verification = 0,
       unsubscribe: undefined | (() => void);
-    const switchTo = async (u: User | null) => {
-      if (u?.id === deletedIdentity.current) u = null;
-      const identity = u?.id ?? null;
-      if (activeIdentity.current === identity && repo.current) {
-        retryAt.current = 0;
-        void sync();
-        return;
-      }
-      activeIdentity.current = identity;
-      const token = ++epoch.current;
+    const detach = () => {
+      activeIdentity.current = undefined;
+      ++epoch.current;
+      widgetIdentityReady.current = false;
       engine.current?.stop();
       engine.current = null;
       cloud.current = null;
+      failures.current = 0;
+      retryAt.current = 0;
+      unsubscribe?.();
+      unsubscribe = undefined;
       repo.current?.close();
       repo.current = null;
       setSnapshot(null);
@@ -127,17 +132,64 @@ export function useHabitApp(samples: () => Habit[], nativeBackupExport?: (conten
       setUser(null);
       setError("");
       setStatus("준비 중");
+    };
+    // A local member can only reopen an existing, hydrated scope. Initial
+    // login and account switches still need online identity verification.
+    const switchTo = async (u: User | null, localOnly = false, stillCurrent = () => true) => {
+      if (disposed || !stillCurrent()) return;
+      if (u?.id === deletedIdentity.current) u = null;
+      const identity = u?.id ?? null;
+      if (androidPackaged && cloudEnabled() && identity === null &&
+          readAndroidLocalIdentity(localStorage).kind !== "guest") {
+        detach();
+        setStatus("로그인 확인 필요");
+        return;
+      }
+      if (activeIdentity.current === identity && repo.current) {
+        if (!localOnly) {
+          retryAt.current = 0;
+          if (u) setUser(u);
+          void sync();
+        }
+        return;
+      }
+      detach();
+      activeIdentity.current = identity;
+      const token = epoch.current;
+      let opening: LocalRepository | undefined;
+      const active = () => !disposed && epoch.current === token && stillCurrent();
       try {
-        const r = u ? new MemberRepository(u.id) : new GuestRepository(samples);
-        await r.initialize();
-        if (disposed || epoch.current !== token) {
-          r.close();
-          return;
+        const r = opening = u ? (localOnly ? new MemberRepository(u.id, true) : new MemberRepository(u.id)) : new GuestRepository(samples);
+        if (u && localOnly) {
+          if (!(await r.state()).hydrated) throw Error("member_not_hydrated");
+        } else await r.initialize();
+        if (!active()) { r.close(); return; }
+        // Materialize today before any network work, including a cached
+        // member opening on a new date. An unhydrated member cannot seed it.
+        if (localOnly || !u) await r.ensureDay();
+        if (!active()) { r.close(); return; }
+        if (u) {
+          const memberId = u.id;
+          const transport = new SupabaseTransport(supabase(), memberId, androidPackaged ? () => {
+            // A definitive rejection during sync must also revoke local access.
+            // Never revoke the new account from a stale in-flight request.
+            if (disposed || epoch.current !== token || repo.current !== r ||
+                widgetLogoutPending.current || deletionInFlight.current) return;
+            ++verification;
+            try {
+              if (localStorage.getItem(VERIFIED_USER_KEY) === memberId)
+                localStorage.removeItem(VERIFIED_USER_KEY);
+            } catch {}
+            detach();
+            setStatus("로그인 확인 필요");
+            setError("인증을 다시 확인해주세요. 기기의 기존 기록은 보존됩니다.");
+          } : undefined);
+          cloud.current = transport;
+          engine.current = new SyncEngine(r, transport);
         }
         repo.current = r;
         setUser(u);
         if (u) setDeletionNotice("");
-        unsubscribe?.();
         unsubscribe = r.subscribe(() => {
           void refresh(r).catch(() => {
             if (repo.current === r) {
@@ -147,82 +199,129 @@ export function useHabitApp(samples: () => Habit[], nativeBackupExport?: (conten
             }
           });
         });
-        if (u) {
-          const transport = new SupabaseTransport(supabase(), u.id);
-          cloud.current = transport;
-          await refresh(r);
-          engine.current = new SyncEngine(r, transport);
-          try {
-            await engine.current.run();
-          } catch {
-            setStatus("동기화 대기");
-          }
-        }
-        if (disposed || epoch.current !== token || repo.current !== r) return;
-        await r.ensureDay();
         await refresh(r);
-        void sync(false);
+        if (!active() || repo.current !== r) return;
+        if (!localOnly && u) {
+          await sync(false);
+          if (!active() || repo.current !== r) return;
+          // If first hydration seeded a day, deliver that pending operation.
+          if ((await r.state()).outbox.length) void sync(false);
+        }
       } catch (e) {
-        if (!disposed && epoch.current === token) {
-          setError(e instanceof Error ? e.message : "저장소를 열지 못했어요.");
-          setStatus("저장 확인 필요");
+        if (opening && repo.current !== opening) opening.close();
+        if (active()) {
+          if (u && localOnly && !repo.current) {
+            // Do not initialize an empty member store or silently use guest.
+            activeIdentity.current = undefined;
+            setStatus("로그인 확인 필요");
+          } else {
+            setError(e instanceof Error ? e.message : "저장소를 열지 못했어요.");
+            setStatus("저장 확인 필요");
+          }
         }
       }
     };
     switchIdentity.current = switchTo;
     let subscription: { unsubscribe: () => void } | undefined;
+    let refreshAndroidIdentity: (() => Promise<void>) | undefined;
     if (cloudEnabled()) {
-      // getUser verifies server identity; never select a namespace from an unverified session.
+      const cached = () => readAndroidLocalIdentity(localStorage);
+      const localMatches = (identity: string | null) => {
+        const local = cached();
+        return local.kind === "guest" ? identity === null :
+          local.kind === "member" && local.user.id === identity;
+      };
+      const openLocal = async (id: number) => {
+        const local = cached();
+        if (local.kind === "unverified") {
+          if (!disposed && id === verification) {
+            detach();
+            setStatus("로그인 확인 필요");
+          }
+          return;
+        }
+        const user = local.kind === "member" ? local.user : null;
+        const active = () => !disposed && id === verification && localMatches(user?.id ?? null);
+        await switchTo(user, true, active);
+        if (active() && activeIdentity.current === (user?.id ?? null) && repo.current)
+          widgetIdentityReady.current = true;
+      };
       const verified = async () => {
-        const {
-          data: { user },
-          error,
-        } = await supabase().auth.getUser();
-        if (user?.email_confirmed_at) return { user, clearMarker: false };
+        const { data: { user }, error } = await supabase().auth.getUser();
+        if (user?.email_confirmed_at) return { user, transient: false, clearMarker: false };
         if (canUseOfflineVerifiedSession(error)) {
-          // Transport outages may unlock only a previously verified local account.
-          // An explicit Auth rejection must never be mistaken for an outage.
-          const {
-            data: { session },
-          } = await supabase().auth.getSession();
+          if (androidPackaged) return { user: null, transient: true, clearMarker: false };
+          const { data: { session } } = await supabase().auth.getSession();
           try {
-            if (
-              session?.user.email_confirmed_at &&
-              session.user.id === localStorage.getItem("byeolharu_verified_user")
-            )
-              return { user: session.user, clearMarker: false };
+            if (session?.user.email_confirmed_at &&
+              session.user.id === localStorage.getItem(VERIFIED_USER_KEY))
+              return { user: session.user, transient: true, clearMarker: false };
           } catch {}
-          return { user: null, clearMarker: false };
+          return { user: null, transient: true, clearMarker: false };
         }
-        return { user: null, clearMarker: true };
+        return { user: null, transient: false, clearMarker: true };
       };
-      let verification = 0;
       const refreshIdentity = async () => {
-        widgetIdentityReady.current = false;
+        if (!androidPackaged) widgetIdentityReady.current = false;
         const id = ++verification;
-        const { user: u, clearMarker } = await verified().catch(() => ({ user: null, clearMarker: false }));
-        if (!disposed && id === verification) {
-          try {
-            if (u && u.id !== deletedIdentity.current) localStorage.setItem("byeolharu_verified_user", u.id);
-            else if (clearMarker) localStorage.removeItem("byeolharu_verified_user");
-          } catch {}
-          // Do not purge an offline member scope or Outbox here. A rejected
-          // session is not necessarily an account deletion.
-          await switchTo(u);
-          if (!disposed && id === verification && activeIdentity.current === (u?.id ?? null) && repo.current) widgetIdentityReady.current = true;
+        if (androidPackaged && navigator.onLine === false) {
+          await openLocal(id);
+          return;
         }
+        const result = await verified().catch(error => ({
+          user: null,
+          transient: androidPackaged && canUseOfflineVerifiedSession(error),
+          clearMarker: androidPackaged && !canUseOfflineVerifiedSession(error),
+        }));
+        if (disposed || id !== verification) return;
+        if (androidPackaged && result.transient) {
+          await openLocal(id);
+          return;
+        }
+        const { user: u, clearMarker } = result;
+        // Never promote an SDK cache to server authority. Explicit rejection
+        // invalidates local access but leaves the member scope and Outbox intact.
+        try {
+          if (u && u.id !== deletedIdentity.current) localStorage.setItem(VERIFIED_USER_KEY, u.id);
+          else if (clearMarker) localStorage.removeItem(VERIFIED_USER_KEY);
+        } catch {}
+        if (androidPackaged && !localMatches(u?.id ?? null)) {
+          detach();
+          setStatus("로그인 확인 필요");
+          return;
+        }
+        await switchTo(u, false, () => id === verification && (!androidPackaged || localMatches(u?.id ?? null)));
+        if (!disposed && id === verification && activeIdentity.current === (u?.id ?? null) && repo.current)
+          widgetIdentityReady.current = !androidPackaged || localMatches(u?.id ?? null);
       };
-      void refreshIdentity();
-      subscription = supabase().auth.onAuthStateChange((event) => {
-        if (
-          [
-            "SIGNED_IN",
-            "SIGNED_OUT",
-            "USER_UPDATED",
-            "TOKEN_REFRESHED",
-          ].includes(event)
-        ) {
-          widgetIdentityReady.current = false;
+      let booting = androidPackaged;
+      if (androidPackaged) {
+        refreshAndroidIdentity = refreshIdentity;
+        const id = ++verification;
+        void openLocal(id).then(() => {
+          booting = false;
+          if (!disposed && id === verification) {
+            if (navigator.onLine !== false) void refreshIdentity();
+            else if (!repo.current) setStatus("로그인 확인 필요");
+          }
+        });
+      } else void refreshIdentity();
+      subscription = supabase().auth.onAuthStateChange((event, session) => {
+        if (["SIGNED_IN", "SIGNED_OUT", "USER_UPDATED", "TOKEN_REFRESHED"].includes(event)) {
+          if (androidPackaged) {
+            const incoming = session?.user.id ?? null;
+            // Invalidate stale verification results synchronously. Same-account
+            // refreshes do not revoke already-established local access.
+            const changed = event === "SIGNED_OUT" ||
+              (activeIdentity.current !== undefined && activeIdentity.current !== incoming) ||
+              (incoming !== null && !localMatches(incoming));
+            if (changed) {
+              ++verification;
+              try { localStorage.removeItem(VERIFIED_USER_KEY); } catch {}
+              detach();
+            } else if (booting) return;
+            else ++verification;
+          } else widgetIdentityReady.current = false;
           setTimeout(() => {
             if (!disposed) void refreshIdentity();
           }, 0);
@@ -246,6 +345,7 @@ export function useHabitApp(samples: () => Habit[], nativeBackupExport?: (conten
     }, 30000);
     const online = () => {
       retryAt.current = 0;
+      if (refreshAndroidIdentity) void refreshAndroidIdentity();
       void tick();
     };
     // Android native resume and browser visibility changes may arrive together.
@@ -256,6 +356,7 @@ export function useHabitApp(samples: () => Habit[], nativeBackupExport?: (conten
       const now = Date.now();
       if (now - lastForegroundTick < 800) return;
       lastForegroundTick = now;
+      if (refreshAndroidIdentity && navigator.onLine !== false) void refreshAndroidIdentity();
       void tick();
     };
     const nativeResume = foregroundTick;
@@ -282,12 +383,21 @@ export function useHabitApp(samples: () => Habit[], nativeBackupExport?: (conten
   }, [samples, refresh, sync]);
   const setHabits = useCallback(
     async (update: Habit[] | ((h: Habit[]) => Habit[])) => {
-      const r = repo.current;
+      const r = repo.current, token = epoch.current;
       if (!r || !snapshot) throw Error("저장소 준비를 기다려주세요.");
+      const allowed = () => {
+        if (repo.current !== r || epoch.current !== token || deletionInFlight.current || widgetLogoutPending.current) return false;
+        if (!androidPackaged || !cloudEnabled()) return true;
+        const local = readAndroidLocalIdentity(localStorage);
+        return local.kind === "member" ? r.scope === "member:" + local.user.id :
+          local.kind === "guest" && r.scope === "guest";
+      };
       try {
+        if (!allowed()) throw Error("account_changed");
         await r.ensureDay();
         await r.changeHabits((h) =>
           typeof update === "function" ? update(h) : update,
+          allowed,
         );
         await refresh(r);
         // Guest writes have no cloud sync to clear a previous storage error.
@@ -295,8 +405,11 @@ export function useHabitApp(samples: () => Habit[], nativeBackupExport?: (conten
         if (!user) setError("");
         void sync(false);
       } catch (e) {
+        if (repo.current !== r || epoch.current !== token) throw e;
         setError(
-          e instanceof Error && e.message === "conflict"
+          e instanceof Error && e.message === "account_changed"
+            ? "계정이 변경되어 기록을 저장하지 못했어요."
+            : e instanceof Error && e.message === "conflict"
             ? "계정 메뉴에서 충돌을 먼저 해결해주세요."
             : "저장하지 못했습니다. 백업을 내려받고 저장 공간을 확인해주세요.",
         );
@@ -309,11 +422,14 @@ export function useHabitApp(samples: () => Habit[], nativeBackupExport?: (conten
   // the command; reuse the verified repository already owned by this hook.
   const applyWidgetPractice = useCallback(async (command: WidgetPracticeCommand, deadline: number): Promise<WidgetPracticeResult> => {
     const r = repo.current, token = epoch.current;
+    const local = androidPackaged && cloudEnabled() ? readAndroidLocalIdentity(localStorage) : null;
+    const localScope = local?.kind === "member" ? "member:" + local.user.id : local?.kind === "guest" ? "guest" : null;
     const allowed = () => Boolean(r && repo.current === r && epoch.current === token &&
+      (!local || (local.kind !== "unverified" && localScope === r.scope && local.unchanged())) &&
       widgetIdentityReady.current && !widgetLogoutPending.current && !deletionInFlight.current &&
       r.scope === command.scope && Date.now() < deadline);
     if (deletionInFlight.current || !r || !allowed()) return "not-ready";
-    if (cloudEnabled()) {
+    if (cloudEnabled() && !androidPackaged) {
       try {
         const {data:{session},error} = await supabase().auth.getSession();
         if (error || (session?.user.id ?? null) !== activeIdentity.current ||
@@ -496,7 +612,7 @@ export function useHabitApp(samples: () => Habit[], nativeBackupExport?: (conten
     engine.current?.stop();
     setSnapshot(null);
     try {
-      localStorage.removeItem("byeolharu_verified_user");
+      localStorage.removeItem(VERIFIED_USER_KEY);
     } catch {}
     const { error: logoutError } = await supabase().auth.signOut({
       scope: "local",
@@ -506,7 +622,7 @@ export function useHabitApp(samples: () => Habit[], nativeBackupExport?: (conten
         engine.current = new SyncEngine(r, cloud.current);
         try {
           localStorage.setItem(
-            "byeolharu_verified_user",
+            VERIFIED_USER_KEY,
             r.scope.slice("member:".length),
           );
         } catch {}
@@ -547,7 +663,9 @@ export function useHabitApp(samples: () => Habit[], nativeBackupExport?: (conten
           if (error) localCleanupOk = false;
         }
       } catch { localCleanupOk = false; }
-      if (isDeletedAccountActive()) await switchIdentity.current?.(null);
+      if (isDeletedAccountActive() || (androidPackaged && activeIdentity.current === undefined &&
+          readAndroidLocalIdentity(localStorage).kind === "guest"))
+        await switchIdentity.current?.(null);
       if (activeIdentity.current === null) setDeletionNotice(localCleanupOk
         ? "회원 탈퇴가 완료되었어요."
         : "회원 탈퇴는 완료되었어요. 기기의 회원 기록 정리를 확인해 주세요.");

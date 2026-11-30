@@ -1,5 +1,6 @@
 import { errorCode, failurePhase } from "./sync-status";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { canUseOfflineVerifiedSession } from "../supabase/offline-auth";
 import { LocalRepository, type State } from "./repository";
 import { type Entity, type Operation, type Conflict, same } from "./domain";
 export type SyncResult =
@@ -19,29 +20,29 @@ export class SupabaseTransport implements CloudTransport {
   constructor(
     private client: SupabaseClient,
     private userId: string,
+    private onAuthRejected?: () => void,
   ) {}
+  private rejectAuth(): never {
+    this.onAuthRejected?.();
+    throw Error("auth_required");
+  }
   async rpc<T>(name: string, args: Record<string, unknown>): Promise<T> {
     const {
       data: { session },
       error: sessionError,
     } = await this.client.auth.getSession();
-    if (sessionError || !session) throw Error("auth_required");
+    if (canUseOfflineVerifiedSession(sessionError)) throw Error("network_unavailable");
+    if (sessionError || !session) this.rejectAuth();
     // Verify this exact token, then pin it on the RPC. The global session can change
     // between awaits (another tab/login); it must never redirect A's command to B.
     const {
       data: { user },
       error: authError,
     } = await this.client.auth.getUser(session.access_token);
-    if (
-      authError &&
-      (authError.status === 0 ||
-        (authError.name === "AuthRetryableFetchError" && !authError.status))
-    )
-      throw Error("network_unavailable");
-    if (authError?.status && authError.status >= 500)
-      throw Error("sync_server_error");
+    if (canUseOfflineVerifiedSession(authError))
+      throw Error(authError?.status && authError.status >= 500 ? "sync_server_error" : "network_unavailable");
     if (authError || user?.id !== this.userId || !user.email_confirmed_at)
-      throw Error("auth_required");
+      this.rejectAuth();
     const { data, error, status } = await this.client
       .rpc(name, args)
       .setHeader("Authorization", `Bearer ${session.access_token}`);
