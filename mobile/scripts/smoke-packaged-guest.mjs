@@ -47,10 +47,13 @@ try {
   await page.goto("http://127.0.0.1:"+port+"/",{waitUntil:"domcontentloaded"});
   try {
     await page.locator(".byeolharu").first().waitFor({timeout:12000,state:"attached"});
+    // The root can now mount with the truthful startup progress surface.
+    // Measure the normal safe-viewport header only after local data is ready.
+    await page.locator(".site-header").waitFor({timeout:12000,state:"visible"});
   } catch(e) {
     await page.screenshot({path:resolve(dir,"startup-failure.png"),fullPage:true});
     const fallback=await page.locator("#byeolharu-root").innerText().catch(()=>"(root missing)");
-    throw new Error("Packaged app did not mount after 12s. Root: "+fallback.slice(0,300)+"\nErrors: "+errors.join("\n")+"\nFailed resources: "+requests.join(", "));
+    throw new Error("Packaged app did not reach usable local home. Root: "+fallback.slice(0,300)+"\nErrors: "+errors.join("\n")+"\nFailed resources: "+requests.join(", "));
   }
   // Native Android now insets the actual WebView viewport. In the browser
   // fallback that viewport has zero inset, so do not add dummy CSS padding.
