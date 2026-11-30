@@ -27,7 +27,8 @@ export function buildWidgetSummary(snapshot: Snapshot | null, memberId: string |
   const timezone = memberId ? snapshot.state.timezone : Intl.DateTimeFormat().resolvedOptions().timeZone;
   if (snapshot.day !== dateKey(now, timezone)) return null;
   const scheduled = widgetHabits(snapshot, memberId);
-  // Stable time order; do not immediately move rows on completion.
+  // Canonical time order: Android applies each widget's display mode after
+  // publication, without altering the shared projection or command mapping.
   return { ready: true, expiresAt: widgetExpiry(now, timezone), timezone,
     rows: scheduled.map(h => ({ title: h.title, icon: h.icon, group: h.timeGroup, completed: h.completed })) };
 }

@@ -285,7 +285,7 @@ assert.match(configActivity,/미리보기 · 예시 습관/);
 assert.match(configActivity,/onSaveInstanceState/);
 assert.match(configActivity,/setStatusBarColor/);
 assert.match(configActivity,/setNavigationBarColor/);
-assert.match(configActivity,/FILTERS\[filterIndex\],hide.isChecked\(\),THEMES\[themeIndex\]/);
+assert.match(configActivity,/FILTERS\[filterIndex\],completionMode,THEMES\[themeIndex\]/);
 assert.equal((configActivity.match(/ByeolharuWidgetProvider.saveOptions\(/g)||[]).length,1);
 
 
@@ -373,7 +373,10 @@ assert.match(samplePreview,/case "morning"/);
 assert.match(samplePreview,/case "day"/);
 assert.match(samplePreview,/case "night"/);
 assert.match(samplePreview,/shown<previewRows/);
-assert.match(samplePreview,/if\(i==0&&hide.isChecked\(\)\)continue/);
+assert.match(samplePreview,/ByeolharuWidgetCompletionDisplay\.apply\(sampleIndices,completionMode,i->i==0\)/);
+assert.match(samplePreview,/int i=visible.get\(shown\)/);
+assert.match(samplePreview,/sparseRows\(previewMinHeight,visible.size\(\)\)/);
+assert.match(samplePreview,/previewText\("1\/"\+samples.length/);
 assert.match(samplePreview,/기기 시간 기준/);
 assert.match(configActivity,/b.setButtonDrawable\(\(Drawable\)null\)/);
 assert.match(configActivity,/b.setBackground\(choiceBackground\(\)\)/);
@@ -396,7 +399,7 @@ console.log("V11 settings selection, synthetic preview and consent source contra
 // adapter identity, explicit recycled row visibility and draft-only preview.
 assert.match(widget,/static boolean showHabitIcons\(Context c,int id\) \{ return options\(c\).getBoolean\(id\+":showIcons",true\); \}/);
 assert.match(widget,/\.putBoolean\(id\+":showIcons",showIcons\)\.commit\(\)/);
-assert.match(widget,/new String\[\]\{":consent",":filter",":hide",":theme",":showIcons"\}/);
+assert.match(widget,/new String\[\]\{":consent",":filter",":hide",":completionDisplay",":theme",":showIcons"\}/);
 assert.match(render,/boolean showIcons=showHabitIcons\(c,id\)/);
 assert.match(render,/putExtra\("showIcons",showIcons\)/);
 assert.match(render,/\(showIcons\?"icons":"text"\)/);
@@ -404,13 +407,27 @@ assert.match(widgetService,/getBooleanExtra\("showIcons",ByeolharuWidgetProvider
 assert.match(widgetService,/setViewVisibility\(R.id.widget_icon,showIcons\?View.VISIBLE:View.GONE\)/);
 assert.match(widgetService,/setTextViewText\(R.id.widget_icon,showIcons\?row.optString\("icon"\):""\)/);
 assert.match(configActivity,/section\(root,"습관 표시"\)/);
-assert.match(configActivity,/hide=displaySwitch\("완료한 습관 숨기기"/);
+assert.match(configActivity,/section\(root,"완료한 습관"\)/);
+assert.match(configActivity,/choices\(root,new String\[\]\{"기존 순서 유지","아래로 이동","숨기기"\},completionMode.ordinal\(\),false,null,\s*i->\{completionMode=ByeolharuWidgetCompletionDisplay.Mode.values\(\)\[i\];refreshPreview\(\);\}\)/);
+assert.doesNotMatch(configActivity,/hide=displaySwitch/);
+assert.match(configActivity,/out.putString\("completionDisplay",completionMode.value\)/);
+assert.match(configActivity,/saved.containsKey\("completionDisplay"\)\|\|saved.containsKey\("hide"\)/);
+assert.match(configActivity,/completionMode=ByeolharuWidgetProvider.completionDisplay\(this,id\)/);
 assert.match(configActivity,/showIcons=displaySwitch\("습관 아이콘 표시",saved==null\?ByeolharuWidgetProvider.showHabitIcons\(this,id\):saved.getBoolean\("showIcons",true\)\)/);
-assert.match(configActivity,/displayOptions.addView\(hide\)/);
+assert.match(widget,/prefs.getString\(id\+":completionDisplay",null\)/);
+assert.match(widget,/prefs.contains\(id\+":consent"\)\|\|prefs.contains\(id\+":hide"\),prefs.getBoolean\(id\+":hide",false\)/);
+assert.match(widget,/putString\(id\+":completionDisplay",completionMode.value\)\.remove\(id\+":hide"\)/);
+assert.match(widget,/ByeolharuWidgetCompletionDisplay.apply\(filteredRows\(c,id,data\),completionDisplay\(c,id\),\s*row->row.optBoolean\("completed"\)\)/);
+assert.match(render,/List<JSONObject> all=filteredRows\(c,id,data\)/);
+assert.match(render,/done\+"\/"\+all.size\(\)/);
+assert.match(render,/\+"\/"\+completionMode.value\)\)/);
+assert.match(widgetService,/rows=ByeolharuWidgetProvider.visibleRows\(c,id,ByeolharuWidgetProvider.read\(c\)\)/);
+assert.match(widget,/for\(JSONObject row:visibleRows\(c,id,read\(c\)\)\)\s*if\(key.equals\(row.optString\("actionKey"\)\)\)return true/);
+assert.match(patcher,/"ByeolharuWidgetCompletionDisplay"/);
 assert.match(configActivity,/displayOptions.addView\(showIcons\)/);
 assert.match(configActivity,/out.putBoolean\("showIcons",showIcons.isChecked\(\)\)/);
 assert.match(configActivity,/showIcons.setOnCheckedChangeListener\(\(b,checked\)->refreshPreview\(\)\)/);
-assert.match(configActivity,/saveOptions\(this,id,consent.isChecked\(\),FILTERS\[filterIndex\],hide.isChecked\(\),THEMES\[themeIndex\],showIcons.isChecked\(\)\)/);
+assert.match(configActivity,/saveOptions\(this,id,consent.isChecked\(\),FILTERS\[filterIndex\],completionMode,THEMES\[themeIndex\],showIcons.isChecked\(\)\)/);
 assert.match(samplePreview,/if\(showIcons.isChecked\(\)\)\{\s*TextView habitIcon=previewText\(samples\[i\]\[0\]/);
 assert.match(samplePreview,/TextView name=previewText\(samples\[i\]\[1\]/);
 assert.match(samplePreview,/header.addView\(home,new LinearLayout.LayoutParams\(scaled\(44\),scaled\(48\)\)\)/);
@@ -572,7 +589,7 @@ for(const kind of ["row","row_action"]){
   assert.equal(sparse,normal.replace('android:minHeight="48dp"','android:minHeight="60dp"'));
   assert.match(normal,/android:id="@\+id\/widget_row"/);
 }
-assert.match(samplePreview,/ByeolharuWidgetProvider.sparseRows\(previewMinHeight,visibleCount\)\?60:48/);
+assert.match(samplePreview,/ByeolharuWidgetProvider.sparseRows\(previewMinHeight,visible.size\(\)\)\?60:48/);
 console.log("V12 quick practice, home and sparse row source contracts OK (not a launcher test)");
 
 
