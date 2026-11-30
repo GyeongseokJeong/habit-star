@@ -34,9 +34,13 @@ test("native package refreshes real repository snapshot before scheduling", () =
   assert.match(store,/window\.removeEventListener\("byeolharu:native-resume", nativeResume\)/);
   assert.match(store,/document\.addEventListener\("visibilitychange", visibleOnce\)/);
   assert.match(store,/if \(now - lastForegroundTick < 800\) return/);
-  assert.match(store,/await r\.ensureDay\(\);\s*await refresh\(r\)/);
+  assert.match(store,/await r\.ensureDay\(\(\) => repo\.current === r && !disposed &&[\s\S]*?await refresh\(r\)/);
   assert.match(entry,/if \(snapshot\.current\) \{/, "already-loaded member or guest snapshot must reconcile after preference restoration");
   assert.doesNotMatch(entry,/setInterval\(/);
+  assert.match(entry,/window\.dispatchEvent\(new Event\("byeolharu:native-pause"\)\)/);
+  assert.match(entry,/window\.dispatchEvent\(new Event\("byeolharu:native-active"\)\)/);
+  assert.match(store,/window\.addEventListener\("byeolharu:native-pause", nativePause\)/);
+  assert.match(store,/window\.addEventListener\("byeolharu:native-active", nativeActive\)/);
 });
 
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { resolveSyncNotice, TRANSIENT_NOTICE_DELAY_MS, TRANSIENT_NOTICE_VISIBLE_MS, TRANSIENT_NOTICE_SUPPRESS_MS } from "../lib/habits/sync-notice-policy";
+import { resolveSyncNotice, SYNC_CONNECTION_WAITING, TRANSIENT_NOTICE_DELAY_MS, TRANSIENT_NOTICE_VISIBLE_MS, TRANSIENT_NOTICE_SUPPRESS_MS } from "../lib/habits/sync-notice-policy";
 
 describe("sync notice severity and copy", () => {
   it("keeps transient cloud sync separate from local storage failure", () => {
@@ -13,6 +13,10 @@ describe("sync notice severity and copy", () => {
       .toMatchObject({kind:"auth",action:"login",autoDismiss:false});
     expect(resolveSyncNotice("가져오기에 실패했습니다. 원본과 중단 지점은 보존됩니다.",false))
       .toMatchObject({kind:"other",autoDismiss:false});
+  });
+  it("keeps an explicit offline retry informational in the account surface, not a global alarm", () => {
+    expect(resolveSyncNotice(SYNC_CONNECTION_WAITING,false)).toBeNull();
+    expect(resolveSyncNotice(SYNC_CONNECTION_WAITING,true)?.kind).toBe("settings");
   });
   it("does not claim record loss from optional display preferences", () => {
     expect(resolveSyncNotice("",true)).toMatchObject({kind:"settings",autoDismiss:false});

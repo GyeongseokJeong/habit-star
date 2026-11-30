@@ -25,7 +25,7 @@
 - native cold WebView network 차단 그대로. 자동 동기화는 OS offline을 알고 있는 Android에서 시도하지 않으며, 일시적 SDK refresh 전송 오류는 network_unavailable로 구분한다. 웹의 제품 동작 및 RLS/API/DB 스키마는 변경하지 않는다(공유 transport의 일시 오류 분류는 보완).
 - 최초 인증 이후 로컬 접근 상태, 로그인/회원 탈퇴 및 백업/복원 UX의 표현 정리는 후속 OF-05~06. 미확인 오류를 정상화로 표현하지 않는다.
 
-## STEP OF-02 — 앱 미실행 로컬 날짜 갱신 (이번 범위)
+## STEP OF-02 — 앱 미실행 로컬 날짜 갱신 (#250 병합)
 
 - 원본은 기존 IndexedDB의 scope별 기록/Outbox. 위젯 표시 사본이나 알림 큐를 원본으로 읽지 않는다. Android 로컬 identity(OF-01), hydrated 회원 scope 및 guest existing store를 사용하여 기존 idempotent 날짜 생성 transaction만 실행한다. 이미 존재하는 날짜·습관 entry(별점/메모/삭제 포함)를 덮어쓰지 않는다. 날짜/계정/원본 revision/동의가 변경될 때는 현재 작업 결과를 폐기한다.
 - 앱이 살아 있으면 기존 WebView에 local-day-refresh 이벤트만 전달; 서버 요청을 유발하지 않는다. 앱이 없으면 6.5초 작업 예산의 network 차단 WebView로 동일 origin의 기존 저장소를 읽는다. 위젯이나 리마인더가 설정된 기기에서만 동작. 단말이 잠금 해제된 뒤의 BOOT_COMPLETED, MY_PACKAGE_REPLACED, 날짜/시간/시간대 변경 이벤트, 명시적 inexact 자정 예약 및 기존 위젯 호스트 갱신을 사용한다. 비회원의 단말 시간대 및 회원의 저장된 시간대 기준을 유지하고, 새 날짜에 새 위젯 action key를 생성한다. 만료된 클릭을 새 날짜 기록에 자동 재생하지 않는다.
@@ -45,13 +45,51 @@
 
 인수 체크리스트: 위젯 Mini/Compact 모두 비행기모드에서 자정 전후 조회/새 키 실천·취소; 재부팅 첫 unlock 후 표시·기록; guest 시간대 변경 및 회원 고정 시간대; 오전/낮/밤 마무리와 반복 요일·권한 철회·정확 권한 변경; 앱이 열려 있거나 닫혀 있을 때 동시 갱신/이전 클릭 안전성; 8일 이상 미실행, Doze/강제 종료, 기존 설치 업데이트. 이 환경은 Android SDK/JDK compiler·실기기·실서비스 자격 증명이 없으므로 실제 OS/서명 앱/운영 DB 검증은 NOT RUN. 테스트 통과는 해당 범위에 한정하며 출시 승인은 아님.
 
+## STEP OF-03 — foreground 클라우드 동기화 실행 정책 (이번 범위)
+
+기준 main `9f95e73` (#250). 현재 Android와 웹은 동일한 원본(IndexedDB)과 Outbox/RPC를 사용한다. 동기화는 **기록을 저장한 뒤 비동기로** 진행한다. 새 기기 최초 회원 hydration 및 서버 기능은 인증 필요. 서버가 계속 최신 합의 상태를 계산하며, 전체 로컬 snapshot을 덮어쓰거나 작업 ID/충돌 사본을 합쳐 삭제하지 않는다.
+
+### 정책 (초기 기본값, 실측 후 조정)
+
+| 트리거 | Android 앱 동작 |
+|---|---|
+| 회원 기동/첫 hydration | 활성 화면 + 연결 상태이면 즉시 시도. 기존 hydrated scope는 원격 확인을 기다리지 않고 먼저 표시 |
+| 앱/위젯의 durable localRevision 변화 | 첫 변경부터 15초 고정 배치 창. 지속 입력도 deadline을 연장하지 않음. 동일 계정·보낼 수 있는 Outbox만 대상, 저장의 원자성과 기록 ID 유지 |
+| 네트워크 재연결 | 실제 offline→online 전환에 한해 즉시 시도. 반복 online/SDK same-user refresh 이벤트는 별도 시도하지 않음 |
+| 화면/앱 복귀 | 최근 시도 후 2분 이상 경과하거나 pending 작업의 예정 시각이 지났을 때. visibility/native pause-active를 함께 사용; 중복 복귀는 single-flight. 단말 시계 역행으로 retry가 멈추지 않도록 elapsed 기준, 장기 suspend는 전진한 wall time도 확인 |
+| 유휴 | 활동 중 15분 간격 incremental 확인, case당 기존 profile prepare + pull. 초기 hydration 및 어떤 apply라도 수행한 경우 최종 pull 유지. cursor=0은 복원 포함 전체 snapshot 규칙 유지 |
+| 지금 동기화 | 즉시 요청(진행 중이면 동일 작업 대기); offline이면 HTTP 없이 데이터 관리에서 보존·대기 안내. 인증/invalid 실패 이후에도 명시적 재시도 가능 |
+| 일시 오류/제한 | 연결 불가, HTTP 429/5xx 등은 약 30초부터 지수 backoff+jitter, 최대 15분. 이미 진행 중인 요청이 끝나면 계정/권한 guard 확인 후 결과 처리. 다음 요청 전 연결·foreground·계정 재확인. 실제 재연결은 transient backoff 단축, 무한 offline 재시도/중복 실행 금지 |
+| 인증·Invalid/충돌 | Auth의 확실한 거절 또는 RPC owner 거절은 OF-01 경계에서 로컬 접근 차단 및 원본 보존. bare gateway 401은 검증 직후 token expiry 가능성이 있어 Android에서 재인증 가능한 다음 시도 대기; 계정 확인을 건너뛰지 않음. invalid operation/ID reuse는 자동 재시도 중단. 해결되지 않은 충돌 키는 전송 제외(사용자 resolution은 허용) |
+| 100개 처리 한도/lock | 보낼 작업이 더 있으면 15초 후 추가 batch. 다른 탭/import가 Web Locks를 보유해 skip한 경우 15초 대기, 성공으로 표시하지 않음 |
+| inactive/hidden/known offline | 데이터 RPC 신규 시작 금지, 타이머 취소, 기록과 Outbox 유지. 앱 프로세스 종료/백그라운드 worker는 OF-04의 별도 설계. SDK의 기존 Auth 자동 갱신은 별개이며 known offline 시 Android fetch도 실제 HTTP 없이 retryable 오류 처리 |
+
+- `AndroidSyncCoordinator`는 활성 회원 repository 수명과 동일한 메모리 타이머/실행 예약만 소유한다. 재실행 후 durable Outbox가 기준. 로그아웃/계정 전환/cleanup 시 stop, epoch/현재 scope 및 IDB transaction guard, RPC 전·Auth getSession/getUser 사이·RPC 직전 gate. 정확히 검증한 bearer를 기존처럼 pin하고 RLS·서버 RPC contract 불변. 이미 서버에 전달된 요청 취소를 보장하지 않으며 응답 유실은 같은 operation ID로 재확인.
+- Android의 30초 로컬 날짜 tick은 유지하되 같은 날의 idle tick은 반복적인 history projection/IDB 쓰기를 생략. 앱 복귀/온라인/시스템 날짜 갱신은 로컬 기록을 새로 읽고, 실제 새 localRevision만 배치 트리거. 비회원은 클라우드 데이터 작업 없음. 웹의 기존 30초 주기·즉시 편집 연동과 초기/최종 pull 경로는 유지(공유 오류 분류/전송 후 계정 guard만 보완).
+- 대안 비교: (A) 기존 매수정·30초 폴링 유지 — 구현 단순하지만 idle 호출/동시 trigger 과다. (B) 서버 batch RPC/전체 snapshot 재작성 — 새 보안·마이그레이션 및 분실 위험이 커 보류. (C) 현재 전송 단위를 보존한 per-scope 시간 조정 + hydrated idle 한 번의 pull — 채택, 서버/DB/스키마/기존 원본 변경 없음. 새 지표 수집이나 운영 측정 추가 없음.
+- 이론상 **계속 활성이고 아무 기록 변경/복귀/재연결이 없는 1시간** 동안 30초 poll 120회 → 15분 4회(약 97% 감소); 초기 실행 제외, 데이터 RPC 기준 3회/시도 → 2회/idle 시도. 실제 Auth SDK refresh, 사용자 편집 수·페이지 수·재시도·서버 비용은 포함하지 않음. 실제 비용/배터리/네트워크 절감은 N/E이고 배포 후 별도 실측이 필요하다.
+
+### OF-03 구조화된 2회 검토 (동일 모델 관점 검토; 독립 전문가/실제 사용자 표본 아님)
+
+Route architecture+data+android+implementation, new-feature+data+android, 기존 status feedback 변경엔 design/accessibility 보호 기준 적용.
+
+| 관점 / 쟁점 | 1차 독립 제안 및 반례 | 2차 재평가 및 반영 |
+|---|---|---|
+| PM/UX/사용자 (S1) | 반복 기록 사용자·다기기 회원: 사용자의 빠른 저장이 네트워크를 기다리면 안 됨. 30초 polling→배치+수동+주기 | 오프라인에서 수동 버튼이 무응답/실패처럼 보이는 반례 수용: 기존 데이터 관리에 보존 대기 문구와 status(전역 오류 팝업 없음). 네트워크 상태를 원본 저장 성공과 분리. 고정 15초 창으로 장기 입력도 굶지 않음 |
+| architecture/Android (S2) | 원본/RPC 재사용, 단일 coordinator; 앱 종료 백그라운드 worker는 후속 | native/visibility 이벤트 중복, 800ms debounce 내 빠른 복귀로 gate가 멈추는 반례 수용: native active 신호는 별도, pause 취소. sleep/시간 변경 시 monotonic retry 및 wall elapsed resume. idle tick의 IDB 재쓰기 제거; 실제 OS 배경·OEM 보장은 보류 |
+| data/security (S3) | 기록별 operation ID와 CAS·충돌 유지; 정확한 token getUser/RLS | 동기화 중 계정 변경 및 타 계정 재지정 방지: transport guard를 Auth 사이/RPC 직전 반복, engine transaction guard 추가. bare RPC 401은 token expiry와 명시적 owner 거절 구분. 복원 cursor=0 전체 snapshot 유지; 기기 및 서버 기록 삭제/변경 없음 |
+| fullstack/clean-code (S4) | 일정·재시도를 저장소/화면에서 분리, idle 2번째 pull 제거 | 첫 hydration/실제 apply 뒤 final pull 실패는 성공이 아님. 이 경우 기존 2회 pull 유지, metadata proof 확인, 다음 sendable 판정을 engine과 scheduler 공유. 100개 한도·충돌-only·lock skip에 별도 대기, auto refresh 이벤트가 backoff 초기화하지 않음 |
+| QA (S5) | 정책 clock 기반 단위 및 IDB/RPC 보존 검증 | 실제 packaged JS + synthetic HTTP로 expiry+known offline(0 HTTP), offline 수동, reconnect 중복, ID 유지, 60초 idle silence, pause→resume 배치 및 수동 single pull 추가. mock은 운영/실기기 검증 아님. 기존 web policy/restore·인증·Outbox·위젯 회귀 테스트 유지 |
+
+수용: 관련 단위·Android 체크·실제 JS Chromium·웹 회귀 및 GitHub CI. 실기기 단말 비행기모드/장기 오프라인 후 복귀·네트워크 전환/앱 suspend·웹의 독립 계정에서 서버 기록 확인, 두 기기 실제 충돌/401/429/5xx·응답 유실과 기존 설치 업데이트 검증 필요. 로컬 환경에 Docker/Supabase stack 및 Android SDK/실기기가 없어 SQL/real Auth/OS/integration 검증은 CI·후속 인수 항목이다. 운영 DB/배포/권한 변경 없음. Supabase pinned SDK와 공식 [getSession](https://supabase.com/docs/reference/javascript/auth-getsession), [getUser](https://supabase.com/docs/reference/javascript/auth-getuser), [changelog](https://supabase.com/changelog.md) 확인; 기존 클라이언트 계약 유지.
+
 ## 남은 실행 순서
 
 | 단계 | 범위 | 선행 / 게이트 |
 |---|---|---|
 | OF-01 P0 | 로컬 기동/회원 오프라인 인증 정책, 동일 위젯 계정 경계 | #249 병합 완료 |
-| OF-02 P0 | 앱 미실행 자정/날짜·시간대 변경 및 재부팅 위젯 갱신, 알림 정합성 및 회귀 | 이번 구현 PR; OF-01, #189 연계 |
-| OF-03 P0 | 온라인 재연결/복귀/수동/주기/배치 변경 동기화, 오류/충돌/idle 비용 | OF-01~02 |
+| OF-02 P0 | 앱 미실행 자정/날짜·시간대 변경 및 재부팅 위젯 갱신, 알림 정합성 및 회귀 | #250 병합 완료; #189 연계 |
+| OF-03 P0 | 온라인 재연결/복귀/수동/주기/배치 변경 동기화, 오류/충돌/idle 비용 | 이번 구현 PR; OF-01~02 |
 | OF-04 P1 | 앱 미실행 백그라운드 동기화 feasibility, 안전한 단일 worker/권한 경계 | OF-03; 네이티브 원본/인증 복제 금지, OS 강제중지 보장 금지 |
 | OF-05 P0 | 회원 가치·데이터 관리 UX, 조용한 로컬 저장/동기화 상태 | OF-03 |
 | OF-06 P0 | 백업/복원, 웹/다기기 충돌·계정 전환 및 탈퇴 회귀 | #147, OF-01~05 |

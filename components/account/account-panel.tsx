@@ -18,6 +18,7 @@ import { AuthForm, type AuthMode } from "./auth-form";
 import { PasswordInput } from "./password-input";
 import { AccountSectionTitle } from "./account-design";
 import { accountFeedbackTone } from "./account-feedback-tone";
+import { SYNC_CONNECTION_WAITING } from "@/lib/habits/sync-notice-policy";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { useReminderPermissionGuide } from "@/components/reminder-permission-dialog";
 import type { ThemePreference } from "@/lib/theme-preference";
@@ -153,9 +154,10 @@ export function AccountPanel({
   const unresolved = conflicts.length;
   const pending = state?.outbox.length ?? 0;
   const status = app.user ? app.status : "이 기기에 기록 저장 중";
-  const critical = Boolean(app.error || unresolved || state?.importJournal || /실패|만료|충돌/.test(status));
+  const connectionWaiting = app.error === SYNC_CONNECTION_WAITING;
+  const critical = Boolean((app.error && !connectionWaiting) || unresolved || state?.importJournal || /실패|만료|충돌/.test(status));
   const syncing = app.user && /동기화 중/.test(status);
-  const waiting = app.user && (pending > 0 || /대기/.test(status));
+  const waiting = app.user && (connectionWaiting || pending > 0 || /대기/.test(status));
   const statusTone = critical ? "error" : syncing ? "syncing" : waiting ? "waiting" : "success";
   const StatusIcon = critical ? AlertCircle : syncing ? LoaderCircle : waiting ? CloudOff : CheckCircle2;
   // Only show a fresh verification receipt. Old receipts remain in the data

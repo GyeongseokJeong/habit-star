@@ -30,13 +30,20 @@ export function supabase() {
           flowType: "implicit",
         },
         global: {
-          fetch: (input, init) => fetch(input, {
-            ...init,
-            signal: AbortSignal.any([
-              ...(init?.signal ? [init.signal] : []),
-              AbortSignal.timeout(15000),
-            ]),
-          }),
+          fetch: (input, init) => {
+            // The SDK may attempt token refresh independently of record
+            // sync. A known-offline device must not issue an HTTP request;
+            // preserve its retryable fetch classification (not auth denial).
+            if (navigator.onLine === false)
+              return Promise.reject(new TypeError("Failed to fetch"));
+            return fetch(input, {
+              ...init,
+              signal: AbortSignal.any([
+                ...(init?.signal ? [init.signal] : []),
+                AbortSignal.timeout(15000),
+              ]),
+            });
+          },
         },
       },
     ));

@@ -14,6 +14,7 @@ test("Android ships public Supabase config with isolated persistent local sessio
  const client=read("lib/supabase/client.ts");
  for(const mark of ['NEXT_PUBLIC_ANDROID_PACKAGED_GUEST === "true"','createClient(','storageKey: "byeolharu_android_auth_v1"','persistSession: true','autoRefreshToken: true','detectSessionInUrl: false','createBrowserClient('])
    assert.ok(client.includes(mark), "Missing auth boundary: "+mark);
+ assert.match(client,/if \(navigator\.onLine === false\)\s*return Promise\.reject\(new TypeError\("Failed to fetch"\)\)/);
 });
 test("Android uses existing website email-confirm redirect and never auto-imports guest records",()=>{
  const form=read("components/account/auth-form.tsx");
