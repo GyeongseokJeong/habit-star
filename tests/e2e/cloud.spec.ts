@@ -761,10 +761,26 @@ test("fresh member resolves startup tab only after cloud hydration, unless manua
           await second.getByRole("button", { name: "로그인", exact: true }).last().click();
           await expect(second.getByText(email, { exact: true })).toBeVisible();
           await pulling;
-          await second.getByRole("button", { name: "닫기", exact: true }).click();
-          await expect(second.getByRole("tab", {
-            name: manuallyNavigate ? "달력" : "전체", exact: true,
-          })).toHaveAttribute("aria-selected", "true");
+          // The member scope is not hydrated while the first pull is gated.
+          // Show actual loading in the account hub and on its underlying page,
+          // never an empty member routine or a stale guest routine/tab.
+          const hub = second.getByRole("dialog", { name: "내 계정", exact: true });
+          const embeddedLoader = hub.getByRole("region", { name: "별하루 기록 준비", exact: true });
+          await expect(embeddedLoader.getByRole("progressbar", {
+            name: "습관과 기록을 불러오고 있어요", exact: true,
+          })).toBeVisible();
+          await hub.getByRole("button", { name: "닫기", exact: true }).click();
+          const main = second.getByRole("main");
+          const loader = main.getByRole("region", { name: "별하루 기록 준비", exact: true });
+          await expect(loader.getByRole("heading", {
+            name: "습관과 기록을 불러오는 중이에요", exact: true,
+          })).toBeVisible();
+          await expect(loader.getByRole("progressbar", {
+            name: "습관과 기록을 불러오고 있어요", exact: true,
+          })).toBeVisible();
+          await expect(main.getByRole("tablist", { name: "시간대별 루틴", exact: true })).toHaveCount(0);
+          await expect(main.getByText("다른 시간대 비회원 루틴", { exact: true })).toHaveCount(0);
+          await expect(main.getByText(title, { exact: true })).toHaveCount(0);
         } finally {
           release();
         }
