@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Download, Share2 } from "lucide-react";
 import { Flame, Star } from "lucide-react";
-import { downloadStarlightPng, renderStarlightPng, starlightPngFilename } from "@/lib/constellation/starlight-png";
+import { downloadStarlightPng, renderStarlightPng, starlightPngFilename, type NativeStarlightSave } from "@/lib/constellation/starlight-png";
 import { ConstellationArtwork } from "@/components/constellation-artwork";
 import { getConstellationArtByStage, type ConstellationStageNumber } from "@/lib/constellation/art";
 
@@ -24,12 +24,14 @@ export function StarlightCardPreview({
   completedHabits,
   streak,
   nativeShare,
+  nativeSave,
 }: {
   selectedStage: ConstellationStageNumber;
   points: number;
   completedHabits: number;
   streak: number;
   nativeShare?: (png: Blob, filename: string) => Promise<void>;
+  nativeSave?: NativeStarlightSave;
 }) {
   const stage = getConstellationArtByStage(selectedStage);
   const cardRef = useRef<HTMLElement>(null);
@@ -108,8 +110,20 @@ export function StarlightCardPreview({
     setFeedback(null);
     try {
       const png = await getPng();
-      downloadStarlightPng(png, starlightPngFilename(stage.stage));
-      setFeedback({ kind: "success", text: "PNG 이미지 저장을 요청했어요." });
+      const filename = starlightPngFilename(stage.stage);
+      if (nativeSave) {
+        // WebView blob downloads are not a durable Android save. Only native
+        // completion after the file is written can report saved.
+        const result = await nativeSave(png, filename);
+        if (result !== "cancelled") {
+          setFeedback({ kind: "success", text: result === "gallery"
+            ? "갤러리의 별하루 앨범에 이미지를 저장했어요."
+            : "선택한 위치에 이미지를 저장했어요." });
+        }
+      } else {
+        downloadStarlightPng(png, filename);
+        setFeedback({ kind: "success", text: "PNG 이미지 저장을 요청했어요." });
+      }
     } catch (error) {
       setFeedback({
         kind: "error",

@@ -37,3 +37,27 @@ test("Android share uses Capacitor's FileProvider and native share sheet, not br
   assert.match(adapter,/Share\.share/);
   assert.doesNotMatch(adapter,/serviceRole|SUPABASE|fetch\(/);
 });
+
+test("Android saves through the registered native plugin, not WebView blob downloads", () => {
+  const main=read("mobile/packaged-guest/main.tsx");
+  const app=read("components/byeolharu.tsx");
+  const growth=read("components/constellation-growth-view.tsx");
+  const preview=read("components/starlight-card-preview.tsx");
+  const patcher=read("mobile/scripts/patch-android.mjs");
+  const plugin=read("mobile/native/ByeolharuStarlightSavePlugin.java.template");
+  assert.match(main,/nativeSave=\{isAndroid \? saveStarlightPngOnAndroid : undefined\}/);
+  for (const source of [app,growth]) assert.match(source,/nativeSave=\{nativeSave\}/);
+  assert.match(preview,/if \(nativeSave\) \{[\s\S]*?await nativeSave\(png, filename\)[\s\S]*?result !== "cancelled"[\s\S]*?else \{\s*downloadStarlightPng\(png, filename\)/);
+  assert.match(patcher,/registerPlugin\(ByeolharuStarlightSavePlugin\.class\)/);
+  assert.match(patcher,/ByeolharuStarlightSavePlugin\.java\.template/);
+  assert.match(plugin,/@CapacitorPlugin\(name = "ByeolharuStarlightSave"\)/);
+  assert.match(plugin,/Build\.VERSION\.SDK_INT >= Build\.VERSION_CODES\.Q/);
+  assert.match(plugin,/MediaStore\.Images\.Media\.RELATIVE_PATH, Environment\.DIRECTORY_PICTURES \+ "\/별하루"/);
+  assert.match(plugin,/IS_PENDING, 1[\s\S]*?resolver\.insert[\s\S]*?copyImage\(source, resolver, uri\)[\s\S]*?IS_PENDING, 0[\s\S]*?resolver\.update[\s\S]*?published = true/);
+  assert.match(plugin,/if \(!published\)[\s\S]*?resolver\.delete\(uri/);
+  assert.match(plugin,/Intent.ACTION_CREATE_DOCUMENT/);
+  assert.match(plugin,/Activity.RESULT_CANCELED[\s\S]*?resolve\(call, "cancelled"\)/);
+  assert.match(plugin,/getCanonicalFile\(\)/);
+  assert.match(plugin,/in\.readInt\(\) != 1080 \|\| in\.readInt\(\) != 1350/);
+  assert.doesNotMatch(plugin,/READ_EXTERNAL_STORAGE|WRITE_EXTERNAL_STORAGE|READ_MEDIA_IMAGES|MANAGE_EXTERNAL_STORAGE|https?:\/\//);
+});

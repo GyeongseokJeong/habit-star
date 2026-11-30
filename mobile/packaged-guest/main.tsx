@@ -7,6 +7,7 @@ import { LocalNotifications } from "@capacitor/local-notifications";
 import Byeolharu from "../../components/byeolharu";
 import { usePlayAppUpdate } from "./native-app-update";
 import { shareStarlightPngOnAndroid } from "./native-starlight-share";
+import { saveStarlightPngOnAndroid } from "./native-starlight-save";
 import { exportGuestBackupOnAndroid } from "./native-guest-backup";
 import type { Snapshot } from "../../lib/habits/repository";
 import { wantsBackgroundBackup } from "../../lib/habits/sync-queue";
@@ -803,7 +804,7 @@ function GuestNativeApp() {
         onInspectPending, onAuditPending, onRepairPending, onEnabledChange, onSnapshot,
         registerWidgetPractice: widgetDirectPractice ? registerWidgetPractice : undefined }
     : undefined;
-  return <Byeolharu nativeReminders={nativeReminders} nativeUpdates={nativeUpdates} nativeShare={isAndroid ? shareStarlightPngOnAndroid : undefined} nativeBackupExport={isAndroid ? exportGuestBackupOnAndroid : undefined} nativeAuthReturn={isAndroid ? nativeAuthReturn : undefined} nativeReminderNavigation={isAndroid ? wrapupNavigation : null} nativeHabitNavigation={isAndroid ? habitNavigation : null} />;
+  return <Byeolharu nativeReminders={nativeReminders} nativeUpdates={nativeUpdates} nativeShare={isAndroid ? shareStarlightPngOnAndroid : undefined} nativeSave={isAndroid ? saveStarlightPngOnAndroid : undefined} nativeBackupExport={isAndroid ? exportGuestBackupOnAndroid : undefined} nativeAuthReturn={isAndroid ? nativeAuthReturn : undefined} nativeReminderNavigation={isAndroid ? wrapupNavigation : null} nativeHabitNavigation={isAndroid ? habitNavigation : null} />;
 }
 
 const root = document.getElementById("byeolharu-root");
