@@ -78,3 +78,40 @@ describe("record storage presentation", () => {
     expect(view({ state: { ...base, importJournal: { id: "import", hash: "hash", items: [] } } }).cloud.tone).toBe("error");
   });
 });
+
+describe("PR #253 review regressions", () => {
+  it("shows the live retry instead of a previous waiting or failed sync", () => {
+    for (const error of [SYNC_CONNECTION_WAITING, "동기화하지 못했습니다. 로컬 기록은 보존됩니다."]) {
+      const input = { syncInProgress: true, error, state: { ...base, sync: { ...base.sync!, phase: "failed" as const } } };
+      expect(view(input).cloud.tone).toBe("syncing");
+      expect(view(input).home.tone).toBe("syncing");
+      expect(view({ ...input, online: false }).cloud.tone).not.toBe("syncing");
+      expect(view({ ...input, syncInProgress: false }).cloud.tone).toBe("error");
+    }
+    expect(view({ syncInProgress: true, error: "저장하지 못했습니다. 다시 시도해주세요." }).home.tone).toBe("error");
+    expect(view({ syncInProgress: true, state: { ...base, sync: { ...base.sync!, phase: "auth_required" } } }).cloud.tone).toBe("error");
+    expect(view({ syncInProgress: true, state: { ...base, conflicts: [{ resolved: false }] as State["conflicts"] } }).cloud.tone).toBe("error");
+    expect(view({ syncInProgress: true, state: { ...base, importJournal: { id: "import", hash: "hash", items: [] } } }).cloud.tone).toBe("error");
+  });
+
+  it("keeps import verification and lock failures in the import area without implying local data loss", () => {
+    const messages = [
+      "서버와 기기의 기록을 확인하지 못했습니다. 원본과 중단 지점을 보존했으니 동기화 후 재개해주세요.",
+      "다른 창에서 기록을 이전하고 있어요.",
+    ];
+    for (const error of messages) {
+      const state: State = { ...base, importJournal: { id: "import", hash: "hash", items: [], phase: "failed" } };
+      expect(view({ error, errorSource: "import", state })).toMatchObject({
+        local: { tone: "success" }, cloud: { tone: "error", detail: error },
+      });
+      // A lock can fail before there is an import journal.
+      expect(view({ error, errorSource: "import" })).toMatchObject({
+        local: { tone: "success" }, cloud: { tone: "error", detail: error },
+      });
+    }
+    expect(view({ error: "QuotaExceededError", errorSource: "storage" })).toMatchObject({
+      local: { tone: "error" }, home: { tone: "error" },
+    });
+    expect(view({ state: undefined, status: "저장 확인 필요", error: "unknown error", errorSource: "import" }).local.tone).toBe("error");
+  });
+});

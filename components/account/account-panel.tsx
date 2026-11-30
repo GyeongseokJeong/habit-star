@@ -174,7 +174,7 @@ export function AccountPanel({
   const conflicts = state?.conflicts.filter((conflict) => !conflict.resolved) ?? [];
   const online = useSyncExternalStore(subscribeConnectivity, onlineSnapshot, serverOnlineSnapshot);
   const storage = recordStorageView({
-    member: !!app.user, state, status: app.status, error: app.error, online,
+    member: !!app.user, state, status: app.status, error: app.error, errorSource: app.errorSource, online,
     cloudEnabled: cloudEnabled(), syncInProgress: app.syncInProgress,
   });
   const critical = storage.home.tone === "error";
@@ -419,6 +419,16 @@ export function AccountPanel({
               </div>
             </div>
           )}
+          {!app.user && storage.scope === "checking" && app.status === "저장 확인 필요" &&
+            process.env.NEXT_PUBLIC_ANDROID_PACKAGED_GUEST !== "true" && cloudEnabled() && (
+            <div className="account-member-benefits">
+              <p>기기 기록을 확인하지 못했어요. 로그인은 계속 이용할 수 있어요.</p>
+              <div className="account-entry">
+                <button type="button" className="account-login-action" onClick={() => navigate("login")}>로그인</button>
+                {app.legacyBackupAvailable && <button type="button" className="account-signup-link" onClick={() => navigate("signup")}>회원가입</button>}
+              </div>
+            </div>
+          )}
           {storage.authRequired && cloudEnabled() && (
             <div className="account-entry"><button type="button" className="account-login-action" onClick={() => navigate("login")}>로그인 확인</button></div>
           )}
@@ -509,6 +519,15 @@ export function AccountPanel({
           <button type="button" className="account-action-row" disabled={backupBusy || app.busy || workingAction !== null || !app.snapshot} aria-busy={workingAction === "backup"} onClick={() => void runOnce("backup", exportBackup)}>
             <Download size={18} /><span>{workingAction === "backup" ? "백업 준비 중…" : nativeBackup ? "기록 백업 파일 내보내기" : "기록 백업 내려받기"}</span><ChevronRight size={16} />
           </button>
+          {app.legacyBackupAvailable && (
+            <div className="account-restore-details">
+              <button type="button" className="account-action-row" disabled={backupBusy || app.busy || workingAction !== null}
+                aria-busy={workingAction === "legacy-backup"} onClick={() => void runOnce("legacy-backup", async () => { app.backupLegacy(); })}>
+                <Download size={18} /><span>이전 기록 원문 백업</span><ChevronRight size={16} />
+              </button>
+              <p>이전 비회원 기록의 원문만 저장합니다. 일반 백업 파일이나 회원 기록은 포함하지 않아요.</p>
+            </div>
+          )}
           <details className="account-restore-details">
             <summary className="account-action-row"><ArrowDownToLine size={18} /><span>백업 파일 복원</span><ChevronRight size={16} /></summary>
             <p>기록이 없는 같은 계정 또는 비회원 저장 공간에서만 복원할 수 있어요. 기존 기록은 덮어쓰지 않습니다.</p>

@@ -168,6 +168,18 @@ P1 1건 / P2 2건 전체 수용. 기준 head에서 리뷰의 실패 경로를 �
 - 검증: 상태 모델 단위 테스트, 웹 계정/가입/게스트 320px 라이트·다크 회귀, 실제 Debug JS bundle에 합성 회원 캐시·인증 거절·오프라인 대기/네트워크 복귀 및 RPC 결과 테스트. 이 테스트는 실제 Android OS·운영 Supabase 계정 검증을 대체하지 않는다. DB/RPC/인증 프로토콜 변경 없음. OF-06에서 파일 백업/복원과 웹/다기기 충돌·계정 전환·탈퇴 전체 회귀, OF-04B에서 실기기 출시 게이트를 별도로 인수한다.
 
 
+### OF-05 PR #253 리뷰 수용 (기준 `177d9ec`)
+
+[P2 3건 리뷰](https://github.com/GyeongseokJeong/habit-star/pull/253#issuecomment-7272465012)를 모두 재현·수용했다. Codex 자동 리뷰는 사용량 제한으로 실패했으며 별도 코멘트의 지적을 검증했다.
+
+| 리뷰 | 수용 및 검증 |
+|---|---|
+| CR-01 재연결·실패 재시도 | 실제 online + 현재 engine 실행을 과거 연결 대기/동기화 실패보다 우선. known offline·인증·충돌·가져오기·로컬 저장 오류는 유지, 완료 증명은 변경하지 않음. Android 실제 JS 번들에 지연된 합성 RPC로 offline 수동 → online 시도 → 완료, 별도 실패 → 재시도 중 → 완료 확인. |
+| CR-02 가져오기 오류 원인 분리 | 가져오기 RPC/pull 및 명시적 검증/lock/recovery 오류만 `ImportWorkflowError`로 태깅; 원래 error code/phase, 원본·journal·Outbox·계정 guard 유지. 실제 IndexedDB 오류는 일반 저장 오류로 분리. 클래스·화면 모델·이전 원본 및 미전송 보존 테스트. |
+| CR-03 웹 긴급 원문 백업 | 초기 확인된 웹 guest + IDB 열기 실패 + repo/snapshot 없음에 한해 고정 v1 키 4개만 별도 `byeolharu-legacy-original-*.json`으로 내보내기. 로그인은 저장소 실패와 독립. 일반 v2 export는 snapshot·scope/epoch 및 Android 로컬 identity를 검사하고 미확인 scope를 열지 않음. 실제 브라우저 장애 주입·합성 회원 전환 시 원문/회원 export 차단, 원문/타 키 불변과 Android 거절 잠금 회귀 확인. |
+
+구조화된 2회 동일 모델 관점 검토(data/QA/보안/Android·UI/UX·아키텍처): 1차 과거 오류 우선순위, import 오류 출처 및 복구 동작의 반례 확인; 2차 무조건 모든 import 오류를 원격 오류로 분류하거나 `!snapshot` 차단 전체를 되돌리면 실제 IDB 오류 은폐/미확인 계정 export 위험이 있어 거부. explicit workflow error, 좁은 원문 복구 조건 및 epoch 가드로 보완했다. SDK API·권한·RLS/RPC 계약, 데이터 구조, 스케줄, Release worker 활성화 변경 없음. 합성 브라우저 테스트는 실제 OS/운영 서비스 검증을 대체하지 않으며 OF-06 및 OF-04B는 여전히 별도 인수.
+
 ## 남은 실행 순서
 
 | 단계 | 범위 | 선행 / 게이트 |
