@@ -314,7 +314,7 @@ assert.ok(controlBg.indexOf("state_pressed")<controlBg.indexOf("new int[]{},shap
 for(const control of ["back","control","save"]){
  assert.ok(configActivity.includes(control+".setBackgroundTintList(null);"+control+".setBackground(controlBackground("),control+" missing explicit focus styling");
 }
-assert.match(configActivity,/save.setBackground\(controlBackground\(accent\(\),0,14,color\(night\?"#302D38":"#FFFFFF"\)\)\)/);
+assert.match(configActivity,/save.setBackground\(controlBackground\(color\(night\?"#AA9ACB":"#62547E"\),0,12,color\(night\?"#302D38":"#FFFFFF"\)\)\)/);
 
 
 // V11 adaptive widgets: preserve both provider identities and initial cells;
@@ -326,6 +326,29 @@ for(const [kind,initialHeight] of [["mini",2],["compact",3]]){
  assert.match(info,/android:minResizeHeight="110dp"/);
  assert.ok(info.includes('android:targetCellHeight="'+initialHeight+'"'));
 }
+// Only Compact is discoverable on launchers respecting the Android picker
+// hint; Mini remains registered for installed instances and legacy PendingIntents.
+const compactInfo=readFileSync(resolve(root,"native/widgets/xml/byeolharu_widget_compact_info.xml"),"utf8");
+const miniInfo=readFileSync(resolve(root,"native/widgets/xml/byeolharu_widget_mini_info.xml"),"utf8");
+assert.match(compactInfo,/android:widgetFeatures="reconfigurable"/);
+assert.match(miniInfo,/android:widgetFeatures="reconfigurable\|hide_from_picker"/);
+for(const info of [compactInfo,miniInfo]){
+ assert.match(info,/android:initialLayout="@layout\/byeolharu_widget_dark"/);
+ assert.match(info,/android:previewLayout="@layout\/byeolharu_widget_picker_preview"/);
+ assert.match(info,/android:previewImage="@drawable\/byeolharu_widget_picker_preview"/);
+}
+const picker=readFileSync(resolve(root,"native/widgets/layout/byeolharu_widget_picker_preview.xml"),"utf8");
+assert.match(picker,/android:text="2\/4"/);
+assert.equal((picker.match(/android:contentDescription="완료"/g)||[]).length,2);
+assert.equal((picker.match(/android:contentDescription="미완료"/g)||[]).length,2);
+assert.doesNotMatch(picker,/widget_list|widget_private|widget_load|ListView|onClick/);
+const pickerFallback=readFileSync(resolve(root,"native/widgets/drawable-nodpi/byeolharu_widget_picker_preview.png"));
+assert.equal(pickerFallback.subarray(0,8).toString("hex"),"89504e470d0a1a0a");
+const patchSource=readFileSync(resolve(root,"scripts/patch-android.mjs"),"utf8");
+assert.match(patchSource,/\["Compact", "byeolharu_widget_compact_info", "별하루 · 습관"\]/);
+assert.match(patchSource,/\["Mini", "byeolharu_widget_mini_info", "별하루 · 미니"\]/);
+assert.match(patchSource,/"drawable-nodpi"/);
+assert.match(patchSource,/"ByeolharuWidgetPreview"/);
 const resizeHandler=widget.slice(widget.indexOf("public void onAppWidgetOptionsChanged"),widget.indexOf("@Override public void onDeleted"));
 assert.match(resizeHandler,/synchronized \(ByeolharuWidgetProvider.class\)/);
 assert.match(resizeHandler,/if \(owns\(c,id\)\) render\(c,id,read\(c\)\)/);
@@ -348,43 +371,42 @@ assert.match(widgetService,/public int getCount\(\)\{return ByeolharuWidgetProvi
 console.log("V11 adaptive resize and row source contracts OK (not a launcher test)");
 
 
-// V11-2: preview dimensions come from host options with metadata fallback.
-// Execute the pure sizing expressions rather than mocking a launcher.
-const previewScaleExpr=configActivity.match(/static float previewScaleFor\([^)]*\)\{\s*return ([^;]+);/)?.[1];
-assert.ok(previewScaleExpr);
-for(const [width,height,maxWidth,expected] of [[110,110,220,1],[220,110,220,1],[110,400,220,0.5],[440,220,220,0.5],[220,220,160,160/220]]){
- assert.ok(Math.abs(runInNewContext(previewScaleExpr.replace(/(\d+)f/g,"$1").replaceAll("Math.min","Math.min"),{width,height,maxWidth})-expected)<0.00001);
-}
-const rowCapacityExpr=configActivity.match(/static int previewRowCapacity\([^)]*\)\{\s*return ([^;]+);/)?.[1];
-assert.ok(rowCapacityExpr);
-for(const [height,expected] of [[48,0],[110,1],[155,1],[156,2],[204,3],[300,5]]){
- assert.equal(runInNewContext(rowCapacityExpr.replace(/\(int\)/,"Math.trunc").replace("Math.trunc(","Math.trunc(").replace(/(\d+)f/g,"$1"),{height}),expected);
-}
-assert.match(configActivity,/getAppWidgetOptions\(id\)/);
-assert.match(configActivity,/OPTION_APPWIDGET_SIZES/);
-assert.match(configActivity,/OPTION_APPWIDGET_MIN_WIDTH/);
-assert.match(configActivity,/info.minWidth\/density/);
-assert.match(configActivity,/if\(Build.VERSION.SDK_INT>=31\)/);
-assert.match(configActivity,/root.addView\(preview\);sizePreview\(id\)/);
+// Compact settings: independent, complete synthetic preview, not a host
+// dimensions replica. Runtime resize assertions above remain unchanged.
+assert.doesNotMatch(configActivity,/getAppWidgetOptions|OPTION_APPWIDGET_SIZES|previewRows|previewRowCapacity|previewScale/);
+assert.match(configActivity,/stage.addView\(preview\);sizePreview\(\)/);
+assert.match(configActivity,/Math.min\(280,Math.max\(1,getResources\(\).getConfiguration\(\).screenWidthDp-64\)\)/);
+assert.match(configActivity,/preview.setMinimumHeight\(dp\(36\+4\*32\+16\)\)/);
+assert.match(configActivity,/실제 표시 개수는 홈 화면 위젯 크기에 따라 달라집니다/);
 const samplePreview=configActivity.slice(configActivity.indexOf("private void refreshPreview"),configActivity.indexOf("private void updateApplyHint"));
 assert.doesNotMatch(samplePreview,/ByeolharuWidgetProvider.read|cache\(|consent.isChecked\(\)|saveOptions\(/);
 assert.match(samplePreview,/ByeolharuWidgetProvider.group\(null\)/);
-assert.match(samplePreview,/case "morning"/);
-assert.match(samplePreview,/case "day"/);
-assert.match(samplePreview,/case "night"/);
-assert.match(samplePreview,/shown<previewRows/);
-assert.match(samplePreview,/ByeolharuWidgetCompletionDisplay\.apply\(sampleIndices,completionMode,i->i==0\)/);
-assert.match(samplePreview,/int i=visible.get\(shown\)/);
-assert.match(samplePreview,/sparseRows\(previewMinHeight,visible.size\(\)\)/);
-assert.match(samplePreview,/previewText\("1\/"\+samples.length/);
+assert.match(samplePreview,/ByeolharuWidgetPreview.forGroup\(group\)/);
+assert.match(samplePreview,/for\(ByeolharuWidgetPreview.Sample sample:samples.visible\(completionMode\)\)/);
+assert.match(samplePreview,/previewText\(samples.progress\(\)/);
 assert.match(samplePreview,/기기 시간 기준/);
+assert.match(samplePreview,/description.append\(sample.title\).append\(sample.completed\?/);
+assert.match(configActivity,/preview.setAccessibilityLiveRegion\(View.ACCESSIBILITY_LIVE_REGION_POLITE\)/);
+assert.match(configActivity,/group.check\(group.getChildAt\(selected\).getId\(\)\);syncChoices\(group,labels\)/);
+assert.match(configActivity,/group.setOnCheckedChangeListener\(\(g,id\)->\{\s*syncChoices\(g,labels\)/);
+assert.match(configActivity,/for\(int i=0;i<labels.length;i\+\+\)updateChoice\(\(RadioButton\)group.getChildAt\(i\),labels\[i\]\)/);
+assert.doesNotMatch(configActivity,/clearCheck\(|b.setOnCheckedChangeListener/);
+assert.match(configActivity,/choices\(root,LABELS,filterIndex,null,/);
+assert.match(configActivity,/measure.getPaint\(\).measureText\("✓ "\+label\)/);
+assert.match(configActivity,/required\*labels.length\+dp\(2\*\(labels.length-1\)\)<=available/);
+assert.match(configActivity,/group.setOrientation\(horizontal\?LinearLayout.HORIZONTAL:LinearLayout.VERTICAL\)/);
+assert.match(configActivity,/b.setMinHeight\(dp\(48\)\)/);
+assert.match(configActivity,/screen.addView\(scroll,new LinearLayout.LayoutParams\(-1,0,1\)\)/);
+assert.match(configActivity,/screen.addView\(footer,new LinearLayout.LayoutParams\(-1,-2\)\)/);
+assert.match(configActivity,/footer.addView\(save,/);
+assert.match(configActivity,/getInsets\(WindowInsets.Type.systemBars\(\)\|WindowInsets.Type.displayCutout\(\)\)/);
+assert.match(configActivity,/v.setPadding\(bars.left,bars.top,bars.right,bars.bottom\)/);
 assert.match(configActivity,/b.setButtonDrawable\(\(Drawable\)null\)/);
 assert.match(configActivity,/b.setBackground\(choiceBackground\(\)\)/);
 assert.match(configActivity,/b.setText\(\(b.isChecked\(\)\?"✓ ":""\)\+label\)/);
 assert.match(configActivity,/checked,android.R.attr.state_focused/);
 assert.match(configActivity,/checked,android.R.attr.state_pressed/);
-assert.match(configActivity,/states.addState\(new int\[\]\{checked\},shape\(fill,0,12\)\)/);
-assert.match(configActivity,/space\(root,8\);\s*RadioGroup second/);
+assert.match(configActivity,/states.addState\(new int\[\]\{checked\},shape\(fill,0,9\)\)/);
 assert.match(configActivity,/표시 동의 후 위젯을 추가할 수 있어요/);
 assert.match(configActivity,/적용하면 홈 화면의 습관이 숨겨집니다/);
 assert.match(configActivity,/if\(!ByeolharuWidgetProvider.owns\(this,id\)\|\|\(!existing && !consent.isChecked\(\)\)\)return/);
@@ -408,7 +430,7 @@ assert.match(widgetService,/setViewVisibility\(R.id.widget_icon,showIcons\?View.
 assert.match(widgetService,/setTextViewText\(R.id.widget_icon,showIcons\?row.optString\("icon"\):""\)/);
 assert.match(configActivity,/section\(root,"습관 표시"\)/);
 assert.match(configActivity,/section\(root,"완료한 습관"\)/);
-assert.match(configActivity,/choices\(root,new String\[\]\{"기존 순서 유지","아래로 이동","숨기기"\},completionMode.ordinal\(\),false,null,\s*i->\{completionMode=ByeolharuWidgetCompletionDisplay.Mode.values\(\)\[i\];refreshPreview\(\);\}\)/);
+assert.match(configActivity,/choices\(root,new String\[\]\{"기존 순서","아래로 이동","숨기기"\},completionMode.ordinal\(\),null,\s*i->\{completionMode=ByeolharuWidgetCompletionDisplay.Mode.values\(\)\[i\];refreshPreview\(\);\}\)/);
 assert.doesNotMatch(configActivity,/hide=displaySwitch/);
 assert.match(configActivity,/out.putString\("completionDisplay",completionMode.value\)/);
 assert.match(configActivity,/saved.containsKey\("completionDisplay"\)\|\|saved.containsKey\("hide"\)/);
@@ -428,10 +450,10 @@ assert.match(configActivity,/displayOptions.addView\(showIcons\)/);
 assert.match(configActivity,/out.putBoolean\("showIcons",showIcons.isChecked\(\)\)/);
 assert.match(configActivity,/showIcons.setOnCheckedChangeListener\(\(b,checked\)->refreshPreview\(\)\)/);
 assert.match(configActivity,/saveOptions\(this,id,consent.isChecked\(\),FILTERS\[filterIndex\],completionMode,THEMES\[themeIndex\],showIcons.isChecked\(\)\)/);
-assert.match(samplePreview,/if\(showIcons.isChecked\(\)\)\{\s*TextView habitIcon=previewText\(samples\[i\]\[0\]/);
-assert.match(samplePreview,/TextView name=previewText\(samples\[i\]\[1\]/);
-assert.match(samplePreview,/header.addView\(home,new LinearLayout.LayoutParams\(scaled\(44\),scaled\(48\)\)\)/);
-assert.match(samplePreview,/row.addView\(icon,new LinearLayout.LayoutParams\(scaled\(22\),scaled\(22\)\)\)/);
+assert.match(samplePreview,/if\(showIcons.isChecked\(\)\)\{\s*TextView habitIcon=previewText\(sample.icon/);
+assert.match(samplePreview,/TextView name=previewText\(sample.title/);
+assert.match(samplePreview,/header.addView\(home,new LinearLayout.LayoutParams\(dp\(32\),dp\(36\)\)\)/);
+assert.match(samplePreview,/row.addView\(icon,new LinearLayout.LayoutParams\(dp\(22\),dp\(22\)\)\)/);
 assert.doesNotMatch(samplePreview,/prefs\.edit|\.commit\(/);
 for(const kind of ["row","row_action"]){
  const xml=readFileSync(resolve(root,"native/widgets/layout/byeolharu_widget_"+kind+".xml"),"utf8");
@@ -589,7 +611,7 @@ for(const kind of ["row","row_action"]){
   assert.equal(sparse,normal.replace('android:minHeight="48dp"','android:minHeight="60dp"'));
   assert.match(normal,/android:id="@\+id\/widget_row"/);
 }
-assert.match(samplePreview,/ByeolharuWidgetProvider.sparseRows\(previewMinHeight,visible.size\(\)\)\?60:48/);
+// Settings samples deliberately do not depend on the live list's sparse-row rule.
 console.log("V12 quick practice, home and sparse row source contracts OK (not a launcher test)");
 
 
@@ -604,7 +626,7 @@ assert.match(configActivity,/control.setThumbTintList\(null\)/);
 assert.match(configActivity,/control.setShowText\(false\)/);
 assert.match(configActivity,/control.setMinHeight\(dp\(48\)\)/);
 assert.doesNotMatch(configActivity,/테스트 버전: 앱이 백그라운드/);
-assert.match(configActivity,/if\(!ByeolharuWidgetProvider.directPracticeEnabled\(this\)\)\{\s*space\(privacy,6\);privacy.addView\(text\("기록은 앱에서 할 수 있어요."/);
+assert.match(configActivity,/if\(!ByeolharuWidgetProvider.directPracticeEnabled\(this\)\)\{\s*space\(privacy,4\);privacy.addView\(text\("기록은 앱에서 할 수 있어요."/);
 assert.match(configActivity,/습관 이름과 완료 상태가 홈 화면에 표시됩니다\./);
 for(const [theme,on,off] of [["dark","#9180B8","#50576A"],["light","#78639F","#C8BFB3"]]){
   const xml=readFileSync(resolve(root,"native/widgets/drawable/byeolharu_widget_switch_track_"+theme+".xml"),"utf8");

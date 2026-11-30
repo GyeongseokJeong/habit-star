@@ -10,6 +10,8 @@ try {
   const helper=readFileSync(new URL("../native/widgets/ByeolharuWidgetCompletionDisplay.java.template",import.meta.url),"utf8")
     .replaceAll("__PACKAGE__","widgetorder");
   writeFileSync(join(dir,"ByeolharuWidgetCompletionDisplay.java"),helper);
+  writeFileSync(join(dir,"ByeolharuWidgetPreview.java"),readFileSync(new URL("../native/widgets/ByeolharuWidgetPreview.java.template",import.meta.url),"utf8")
+    .replaceAll("__PACKAGE__","widgetorder"));
   writeFileSync(join(dir,"Vectors.java"),`package widgetorder;
 import java.util.ArrayList;
 import java.util.List;
@@ -85,11 +87,23 @@ public final class Vectors {
     check(ByeolharuWidgetCompletionDisplay.apply(samples,KEEP,i->i==0).equals(List.of(0,1,2)),"preview keep");
     check(ByeolharuWidgetCompletionDisplay.apply(samples,BOTTOM,i->i==0).equals(List.of(1,2,0)),"preview bottom");
     check(ByeolharuWidgetCompletionDisplay.apply(samples,HIDE,i->i==0).equals(List.of(1,2)),"preview hide");
-    System.out.println("PASS: "+checks+" widget completion-display Java assertions");
+    // Exercise actual production examples for each settings filter.
+    for(String group:List.of("morning","day","night","all")) {
+      var preview=ByeolharuWidgetPreview.forGroup(group);
+      var keep=preview.visible(KEEP);
+      check(keep.size()==4&&keep.get(0).completed&&!keep.get(1).completed&&keep.get(2).completed&&!keep.get(3).completed,"interleaved samples "+group);
+      check(preview.visible(BOTTOM).equals(List.of(keep.get(1),keep.get(3),keep.get(0),keep.get(2))),"visible bottom "+group);
+      check(preview.visible(HIDE).equals(List.of(keep.get(1),keep.get(3))),"visible hide "+group);
+      check(preview.progress().equals("2/4"),"progress unaffected "+group);
+      check(preview.visible(KEEP).equals(keep),"samples unchanged "+group);
+      for(var row:keep)check(!row.icon.isEmpty()&&!row.title.isEmpty(),"sample icon/title "+group);
+    }
+    check(!ByeolharuWidgetPreview.forGroup("morning").visible(KEEP).get(0).title.equals(ByeolharuWidgetPreview.forGroup("night").visible(KEEP).get(0).title),"time filter changes samples");
+    System.out.println("PASS: "+checks+" widget completion and preview Java assertions");
   }
 }
 `);
-  execFileSync("java",["-m","jdk.compiler/com.sun.tools.javac.Main","-encoding","UTF-8","-d",dir,join(dir,"ByeolharuWidgetCompletionDisplay.java"),join(dir,"Vectors.java")],{stdio:"inherit"});
+  execFileSync("java",["-m","jdk.compiler/com.sun.tools.javac.Main","-encoding","UTF-8","-d",dir,join(dir,"ByeolharuWidgetCompletionDisplay.java"),join(dir,"ByeolharuWidgetPreview.java"),join(dir,"Vectors.java")],{stdio:"inherit"});
   execFileSync("java",["-cp",dir,"widgetorder.Vectors"],{stdio:"inherit"});
 } finally {
   rmSync(dir,{recursive:true,force:true});

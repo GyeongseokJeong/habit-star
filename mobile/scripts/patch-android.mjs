@@ -87,10 +87,10 @@ if (!returnManifest.includes("android.permission.SCHEDULE_EXACT_ALARM")) {
   returnManifest = returnManifest.replace(header[0],
     header[0] + '\n    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />');
 }
-// Compact V4 widgets (both validated packages).
+// One discoverable resizable widget; keep both component identities for upgrades.
 const widgetNative = resolve(mobileRoot, "native/widgets");
 const mainRoot = resolve(mobileRoot, "android/app/src/main");
-for (const name of ["ByeolharuWidgetProvider", "ByeolharuWidgetCompletionDisplay", "ByeolharuWidgetConfigActivity", "ByeolharuWidgetListService", "ByeolharuWidgetApplication", "ByeolharuWidgetRuntimeProbe", "ByeolharuWidgetColdPractice", "ByeolharuColdReminder", "ByeolharuColdReminderKey", "ByeolharuWidgetBridgeLease", "ByeolharuOfflineMaintenance", "ByeolharuMaintenanceReminders"]) {
+for (const name of ["ByeolharuWidgetProvider", "ByeolharuWidgetCompletionDisplay", "ByeolharuWidgetPreview", "ByeolharuWidgetConfigActivity", "ByeolharuWidgetListService", "ByeolharuWidgetApplication", "ByeolharuWidgetRuntimeProbe", "ByeolharuWidgetColdPractice", "ByeolharuColdReminder", "ByeolharuColdReminderKey", "ByeolharuWidgetBridgeLease", "ByeolharuOfflineMaintenance", "ByeolharuMaintenanceReminders"]) {
   writeFileSync(join(dirname(path), name + ".java"),
     readFileSync(join(widgetNative, name + ".java.template"), "utf8").replaceAll("__PACKAGE__", targetPackage));
 }
@@ -102,7 +102,7 @@ writeFileSync(join(dirname(path), "ByeolharuBackgroundSync.java"),
     .replaceAll("__PACKAGE__", targetPackage).replaceAll("__CLOUD_ORIGIN__", cloudOrigin));
 mkdirSync(join(mainRoot, "assets"), { recursive: true });
 copyFileSync(join(widgetNative, "widget-runtime-probe.html"), join(mainRoot, "assets", "byeolharu-widget-runtime-probe.html"));
-for (const folder of ["layout", "xml", "drawable"]) {
+for (const folder of ["layout", "xml", "drawable", "drawable-nodpi"]) {
   const dest = join(mainRoot, "res", folder);
   mkdirSync(dest, { recursive: true });
   for (const file of readdirSync(join(widgetNative, folder))) {
@@ -119,7 +119,7 @@ copyFileSync(
 returnManifest = returnManifest.replace(/<receiver\b[^>]*android:name="\.ByeolharuWidgetProvider\$(?:Growth|Practice)"[^>]*>[\s\S]*?<\/receiver>\s*/g, "");
 for (const [name, resource, label] of [
   ["Mini", "byeolharu_widget_mini_info", "별하루 · 미니"],
-  ["Compact", "byeolharu_widget_compact_info", "별하루 · 간편"],
+  ["Compact", "byeolharu_widget_compact_info", "별하루 · 습관"],
 ]) {
   const receiver = ".ByeolharuWidgetProvider$" + name;
   if (!returnManifest.includes(`android:name="${receiver}"`)) {
@@ -136,7 +136,9 @@ for (const [name, resource, label] of [
 }
 // Replace old per-provider date broadcasts on reused generated projects.
 returnManifest = returnManifest.replace(/<receiver\b[^>]*android:name="\.ByeolharuWidgetProvider\$(?:Mini|Compact)"[^>]*>[\s\S]*?<\/receiver>/g,
-  block => block.replace(/\s*<action android:name="android\.intent\.action\.(?:DATE_CHANGED|TIME_SET|TIMEZONE_CHANGED)"\s*\/>/g, ""));
+  block => block
+    .replace(/\s*<action android:name="android\.intent\.action\.(?:DATE_CHANGED|TIME_SET|TIMEZONE_CHANGED)"\s*\/>/g, "")
+    .replace('android:label="별하루 · 간편"', 'android:label="별하루 · 습관"'));
 if (!returnManifest.includes('android.permission.RECEIVE_BOOT_COMPLETED')) {
   returnManifest = returnManifest.replace(/<manifest\b[^>]*>/, header => header + '\n    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />');
 }
