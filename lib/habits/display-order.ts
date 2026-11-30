@@ -1,8 +1,9 @@
+import { recordClockMinutes } from "./record-day.js";
 /**
  * Presentation-only ordering for the routine list and upcoming preview.
  *
  * Unfinished habits stay above completed habits; within either group:
- *  - earlier configured HH:mm first, even if that time has already passed;
+ *  - earlier configured time within the 05:00 record day first, even if that time has already passed;
  *  - no configured time ("자유롭게") last;
  *  - matching times preserve the source/registration order.
  *
@@ -23,8 +24,8 @@ export function sortHabitsForDisplay<T extends { scheduledTime?: string }>(
       const second = b.habit.scheduledTime || "";
       if (!first && second) return 1;
       if (first && !second) return -1;
-      // Valid HH:mm strings compare chronologically as strings.
-      if (first !== second) return first < second ? -1 : 1;
+      // After-midnight times follow the preceding evening.
+      if (first !== second) return recordClockMinutes(first) - recordClockMinutes(second);
 
       return a.index - b.index;
     })

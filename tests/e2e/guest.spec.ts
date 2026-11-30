@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { test, expect } from "@playwright/test";
-test("legacy data survives migration, edits, reload, midnight snapshot and backup", async ({
+test("legacy data survives migration, edits, reload, record-day snapshot and backup", async ({
   page,
 }) => {
   const h = {
@@ -92,7 +92,7 @@ test("repeat presets and weekdays update today's list and rate without losing ed
   await expect(
     page.getByRole("button", { name: "새 습관 추가", exact: true }),
   ).toBeEnabled();
-  const day = await page.evaluate(() => new Date().getDay());
+  const day = await page.evaluate(() => { const now = new Date(); if (now.getHours() < 5) now.setDate(now.getDate() - 1); return now.getDay(); });
   const restPreset = day === 0 || day === 6 ? "평일" : "주말";
   await page.getByRole("button", { name: "새 습관 추가", exact: true }).click();
   await page.getByPlaceholder("예: 하루 10분 책 읽기").fill("요일 반복 습관");
@@ -386,4 +386,33 @@ test("guest IndexedDB open failure keeps explicit legacy original rescue and log
   await expect(records.getByRole("button", { name: "기록 백업 내려받기", exact: true })).toBeDisabled();
   await expect(rescue).toHaveCount(0);
   expect(await page.evaluate(keys => Object.fromEntries(keys.map(key => [key, localStorage.getItem(key)])), Object.keys(raw))).toEqual(raw);
+});
+
+test.describe("05:00 record-day boundary", () => {
+  test.use({ timezoneId: "Asia/Seoul" });
+  test("keeps the prior day's night routine after midnight and renders a new day at 05:00", async ({ page }) => {
+    const habit = { id:"late-reading", title:"늦은 독서", icon:"📚", timeGroup:"night",
+      scheduledTime:"01:00", alarmEnabled:false, completed:false, rating:0, memo:"" };
+    await page.addInitScript(habit => {
+      if (localStorage.getItem("day-boundary-fixture")) return;
+      localStorage.setItem("day-boundary-fixture","1");
+      localStorage.setItem("byeolharu_v1_day","2026-11-30");
+      localStorage.setItem("byeolharu_v1_habits",JSON.stringify([habit]));
+    },habit);
+    await page.clock.setFixedTime(new Date("2026-11-30T23:59:00+09:00"));
+    await page.goto("/");
+    const date = page.locator(".page-intro .eyebrow");
+    await expect(date).toContainText("11월 30일");
+    await expect(page.getByRole("heading",{name:"늦은 독서",exact:true})).toBeVisible();
+    await page.clock.setFixedTime(new Date("2026-12-01T01:00:00+09:00"));
+    await expect(page.getByText("하루를 마무리하는 시간이에요.")).toBeVisible();
+    await expect(date).toContainText("11월 30일");
+    await page.getByRole("button",{name:"늦은 독서 5점"}).click();
+    await expect(page.locator(".completion-metric .metric-value")).toHaveText("1/ 1");
+    await page.clock.setFixedTime(new Date("2026-12-01T05:00:00+09:00"));
+    await expect(date).toContainText("12월 1일");
+    await expect(page.getByText("하루를 마무리하는 시간이에요.")).toHaveCount(0);
+    await page.getByRole("tab",{name:/전체/}).click();
+    await expect(page.locator(".completion-metric .metric-value")).toHaveText("0/ 1");
+  });
 });

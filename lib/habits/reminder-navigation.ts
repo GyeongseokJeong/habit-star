@@ -1,4 +1,5 @@
-import { dateKey, isScheduled, validDay, type Habit } from "./domain";
+import { recordDayKey } from "./record-day.js";
+import { isScheduled, validDay, type Habit } from "./domain";
 import { startupDataReady } from "./time-tab";
 
 export type HabitReminderTarget = { scope: string; day: string; habitId: string };
@@ -32,7 +33,7 @@ export function resolveHabitReminder(target: HabitReminderTarget, ctx: Context):
   if (!ctx.snapshot || !startupDataReady(Boolean(ctx.memberId), ctx.snapshot)) return { kind: "wait" };
   const scope = ctx.memberId ? "member:" + ctx.memberId : "guest";
   if (target.scope !== scope || ctx.blocked) return { kind: "ignore" };
-  const today = dateKey(ctx.now, ctx.memberId ? ctx.snapshot.state.timezone : undefined);
+  const today = recordDayKey(ctx.now, ctx.memberId ? ctx.snapshot.state.timezone : undefined);
   if (target.day !== today) return { kind: "ignore" };
   if (ctx.snapshot.day !== today) return { kind: "wait" };
   const habit = ctx.habits.find(h => h.id === target.habitId);

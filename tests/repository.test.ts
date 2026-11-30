@@ -1,7 +1,7 @@
-import { it, expect } from "vitest";
+import { recordDayKey } from "../lib/habits/record-day.js";
+import { it, expect, vi } from "vitest";
 import { LocalRepository } from "../lib/habits/repository";
 import {
-  dateKey,
   entityKey,
   type Habit,
   type Entity,
@@ -57,7 +57,7 @@ it("day creation is idempotent and clears only new practice fields", async () =>
     h = sample();
   await r.create(h);
   await r.update(h.id, { rating: 5, completed: true, memo: "keep" });
-  const day = dateKey(new Date());
+  const day = recordDayKey(new Date());
   await Promise.all([r.ensureDay(), r.ensureDay()]);
   expect((await r.load()).habits[0]).toMatchObject({ rating: 5, memo: "keep" });
   expect(
@@ -77,7 +77,7 @@ it("keeps earlier practice untouched when today's repeat days change and queues 
   const h = sample();
   await r.create(h);
   const today = (await r.load()).day;
-  const yesterday = dateKey(new Date(Date.now() - 86400000));
+  const yesterday = recordDayKey(new Date(Date.now() - 86400000));
   const pastKey = entityKey("habit_entries", h.id, yesterday);
   await r.mutate((s) => {
     s.entities[pastKey] = {
@@ -129,7 +129,7 @@ it("persists configuration and daily record separately without changing past sna
   const h = sample();
   await r.create(h);
   const today = (await r.load()).day;
-  const yesterday = dateKey(new Date(Date.now() - 86400000));
+  const yesterday = recordDayKey(new Date(Date.now() - 86400000));
   const pastKey = entityKey("habit_entries", h.id, yesterday);
   await r.mutate((s) => {
     s.entities[pastKey] = {
@@ -362,4 +362,35 @@ it("rejects malformed backup commands before replacing the local state", async (
   } finally {
     r.close();
   }
+});
+
+it("retains evening entries across midnight and rejects stale writes at 05:00 without touching a seeded next day", async () => {
+  vi.useFakeTimers({toFake:["Date"]});
+  vi.setSystemTime(new Date(2026,10,30,23,59));
+  const r=await guest(), h=sample();
+  try {
+    await r.create(h);
+    const evening=await r.loadToday();
+    vi.setSystemTime(new Date(2026,11,1,1,0));
+    await r.ensureDay();
+    expect(await r.loadToday()).toMatchObject({day:evening.day});
+    await r.changeHabits(habits=>habits.map(item=>({...item,completed:true,rating:4,memo:"새벽의 실천"})),()=>true,evening.day);
+    expect((await r.loadToday()).habits[0]).toMatchObject({completed:true,rating:4,memo:"새벽의 실천"});
+    // Simulate a next-day entry already written under the old midnight policy.
+    vi.setSystemTime(new Date(2026,11,1,5,0));
+    await r.ensureDay();
+    const next=await r.loadToday();
+    await r.changeHabits(habits=>habits.map(item=>({...item,memo:"기존 다음날 메모"})),()=>true,next.day);
+    const before=await r.state();
+    await expect(r.changeHabits(habits=>habits.map(item=>({...item,completed:true,rating:5})),()=>true,evening.day))
+      .rejects.toThrow("day_changed");
+    expect(await r.state()).toEqual(before);
+    vi.setSystemTime(new Date(2026,11,1,4,59,59));
+    expect((await r.loadToday()).habits[0].memo).toBe("새벽의 실천");
+    await r.ensureDay();
+    vi.setSystemTime(new Date(2026,11,1,5,0));
+    await r.ensureDay();
+    expect((await r.loadToday()).habits[0]).toMatchObject({completed:false,rating:0,memo:"기존 다음날 메모"});
+    expect(await r.state()).toEqual(before);
+  } finally { r.close(); vi.useRealTimers(); }
 });

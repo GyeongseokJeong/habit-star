@@ -149,3 +149,10 @@ test("wrap-up reservation IDs and owner metadata are isolated across member and 
   assert.equal(toNativeNotification(expected,"guest").extra.scope,"guest");
   assert.ok(diffScopedNotifications([intruder],guest).cancel.length===0);
 });
+
+test("a habit at 01:00 is not overdue at the preceding 22:00 wrap-up", () => {
+  const habits=[mk({id:"evening",timeGroup:"night",scheduledTime:"21:00"}),
+    mk({id:"late",timeGroup:"night",scheduledTime:"01:00"})];
+  const result=buildWrapupCandidates(snapshot(habits),{now,daysAhead:1},setting("night","22:00"));
+  assert.equal(result[0].remainingCount,1);
+});

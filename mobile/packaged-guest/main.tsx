@@ -675,7 +675,8 @@ function GuestNativeApp() {
       const { permissionState } = await onCheckPermissions();
       const pending = await LocalNotifications.getPending();
       if (scope !== reminderIdentityKey(identityRef.current)) return;
-      const report = summarizeGuestPending(pending.notifications, new Date(), scope);
+      const timeZone = scope.startsWith("member:") ? snapshot.current?.state.timezone : undefined;
+      const report = summarizeGuestPending(pending.notifications, new Date(), scope, timeZone);
       const next = report.nextAt
         ? new Date(report.nextAt).toLocaleString("ko-KR", {month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"})
         : "없음";

@@ -103,3 +103,8 @@ describe("stable habit card display ordering", () => {
     expect(upcoming.every((habit) => !habit.completed)).toBe(true);
   });
 });
+
+it("orders midnight hours after the evening within a record day", () => {
+  expect(ids(sortHabitsForDisplay([item("late", "01:00"),item("bed", "23:30"),item("morning","05:00")])))
+    .toEqual(["morning","bed","late"]);
+});

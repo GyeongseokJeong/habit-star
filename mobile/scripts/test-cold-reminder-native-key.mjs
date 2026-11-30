@@ -4,6 +4,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { recordDayKey } from "../../lib/habits/record-day.js";
 import { buildScopedReminderPlan, diffScopedNotifications } from "../notifications/scoped-reminder-runtime.js";
 const root=mkdtempSync(join(tmpdir(),"cold-reminder-key-"));
 try {
@@ -14,9 +15,9 @@ try {
     for(const timeZone of ["Asia/Seoul","America/New_York"])
       for(const [habitId,title] of [["reading","독서 ✦"],["habit-🪐","하루 🌟 기록"]])
         for(const exact of [false,true]) {
-          const day="2026-11-27",now=new Date("2026-11-27T07:00:00Z");
-          // NY is 02:00; Seoul is 16:00; both before 20:00.
-          const scheduledTime="20:00";
+          const day="2026-11-27",now=new Date("2026-11-27T12:00:00Z");
+          // NY is 07:00; Seoul is 21:00; use 23:00 for both.
+          const scheduledTime="23:00";
           const plan=buildScopedReminderPlan({day,timeZone,habits:[{id:habitId,title,alarmEnabled:true,scheduledTime,completed:false}]},
             {scope,now,daysAhead:1});
           const n=diffScopedNotifications([],plan,{exact}).schedule[0];
@@ -35,6 +36,21 @@ try {
       const args=[scope,n.extra.habitId,day,"아침 마무리","10:30"].map(s=>JSON.stringify(s));
       vectors.push(`checkWrapup(${args.join(",")},${n.schedule.at.getTime()}L,${exact},${n.id},${JSON.stringify(n.extra.fingerprint)},2);`);
     }
+  for (const [zone,instant,day] of [
+    ["Asia/Seoul","2026-12-01T00:00:00+09:00","2026-11-30"],
+    ["Asia/Seoul","2026-12-01T04:59:59.999+09:00","2026-11-30"],
+    ["Asia/Seoul","2026-12-01T05:00:00+09:00","2026-12-01"],
+    ["Asia/Seoul","2027-01-01T01:00:00+09:00","2026-12-31"],
+    ["America/New_York","2026-03-08T04:59:59-04:00","2026-03-07"],
+    ["America/New_York","2026-03-08T05:00:00-04:00","2026-03-08"],
+    ["America/New_York","2026-11-01T01:30:00-04:00","2026-10-31"],
+    ["America/New_York","2026-11-01T01:30:00-05:00","2026-10-31"],
+    ["America/New_York","2026-11-01T05:00:00-05:00","2026-11-01"]
+  ]) {
+    const at=new Date(instant);
+    if(recordDayKey(at,zone)!==day)throw Error("JS record-day mismatch");
+    vectors.push(`checkDay(${at.getTime()}L,${JSON.stringify(zone)},${JSON.stringify(day)});`);
+  }
   writeFileSync(join(root,"ByeolharuColdReminderKey.java"),policy);
   writeFileSync(join(root,"Vectors.java"),`package coldreminder;
 public final class Vectors {
@@ -48,11 +64,15 @@ public final class Vectors {
       !ByeolharuColdReminderKey.wrapupFingerprint(scope,habit,day,title,local,at,exact,count).equals(fp))
       throw new AssertionError("Wrap-up reminder native identity mismatch");
   }
+  static void checkDay(long at,String zone,String day){
+    if(!ByeolharuColdReminderKey.recordDay(at,java.util.TimeZone.getTimeZone(zone)).equals(day))
+      throw new AssertionError("Native record-day mismatch");
+  }
   public static void main(String[] args){${vectors.join("\n")}}
 }`);
   execFileSync("javac",["-encoding","UTF-8","-d",root,join(root,"ByeolharuColdReminderKey.java"),join(root,"Vectors.java")],{stdio:"inherit"});
   execFileSync("java",["-cp",root,"coldreminder.Vectors"],{stdio:"inherit"});
-  console.log("PASS: "+vectors.length+" cross-language cold reminder identity vectors");
+  console.log("PASS: "+vectors.length+" cross-language reminder identity and record-day vectors");
 
   // Compile the two pure Java canonicality helpers verbatim from the native
   // adapter. This exercises JVM timezone offsets/trim semantics independently

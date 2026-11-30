@@ -71,3 +71,15 @@ test("account timezone skips DST gaps and selects one earlier fold instant",()=>
   assert.equal(fold.total,1);
   assert.equal(fold.notifications[0].at.toISOString(),"2026-11-01T05:30:00.000Z");
 });
+
+test("Monday night 01:00 is Tuesday civil time, with Monday repeat and identity", () => {
+  const opts = { timeZone:"Asia/Seoul", now:new Date("2026-11-30T23:00:00+09:00"), daysAhead:1 };
+  const h=mk({scheduledTime:"01:00",repeatDays:[1]});
+  const n=buildReminderPlan([h],opts).notifications[0];
+  assert.equal(n.day,"2026-11-30");
+  assert.equal(n.at.toISOString(),"2026-11-30T16:00:00.000Z");
+  assert.equal(n.id,reminderId(h.id,"2026-11-30"));
+  assert.deepEqual(buildReminderPlan([h],{...opts,now:new Date("2026-12-01T00:30:00+09:00")}).notifications,[n]);
+  assert.equal(buildReminderPlan([h],{...opts,completedTodayIds:[h.id]}).total,0);
+  assert.equal(buildReminderPlan([mk({scheduledTime:"01:00",repeatDays:[2]})],opts).total,0);
+});

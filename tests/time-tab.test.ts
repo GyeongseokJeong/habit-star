@@ -58,10 +58,10 @@ describe("elapsed time-group reminder visibility", () => {
     { timeGroup: "night" as const, completed: false, label: "night pending" },
   ];
 
-  it("never previews future groups, including after midnight", () => {
+  it("never previews future groups and treats after midnight as the same record day", () => {
     expect(countEarlierPendingHabits("morning", habits, 8)).toBe(0);
     expect(countEarlierPendingHabits("day", habits, 10)).toBe(0);
-    expect(countEarlierPendingHabits("night", habits, 2)).toBe(0);
+    expect(countEarlierPendingHabits("night", habits, 2)).toBe(2);
     expect(countEarlierPendingHabits("all", habits, 23)).toBe(0);
     expect(countEarlierPendingHabits("matrix", habits, 23)).toBe(0);
   });

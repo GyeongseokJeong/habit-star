@@ -1,4 +1,5 @@
-import { dateKey, isScheduled, type TimeGroup } from "./domain";
+import { recordDayKey } from "./record-day.js";
+import { isScheduled, type TimeGroup } from "./domain";
 import { startupDataReady } from "./time-tab";
 import type { Snapshot } from "./repository";
 import { getFirstUseState } from "./onboarding";
@@ -6,15 +7,15 @@ import { sortHabitsForDisplay } from "./display-order";
 import { createWidgetPracticeCommand, widgetPracticeTargetRating, type WidgetPracticeCommand } from "./widget-practice";
 
 export type WidgetRow = { title: string; icon: string; group: TimeGroup; completed: boolean; actionKey?: string };
-export type WidgetSummary = { ready: true; expiresAt: number; timezone: string; rows: WidgetRow[] };
+export type WidgetSummary = { ready: true; day: string; expiresAt: number; timezone: string; rows: WidgetRow[] };
 
-/** First millisecond of next local calendar day, including DST. */
+/** First millisecond of next local record day (05:00), including DST. */
 export function widgetExpiry(now: Date, timezone?: string): number {
-  const day = dateKey(now, timezone);
+  const day = recordDayKey(now, timezone);
   let low = now.getTime(), high = low + 36 * 3600000;
   while (high - low > 1) {
     const middle = Math.floor((low + high) / 2);
-    if (dateKey(new Date(middle), timezone) === day) low = middle;
+    if (recordDayKey(new Date(middle), timezone) === day) low = middle;
     else high = middle;
   }
   return high;
@@ -25,11 +26,11 @@ export function buildWidgetSummary(snapshot: Snapshot | null, memberId: string |
   if (!snapshot || !startupDataReady(Boolean(memberId), snapshot) ||
       !Object.hasOwn(snapshot.history, snapshot.day)) return null;
   const timezone = memberId ? snapshot.state.timezone : Intl.DateTimeFormat().resolvedOptions().timeZone;
-  if (snapshot.day !== dateKey(now, timezone)) return null;
+  if (snapshot.day !== recordDayKey(now, timezone)) return null;
   const scheduled = widgetHabits(snapshot, memberId);
   // Canonical time order: Android applies each widget's display mode after
   // publication, without altering the shared projection or command mapping.
-  return { ready: true, expiresAt: widgetExpiry(now, timezone), timezone,
+  return { ready: true, day: snapshot.day, expiresAt: widgetExpiry(now, timezone), timezone,
     rows: scheduled.map(h => ({ title: h.title, icon: h.icon, group: h.timeGroup, completed: h.completed })) };
 }
 

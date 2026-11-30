@@ -89,8 +89,7 @@ final class ByeolharuMaintenanceReminders {
             permitted(context)&&exact==exact(context);
     }
     private static String day(long now,String tz) {
-        SimpleDateFormat f=new SimpleDateFormat("yyyy-MM-dd",Locale.US);
-        f.setTimeZone(TimeZone.getTimeZone(tz));return f.format(new Date(now));
+        return ByeolharuColdReminderKey.recordDay(now,TimeZone.getTimeZone(tz));
     }
     private static long at(LocalNotification n) {return n.getSchedule().getAt().getTime();}
     private static final class Reservation {
