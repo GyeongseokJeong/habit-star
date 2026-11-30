@@ -135,8 +135,8 @@ export async function assertOfflineMaintenance(browser) {
       const sessionBefore=await page.evaluate(()=>localStorage.getItem("byeolharu_android_auth_v1"));
       await page.addScriptTag({content:readFileSync(backup,"utf8")});
       await page.evaluate(()=>window.__byeolharuBackgroundStart(Date.now()+39000));
-      await page.waitForFunction(()=>Boolean(window.__byeolharuBackgroundResult),null,{timeout:12000});
-      assert.equal(await page.evaluate(()=>window.__byeolharuBackgroundResult),"retry");
+      await page.waitForFunction(()=>Boolean(window.__byeolharuBackgroundReport),null,{timeout:12000});
+      assert.equal(await page.evaluate(()=>window.__byeolharuBackgroundReport.result),"retry");
       const acked=await getState(page);
       assert.equal(acked.outbox.length,0);
       assert.equal(acked.sync.finalPullPending,true);
@@ -148,8 +148,8 @@ export async function assertOfflineMaintenance(browser) {
       await page.evaluate(()=>{window.ByeolharuBackgroundGate={allowed:()=>true,clearRejectedDisplay:()=>true};});
       await page.addScriptTag({content:readFileSync(backup,"utf8")});
       await page.evaluate(()=>window.__byeolharuBackgroundStart(Date.now()+39000));
-      await page.waitForFunction(()=>Boolean(window.__byeolharuBackgroundResult),null,{timeout:12000});
-      assert.equal(await page.evaluate(()=>window.__byeolharuBackgroundResult),"done");
+      await page.waitForFunction(()=>Boolean(window.__byeolharuBackgroundReport),null,{timeout:12000});
+      assert.deepEqual(await page.evaluate(()=>window.__byeolharuBackgroundReport),{result:"done",reason:"confirmed",requests:2});
       assert.deepEqual(calls.slice(priorCalls).map(c=>c.path),["/auth/v1/user","/rest/v1/rpc/pull_changes"]);
       assert.deepEqual(ids,saved.outbox.map(op=>op.id));
       assert.ok(calls.every(call=>call.bearer==="Bearer synthetic"));

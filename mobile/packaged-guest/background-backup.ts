@@ -8,6 +8,18 @@ import { isRetryableBackgroundSyncError, wantsBackgroundBackup } from "../../lib
  * UI, no session refresh, no second credential store and no native record IO.
  * No data, identifiers, exception text or tokens are returned to Java. */
 export type BackgroundBackupResult = "done" | "retry" | "deferred" | "auth-denied" | "blocked";
+/** Debug-only, local acceptance evidence. The attempted fetch count excludes
+ * browser-managed CORS preflights. Never report an exception, URL or ID. */
+export type BackgroundBackupReason =
+  | "runtime-unavailable" | "native-gate" | "offline" | "not-member" | "token-window"
+  | "queue-not-ready" | "lease-lost" | "incomplete" | "work-remaining"
+  | "confirmed" | "no-sendable-work" | "auth-denied" | "retryable-error"
+  | "terminal-error" | "preflight-error" | "unexpected-error";
+export type BackgroundBackupReport = {
+  result: BackgroundBackupResult;
+  reason: BackgroundBackupReason;
+  requests: number;
+};
 export const BACKGROUND_MAX_MS = 40_000;
 const RPC_PATHS = new Set(["initialize_profile", "pull_changes", "apply_operation"].map(n => "/rest/v1/rpc/" + n));
 
@@ -34,27 +46,32 @@ type Input = {
   fetch?: typeof fetch;
 };
 
-export async function runBackgroundBackup(input: Input): Promise<BackgroundBackupResult> {
+export async function runBackgroundBackup(input: Input): Promise<BackgroundBackupReport> {
   const { origin, deadline, storage, nativeAllowed, supabaseUrl, publishableKey } = input;
   let repo: LocalRepository | undefined;
   let engine: SyncEngine | undefined;
   let rejected = false;
+  let requests = 0;
+  const report = (result: BackgroundBackupResult, reason: BackgroundBackupReason): BackgroundBackupReport =>
+    ({result, reason, requests});
   try {
+    if (navigator.onLine === false) return report("deferred", "offline");
     if (origin !== "https://localhost" || !Number.isFinite(deadline) ||
         deadline <= Date.now() || deadline - Date.now() > BACKGROUND_MAX_MS ||
-        !nativeAllowed() || navigator.onLine === false || !navigator.locks ||
+        !navigator.locks ||
         typeof AbortSignal.any !== "function" || typeof AbortSignal.timeout !== "function" ||
         !/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(supabaseUrl) ||
-        !/^sb_publishable_[A-Za-z0-9_-]+$/.test(publishableKey)) return "deferred";
+        !/^sb_publishable_[A-Za-z0-9_-]+$/.test(publishableKey)) return report("deferred", "runtime-unavailable");
+    if (!nativeAllowed()) return report("deferred", "native-gate");
     const identity = readAndroidLocalIdentity(storage);
-    if (identity.kind !== "member") return "deferred";
+    if (identity.kind !== "member") return report("deferred", "not-member");
     const session = JSON.parse(storage.getItem(ANDROID_AUTH_KEY) ?? "null") as Session | null;
     // Do not rotate a refresh token in a killable detached job: losing the
     // refresh response could strand the foreground SDK's session. Require an
     // already-verified access token with room for the entire job + margin.
     if (!session || !identity.unchanged() || session.user.id !== identity.user.id ||
         !session.expires_at || session.expires_at * 1000 < deadline + 15_000)
-      return "deferred";
+      return report("deferred", "token-window");
     const active = () => Date.now() < deadline && nativeAllowed() && identity.unchanged();
     const guard = () => {
       if (!active()) throw Error("sync_deferred");
@@ -62,7 +79,8 @@ export async function runBackgroundBackup(input: Input): Promise<BackgroundBacku
     };
     repo = new LocalRepository("member:" + identity.user.id, () => [], undefined, undefined, true);
     const state = await repo.state();
-    if (!active() || !wantsBackgroundBackup(state)) return "deferred";
+    if (!active()) return report("deferred", "lease-lost");
+    if (!wantsBackgroundBackup(state)) return report("deferred", "queue-not-ready");
     const client = createClient(supabaseUrl, publishableKey, {
       auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
       global: { fetch: (resource, init) => {
@@ -72,6 +90,7 @@ export async function runBackgroundBackup(input: Input): Promise<BackgroundBacku
         if (!allowedBackupRequest(supabaseUrl, url, method)) throw Error("sync_deferred");
         const remaining = Math.min(6000, deadline - Date.now());
         if (remaining <= 0) throw Error("sync_deferred");
+        requests += 1;
         return (input.fetch ?? fetch)(resource, {
           ...init, redirect: "error", credentials: "omit", cache: "no-store",
           signal: AbortSignal.any([...(init?.signal ? [init.signal] : []), AbortSignal.timeout(remaining)]),
@@ -97,19 +116,23 @@ export async function runBackgroundBackup(input: Input): Promise<BackgroundBacku
     }, guard);
     engine = new SyncEngine(repo, transport, { singlePullWhenIdle:true, active, maxOperations:10, canStart:wantsBackgroundBackup });
     const outcome = await engine.run();
-    if (rejected) return "auth-denied";
-    if (!active() || outcome?.status !== "completed") return "retry";
+    if (rejected) return report("auth-denied", "auth-denied");
+    if (!active()) return report("retry", "lease-lost");
+    if (outcome?.status !== "completed") return report("retry", "incomplete");
     const fresh = await repo.state();
-    if (!active()) return "retry";
-    return wantsBackgroundBackup(fresh) ? "retry" : "done";
+    if (!active()) return report("retry", "lease-lost");
+    if (wantsBackgroundBackup(fresh)) return report("retry", "work-remaining");
+    // A quiescent queue may still have conflicts requiring user action. It
+    // must not be presented as verified cloud settlement in the evidence.
+    return report("done", fresh.sync?.phase === "succeeded" ? "confirmed" : "no-sendable-work");
   } catch (error) {
-    if (rejected) return "auth-denied";
+    if (rejected) return report("auth-denied", "auth-denied");
     const message = error instanceof Error ? error.message : "";
     // Distinguish preflight from failures after an engine might have
     // changed local state; the native side refreshes projections only
     // after actual work. Unknown/terminal failures wait for foreground.
-    if (!engine) return "deferred";
+    if (!engine) return report("deferred", "preflight-error");
     return isRetryableBackgroundSyncError(message)
-      ? "retry" : "blocked";
+      ? report("retry", "retryable-error") : report("blocked", "terminal-error");
   } finally { engine?.stop(); repo?.close(); }
 }

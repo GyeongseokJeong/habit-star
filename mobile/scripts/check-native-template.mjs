@@ -754,8 +754,8 @@ assert.match(background,/setBackoffCriteria\(BACKOFF,JobInfo.BACKOFF_POLICY_EXPO
 assert.match(background,/NET_CAPABILITY_VALIDATED/);
 assert.match(background,/network.equals\(params.getNetwork\(\)\)/);
 assert.match(background,/reminderProcessExclusive\(\)/);
-assert.match(background,/!ByeolharuWidgetProvider.practicePending\(\)/);
-assert.match(background,/!ByeolharuOfflineMaintenance.running\(\)/);
+assert.match(background,/if\(ByeolharuWidgetProvider.practicePending\(\)\)return "widget-active";/);
+assert.match(background,/if\(ByeolharuOfflineMaintenance.running\(\)\)return "maintenance-active";/);
 assert.match(background,/SystemClock.elapsedRealtime\(\)<elapsedDeadline/);
 assert.match(background,/public\/background-backup-runtime.js/);
 assert.match(background,/default-src 'none'; connect-src/);
@@ -772,7 +772,7 @@ console.log("Debug-only background job source, lifecycle/egress boundaries and f
 // job. Maintenance recovers missing handoffs but not from a projection-only
 // refresh of unchanged work; a failed schedule gets the bounded local retry.
 assert.match(background,/if\(active!=null\|\|scheduler.getPendingJob\(ID\)!=null\)return true;/);
-assert.match(background,/return scheduler.schedule\(job\)==JobScheduler.RESULT_SUCCESS;/);
+assert.match(background,/boolean accepted=scheduler.schedule\(job\)==JobScheduler.RESULT_SUCCESS;[\s\S]*?return accepted;/);
 assert.match(background,/if\(!accepted&&pending\)ByeolharuOfflineMaintenance.retryBackupHandoff\(c\)/);
 assert.match(maintenance,/putExtra\("projectionOnly",projectionOnly\)/);
 assert.match(maintenance,/getBooleanExtra\("projectionOnly",false\)/);
@@ -780,3 +780,13 @@ assert.match(maintenance,/!projectionOnly\|\|result.optBoolean\("backupNewWork",
 assert.match(maintenance,/backupOk=ByeolharuBackgroundSync.ensureHint\(context,true\)/);
 assert.match(maintenance,/ready&&alarmOk&&backupOk\?next:System.currentTimeMillis\(\)\+RETRY/);
 console.log("Debug background scheduling acceptance, handoff recovery and projection-only loop guards OK (source contracts, not OS execution)");
+
+// OF-04B evidence is closed-enum, local-only and does not consume the
+// persisted OS job if the device is temporarily locked at dispatch.
+assert.match(background,/if\(params.getJobId\(\)!=ID\|\|!enabled\(this\)\)return false;/);
+assert.match(background,/if\(!unlocked\(owner\(\)\)\)return "locked";/);
+assert.match(background,/void open\(\)\{\s*if\(stopIfBlocked\(\)\)return;/);
+assert.match(background,/finish\("retry",true,true,reason,-1\)/);
+assert.match(background,/validReport\(result,reason,\(Integer\)count\)/);
+assert.doesNotMatch(background,/Log\.[a-z]\([^;]*(?:getUrl\(|getData\(|getMessage\(|report.toString\()/);
+console.log("Background acceptance result protocol and temporary lock retry guards OK (source contracts only)");
