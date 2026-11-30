@@ -35,16 +35,37 @@ export class AndroidSyncCoordinator {
   private retryAt = 0;
   private failures = 0;
   private lastAttempt = -NEVER;
-  private lastWallAttempt = -NEVER;
   private wasOnline: boolean;
-  private readonly now: () => number;
+  private connectionEpoch = 0;
+  private suspendedMs = 0;
+  private backgroundSince?: { elapsed: number; wall: number };
+  private readonly elapsedNow: () => number;
   private readonly random: () => number;
   private readonly wallNow: () => number;
   constructor(private readonly options: Options) {
-    this.now = options.clock ?? (() => performance.now());
+    this.elapsedNow = options.clock ?? (() => performance.now());
     this.random = options.random ?? Math.random;
     this.wallNow = options.wallClock ?? Date.now;
     this.wasOnline = options.online();
+    if (!options.foreground()) this.beginBackground();
+  }
+  private beginBackground() {
+    this.backgroundSince ??= {elapsed: this.elapsedNow(), wall: this.wallNow()};
+  }
+  /** Use one monotonic scheduling timeline. WebView elapsed time may stop
+   * during suspend. Only account for missing positive wall elapsed while
+   * backgrounded, and consume each interval once (including deadlines
+   * created during an in-flight attempt's background completion).
+   * Foreground clock changes and duplicate resume events cannot move it. */
+  private now() {
+    const elapsed = this.elapsedNow();
+    if (this.backgroundSince) {
+      const wall = this.wallNow();
+      this.suspendedMs += Math.max(0, wall - this.backgroundSince.wall -
+        (elapsed - this.backgroundSince.elapsed));
+      this.backgroundSince = {elapsed, wall};
+    }
+    return elapsed + this.suspendedMs;
   }
   private eligible() {
     return !this.stopped && this.options.active() &&
@@ -75,6 +96,7 @@ export class AndroidSyncCoordinator {
   connectivityChanged() {
     const online = this.options.online();
     if (online && !this.wasOnline) {
+      this.connectionEpoch++;
       // One real reconnect may override temporary backoff, not a terminal
       // authorization/invalid-operation failure. Repeated online events cannot.
       if (this.retryAt !== NEVER) {
@@ -86,10 +108,13 @@ export class AndroidSyncCoordinator {
     this.arm();
   }
   foregroundChanged() {
-    if (this.options.foreground() &&
-        (this.now() - this.lastAttempt >= ANDROID_SYNC_POLICY.resumeMs ||
-          this.wallNow() - this.lastWallAttempt >= ANDROID_SYNC_POLICY.resumeMs))
-      this.due = Math.min(this.due, this.now());
+    if (!this.options.foreground()) this.beginBackground();
+    else {
+      const now = this.now();
+      this.backgroundSince = undefined;
+      if (now - this.lastAttempt >= ANDROID_SYNC_POLICY.resumeMs)
+        this.due = Math.min(this.due, now);
+    }
     this.arm();
   }
   /** Explicit user action bypasses timing/backoff, but never offline/hidden,
@@ -119,7 +144,7 @@ export class AndroidSyncCoordinator {
     this.clearTimer();
     this.due = this.idleDue = NEVER;
     this.lastAttempt = this.now();
-    this.lastWallAttempt = this.wallNow();
+    const connectionEpoch = this.connectionEpoch;
     const task = async () => {
       let outcome: SyncAttempt;
       try { outcome = this.eligible() ? await this.options.run(manual) : {status:"skipped"}; }
@@ -142,7 +167,12 @@ export class AndroidSyncCoordinator {
       } else {
         this.failures++;
         const terminal = /auth_required|invalid_|operation_id_reused/.test(outcome.error);
-        this.retryAt = terminal ? NEVER : now + Math.min(ANDROID_SYNC_POLICY.retryMaxMs,
+        // A transient failure from an older connection must not overwrite
+        // the one immediate retry earned by a real reconnect. The next
+        // attempt captures the new epoch; failures there back off normally.
+        if (terminal) this.retryAt = NEVER;
+        else if (connectionEpoch !== this.connectionEpoch) this.retryAt = 0;
+        else this.retryAt = now + Math.min(ANDROID_SYNC_POLICY.retryMaxMs,
           ANDROID_SYNC_POLICY.retryBaseMs * 2 ** Math.min(this.failures - 1, 6) *
             (0.8 + this.random() * 0.4));
         this.due = Math.min(this.due, now);

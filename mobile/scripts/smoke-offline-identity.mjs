@@ -136,7 +136,7 @@ export async function assertOfflineIdentity(browser, origin) {
 export async function assertForegroundSync(browser, origin) {
   const page=await browser.newPage({viewport:{width:393,height:852},isMobile:true,hasTouch:true,timezoneId:"Asia/Seoul"});
   const rpc=[], auth=[], applied=new Map(), changes=[];
-  let revision=1;
+  let revision=1, failPrepare=false, logoutRequests=0;
   const user={id:memberId,email:"offline@example.invalid",email_confirmed_at:"2025-01-01"};
   const waitState=async predicate=>{
     for(let i=0;i<100;i++){
@@ -159,13 +159,25 @@ export async function assertForegroundSync(browser, origin) {
         auth.push(request.headers().authorization);
         return route.fulfill({status:200,headers,body:JSON.stringify(user)});
       }
+      if(url.pathname==="/auth/v1/logout"){
+        logoutRequests++;
+        // The pinned SDK has already removed the local session when remote
+        // refresh-token revocation fails. It must not resurrect that member.
+        return route.fulfill({status:503,headers,body:JSON.stringify({message:"synthetic logout failure"})});
+      }
       const name=url.pathname.replace("/rest/v1/rpc/","");
       if(!["initialize_profile","pull_changes","apply_operation"].includes(name))
         return route.abort();
       assert.equal(request.headers().authorization,"Bearer synthetic-not-a-server-credential");
       const args=request.postDataJSON();rpc.push({name,args});
       let data;
-      if(name==="initialize_profile")data="Asia/Seoul";
+      if(name==="initialize_profile"){
+        if(failPrepare){
+          failPrepare=false;
+          return route.fulfill({status:503,headers,body:JSON.stringify({message:"synthetic preflight failure"})});
+        }
+        data="Asia/Seoul";
+      }
       if(name==="pull_changes")data={
         entities:changes.filter(c=>c.revision>args.p_cursor).flatMap(c=>c.entities),
         cursor:revision,conflicts:[],snapshot:null,next_offset:null
@@ -229,10 +241,14 @@ export async function assertForegroundSync(browser, origin) {
     await page.evaluate(()=>window.dispatchEvent(new Event("byeolharu:native-pause")));
     await page.clock.fastForward(16000);
     assert.equal(count("initialize_profile"),1,"no background data RPC");
+    // WebView visibility may arrive before the native bridge's active event.
     await page.evaluate(()=>{
-      window.dispatchEvent(new Event("byeolharu:native-active"));
+      document.dispatchEvent(new Event("visibilitychange"));
       window.dispatchEvent(new Event("byeolharu:native-resume"));
     });
+    await page.clock.fastForward(1000);
+    assert.equal(count("initialize_profile"),1,"visibility/resume cannot reopen the native gate");
+    await page.evaluate(()=>window.dispatchEvent(new Event("byeolharu:native-active")));
     const drained=await waitState(s=>s.outbox.length===0&&s.sync?.phase==="succeeded");
     assert.equal(count("initialize_profile"),2,"one batched run after resume");
     assert.equal(entries(drained).at(-1).data.rating,2);
@@ -246,6 +262,72 @@ export async function assertForegroundSync(browser, origin) {
     assert.equal(count("initialize_profile"),3);
     assert.equal(count("pull_changes"),pulls+1);
     assert.ok(auth.length>0);
-    console.log("PASS: packaged foreground sync — offline manual/no RPC, reconnect coalescing, durable IDs, idle silence, batch pause/resume, explicit single pull");
+    console.log("PASS: packaged foreground sync — offline manual/no RPC, reconnect coalescing, durable IDs, idle silence, independent native gate, explicit single pull");
+
+    // Exercise the hook's actual failure recovery without changing the
+    // production SDK or reviving a signed-out session: simulate a delayed
+    // storage read error before the SDK removes the session.
+    await page.keyboard.press("Escape");await page.keyboard.press("Escape");
+    if(!await star(1).isVisible())await page.locator(".normal-done-toggle").click();
+    await star(1).click();
+    const pending=await waitState(s=>entries(s).at(-1)?.data.rating===1&&s.outbox.length>0);
+    const pendingIds=pending.outbox.map(x=>x.id);
+    failPrepare=true;
+    await page.evaluate(({authKey,marker})=>{
+      const getItem=Storage.prototype.getItem, removeItem=Storage.prototype.removeItem;
+      let failRead=false;
+      Storage.prototype.removeItem=function(key){
+        const result=removeItem.call(this,key);
+        if(key===marker)failRead=true;
+        return result;
+      };
+      Storage.prototype.getItem=function(key){
+        // Only the next SDK session read, not synchronous local scope checks.
+        if(failRead&&key===authKey&&new Error().stack?.includes("__loadSession")){
+          failRead=false;
+          return new Promise((_,reject)=>{
+            window.__rejectSignoutRead=()=>{
+              Storage.prototype.getItem=getItem;
+              Storage.prototype.removeItem=removeItem;
+              reject(new Error("synthetic sign-out storage read failure"));
+            };
+          });
+        }
+        return getItem.call(this,key);
+      };
+    },{authKey,marker});
+    page.once("dialog",dialog=>dialog.accept());
+    await page.getByRole("button",{name:"계정 및 데이터 관리"}).click();
+    await page.getByRole("button",{name:"계정 관리",exact:true}).click();
+    await page.getByRole("button",{name:"로그아웃",exact:true}).click();
+    await page.waitForFunction(()=>typeof window.__rejectSignoutRead==="function",null,{timeout:10000});
+    assert.equal(await page.evaluate(marker=>localStorage.getItem(marker),marker),null);
+    const beforeRecovery=count("initialize_profile");
+    // Preflight transient backoff (including jitter) expires while the
+    // identity marker is absent. The same durable operation must stay queued.
+    await page.clock.fastForward(40_000);
+    assert.equal(count("initialize_profile"),beforeRecovery);
+    assert.deepEqual((await readState(page)).outbox.map(x=>x.id),pendingIds);
+    await page.evaluate(()=>window.__rejectSignoutRead());
+    const recovered=await waitState(s=>s.outbox.length===0&&s.sync?.phase==="succeeded");
+    assert.equal(await page.evaluate(marker=>localStorage.getItem(marker),marker),memberId);
+    assert.equal(count("initialize_profile"),beforeRecovery+1);
+    assert.deepEqual([...applied.keys()].slice(-pendingIds.length),pendingIds);
+    assert.equal(entries(recovered).at(-1).data.rating,1);
+    assert.equal(entries(recovered)[0].data.memo,"과거 기록");
+    console.log("PASS: failed sign-out before session removal re-arms expired backoff and sends the original durable IDs without another edit");
+
+    // Contrast with the normal local sign-out path: remote revocation fails
+    // after SIGNED_OUT. The old scope must not be reopened or scheduled.
+    await page.getByRole("button",{name:"로그아웃",exact:true}).click();
+    await page.waitForFunction(({authKey,marker})=>localStorage.getItem(authKey)===null&&localStorage.getItem(marker)===null,{authKey,marker},{timeout:10000});
+    for(let i=0;i<100&&logoutRequests===0;i++)await new Promise(resolve=>setTimeout(resolve,100));
+    assert.equal(logoutRequests,1);
+    const afterLogout=count("initialize_profile");
+    await page.clock.fastForward(16*60_000);
+    assert.equal(count("initialize_profile"),afterLogout,"signed-out member never resumes sync");
+    assert.equal(await page.evaluate(marker=>localStorage.getItem(marker),marker),null);
+    assert.deepEqual((await readState(page)).entities,recovered.entities);
+    console.log("PASS: remote revocation error after local SIGNED_OUT retains the old data without reopening its scope");
   } finally {await page.close();}
 }

@@ -448,15 +448,17 @@ export function useHabitApp(samples: () => Habit[], nativeBackupExport?: (conten
         void refreshAndroidIdentity();
       void tick(true);
     };
+    // This debounced refresh signal is also emitted by document visibility.
+    // Only explicit native activity events may open the native gate.
     const nativeResume = () => {
-      nativeForeground.current = true;
       foregroundTick();
     };
-    // Always restore the foreground gate even when the paired resume event
-    // falls inside the 800ms UI refresh debounce window.
+    // The native event itself must re-evaluate the schedule and local day:
+    // the paired visibility/resume event may have fired too early or been
+    // suppressed by the bridge's 800ms debounce.
     const nativeActive = () => {
       nativeForeground.current = true;
-      coordinator.current?.foregroundChanged();
+      foregroundTick();
     };
     const nativePause = () => {
       nativeForeground.current = false;
@@ -738,25 +740,44 @@ export function useHabitApp(samples: () => Habit[], nativeBackupExport?: (conten
         return;
     }
     if (repo.current !== r || epoch.current !== token) return;
+    const verifiedBeforeLogout = androidPackaged && currentLocalMember(r, token);
     engine.current?.stop();
     setSnapshot(null);
     try {
       localStorage.removeItem(VERIFIED_USER_KEY);
     } catch {}
-    const { error: logoutError } = await supabase().auth.signOut({
-      scope: "local",
-    });
-    if (logoutError) {
+    try {
+      const { error: logoutError } = await supabase().auth.signOut({
+        scope: "local",
+      });
+      if (logoutError) throw logoutError;
+    } catch (logoutError) {
       if (repo.current === r && epoch.current === token && cloud.current) {
-        engine.current = new SyncEngine(r, cloud.current, androidPackaged ?
-          {singlePullWhenIdle:true,active:()=>currentLocalMember(r, token)} : {});
-        try {
-          localStorage.setItem(
-            VERIFIED_USER_KEY,
-            r.scope.slice("member:".length),
-          );
-        } catch {}
-        await refresh(r);
+        const memberId = r.scope.slice("member:".length);
+        // SDK local sign-out normally removes the session and emits SIGNED_OUT
+        // even if remote revocation fails. Only recover a still-present,
+        // previously verified same-account session, never resurrect one.
+        const retained = androidPackaged && verifiedBeforeLogout
+          ? readAndroidLocalIdentity({getItem: key => {
+              const stored = localStorage.getItem(key);
+              return key === VERIFIED_USER_KEY && stored === null ? memberId : stored;
+            }})
+          : null;
+        if (!androidPackaged || (retained?.kind === "member" && retained.user.id === memberId)) {
+          try { localStorage.setItem(VERIFIED_USER_KEY, memberId); } catch {}
+          if (!androidPackaged || currentLocalMember(r, token)) {
+            engine.current = new SyncEngine(r, cloud.current, androidPackaged ?
+              {singlePullWhenIdle:true,active:()=>currentLocalMember(r, token)} : {});
+            try { await refresh(r); }
+            finally {
+              // The identity gate can consume an expired timer while signOut
+              // is pending. Re-arm even if localRevision did not change.
+              // start() preserves backoff/terminal state and single-flight.
+              if (androidPackaged && currentLocalMember(r, token))
+                coordinator.current?.start();
+            }
+          }
+        }
       }
       throw logoutError;
     }

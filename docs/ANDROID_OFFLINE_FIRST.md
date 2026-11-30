@@ -56,10 +56,10 @@
 | 회원 기동/첫 hydration | 활성 화면 + 연결 상태이면 즉시 시도. 기존 hydrated scope는 원격 확인을 기다리지 않고 먼저 표시 |
 | 앱/위젯의 durable localRevision 변화 | 첫 변경부터 15초 고정 배치 창. 지속 입력도 deadline을 연장하지 않음. 동일 계정·보낼 수 있는 Outbox만 대상, 저장의 원자성과 기록 ID 유지 |
 | 네트워크 재연결 | 실제 offline→online 전환에 한해 즉시 시도. 반복 online/SDK same-user refresh 이벤트는 별도 시도하지 않음 |
-| 화면/앱 복귀 | 최근 시도 후 2분 이상 경과하거나 pending 작업의 예정 시각이 지났을 때. visibility/native pause-active를 함께 사용; 중복 복귀는 single-flight. 단말 시계 역행으로 retry가 멈추지 않도록 elapsed 기준, 장기 suspend는 전진한 wall time도 확인 |
+| 화면/앱 복귀 | 최근 시도 후 2분 이상 경과하거나 pending 작업의 예정 시각이 지났을 때. visibility/native pause-active를 함께 사용; 중복 복귀는 single-flight. 단말 시계 역행으로 retry가 멈추지 않도록 elapsed 기준, 실제 inactive 동안 경과한 wall time의 양수 보정으로 배치/재시도 deadline도 평가 |
 | 유휴 | 활동 중 15분 간격 incremental 확인, case당 기존 profile prepare + pull. 초기 hydration 및 어떤 apply라도 수행한 경우 최종 pull 유지. cursor=0은 복원 포함 전체 snapshot 규칙 유지 |
 | 지금 동기화 | 즉시 요청(진행 중이면 동일 작업 대기); offline이면 HTTP 없이 데이터 관리에서 보존·대기 안내. 인증/invalid 실패 이후에도 명시적 재시도 가능 |
-| 일시 오류/제한 | 연결 불가, HTTP 429/5xx 등은 약 30초부터 지수 backoff+jitter, 최대 15분. 이미 진행 중인 요청이 끝나면 계정/권한 guard 확인 후 결과 처리. 다음 요청 전 연결·foreground·계정 재확인. 실제 재연결은 transient backoff 단축, 무한 offline 재시도/중복 실행 금지 |
+| 일시 오류/제한 | 연결 불가, HTTP 429/5xx 등은 약 30초부터 지수 backoff+jitter, 최대 15분. 이미 진행 중인 요청이 끝나면 계정/권한 guard 확인 후 결과 처리. 다음 요청 전 연결·foreground·계정 재확인. 실제 재연결은 transient backoff 단축(진행 중 이전 세대 일시 오류도 1회 즉시 재시도), 무한 offline 재시도/중복 실행 금지 |
 | 인증·Invalid/충돌 | Auth의 확실한 거절 또는 RPC owner 거절은 OF-01 경계에서 로컬 접근 차단 및 원본 보존. bare gateway 401은 검증 직후 token expiry 가능성이 있어 Android에서 재인증 가능한 다음 시도 대기; 계정 확인을 건너뛰지 않음. invalid operation/ID reuse는 자동 재시도 중단. 해결되지 않은 충돌 키는 전송 제외(사용자 resolution은 허용) |
 | 100개 처리 한도/lock | 보낼 작업이 더 있으면 15초 후 추가 batch. 다른 탭/import가 Web Locks를 보유해 skip한 경우 15초 대기, 성공으로 표시하지 않음 |
 | inactive/hidden/known offline | 데이터 RPC 신규 시작 금지, 타이머 취소, 기록과 Outbox 유지. 앱 프로세스 종료/백그라운드 worker는 OF-04의 별도 설계. SDK의 기존 Auth 자동 갱신은 별개이며 known offline 시 Android fetch도 실제 HTTP 없이 retryable 오류 처리 |
@@ -82,6 +82,19 @@ Route architecture+data+android+implementation, new-feature+data+android, 기존
 | QA (S5) | 정책 clock 기반 단위 및 IDB/RPC 보존 검증 | 실제 packaged JS + synthetic HTTP로 expiry+known offline(0 HTTP), offline 수동, reconnect 중복, ID 유지, 60초 idle silence, pause→resume 배치 및 수동 single pull 추가. mock은 운영/실기기 검증 아님. 기존 web policy/restore·인증·Outbox·위젯 회귀 테스트 유지 |
 
 수용: 관련 단위·Android 체크·실제 JS Chromium·웹 회귀 및 GitHub CI. 실기기 단말 비행기모드/장기 오프라인 후 복귀·네트워크 전환/앱 suspend·웹의 독립 계정에서 서버 기록 확인, 두 기기 실제 충돌/401/429/5xx·응답 유실과 기존 설치 업데이트 검증 필요. 로컬 환경에 Docker/Supabase stack 및 Android SDK/실기기가 없어 SQL/real Auth/OS/integration 검증은 CI·후속 인수 항목이다. 운영 DB/배포/권한 변경 없음. Supabase pinned SDK와 공식 [getSession](https://supabase.com/docs/reference/javascript/auth-getsession), [getUser](https://supabase.com/docs/reference/javascript/auth-getuser), [changelog](https://supabase.com/changelog.md) 확인; 기존 클라이언트 계약 유지.
+
+### OF-03 PR #251 리뷰 수용 (기준 `89b0a2f`)
+
+리뷰의 P1 1건·P2 3건을 수용한다. SDK 2.119.0의 [local sign-out 계약](https://supabase.com/docs/reference/javascript/auth-signout)상 일반적인 원격 revocation 실패는 이미 로컬 세션을 제거하고 SIGNED_OUT을 전달한다. 이때는 이전 계정을 복구하지 않는다. P1은 세션 제거 전에 실패하여 동일 계정이 실제로 유지되는 경로의 예약 소실이다. API/DB/RLS/저장 모델 및 operation ID는 변경하지 않는다.
+
+| 쟁점 / 담당 | 1차 검토 및 반박·재반박 | 2차 수정·동일 기준 재평가 |
+|---|---|---|
+| P1 / QA·Security·Fullstack | marker 제거 중 만료된 타이머가 사라져 동일 revision refresh만으로는 재예약되지 않음. SDK가 이미 로컬 로그아웃한 경우 무조건 marker 복원은 계정 격리 위반. | 기존 검증 marker와 실제 SDK 세션/동일 epoch 확인 후에만 engine/marker를 복구하며, 명시적 start로 재예약. 기존 terminal/backoff·single-flight 유지. synthetic SDK storage read 지연/예외로 실제 JS bundle에서 예약 만료→동일 ID 업로드 확인; 원격 503 이후 이미 SIGNED_OUT된 계정은 원본을 유지하고 재개하지 않음. |
+| P2 / Architect·Clean-code | 재연결 직후 이전 시도의 실패가 backoff를 덮는 반례. 모든 실패에 backoff를 없애면 연속 오류 요청 폭주. | 실제 offline→online 연결 세대와 launch 세대를 비교해 이전 연결의 일시 실패만 1회 즉시 재시도; 이후 현재 세대 실패는 증가 backoff, terminal/lock 정책 유지. 가상 시계에서 현재 연결 실패와 terminal 반례 확인. |
+| P2 / Android·QA | wall clock만 사용하는 deadline은 시간 역행으로 정지; monotonic만 사용하는 deadline은 WebView suspend 동안 지나지 않을 수 있음. 단순 전체 pause 보정은 일시정지 중 새로 생긴 backoff까지 잘못 만료시킴. | foreground 중 monotonic 유지, inactive 구간에서만 wall/monotonic 차이의 양수분을 예약 시계에 반영. deadline 생성 시 그 이전 구간을 소비해 이중 계산 방지. 중복 resume/활성 중 wall jump/역행/부분·장기 suspend/중간 실패를 가상 시계에서 검증. 실제 OS suspend와 사용자의 시계 변경을 완전히 구분할 수 없어 실제 pause-resume 한 번에 한 catch-up 가능(네트워크/terminal/backoff gate 유지). |
+| P2 / Android·Architect | visibility 기반 resume이 native gate를 열면 native-pause가 무력화됨. native-active에서 로컬 refresh를 별도로 하지 않으면 bridge debounce로 복귀 화면 갱신을 놓칠 수 있음. | native gate는 명시적 active/pause만 수정. native-active도 foregroundTick으로 스케줄과 로컬 날짜 재평가, 기존 800ms UI debounce 유지. 패키지 smoke에서 pause→visibility/resume→active 순서를 검증(마지막 신호 전 RPC 증가 0). |
+
+Route: code-review + architecture + data + android. 위 표는 동일 모델의 2회 구조화된 관점 검토(독립 전문가/실기기 아님). 스케줄러 변경·실제 앱 번들의 격리 synthetic Auth/RPC 회귀로 수용하며, 데이터 보호 경계를 바꾸는 것보다 기존 엔진·코디네이터 재활용을 선택했다. Docker 미설치로 로컬 DB/실제 Supabase Auth 및 Android 실기기 suspend/Doze는 미검증; 최신 패치 SHA의 CI verify/cloud 및 Android 산출물과 별도 실기기 인수 필요. 운영 DB/권한/배포 변경 없음.
 
 ## 남은 실행 순서
 
