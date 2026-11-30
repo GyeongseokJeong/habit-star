@@ -72,7 +72,7 @@ test("Play app update is packaged-native only and its restart is a user action",
  const native=read("mobile/native/ByeolharuAppUpdatePlugin.java.template");
  assert.match(app,/nativeUpdates\?: NativeUpdateControls/);
  assert.match(app,/nativeUpdates\?\.notice && startupPermissionContext && !startupPermissionOpen && !app\.busy && !storageWarning/);
- assert.match(app,/updateBlocked=\{Boolean\(app\.busy \|\| ratingOverrides\.size \|\| storageWarning \|\| !ready\)\}/);
+ assert.match(app,/updateBlocked=\{Boolean\(app\.busy \|\| ratingOverrides\.size \|\| storageWarning \|\| !routineReady\)\}/);
  assert.match(account,/nativeUpdates && <AppUpdateSettings/);
  assert.match(notice,/onClick=\{update\.act\}/);
  assert.match(bridge,/App\.addListener\("appStateChange"/);

@@ -1,3 +1,4 @@
+import type { SyncProgressPhase } from "./starlight-loading";
 import { errorCode, failurePhase } from "./sync-status";
 import { nextSendableOperation } from "./sync-queue";
 export { nextSendableOperation } from "./sync-queue";
@@ -195,7 +196,12 @@ export class SyncEngine {
       fn(state);
     });
   }
-  async run() {
+  async run(onProgress?: (phase: SyncProgressPhase) => void) {
+    // A presentation observer cannot change the transport or durable outcome.
+    const report = (phase: SyncProgressPhase) => {
+      if (!this.active()) return;
+      try { onProgress?.(phase); } catch {}
+    };
     const attemptId = crypto.randomUUID();
     const work = async () => {
       if (!this.active()) return;
@@ -218,6 +224,7 @@ export class SyncEngine {
         });
         // Pull before sending, but preserve original operation bases for CAS.
         if (!settleOnly && this.cloud.prepare) {
+          report("checking-account");
           const timezone = await this.cloud.prepare();
           if (!this.active()) return;
           await this.mutate((s) => {
@@ -226,11 +233,13 @@ export class SyncEngine {
         }
         const state = await this.repo.state();
         if (!this.active()) return;
+        report("fetching");
         const pulled = await this.cloud.pull(
           // Cursor zero also means a restored cache requires a full snapshot.
           state.cursor === 0 ? -1 : state.cursor,
         );
         if (!this.active()) return;
+        report("saving");
         await this.mutate((s) => {
           s.hydrated = true;
           reconcileConflicts(s, pulled.conflicts);
@@ -244,6 +253,7 @@ export class SyncEngine {
           const op = nextSendableOperation(s);
           if (!op) break;
           sent = true;
+          report("syncing");
           let result: SyncResult;
           try {
             result = await this.cloud.apply(op);
@@ -255,6 +265,7 @@ export class SyncEngine {
               throw error;
             // Preserve this device's choice if another device already resolved it.
             if (!this.active()) return;
+            report("fetching");
             const snapshot = await this.cloud.pull(-1);
             if (!this.active()) return;
             if (
@@ -263,6 +274,7 @@ export class SyncEngine {
               )
             )
               throw error;
+            report("saving");
             await this.mutate((s) => {
               const index = s.outbox.findIndex((o) => o.id === op.id);
               if (index < 0) return;
@@ -289,9 +301,11 @@ export class SyncEngine {
         if (!this.active()) return;
         const latest = await this.repo.state();
         if (!this.active()) return;
-        const delta = settleOnly || (this.options.singlePullWhenIdle && state.hydrated && !sent)
-          ? null : await this.cloud.pull(latest.cursor);
+        const skipFinalPull = settleOnly || (this.options.singlePullWhenIdle && state.hydrated && !sent);
+        if (!skipFinalPull) report("fetching");
+        const delta = skipFinalPull ? null : await this.cloud.pull(latest.cursor);
         if (!this.active()) return;
+        report("saving");
         await this.mutate((s) => {
           if (delta) {
             reconcileConflicts(s, delta.conflicts);

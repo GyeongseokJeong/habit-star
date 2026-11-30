@@ -1,5 +1,6 @@
 "use client";
 import { failurePhase, syncStatus } from "./sync-status";
+import type { LoadingPhase, SyncProgressPhase } from "./starlight-loading";
 import type { RecordErrorSource } from "./record-storage-view";
 import { captureLegacy } from "./migration";
 import { parseRestorableState } from "./restore-backup";
@@ -43,7 +44,9 @@ export function useHabitApp(samples: () => Habit[], nativeBackupExport?: (conten
   const setError = useCallback((message: string, source?: RecordErrorSource) => {
     setProblem(previous => previous.message === message && previous.source === source ? previous : { message, source });
   }, []);
-  const [syncingEngine, setSyncingEngine] = useState<SyncEngine | null>(null);
+  const [syncProgress, setSyncProgress] = useState<{ engine: SyncEngine; phase: SyncProgressPhase } | null>(null);
+  const [startupPhase, setStartupPhase] = useState<LoadingPhase>("opening-device");
+  const [online, setOnline] = useState(true);
   const [deletionNotice, setDeletionNotice] = useState("");
   const [logoutNotice, setLogoutNotice] = useState("");
   const [deletingAccount, setDeletingAccount] = useState(false);
@@ -107,9 +110,13 @@ export function useHabitApp(samples: () => Habit[], nativeBackupExport?: (conten
         return running.current.promise;
       const active = () => repo.current === current && engine.current === activeEngine &&
         (!androidPackaged || currentLocalMember(current, token));
+      const reportProgress = (phase: SyncProgressPhase) => {
+        if (active()) setSyncProgress(previous =>
+          previous?.engine === activeEngine && previous.phase === phase ? previous : { engine: activeEngine, phase });
+      };
       const task = async (): Promise<SyncAttempt> => {
         try {
-          const result = await activeEngine.run();
+          const result = await activeEngine.run(reportProgress);
           if (!active()) return {status:"skipped"};
           if (result?.status !== "completed") {
             await refresh(current);
@@ -119,6 +126,7 @@ export function useHabitApp(samples: () => Habit[], nativeBackupExport?: (conten
           retryAt.current = 0;
           setError("");
           // Initial pull can hydrate a member that had no local day yet.
+          reportProgress("preparing-today");
           await current.ensureDay(active);
           const fresh = await refresh(current);
           if (!active() || !fresh) return {status:"skipped"};
@@ -141,20 +149,30 @@ export function useHabitApp(samples: () => Habit[], nativeBackupExport?: (conten
                 : androidPackaged && failurePhase(e) === "waiting"
                   ? SYNC_CONNECTION_WAITING
                   : "동기화하지 못했습니다. 로컬 기록은 보존됩니다. 연결을 확인하고 다시 시도해주세요.");
+            // A first pull may have committed before a later transport failure.
+            // Materialize today only from that verified hydrated local cache.
+            // The failure (including final-pull obligation) remains unchanged.
+            if (failurePhase(e) !== "auth_required") {
+              const local = await current.state().catch(() => null);
+              if (active() && local?.hydrated) {
+                reportProgress("preparing-today");
+                await current.ensureDay(active).catch(() => {});
+              }
+            }
             await refresh(current).catch(() => {});
           }
           return {status:"failed",error:message};
         }
       };
+      reportProgress("syncing");
       const promise = task();
       running.current = { engine: activeEngine, promise };
-      setSyncingEngine(activeEngine);
       try {
         return await promise;
       } finally {
         if (running.current?.promise === promise) {
           running.current = null;
-          setSyncingEngine(previous => previous === activeEngine ? null : previous);
+          setSyncProgress(previous => previous?.engine === activeEngine ? null : previous);
         }
       }
     },
@@ -167,6 +185,7 @@ export function useHabitApp(samples: () => Habit[], nativeBackupExport?: (conten
     // not UI click frequency or storage metadata writes.
   }, [runSync]);
   useEffect(() => {
+    setOnline(navigator.onLine !== false);
     let disposed = false,
       verification = 0,
       unsubscribe: undefined | (() => void);
@@ -188,6 +207,8 @@ export function useHabitApp(samples: () => Habit[], nativeBackupExport?: (conten
       repo.current?.close();
       repo.current = null;
       setSnapshot(null);
+      setSyncProgress(null);
+      setStartupPhase("opening-device");
       setBusy(false);
       setUser(null);
       setError("");
@@ -228,7 +249,7 @@ export function useHabitApp(samples: () => Habit[], nativeBackupExport?: (conten
         if (!active()) { r.close(); return; }
         // Materialize today before any network work, including a cached
         // member opening on a new date. An unhydrated member cannot seed it.
-        if (localOnly || !u) await r.ensureDay(active);
+        await r.ensureDay(active);
         if (!active()) { r.close(); return; }
         if (u) {
           const memberId = u.id;
@@ -349,6 +370,10 @@ export function useHabitApp(samples: () => Habit[], nativeBackupExport?: (conten
           await openLocal(id);
           return;
         }
+        if (!repo.current) {
+          setStartupPhase("checking-account");
+          setStatus("준비 중");
+        }
         const result = await verified().catch(error => ({
           user: null,
           transient: androidPackaged && canUseOfflineVerifiedSession(error),
@@ -438,6 +463,7 @@ export function useHabitApp(samples: () => Habit[], nativeBackupExport?: (conten
     const hasActiveMember = () => !!repo.current?.member &&
       currentLocalMember(repo.current, epoch.current) && !!coordinator.current;
     const online = () => {
+      setOnline(true);
       if (androidPackaged) {
         coordinator.current?.connectivityChanged();
         if (!hasActiveMember() && refreshAndroidIdentity && foreground())
@@ -445,7 +471,7 @@ export function useHabitApp(samples: () => Habit[], nativeBackupExport?: (conten
       } else retryAt.current = 0;
       void tick(true);
     };
-    const offline = () => coordinator.current?.connectivityChanged();
+    const offline = () => { setOnline(false); coordinator.current?.connectivityChanged(); };
     // Native and browser foreground events can arrive together. Use elapsed
     // time rather than wall time; clock/timezone changes must not starve sync.
     let lastForegroundTick = -Infinity;
@@ -882,7 +908,10 @@ export function useHabitApp(samples: () => Habit[], nativeBackupExport?: (conten
     errorSource,
     status: snapshot ? syncStatus(!!user, snapshot.state) : statusMessage,
     busy,
-    syncInProgress: !!snapshot && syncingEngine !== null && syncingEngine === engine.current,
+    online,
+    startupPhase,
+    syncInProgress: !!snapshot && syncProgress !== null && syncProgress.engine === engine.current,
+    syncPhase: snapshot && syncProgress && syncProgress.engine === engine.current ? syncProgress.phase : null,
     deletingAccount,
     deletionNotice,
     logoutNotice,

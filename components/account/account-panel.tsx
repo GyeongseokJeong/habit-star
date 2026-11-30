@@ -20,6 +20,8 @@ import { AccountSectionTitle } from "./account-design";
 import { accountFeedbackTone } from "./account-feedback-tone";
 import { recordStorageView, type StorageTone } from "@/lib/habits/record-storage-view";
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { StarlightLoading, StarlightSyncProgress } from "@/components/starlight-loading";
+import { startupLoadingView } from "@/lib/habits/starlight-loading";
 import { useReminderPermissionGuide } from "@/components/reminder-permission-dialog";
 import type { ThemePreference } from "@/lib/theme-preference";
 import { PrivacyContent } from "@/components/legal/privacy-content";
@@ -179,6 +181,10 @@ export function AccountPanel({
     cloudEnabled: cloudEnabled(), syncInProgress: app.syncInProgress,
   });
   const critical = storage.home.tone === "error";
+  const startup = startupLoadingView({
+    snapshot: app.snapshot, member: !!app.user, status: app.status, error: app.error,
+    errorSource: app.errorSource, online, syncPhase: app.syncPhase, startupPhase: app.startupPhase,
+  });
   // Only show a fresh verification receipt. Old receipts remain in the data
   // model without displaying a repeated success note on every visit.
   useEffect(() => {
@@ -405,6 +411,14 @@ export function AccountPanel({
             <span>{storage.home.title}</span>
             {critical && <button type="button" onClick={() => navigate("records")}>상태 확인</button>}
           </div>
+          {startup.kind !== "ready" && (app.user || startup.kind === "loading") && (
+            <StarlightLoading
+              view={startup} embedded
+              onRetry={() => { void runOnce("sync", async () => { await app.sync(); }); }}
+              onLogin={() => navigate("login")}
+              onRecords={() => navigate("records")}
+            />
+          )}
           {app.user && guestAvailable && !state?.importReceipt && !state?.importJournal && (
             <button type="button" className="account-import-prompt" onClick={() => navigate("import")}>
               <Database size={18} aria-hidden="true" /><span>남아 있는 비회원 기록<small>확인 후 내 계정으로 가져오기</small></span><ChevronRight size={17} aria-hidden="true"/>
@@ -470,6 +484,9 @@ export function AccountPanel({
                 {storage.pending > 0 && <p>전송 대기 변경사항 {storage.pending}건</p>}
                 {storage.finalPullPending && <p>전송한 변경사항의 최종 확인 대기</p>}
               </div>
+              {storage.cloud.tone === "syncing" && app.syncPhase && (
+                <StarlightSyncProgress phase={app.syncPhase} localReady={storage.localReady} inRecords />
+              )}
               {storage.scope === "member" && <div className="account-sync-footer">
                 <span>마지막 동기화 성공 · {formatStorageTime(storage.lastSuccessAt)}</span>
                 <button type="button" className="secondary" disabled={!app.snapshot || app.busy || workingAction !== null || app.syncInProgress} aria-busy={workingAction === "sync" || app.syncInProgress} onClick={() => void runOnce("sync", async () => { await app.sync(); })} aria-label="지금 동기화"><RefreshCw size={16} className={workingAction === "sync" || app.syncInProgress ? "is-spinning" : ""} aria-hidden="true" />{workingAction === "sync" || app.syncInProgress ? "동기화 중…" : "지금 동기화"}</button>

@@ -1,0 +1,78 @@
+.starlight-loading {
+  color: var(--ink);
+  text-align: center;
+  display: grid;
+  place-items: center;
+  padding: 24px 20px;
+}
+.byeolharu.is-startup-loading { padding-bottom: 0; }
+.starlight-loading-full {
+  min-height: 100dvh;
+  background: radial-gradient(ellipse at 50% 36%, var(--gold-soft), transparent 56%), var(--bg);
+}
+.starlight-loading-embedded {
+  padding: 22px 12px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  border-radius: 18px;
+}
+.starlight-loading-content { width: min(100%, 340px); display: grid; gap: 18px; }
+.starlight-loading-brand { display: grid; justify-items: center; gap: 2px; }
+.starlight-loading-star {
+  display: grid;
+  place-items: center;
+  width: 80px;
+  height: 80px;
+  border: 1px solid #a68a58;
+  border-radius: 25px;
+  background: radial-gradient(circle at 50% 30%, #34354b, #191e30 70%);
+  color: #ffdfa0;
+  box-shadow: 0 5px 24px #b48c4830;
+  margin-bottom: 10px;
+}
+.starlight-loading-brand strong { font-size: 23px; line-height: 1.3; font-weight: 750; }
+.starlight-loading-brand small { font-size: 10px; letter-spacing: 0.13em; color: var(--muted); }
+.starlight-loading h1, .starlight-loading h2 { font-size: clamp(17px, 4.7vw, 22px); line-height: 1.45; margin: 0 0 8px; font-weight: 700; word-break: keep-all; }
+.starlight-loading p { margin: 0; font-size: 13px; color: var(--body); word-break: keep-all; }
+.starlight-loading p.starlight-phase { margin-top: 12px; color: var(--accent); font-weight: 650; }
+.starlight-loading p.starlight-loading-wait { margin-top: 8px; color: var(--muted); }
+.starlight-track {
+  height: 5px;
+  border-radius: 999px;
+  background: var(--line);
+  position: relative;
+  margin: 7px 6px;
+}
+.starlight-track-comet {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 28%;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, transparent, var(--gold), var(--accent));
+  color: var(--accent);
+  animation: starlight-journey 1.8s ease-in-out infinite alternate;
+}
+.starlight-track-comet svg { position: absolute; right: -7px; top: -7px; }
+@keyframes starlight-journey { from { transform: translateX(0); } to { transform: translateX(257.142857%); } }
+.starlight-loading-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.starlight-loading-actions button, .starlight-account-link { min-height: 44px; }
+.starlight-account-link { justify-self: center; color: var(--muted); font-size: 12px; }
+.starlight-sync-progress {
+  display: grid;
+  gap: 7px;
+  margin-bottom: 14px;
+  padding: 12px 15px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  border-radius: 14px;
+}
+.starlight-sync-progress strong { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink); }
+.starlight-sync-progress strong svg { color: var(--accent); }
+.starlight-sync-progress p { color: var(--muted); font-size: 12px; margin: 2px 0 0; }
+.starlight-sync-progress small { display: block; color: var(--body); font-size: 12px; }
+.starlight-sync-in-records { padding: 4px 0; margin: 8px 0; border: 0; background: transparent; }
+@media (prefers-reduced-motion: reduce) {
+  .starlight-track-comet { animation: none; transform: translateX(128.57%); }
+}
