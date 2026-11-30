@@ -42,7 +42,7 @@ assert.equal(
 assert.ok(template.includes("__PACKAGE__"), "Missing package placeholder in native template");
 const patched = template
   .replace("__PACKAGE__", targetPackage)
-  .replace("__GUEST_SETTINGS_PLUGIN_REGISTER__", "registerPlugin(ByeolharuDeviceSettingsPlugin.class);\n        registerPlugin(ByeolharuAppUpdatePlugin.class);");
+  .replace("__GUEST_SETTINGS_PLUGIN_REGISTER__", "registerPlugin(ByeolharuDeviceSettingsPlugin.class);\n        registerPlugin(ByeolharuAppUpdatePlugin.class);\n        registerPlugin(ByeolharuStarlightSavePlugin.class);");
 assert.ok(!patched.includes("__PACKAGE__"));
 assert.ok(!patched.includes("__GUEST_SETTINGS_PLUGIN_REGISTER__"));
 if (current !== patched) writeFileSync(path, patched);
@@ -56,6 +56,9 @@ writeFileSync(pluginPath, pluginTemplate.replaceAll("__PACKAGE__", targetPackage
 const updateTemplate = readFileSync(resolve(mobileRoot, "native/ByeolharuAppUpdatePlugin.java.template"), "utf8");
 assert.ok(updateTemplate.includes("__PACKAGE__"));
 writeFileSync(join(dirname(path), "ByeolharuAppUpdatePlugin.java"), updateTemplate.replaceAll("__PACKAGE__", targetPackage));
+const starlightTemplate = readFileSync(resolve(mobileRoot, "native/ByeolharuStarlightSavePlugin.java.template"), "utf8");
+assert.ok(starlightTemplate.includes("__PACKAGE__"));
+writeFileSync(join(dirname(path), "ByeolharuStarlightSavePlugin.java"), starlightTemplate.replaceAll("__PACKAGE__", targetPackage));
 console.log(`Android native PoC activity patched for ${targetPackage}`);
 
 // Navigate back to the existing test app after email, without transferring tokens.

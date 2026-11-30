@@ -1,5 +1,7 @@
 "use client";
 
+import type { NativeStarlightSave } from "@/lib/constellation/starlight-png";
+
 import {
   useCallback,
   useEffect,
@@ -1222,10 +1224,11 @@ function MonthlyMatrix({
   );
 }
 
-export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare, nativeBackupExport, nativeAuthReturn, nativeReminderNavigation, nativeHabitNavigation }: {
+export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare, nativeSave, nativeBackupExport, nativeAuthReturn, nativeReminderNavigation, nativeHabitNavigation }: {
   nativeUpdates?: NativeUpdateControls;
   nativeReminders?: NativeReminderControls;
   nativeShare?: (png: Blob, filename: string) => Promise<void>;
+  nativeSave?: NativeStarlightSave;
   nativeBackupExport?: (content: string) => Promise<void>;
   nativeAuthReturn?: number;
   nativeReminderNavigation?: { tab: TimeGroup; serial: number } | null;
@@ -2544,6 +2547,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
             previewOpen={starlightPreviewOpen}
             onCreatePreview={() => setStarlightPreviewOpen(true)}
             nativeShare={nativeShare}
+            nativeSave={nativeSave}
           />
         </Modal>
       )}

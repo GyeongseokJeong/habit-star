@@ -88,6 +88,32 @@ try {
     const img=document.querySelector(".starlight-share-card [data-constellation-stage='1'] img");
     return img instanceof HTMLImageElement && img.complete && img.naturalWidth>0;
   },null,{timeout:15000});
+  // The packaged renderer must produce real PNG bytes using only the local
+  // bundle, regardless of Internet access. Browser transport is exercised
+  // here; actual native MediaStore publication is a separate device gate.
+  const externalRequests = [];
+  const localOrigin = `http://127.0.0.1:${port}/`;
+  const localOnly = async route => {
+    const url = route.request().url();
+    if (url.startsWith(localOrigin) || url.startsWith("data:") || url.startsWith("blob:")) await route.continue();
+    else { externalRequests.push(url); await route.abort(); }
+  };
+  await page.route("**/*", localOnly);
+  try {
+    const downloaded = page.waitForEvent("download", {timeout:90000});
+    await page.getByRole("dialog",{name:"별빛 카드"}).getByRole("button",{name:"이미지 저장"}).click();
+    const png = await downloaded;
+    assert.equal(png.suggestedFilename(), "byeolharu-starlight-stage-1.png");
+    const bytes = readFileSync(await png.path());
+    assert.deepEqual([...bytes.subarray(0,8)], [137,80,78,71,13,10,26,10]);
+    assert.equal(bytes.toString("ascii",12,16),"IHDR");
+    assert.equal(bytes.readUInt32BE(16),1080);
+    assert.equal(bytes.readUInt32BE(20),1350);
+    assert.ok(bytes.length > 20000, "PNG contains the rendered card");
+    assert.deepEqual(externalRequests, [], "Card PNG must not require Internet access");
+  } finally {
+    await page.unroute("**/*", localOnly);
+  }
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
   await page.getByRole("dialog",{name:"별빛 카드"}).waitFor({state:"hidden",timeout:5000});

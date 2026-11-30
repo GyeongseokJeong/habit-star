@@ -1,5 +1,7 @@
 "use client";
 
+import type { NativeStarlightSave } from "@/lib/constellation/starlight-png";
+
 import { useEffect, useRef, useState, type CSSProperties, type TouchEvent } from "react";
 import { ChevronLeft, ChevronRight, Image as ImageIcon, Maximize2, X } from "lucide-react";
 import { ConstellationArtwork } from "@/components/constellation-artwork";
@@ -18,6 +20,7 @@ export function ConstellationGrowthView({
   previewOpen,
   onCreatePreview,
   nativeShare,
+  nativeSave,
 }: {
   points: number;
   completedHabits: number;
@@ -25,6 +28,7 @@ export function ConstellationGrowthView({
   previewOpen: boolean;
   onCreatePreview: () => void;
   nativeShare?: (png: Blob, filename: string) => Promise<void>;
+  nativeSave?: NativeStarlightSave;
 }) {
   const { art, next, progressPercent, remainingPoints, extraGlow } =
     describeConstellationGrowth(points);
@@ -107,6 +111,7 @@ export function ConstellationGrowthView({
         completedHabits={completedHabits}
         streak={streak}
         nativeShare={nativeShare}
+        nativeSave={nativeSave}
       />
     );
   }

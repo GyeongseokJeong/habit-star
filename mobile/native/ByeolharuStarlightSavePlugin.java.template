@@ -1,0 +1,169 @@
+package __PACKAGE__;
+
+import android.app.Activity;
+import android.content.ContentResolver;
+import android.content.ContentValues;
+import android.content.Intent;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Environment;
+import android.provider.MediaStore;
+import android.provider.DocumentsContract;
+import androidx.activity.result.ActivityResult;
+import com.getcapacitor.JSObject;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.ActivityCallback;
+import com.getcapacitor.annotation.CapacitorPlugin;
+import java.io.DataInputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+/** User-requested PNG export only; never accesses photos belonging to other apps. */
+@CapacitorPlugin(name = "ByeolharuStarlightSave")
+public class ByeolharuStarlightSavePlugin extends Plugin {
+    private static final long MAX_BYTES = 8L * 1024 * 1024;
+    private final AtomicBoolean choosingDocument = new AtomicBoolean(false);
+
+    @PluginMethod
+    public void save(PluginCall call) {
+        try {
+            File source = checkedSource(call);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                saveToGallery(source, call.getString("filename"));
+                resolve(call, "gallery");
+            } else {
+                // API 24–28: let the user choose a file rather than requesting
+                // broad legacy storage permissions. ACTION_CREATE_DOCUMENT
+                // creates a new document, not an overwrite of an existing one.
+                if (!choosingDocument.compareAndSet(false, true)) {
+                    call.reject("이미지 저장이 진행 중입니다.");
+                    return;
+                }
+                try {
+                    Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                    intent.addCategory(Intent.CATEGORY_OPENABLE);
+                    intent.setType("image/png");
+                    intent.putExtra(Intent.EXTRA_TITLE, call.getString("filename"));
+                    startActivityForResult(call, intent, "documentResult");
+                } catch (RuntimeException e) {
+                    choosingDocument.set(false);
+                    throw e;
+                }
+            }
+        } catch (Exception e) {
+            call.reject("이미지를 저장하지 못했습니다.");
+        }
+    }
+
+    private File checkedSource(PluginCall call) throws IOException {
+        String filename = call.getString("filename");
+        String cacheName = call.getString("cacheName");
+        if (filename == null || !filename.matches("byeolharu-starlight-stage-[1-6]\\.png")
+                || cacheName == null || !cacheName.matches("starlight-save-[0-9a-f]{32}\\.png")) {
+            throw new IOException("Invalid image name");
+        }
+        File cache = getContext().getCacheDir().getCanonicalFile();
+        File source = new File(cache, cacheName).getCanonicalFile();
+        if (!cache.equals(source.getParentFile()) || !source.getName().equals(cacheName)
+                || !source.isFile() || source.length() < 24 || source.length() > MAX_BYTES) {
+            throw new IOException("Invalid image source");
+        }
+        // Validate PNG magic, IHDR, and the shared exact card dimensions.
+        try (DataInputStream in = new DataInputStream(new FileInputStream(source))) {
+            if (in.readLong() != 0x89504e470d0a1a0aL || in.readInt() != 13
+                    || in.readInt() != 0x49484452 || in.readInt() != 1080 || in.readInt() != 1350) {
+                throw new IOException("Invalid PNG header");
+            }
+        }
+        return source;
+    }
+
+    private void saveToGallery(File source, String filename) throws IOException {
+        ContentResolver resolver = getContext().getContentResolver();
+        ContentValues metadata = new ContentValues();
+        metadata.put(MediaStore.Images.Media.DISPLAY_NAME, filename);
+        metadata.put(MediaStore.Images.Media.MIME_TYPE, "image/png");
+        metadata.put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/별하루");
+        metadata.put(MediaStore.Images.Media.IS_PENDING, 1);
+        Uri uri = resolver.insert(MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), metadata);
+        if (uri == null) throw new IOException("Cannot create media item");
+        boolean published = false;
+        try {
+            copyImage(source, resolver, uri);
+            ContentValues complete = new ContentValues();
+            complete.put(MediaStore.Images.Media.IS_PENDING, 0);
+            if (resolver.update(uri, complete, null, null) != 1) throw new IOException("Cannot publish image");
+            published = true;
+        } finally {
+            // Remove only the just-created pending item if writing or publishing fails.
+            if (!published) {
+                try { resolver.delete(uri, null, null); } catch (RuntimeException ignored) { /* still pending */ }
+            }
+        }
+    }
+
+    @ActivityCallback
+    private void documentResult(PluginCall call, ActivityResult result) {
+        if (call == null) {
+            choosingDocument.set(false);
+            return;
+        }
+        if (result.getResultCode() == Activity.RESULT_CANCELED) {
+            choosingDocument.set(false);
+            resolve(call, "cancelled");
+            return;
+        }
+        Intent data = result.getData();
+        Uri uri = data == null ? null : data.getData();
+        if (result.getResultCode() != Activity.RESULT_OK || uri == null || !"content".equals(uri.getScheme())) {
+            choosingDocument.set(false);
+            call.reject("이미지를 저장하지 못했습니다.");
+            return;
+        }
+        // ActivityCallback runs on the UI thread. Copy on Capacitor's worker.
+        getBridge().execute(() -> {
+            try {
+                copyImage(checkedSource(call), getContext().getContentResolver(), uri);
+                resolve(call, "file");
+            } catch (Exception e) {
+                // ACTION_CREATE_DOCUMENT creates a new file; try to remove a
+                // partial output, but some providers do not support deletion.
+                try { DocumentsContract.deleteDocument(getContext().getContentResolver(), uri); }
+                catch (Exception ignored) { /* provider may retain an incomplete file */ }
+                call.reject("이미지를 저장하지 못했습니다.");
+            } finally {
+                choosingDocument.set(false);
+            }
+        });
+    }
+
+    private void copyImage(File source, ContentResolver resolver, Uri uri) throws IOException {
+        long expected = source.length();
+        if (expected < 24 || expected > MAX_BYTES) throw new IOException("Invalid image length");
+        long written = 0;
+        try (FileInputStream in = new FileInputStream(source);
+             OutputStream out = resolver.openOutputStream(uri, "w")) {
+            if (out == null) throw new IOException("Cannot open image destination");
+            byte[] buffer = new byte[8192];
+            int count;
+            while ((count = in.read(buffer)) != -1) {
+                written += count;
+                if (written > MAX_BYTES) throw new IOException("Image exceeds size limit");
+                out.write(buffer, 0, count);
+            }
+            if (written != expected) throw new IOException("Incomplete image write");
+            out.flush();
+        }
+    }
+
+    private void resolve(PluginCall call, String destination) {
+        JSObject result = new JSObject();
+        result.put("destination", destination);
+        call.resolve(result);
+    }
+}

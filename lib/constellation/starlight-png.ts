@@ -6,6 +6,8 @@
 export const STARLIGHT_PNG_WIDTH = 1080;
 export const STARLIGHT_PNG_HEIGHT = 1350;
 
+export type NativeStarlightSave = (png: Blob, filename: string) => Promise<"gallery" | "file" | "cancelled">;
+
 export function starlightPngFilename(stage: number): string {
   return `byeolharu-starlight-stage-${stage}.png`;
 }
