@@ -45,7 +45,7 @@
 
 인수 체크리스트: 위젯 Mini/Compact 모두 비행기모드에서 자정 전후 조회/새 키 실천·취소; 재부팅 첫 unlock 후 표시·기록; guest 시간대 변경 및 회원 고정 시간대; 오전/낮/밤 마무리와 반복 요일·권한 철회·정확 권한 변경; 앱이 열려 있거나 닫혀 있을 때 동시 갱신/이전 클릭 안전성; 8일 이상 미실행, Doze/강제 종료, 기존 설치 업데이트. 이 환경은 Android SDK/JDK compiler·실기기·실서비스 자격 증명이 없으므로 실제 OS/서명 앱/운영 DB 검증은 NOT RUN. 테스트 통과는 해당 범위에 한정하며 출시 승인은 아님.
 
-## STEP OF-03 — foreground 클라우드 동기화 실행 정책 (이번 범위)
+## STEP OF-03 — foreground 클라우드 동기화 실행 정책 (#251 병합 완료)
 
 기준 main `9f95e73` (#250). 현재 Android와 웹은 동일한 원본(IndexedDB)과 Outbox/RPC를 사용한다. 동기화는 **기록을 저장한 뒤 비동기로** 진행한다. 새 기기 최초 회원 hydration 및 서버 기능은 인증 필요. 서버가 계속 최신 합의 상태를 계산하며, 전체 로컬 snapshot을 덮어쓰거나 작업 ID/충돌 사본을 합쳐 삭제하지 않는다.
 
@@ -96,14 +96,63 @@ Route architecture+data+android+implementation, new-feature+data+android, 기존
 
 Route: code-review + architecture + data + android. 위 표는 동일 모델의 2회 구조화된 관점 검토(독립 전문가/실기기 아님). 스케줄러 변경·실제 앱 번들의 격리 synthetic Auth/RPC 회귀로 수용하며, 데이터 보호 경계를 바꾸는 것보다 기존 엔진·코디네이터 재활용을 선택했다. Docker 미설치로 로컬 DB/실제 Supabase Auth 및 Android 실기기 suspend/Doze는 미검증; 최신 패치 SHA의 CI verify/cloud 및 Android 산출물과 별도 실기기 인수 필요. 운영 DB/권한/배포 변경 없음.
 
+## STEP OF-04A — 앱 미실행 백그라운드 백업 feasibility (이번 구현)
+
+**출시 기능 아님.** OF-03의 foreground 동기화는 Release에서 그대로 유지한다. Android 9(API 28) 이상 Debug 개발 앱에서만 OS job을 등록하고 전용 JS 번들을 포함한다. 정상 Release APK/AAB에는 해당 서비스 등록과 네트워크 실행 번들이 없어야 한다. Play 배포/운영 활성화는 별도 OF-04B 인수 후 결정한다.
+
+### 동작 계약
+
+| 조건 | 결과 |
+|---|---|
+| 검증된 기존 회원의 hydrated IndexedDB에 전송 가능 Outbox 또는 미완료 final pull 존재 | foreground 기록, 실제 저장된 cold widget 실천, 일반 maintenance에서 새 일일 seed 및 결과 유실 후 잔여 작업을 boolean 힌트로 보냄. 기존 pending/running job은 유지하고 신규 예약은 OS RESULT_SUCCESS 확인. 예약 실패 시 가능한 기존 로컬 maintenance 주기로 재확인. OS에 ID 8114 단일 pending job(최초 최소 60초, 연결·battery-not-low 조건, 재부팅 지속)을 요청. native job에는 회원 ID/기록/토큰/임의 URL 전달 금지 |
+| 앱 Activity 없음 + 기존 plugin worker drain 확인 + 다른 detached 작업 없음 | 현재 기본 네트워크가 OS 지정 네트워크와 동일하고 INTERNET/VALIDATED이며 잠금 해제된 경우만 열기. `https://localhost` 동일 origin의 기존 저장소와 기존 검증 marker 재확인. Web Locks와 최신 상태 재검증. 현대 WebView의 Web Locks 및 AbortSignal.any/timeout 필요 |
+| 유효한 기존 access token(40초 작업 + 15초 여유) | SDK 메모리 인스턴스에서 정확히 기존 bearer만 검증(getUser)하고 RPC에 pin. 자동 갱신/refresh token rotation/별도 인증 저장 금지. 기존 CAS·idempotency·충돌·cursor·RLS 계약 및 기존 operation ID 그대로. 최대 10개 적용/40초 job/각 HTTP 최대 6초; 남은 작업은 OS exponential backoff(최초 15분)로 다음 기회에 |
+| 게스트/미검증/만료·임박 token/미hydration/전송·final pull 모두 없음/충돌만 존재/import/terminal | 네트워크 없이 보류; 정기 server polling 없음. shared lock 충돌 또는 scope/lease 상실·일시적인 통신 장애는 안전하게 종료/재시도. 이미 전송된 서버 요청은 취소 보장 못함; apply 응답 유실은 기존 ID로 재시도. ACK와 함께 기록한 finalPullPending으로 마지막 확인 유실 시 동일 scope의 pull-only 재시도(ACK 재전송 금지). final pull까지 확인하지 않은 상태는 성공 표시하지 않음. bare RPC 401(sync_auth_retry)은 다음 OS backoff에 token 재검증, 확정 auth 거절은 보류 |
+| foreground 진입/위젯 직접 실천/오프라인 maintenance 우선 | worker gate를 닫고 renderer를 정리한 뒤 기존 경로 사용. 앱이 단순히 최소화되어 Activity가 살아 있거나 drain 증거가 없는 경우 이 job은 동기화하지 않음. 기존 foreground 복귀/수동 동기화가 담당. 만료 token도 foreground SDK가 갱신할 때까지 기다림 |
+| 실제 클라우드 작업 종료/취소 | 이미 반영된 원격 row version/cursor/충돌에 맞춰 기존 network-blocked maintenance로 위젯·알림 projection 갱신 요청(설정되어 있을 때만). cloud-triggered projection-only alarm에는 기존 작업 재예약 금지(새로운 일일 seed만 예외). 일반 maintenance는 예약 유실을 복구. 확정 auth 거절 시 native 위젯 캐시를 scope lease 내부에서 먼저 제거한 뒤 검증 marker 무효화; 기존 원본/session 보존. 기존 foreground의 미확인 로그인 상태와 동일하게 이전 예약 알림은 다음 유효한 scope reconcile 전까지 보존(실기기 privacy 인수 필요) |
+
+이 job은 별도 renderer의 좁은 egress 권한만 가진다. JS fetch allowlist + redirect 거절, native request allowlist, CSP, navigation/SSL/mixed-content/file/content 차단; HTTPS public project에 GET /auth/v1/user와 POST /rest/v1/rpc/{initialize_profile,pull_changes,apply_operation} 및 CORS preflight만 허용. 기존 cold widget/maintenance의 완전 네트워크 차단은 유지. native JS bridge는 lease 확인과 고정 표시 제거만 제공하며 로그는 결과 enum뿐이다. DB migration, Auth 설정, 새 서비스 credential·원본 복제, 새 의존성, 운영 배포/버전 증가 없음. 예약 실패·OS 지연·강제중지·절전·OEM 제약은 즉시/주기 보장하지 않으며 실험의 데이터 기준은 LocalRepository + durable Outbox이다.
+
+대안: (A) WorkManager + native DB/token 복제 → 인증/원본 이중 저장 및 추가 무결성 경계로 보류; (B) 상시 foreground service → 상시 알림·배터리/OS 정책 및 과도한 권한으로 제외; (C) JobScheduler + 동일 origin의 분리 renderer + 공유 엔진 → 최소 의존성의 Debug 타당성 검증으로 채택. [JobScheduler](https://developer.android.com/reference/android/app/job/JobScheduler), [JobInfo.Builder](https://developer.android.com/reference/android/app/job/JobInfo.Builder), [JobService](https://developer.android.com/reference/android/app/job/JobService), [WebView](https://developer.android.com/reference/android/webkit/WebView), [Supabase getUser](https://supabase.com/docs/reference/javascript/auth-getuser).
+
+### OF-04A 구조화된 2회 검토 (동일 모델 관점 검토; 독립 전문가/실제 사용자 표본 아님)
+
+Route architecture + data + android + new-feature + implementation. 기존 UX와 데이터 보호 및 quality-gate 기준 유지.
+
+| 관점 | 1차 제안 / 주요 반례 | 2차 검토 및 반영 |
+|---|---|---|
+| PM·UX·사용자 | 앱을 열지 않아도 백업되면 회원 가치 증가; 만료 token과 강제중지에서 보장 표현은 부정확 | 로컬 저장 성공이 네트워크에 의존하지 않음. 실제 전송 가능 작업만 예약; 미검증 Release에서는 기존 OF-03 유지, 별도 출시 확인 |
+| architecture·Android | OS 단일 job, 네트워크 분리; Activity/이전 plugin drain·위젯과 충돌 | 현재 process exclusive lease 재사용, 재검증, main-thread preempt, widget monitor 밖 renderer 정리, 화면의 캐시 변경 후 기존 maintenance 실행, job deadline+시스템 backoff 적용 |
+| data·security | 기존 scope + 원본/동기화 엔진 재사용; 응답 유실 및 token rotation 실패/계정 전환 | refresh 금지, 기존 bearer 검증·pin, RPC 직전·IDB transaction guard, lock 내 eligibility 재검증, native 표시 삭제와 publication serialize. 서버 계약 변경 없음; 운영 access 없이 합성 테스트 |
+| fullstack·clean code | sendable predicate, engine 한도 공유; 새 retry나 IAM 구현 회피 | 기존 foreground 기본 100개 유지, detached 한 번에 10개. queue/충돌/import/idle gate 공유, Release artifact 검증 및 부팅 예약 제한 |
+| QA | 단위·실제 번들 테스트, 기존 앱·위젯/웹 회귀 | 토큰 만료·busy lock·import/충돌·응답 유실·계정 전환·명시적 거절·한도·원본 ID/히스토리 보존 검증. 자정+실제 cold widget ID를 exact Debug JS 번들로 synthetic HTTP 업로드; OS/WebView는 별도 테스트. Release asset 및 compiled manifest guard 검증 추가 |
+
+### OF-04A PR #252 리뷰 수용 (기준 `5ed21d0`)
+
+P1 1건 / P2 2건 전체 수용. 기준 head에서 리뷰의 실패 경로를 재현하는 단위 테스트를 먼저 추가한 뒤 수정했다. Route code-review + data + android, 동일 모델의 구조화된 2회 관점 검토(독립 전문가 및 실기기 아님).
+
+| 쟁점 / 담당 | 1차 제안·반박 및 재반박 | 2차 수정·동일 기준 재평가 |
+|---|---|---|
+| CR-01 P1 / Architect·Android·QA | revision 증가만 예약하면 seed commit 이후 native 전달 유실에서 복구 불가. 단순히 매 maintenance 예약 시 cloud 종료→projection→재예약 루프와 OS backoff reset 가능. JS만 예약 receipt 저장하면 OS 예약 부재와 불일치 가능. | 일반 maintenance는 동일 revision의 durable 잔여 작업도 힌트. native는 active/getPendingJob으로 coalesce하고 RESULT_SUCCESS 확인; 실패 시 기존 maintenance alarm의 bounded retry(최대 1시간, 이미 더 이른 예약 유지 가능한 경로) 및 foreground hint 오류 반환. 기존 단일 alarm에 projection-only 이유 boolean을 넣어 cloud 직후 동일 작업 재예약 금지, 실제 새 seed만 예외. 기존 queue와 날짜/원본/작업 ID 보존. 실기기 JobScheduler RESULT_FAILURE 및 backoff/프로세스 재시작 검증 별도. |
+| CR-02 P2 / Data·Fullstack·QA | 마지막 ACK 이후 final pull 실패 시 빈 Outbox는 작업 없음과 구분 불가. 마지막 ACK 자체를 지연하면 서버에 반영된 작업을 불필요하게 replay. 단순 phase=waiting 허용은 conflict/import/초기 상태·idle polling 위험. | 동일 IndexedDB transaction으로 ACK+optional finalPullPending metadata 저장, 성공 확인 transaction에서만 제거. 이전 ACK만 남은 detached job은 같은 lock/lease/유효 bearer로 pull-only, prepare/apply 재실행 없음. final pull 장애·renderer lease 종료·재진입, import/terminal/expiry/lock 차단, conflict 정산 후 재스케줄 없음 확인. 기존 foreground/Web 동기화 요청 정책 그대로, schema migration/원본 복제 없음. |
+| CR-03 P2 / Security·Clean-code | verified bearer→gateway bare 401은 transport의 sync_auth_retry(재검증), 명시적 Auth denial과 다름. 모든 401/unknown 오류를 재시도하면 계정 경계 및 반복 요청 위험. | 명시적 transient code allowlist 공유(sync_auth_retry 포함); unknown failed/terminal은 자동 background 재예약 제외. 기존 auth denial callback·marker 무효화, expiry gate/refresh 금지 보존. 합성 401→정상 요청과 명시적 Auth 거절 비교. |
+
+검증: CR-01 commit 직후 lease 유실, CR-02 마지막 ACK 뒤 final pull 장애/중단, CR-03 bare gateway 401 모두 기준 head RED → 수정 후 PASS. 실제 Debug JS bundle도 합성 HTTP로 renderer 재생성 뒤 동일 queue handoff 복구, ACK 재전송 없이 final pull 완료 및 기록/세션 보존을 검사. Release 번들 exclusion 및 기존 UI/위젯/알림 보존; native static scheduling 계약은 실제 OS 검증이 아님. 운영 DB·Auth 설정·Release 활성화 변경 없음. OF-04B 인수 전 출시 보류.
+
+### OF-04B 출시 전 필수 실기기 게이트 (현재 NOT RUN)
+
+- API 28/최신 Android의 실제 JobScheduler, WebView same-origin IDB/localStorage·CORS/preflight·CSP·Web Locks/AbortSignal, renderer 종료·OS reclaim·앱 swipe/재부팅 첫 unlock/시계 변경/Doze 및 연결 차단·전환·절전. 실제 Debug JobService 일정/status와 대기 job 수 확인.
+- 로그인 cache hydration→비행기 모드→앱 종료→위젯 실천/자정 seed→온라인→별도의 웹에서 동일 기록 확인. 중복 실행·접속 만료·명시적 Auth 거절(widget/알림 privacy 포함)·다른 기기 동시 변경과 충돌·서버 응답 유실·처리 한도 초과·동시 앱/위젯/알림·오전/낮/밤 예약 및 기존 설치 업데이트. 앱 최소화/소비 전력/요청·예약 횟수 실측. 테스트용 계정/실제 환경 별도 허가.
+- 실험의 시간/배터리/서버 비용 절감은 N/E. stale/failed SDK나 사용자 force-stop 환경을 성공으로 처리하지 않는다. CI의 Java/Gradle·실제 Debug/Release APK/AAB 검증 + 실기기 인수, 운영 출시 승인을 통과할 때만 OF-04B 활성화 범위 재평가.
+
 ## 남은 실행 순서
 
 | 단계 | 범위 | 선행 / 게이트 |
 |---|---|---|
 | OF-01 P0 | 로컬 기동/회원 오프라인 인증 정책, 동일 위젯 계정 경계 | #249 병합 완료 |
 | OF-02 P0 | 앱 미실행 자정/날짜·시간대 변경 및 재부팅 위젯 갱신, 알림 정합성 및 회귀 | #250 병합 완료; #189 연계 |
-| OF-03 P0 | 온라인 재연결/복귀/수동/주기/배치 변경 동기화, 오류/충돌/idle 비용 | 이번 구현 PR; OF-01~02 |
-| OF-04 P1 | 앱 미실행 백그라운드 동기화 feasibility, 안전한 단일 worker/권한 경계 | OF-03; 네이티브 원본/인증 복제 금지, OS 강제중지 보장 금지 |
+| OF-03 P0 | 온라인 재연결/복귀/수동/주기/배치 변경 동기화, 오류/충돌/idle 비용 | #251 병합 완료; OF-01~02 |
+| OF-04 P1 | 앱 미실행 백그라운드 동기화 feasibility, 안전한 단일 worker/권한 경계 | OF-04A 이번 Debug 구현; OF-04B 출시 전 실기기 인수 별도 |
 | OF-05 P0 | 회원 가치·데이터 관리 UX, 조용한 로컬 저장/동기화 상태 | OF-03 |
 | OF-06 P0 | 백업/복원, 웹/다기기 충돌·계정 전환 및 탈퇴 회귀 | #147, OF-01~05 |
 | OF-07/08 P0 | 종합 단위/DB/cloud/Android CI + 비행기모드/장기 오프라인·실기기/업데이트·Release 후보 | #160 #200, 필수 인수 후 별도 승인 |

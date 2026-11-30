@@ -80,6 +80,22 @@ await build({
   tsconfig: resolve(root, "tsconfig.json"),
   platform: "browser", format: "iife", bundle: true, minify: true, target: "es2022",
 });
+// OF-04 feasibility: never package a network-capable detached runtime in Release.
+if (provenance.variant === "debug") {
+  await build({
+    absWorkingDir: root,
+    entryPoints: [resolve(mobile, "packaged-guest/background-backup-entry.ts")],
+    outfile: resolve(out, "background-backup-runtime.js"),
+    tsconfig: resolve(root, "tsconfig.json"),
+    platform: "browser", format: "iife", bundle: true, minify: true, target: "es2022",
+    inject: [resolve(mobile, "packaged-guest/browser-process-shim.js")],
+    define: {
+      "process.env.NODE_ENV": '"production"',
+      "process.env.NEXT_PUBLIC_SUPABASE_URL": JSON.stringify(publicAuth.supabaseUrl),
+      "process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY": JSON.stringify(publicAuth.supabasePublishableKey),
+    },
+  });
+}
 // Reuse the actual design CSS, not an invented look-alike.
 const cssPath = resolve(root, "app/globals.css");
 const result = await postcss([tailwind({base:root})]).process(

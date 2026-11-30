@@ -96,6 +96,13 @@ public abstract class ByeolharuWidgetProvider extends AppWidgetProvider {
         return true;
     }
     static synchronized void clear(Context c) { cache(c).delete(); }
+    static synchronized boolean clearForBackground(Context c,java.util.function.BooleanSupplier allowed) {
+        // Check inside the same monitor as foreground publication. A late
+        // rejection cannot erase a projection already published by the app.
+        if(!allowed.getAsBoolean())return false;
+        clear(c);
+        return true;
+    }
     static synchronized JSONObject read(Context c) {
         if (!anyConfigured(c)) { clear(c); return null; }
         try {
@@ -296,10 +303,15 @@ public abstract class ByeolharuWidgetProvider extends AppWidgetProvider {
         if(pending!=null||ByeolharuOfflineMaintenance.running()||!currentKey(c,id,key)) {
             broadcast.finish(); message(c,"별하루 앱에서 오늘 기록을 확인해 주세요."); return;
         }
+        // Never let a cold network job delay direct practice. Any already
+        // changed record is still protected by the existing command guard.
         PracticeRequest request=new PracticeRequest(key,id,broadcast);pending=request;
         JSObject payload=new JSObject();
         payload.put("requestId",request.requestId);payload.put("actionKey",key);payload.put("deadline",request.deadline);
         MAIN.post(()->{
+            // pending already closes the worker gate. Destroy the renderer
+            // outside the provider monitor, before starting the record path.
+            ByeolharuBackgroundSync.preempt();
             if(ByeolharuDeviceSettingsPlugin.dispatchWidgetPractice(payload)) return;
             // The detached runtime reconstructs from the existing committed
             // store, never from titles or the native display cache.
@@ -329,6 +341,7 @@ public abstract class ByeolharuWidgetProvider extends AppWidgetProvider {
         if("saved".equals(status)) {
             // Only a committed repository result may publish a new projection.
             boolean alarmCheck=result.optBoolean("alarmCheckNeeded",false);
+            if(result.optBoolean("backupPending",false))ByeolharuBackgroundSync.hint(c,true);
             JSONObject summary=result.optJSONObject("summary");
             if(summary!=null) {
                 try { publish(c,new JSObject(summary.toString()));complete(c,id,alarmCheck?"saved-alarm-check":"saved",alarmDiagnostic);return; }

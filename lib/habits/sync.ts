@@ -1,4 +1,6 @@
 import { errorCode, failurePhase } from "./sync-status";
+import { nextSendableOperation } from "./sync-queue";
+export { nextSendableOperation } from "./sync-queue";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { canUseOfflineVerifiedSession } from "../supabase/offline-auth";
 import { LocalRepository, type State } from "./repository";
@@ -16,9 +18,12 @@ export interface CloudTransport {
   apply(op: Operation): Promise<SyncResult>;
   pull(cursor: number): Promise<PullResult>;
 }
+type TransportClient = Pick<SupabaseClient, "rpc"> & {
+  auth: Pick<SupabaseClient["auth"], "getSession" | "getUser">;
+};
 export class SupabaseTransport implements CloudTransport {
   constructor(
-    private client: SupabaseClient,
+    private client: TransportClient,
     private userId: string,
     private onAuthRejected?: () => void,
     private requestGuard?: () => void,
@@ -161,18 +166,15 @@ export function acknowledge(state: State, op: Operation, result: SyncResult) {
     }
   overlay(state, result.entities);
 }
-/** Conflicted keys stay blocked; a user-selected resolution may still send.
- * The scheduler uses the same predicate as the actual Outbox consumer. */
-export function nextSendableOperation(state: State): Operation | undefined {
-  const blocked = new Set(state.conflicts.filter(c => !c.resolved)
-    .flatMap(c => c.operation.changes.map(x => x.key)));
-  return state.outbox.find(o => o.conflictId || !o.changes.some(c => blocked.has(c.key)));
-}
 type EngineOptions = {
   /** Android hydrated idle sessions only: initial hydration and all sent
    * operations still require the full existing final-pull contract. */
   singlePullWhenIdle?: boolean;
   active?: () => boolean;
+  /** Smaller bounded detached jobs may leave the rest in the durable queue. */
+  maxOperations?: number;
+  /** Re-evaluate detached-job eligibility after acquiring the shared lock. */
+  canStart?: (state: State) => boolean;
 };
 export class SyncEngine {
   private stopped = false;
@@ -197,6 +199,13 @@ export class SyncEngine {
     const attemptId = crypto.randomUUID();
     const work = async () => {
       if (!this.active()) return;
+      const canStart = this.options.canStart;
+      const opening = canStart ? await this.repo.state() : undefined;
+      if (canStart && opening && !canStart(opening))
+        return { status: "skipped" as const };
+      // A detached settlement-only job already has a verified profile from
+      // the acknowledged operation. Only retrieve the missing final delta.
+      const settleOnly = opening?.sync?.finalPullPending === true && !nextSendableOperation(opening);
       try {
         await this.mutate((s) => {
           s.sync = {
@@ -208,7 +217,7 @@ export class SyncEngine {
           };
         });
         // Pull before sending, but preserve original operation bases for CAS.
-        if (this.cloud.prepare) {
+        if (!settleOnly && this.cloud.prepare) {
           const timezone = await this.cloud.prepare();
           if (!this.active()) return;
           await this.mutate((s) => {
@@ -229,7 +238,7 @@ export class SyncEngine {
           s.cursor = Math.max(s.cursor, pulled.cursor);
         });
         let sent = false;
-        for (let i = 0; i < 100 && this.active(); i++) {
+        for (let i = 0; !settleOnly && i < Math.min(100, this.options.maxOperations ?? 100) && this.active(); i++) {
           const s = await this.repo.state();
           if (!this.active()) return;
           const op = nextSendableOperation(s);
@@ -270,12 +279,17 @@ export class SyncEngine {
             continue;
           }
           if (!this.active()) return;
-          await this.mutate((s) => acknowledge(s, op, result));
+          await this.mutate((s) => {
+            // ACK and the obligation to reconcile server cursor/conflicts
+            // must survive interruption together, in the same transaction.
+            acknowledge(s, op, result);
+            s.sync = { phase:"syncing", ...s.sync, finalPullPending:true };
+          });
         }
         if (!this.active()) return;
         const latest = await this.repo.state();
         if (!this.active()) return;
-        const delta = this.options.singlePullWhenIdle && state.hydrated && !sent
+        const delta = settleOnly || (this.options.singlePullWhenIdle && state.hydrated && !sent)
           ? null : await this.cloud.pull(latest.cursor);
         if (!this.active()) return;
         await this.mutate((s) => {
@@ -285,6 +299,9 @@ export class SyncEngine {
             s.cursor = Math.max(s.cursor, delta.cursor);
           }
           if (s.sync?.attemptId === attemptId) {
+            // Clear only in the completion transaction after a successful
+            // post-ACK pull (the initial pull suffices for settlement-only).
+            delete s.sync.finalPullPending;
             const pending =
               s.outbox.length > 0 ||
               s.conflicts.some((c) => !c.resolved) ||

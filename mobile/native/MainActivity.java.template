@@ -88,6 +88,7 @@ public class MainActivity extends BridgeActivity {
         // flavor. Other standalone demo variants must not refer to its class.
         widgetBridgeLease=ByeolharuWidgetColdPractice.activityStarted();
         ByeolharuOfflineMaintenance.activityStarted();
+        ByeolharuBackgroundSync.preempt();
         __GUEST_SETTINGS_PLUGIN_REGISTER__
         super.onCreate(state);
         // Pinned Capacitor 8.6.2 Bridge.execute posts on the same plugin

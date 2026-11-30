@@ -65,7 +65,13 @@ describe("Android detached offline maintenance",()=>{
       const seeded=await repo.state();
       expect(seeded.outbox).toHaveLength(before.outbox.length+(member?1:0));
       const retry=await runOfflineMaintenance(inputs(storage));
-      expect(retry).toEqual(result);
+      expect(result.backupPending).toBe(member?true:undefined);
+      if(retry.status!=="ready")throw Error("retry projection missing");
+      expect(retry.backupPending).toBe(member?true:undefined);
+      expect(result.backupNewWork).toBe(member?true:undefined);
+      expect(retry.backupNewWork).toBeUndefined();
+      const {backupNewWork: _hint,...expectedRetry}=result;
+      expect(retry).toEqual(expectedRetry);
       expect(await repo.state()).toEqual(seeded);
       const tap={origin,actionKey:previousKey,deadline:Date.now()+6500,storage,nativeAllowed:()=>true};
       expect((await runColdWidgetPractice(tap)).status).not.toBe("saved");
@@ -79,6 +85,33 @@ describe("Android detached offline maintenance",()=>{
       expect(backward.status).toBe("ready");
       expect((await repo.loadToday()).habits[0]).toMatchObject({completed:true,rating:4,memo:"어제의 기록"});
       if(member)expect(values[VERIFIED_USER_KEY]).toBe(memberId);
+    }finally{repo.close();}
+  });
+  it("recovers a lost daily-seed handoff from the unchanged durable queue",async()=>{
+    const midnight=localMidnight(true);
+    vi.setSystemTime(new Date(midnight.getTime()-60000));
+    const {repo,storage}=await fixture(true);
+    try {
+      // Simulate previously backed-up records; only the new day creates work.
+      await repo.mutate(s=>{s.outbox=[];s.cursor=1;s.sync={phase:"succeeded"};});
+      const yesterday=await repo.loadToday();
+      vi.setSystemTime(new Date(midnight.getTime()+1000));
+      let allowed=true;
+      const original=LocalRepository.prototype.ensureDay;
+      const spy=vi.spyOn(LocalRepository.prototype,"ensureDay").mockImplementation(async function(this:LocalRepository,guard,hydrated){
+        await original.call(this,guard,hydrated);
+        allowed=false; // renderer lease lost after the IndexedDB transaction
+      });
+      try {
+        expect((await runOfflineMaintenance({...inputs(storage),nativeAllowed:()=>allowed})).status).not.toBe("ready");
+      } finally {spy.mockRestore();}
+      const saved=await repo.state();
+      expect(saved.outbox).toHaveLength(1);
+      const resumed=await runOfflineMaintenance(inputs(storage));
+      expect(resumed).toMatchObject({status:"ready",backupPending:true});
+      expect(resumed).not.toHaveProperty("backupNewWork");
+      expect(await repo.state()).toEqual(saved);
+      expect((await repo.load()).history[yesterday.day][0].memo).toBe("어제의 기록");
     }finally{repo.close();}
   });
   it("never creates a database or a missing/unhydrated member scope",async()=>{

@@ -19,11 +19,13 @@ export function coldWidgetIdentity(storage: StorageRead): Identity | null {
   return { memberId: identity.kind === "member" ? identity.user.id : null, unchanged: identity.unchanged };
 }
 
-export type ColdWidgetResult = { status: "saved" | "not-ready" | "stale" | "error"; summary?: WidgetSummary; alarm?: ColdReminderDecision };
+export type ColdWidgetResult = { status: "saved" | "not-ready" | "stale" | "error"; summary?: WidgetSummary; backupPending?: true; alarm?: ColdReminderDecision };
 export async function runColdWidgetPractice(input: { origin: string; actionKey: string; deadline: number;
     storage: StorageRead; nativeAllowed: () => boolean; reminderTransport?: ColdReminderTransport }): Promise<ColdWidgetResult> {
   let repo: LocalRepository | undefined;
-  let saved = false;
+  let saved = false, savedMember = false;
+  const savedResult = (extra: Omit<ColdWidgetResult,"status"> = {}): ColdWidgetResult =>
+    ({status:"saved", ...extra, ...(savedMember ? {backupPending:true as const} : {})});
   try {
     const {origin,actionKey,deadline,storage,nativeAllowed} = input;
     if (origin !== ORIGIN || !UUID.test(actionKey) || !Number.isFinite(deadline) ||
@@ -45,12 +47,13 @@ export async function runColdWidgetPractice(input: { origin: string; actionKey: 
       return {status:"stale"};
     if (await repo.applyWidgetPractice(command, allowed) !== "saved") return {status:"stale"};
     saved = true;
-    if (!allowed()) return {status:"saved"};
+    savedMember = identity.memberId !== null;
+    if (!allowed()) return savedResult();
     const snapshot = await repo.load();
-    if (!allowed()) return {status:"saved"};
+    if (!allowed()) return savedResult();
     // Never synthesize a check state. Publish only the freshly committed snapshot.
     const display = buildWidgetSummary(snapshot, identity.memberId);
-    if (!display) return {status:"saved"};
+    if (!display) return savedResult();
     let summary=display;
     let expectedGeneration=generation;
     try {
@@ -58,15 +61,15 @@ export async function runColdWidgetPractice(input: { origin: string; actionKey: 
       if (projection.summary && projection.commands.size) {
         const next=newWidgetCommandGeneration(projection.summary);
         const recovered=await recoverableWidgetProjection(projection,next);
-        if (!allowed()) return {status:"saved"};
+        if (!allowed()) return savedResult();
         await writeWidgetCommandGeneration(origin,next);
         expectedGeneration=next;
-        if (!allowed()) return {status:"saved"};
+        if (!allowed()) return savedResult();
         summary=recovered.summary ?? display;
       }
     } catch { /* retain display; no new command handle unless committed */ }
     const transport=input.reminderTransport;
-    if (!transport) return {status:"saved",summary};
+    if (!transport) return savedResult({summary});
     // The result includes only a decision. Native applies it once if the same
     // request, native inventory and clock still permit, independently of saved.
     const repository=repo;
@@ -79,12 +82,12 @@ export async function runColdWidgetPractice(input: { origin: string; actionKey: 
           currentGeneration.expiresAt === expectedGeneration.expiresAt ? current : null;
       },
     });
-    if (!allowed()) return {status:"saved"};
+    if (!allowed()) return savedResult();
     // An intervening generation/revision/day change invalidates the earlier
     // projection as well as the alarm. Do not publish stale action handles.
     if (alarm.kind === "defer" && "reason" in alarm && alarm.reason === "stale-commit")
-      return {status:"saved",alarm};
-    return {status:"saved",summary,alarm};
-  } catch { return {status:saved?"saved":"error"}; }
+      return savedResult({alarm});
+    return savedResult({summary,alarm});
+  } catch { return saved ? savedResult() : {status:"error"}; }
   finally { repo?.close(); }
 }

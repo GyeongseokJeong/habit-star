@@ -1,5 +1,6 @@
 import { readAndroidLocalIdentity } from "../../lib/supabase/android-local-identity";
 import { LocalRepository } from "../../lib/habits/repository";
+import { wantsBackgroundBackup } from "../../lib/habits/sync-queue";
 import { buildWidgetActionProjection, buildWidgetSummary, widgetExpiry, type WidgetSummary } from "../../lib/habits/widget-summary";
 import { newWidgetCommandGeneration, recoverableWidgetProjection } from "../../lib/habits/widget-command-recovery";
 import { readWidgetCommandGeneration, writeWidgetCommandGeneration } from "./widget-command-generation";
@@ -12,7 +13,7 @@ import { HABIT_REMINDER_OPT_IN_KEY, WRAPUP_REMINDER_STORAGE_PREFIX } from "./rem
 type ReminderNotification = ReturnType<typeof diffScopedNotifications>["schedule"][number];
 export type MaintenanceResult =
   | {status:"not-ready" | "error"}
-  | {status:"ready"; nextAt: number; summary?: WidgetSummary;
+  | {status:"ready"; nextAt: number; backupPending?: true; backupNewWork?: true; summary?: WidgetSummary;
       reminders?: {scope: string; day: string; timeZone: string; exact: boolean; enabled: boolean; notifications: ReminderNotification[]}};
 
 /** Offline, request-bound maintenance of an EXISTING scope. Opening a widget
@@ -102,6 +103,13 @@ export async function runOfflineMaintenance(input: {
         !isReminderSnapshotReady(fresh, memberId) || Date.now() >= nextAt) return {status:"not-ready"};
     if (!prefsUnchanged()) delete result.reminders;
     if (!widgetGuard()) delete result.summary;
+    // Re-read the durable queue even when the previous seed already committed
+    // but its result never reached native. Distinguish new work from recovery
+    // so a cloud-triggered projection refresh cannot create a scheduling loop.
+    if (memberId && wantsBackgroundBackup(fresh.state)) {
+      result.backupPending = true;
+      if (fresh.state.localRevision !== state.localRevision) result.backupNewWork = true;
+    }
     return result;
   } catch { return {status:"error"}; }
   finally { repo?.close(); }
