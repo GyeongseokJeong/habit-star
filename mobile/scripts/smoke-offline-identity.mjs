@@ -123,14 +123,26 @@ export async function assertOfflineIdentity(browser, origin) {
       await page.waitForFunction(marker=>localStorage.getItem(marker)===null,marker,{timeout:10000});
       await star.waitFor({state:"hidden",timeout:10000});
       assert.ok(authRequests>0);
+      // Auth lock has an actionable login entry on the full-screen loader.
+      const loader=page.locator(".starlight-loading-full");
+      const loaderLogin=loader.getByRole("button",{name:"로그인 확인",exact:true});
+      await loaderLogin.waitFor({state:"visible",timeout:8000});
+      assert.equal(await loaderLogin.count(),1);
+      await loaderLogin.click({trial:true});
       await page.getByRole("button",{name:"계정 및 데이터 관리"}).click();
-      await page.getByRole("button",{name:"데이터 관리",exact:true}).click();
-      const local=page.getByRole("region",{name:"기기 기록",exact:true});
+      await page.getByRole("dialog",{name:"내 계정",exact:true}).getByRole("button",{name:"데이터 관리",exact:true}).click();
+      // The native modal leaves the loader mounted but inert underneath.
+      // Assert the active data-management screen, not the background DOM.
+      const records=page.getByRole("dialog",{name:"데이터 관리",exact:true});
+      const local=records.getByRole("region",{name:"기기 기록",exact:true});
+      const cloud=records.getByRole("region",{name:"클라우드 백업",exact:true});
       await local.getByText("로그인 확인 필요",{exact:true}).waitFor({timeout:8000});
       assert.equal(await local.getByText("이 기기에 기록 보관 중",{exact:true}).count(),0);
-      assert.equal(await page.getByRole("button",{name:/기록 백업 (파일 내보내기|내려받기)/}).isEnabled(),false);
-      assert.equal(await page.getByRole("button",{name:"이전 기록 원문 백업"}).count(),0);
-      assert.equal(await page.getByRole("button",{name:"로그인 확인",exact:true}).count(),1);
+      assert.equal(await records.getByRole("button",{name:/기록 백업 (파일 내보내기|내려받기)/}).isEnabled(),false);
+      assert.equal(await records.getByRole("button",{name:"이전 기록 원문 백업"}).count(),0);
+      const recordsLogin=cloud.getByRole("button",{name:"로그인 확인",exact:true});
+      assert.equal(await recordsLogin.count(),1);
+      await recordsLogin.click({trial:true});
       const after=await readState(page);
       assert.deepEqual(after.entities,before.entities);
       assert.deepEqual(after.outbox,before.outbox);
