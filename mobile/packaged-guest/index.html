@@ -51,6 +51,7 @@
       if (!root) return;
       root.replaceChildren();
       const panel = document.createElement("section");
+      panel.id = "byeolharu-startup-error";
       panel.style.cssText = "padding:24px;font-family:system-ui;line-height:1.7;color:inherit";
       const title = document.createElement("strong");
       title.textContent = "별하루 실행에 문제가 생겼어요.";

@@ -1,6 +1,8 @@
 package __PACKAGE__;
 
 import android.os.Bundle;
+import android.os.Build;
+import android.animation.ValueAnimator;
 import android.content.Intent;
 import android.graphics.Color;
 import android.view.ViewGroup;
@@ -16,6 +18,7 @@ import androidx.activity.OnBackPressedCallback;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 import androidx.core.splashscreen.SplashScreen;
+import androidx.core.splashscreen.SplashScreenViewProvider;
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.Bridge;
 
@@ -26,15 +29,17 @@ import com.getcapacitor.Bridge;
 public class MainActivity extends BridgeActivity {
     private static final long THEME_CHECK_INTERVAL_MS = 1800L;
     private static final long BACK_EXIT_WINDOW_MS = 2000L;
-    // No fixed minimum and no network dependency. The platform splash may
-    // cover short local preparation only; a slow restore/recovery stays in React.
+    // User-approved brand window, measured from Activity creation. Never wait
+    // for background cloud sync; a slow initial restore still belongs to React.
+    private static final long LAUNCH_HOLD_MIN_MS = 1000L;
     private static final long LAUNCH_HOLD_MAX_MS = 2000L;
+    private static final long LAUNCH_FADE_MS = 200L;
     private static final long LAUNCH_CHECK_INTERVAL_MS = 80L;
     private static final String READ_LAUNCH_SURFACE_JS =
         "(function(){" +
-        "if(window.__byeolharuStartupErrors&&window.__byeolharuStartupErrors.length)return 'presentable';" +
         "var app=document.querySelector('.byeolharu[data-launch-surface]');" +
-        "return app&&app.getAttribute('data-launch-surface')==='presentable'?'presentable':'preparing';" +
+        "if(app)return app.getAttribute('data-launch-surface')==='presentable'?'presentable':'preparing';" +
+        "return document.getElementById('byeolharu-startup-error')?'presentable':'preparing';" +
         "})()";
 
     // React owns dialog, reflection, and routine-tab navigation.
@@ -86,7 +91,9 @@ public class MainActivity extends BridgeActivity {
     private ViewGroup nativeContentRoot;
     private long launchDeadline;
     private boolean launchHolding;
-    private final Runnable launchTimeout = this::finishLaunchHold;
+    private boolean launchReadyToFade;
+    private SplashScreenViewProvider launchSplash;
+    private final Runnable launchTimeout = this::cancelLaunch;
     private final Runnable launchCheck = this::checkLaunchSurface;
     private ByeolharuWidgetBridgeLease.Lease widgetBridgeLease;
     private final Runnable themeSync = new Runnable() {
@@ -109,16 +116,7 @@ public class MainActivity extends BridgeActivity {
         ByeolharuBackgroundSync.preempt();
         __GUEST_SETTINGS_PLUGIN_REGISTER__
         super.onCreate(state);
-        launchDeadline = launchStartedAt + LAUNCH_HOLD_MAX_MS;
-        // Notification/auth deep-links, restored activities and warm/hot resume
-        // do not acquire the extra hold. Android owns its normal launch window.
-        launchHolding = state == null && isPlainLauncherIntent(getIntent())
-            && currentWebView() != null && SystemClock.uptimeMillis() < launchDeadline;
-        splash.setKeepOnScreenCondition(() -> launchHolding && SystemClock.uptimeMillis() < launchDeadline);
-        if (launchHolding) {
-            handler.postAtTime(launchTimeout, launchDeadline);
-            handler.post(launchCheck);
-        }
+        beginLaunch(splash, launchStartedAt, state == null && isPlainLauncherIntent(getIntent()));
         // Pinned Capacitor 8.6.2 Bridge.execute posts on the same plugin
         // task handler as callPluginMethod. Capture only from the executed
         // task: posting alone is not evidence of a known/running worker.
@@ -148,7 +146,7 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     public void onPause() {
-        finishLaunchHold();
+        cancelLaunch();
         lastRootBackAt = 0L;
         foreground = false;
         handler.removeCallbacks(themeSync);
@@ -157,7 +155,7 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     public void onDestroy() {
-        finishLaunchHold();
+        cancelLaunch();
         lastRootBackAt = 0L;
         handler.removeCallbacks(themeSync);
         // BridgeActivity.onDestroy initiates quitSafely; it does not join.
@@ -217,27 +215,60 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     protected void onNewIntent(Intent intent) {
-        if (!isPlainLauncherIntent(intent)) finishLaunchHold();
+        if (!isPlainLauncherIntent(intent)) cancelLaunch();
         super.onNewIntent(intent);
+    }
+
+    private void beginLaunch(SplashScreen splash, long launchStartedAt, boolean eligible) {
+        launchDeadline = launchStartedAt + LAUNCH_HOLD_MAX_MS;
+        // Notification/auth deep-links, restored activities and warm/hot resume
+        // do not acquire the extra hold. Android owns its normal launch window.
+        launchHolding = eligible
+            && currentWebView() != null && SystemClock.uptimeMillis() < launchDeadline;
+        splash.setKeepOnScreenCondition(() -> launchHolding && SystemClock.uptimeMillis() < launchDeadline);
+        if (launchHolding) {
+            // Keep the deadline alive during the exit animation as well.
+            splash.setOnExitAnimationListener(this::onLaunchSplashExit);
+            handler.postAtTime(launchTimeout, launchDeadline);
+            // Do not accept a transient early "ready" signal. Observe the
+            // currently committed surface only after the minimum brand time.
+            handler.postAtTime(launchCheck, launchStartedAt + LAUNCH_HOLD_MIN_MS);
+        }
+    }
+
+    private boolean canObserveLaunch(WebView view) {
+        return launchHolding && view != null && view == currentWebView()
+            && !isFinishing() && !isDestroyed()
+            && SystemClock.uptimeMillis() < launchDeadline;
     }
 
     private void checkLaunchSurface() {
         if (!launchHolding) return;
         final WebView view = currentWebView();
-        if (view == null || isFinishing() || isDestroyed() || SystemClock.uptimeMillis() >= launchDeadline) {
-            finishLaunchHold();
+        if (!canObserveLaunch(view)) {
+            cancelLaunch();
             return;
         }
-        // Read-only, bounded observation of the packaged app. Never call sync,
-        // block the UI thread or use this signal as data/auth authority.
+        // Read-only, bounded observation. Never call sync or use this signal
+        // as data/auth authority. The deadline also covers missing callbacks.
         view.evaluateJavascript(READ_LAUNCH_SURFACE_JS, result -> {
-            if (!launchHolding) return;
+            if (!canObserveLaunch(view)) return;
             if ("\"presentable\"".equals(result)) {
-                // Release only once the committed DOM can be drawn, avoiding a
-                // blank WebView frame. The independent deadline also handles a
-                // renderer which never answers either callback.
                 view.postVisualStateCallback(1L, new WebView.VisualStateCallback() {
-                    @Override public void onComplete(long requestId) { finishLaunchHold(); }
+                    @Override public void onComplete(long requestId) {
+                        if (!canObserveLaunch(view)) return;
+                        // The surface can change during a visual-state request.
+                        // A stale "ready" must not expose an interim loader.
+                        view.evaluateJavascript(READ_LAUNCH_SURFACE_JS, latest -> {
+                            if (!canObserveLaunch(view)) return;
+                            if ("\"presentable\"".equals(latest)) {
+                                launchReadyToFade = true;
+                                finishLaunchHold();
+                            } else {
+                                handler.postDelayed(launchCheck, LAUNCH_CHECK_INTERVAL_MS);
+                            }
+                        });
+                    }
                 });
             } else {
                 handler.postDelayed(launchCheck, LAUNCH_CHECK_INTERVAL_MS);
@@ -249,9 +280,38 @@ public class MainActivity extends BridgeActivity {
         if (!launchHolding) return;
         launchHolding = false;
         handler.removeCallbacks(launchCheck);
-        handler.removeCallbacks(launchTimeout);
         // Re-evaluate the splash condition even if nothing else was invalidated.
         getWindow().getDecorView().postInvalidateOnAnimation();
+    }
+
+    private void onLaunchSplashExit(SplashScreenViewProvider provider) {
+        launchSplash = provider;
+        final long duration = Math.min(LAUNCH_FADE_MS, launchDeadline - SystemClock.uptimeMillis());
+        // Deadline/cancellation/reduced motion: remove immediately. An exit
+        // listener must always remove its provider, including on older AndroidX.
+        if (!launchReadyToFade || duration <= 0L || isFinishing() || isDestroyed()
+            || (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !ValueAnimator.areAnimatorsEnabled())) {
+            removeLaunchSplash();
+            return;
+        }
+        provider.getView().animate().alpha(0f).setDuration(duration)
+            .withEndAction(this::removeLaunchSplash).start();
+    }
+
+    private void removeLaunchSplash() {
+        handler.removeCallbacks(launchTimeout);
+        final SplashScreenViewProvider provider = launchSplash;
+        launchSplash = null;
+        if (provider != null) {
+            provider.getView().animate().cancel();
+            provider.remove();
+        }
+    }
+
+    private void cancelLaunch() {
+        launchReadyToFade = false;
+        finishLaunchHold();
+        removeLaunchSplash();
     }
 
     private void handleNativeBack() {

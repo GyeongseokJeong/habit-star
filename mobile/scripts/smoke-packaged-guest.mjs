@@ -172,6 +172,20 @@ try {
     "Sticky action footer cannot be transparent");
   if(errors.length)throw new Error("Packaged app runtime exceptions: "+errors.join("\n")+"\nFailed resources: "+requests.join(", "));
   console.log("PASS: first-party guest UI mounted from packaged assets, no JS startup errors");
+  // A fatal bundle must mark the *rendered* recovery surface for native
+  // launch release, not just set a global error flag. Isolated page, no data.
+  const brokenPage = await browser.newPage({viewport:{width:393,height:852},colorScheme:"dark"});
+  try {
+    await brokenPage.route("**/app.js", route => route.fulfill({
+      contentType:"application/javascript", body:"throw new Error('synthetic startup failure');",
+    }));
+    await brokenPage.goto(localOrigin, {waitUntil:"domcontentloaded"});
+    const recovery = brokenPage.locator("#byeolharu-startup-error");
+    await recovery.getByText("별하루 실행에 문제가 생겼어요.").waitFor({state:"visible"});
+    assert.equal(await brokenPage.locator(".byeolharu[data-launch-surface]").count(),0);
+    assert.equal(await recovery.getByText(/앱 데이터를 삭제하거나 재설치하지 마세요/).count(),1);
+    console.log("PASS: broken bundled script exposes a committed recovery surface");
+  } finally { await brokenPage.close(); }
   await assertOfflineIdentity(browser, "http://127.0.0.1:"+port);
   await assertForegroundSync(browser, "http://127.0.0.1:"+port);
   await assertOfflineMaintenance(browser);

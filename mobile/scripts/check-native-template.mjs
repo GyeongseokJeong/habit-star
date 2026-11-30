@@ -68,10 +68,14 @@ function javaStringConstant(name) {
 
 const backScript = javaStringConstant("HANDLE_IN_APP_BACK_JS");
 const launchScript = javaStringConstant("READ_LAUNCH_SURFACE_JS");
-function runLaunchSurface(surface, errors = []) {
+function runLaunchSurface(surface, { fallback = false, errors = [] } = {}) {
   return runInNewContext(launchScript, {
     window: { __byeolharuStartupErrors: errors },
     document: {
+      getElementById: id => {
+        assert.equal(id, "byeolharu-startup-error");
+        return fallback ? {} : null;
+      },
       querySelector: selector => {
         assert.equal(selector, ".byeolharu[data-launch-surface]");
         return surface === null ? null : {
@@ -88,16 +92,29 @@ assert.equal(runLaunchSurface(null), "preparing"); // no committed React surface
 assert.equal(runLaunchSurface("preparing"), "preparing"); // first local/cloud read
 assert.equal(runLaunchSurface("presentable"), "presentable"); // usable home or recovery
 assert.equal(runLaunchSurface("unexpected"), "preparing");
-assert.equal(runLaunchSurface(null, ["broken bundled asset"]), "presentable");
+assert.equal(runLaunchSurface(null, { errors: ["broken bundled asset"] }), "preparing",
+  "An error flag alone is not a drawable recovery screen");
+assert.equal(runLaunchSurface(null, { fallback: true }), "presentable");
+assert.equal(runLaunchSurface("preparing", { fallback: true, errors: ["old error"] }), "preparing",
+  "The current React surface wins over stale fallback/error state");
+const shell = readFileSync(resolve(root, "packaged-guest/index.html"), "utf8");
+assert.match(shell, /panel\.id = "byeolharu-startup-error"/);
 assert.ok(java.indexOf("SplashScreen.installSplashScreen(this)") < java.indexOf("super.onCreate(state)"));
+assert.match(java, /LAUNCH_HOLD_MIN_MS = 1000L/);
 assert.match(java, /LAUNCH_HOLD_MAX_MS = 2000L/);
+assert.match(java, /LAUNCH_FADE_MS = 200L/);
+assert.match(java, /handler\.postAtTime\(launchCheck, launchStartedAt \+ LAUNCH_HOLD_MIN_MS\)/);
+assert.match(java, /splash\.setOnExitAnimationListener\(this::onLaunchSplashExit\)/);
+assert.match(java, /Math\.min\(LAUNCH_FADE_MS, launchDeadline - SystemClock\.uptimeMillis\(\)\)/);
+assert.match(java, /ValueAnimator\.areAnimatorsEnabled\(\)/);
+assert.match(java, /provider\.remove\(\)/);
 assert.match(java, /state == null && isPlainLauncherIntent\(getIntent\(\)\)/);
 assert.match(java, /setKeepOnScreenCondition\(\(\) -> launchHolding && SystemClock\.uptimeMillis\(\) < launchDeadline\)/);
 assert.match(java, /handler\.postAtTime\(launchTimeout, launchDeadline\)/);
 assert.match(java, /view\.postVisualStateCallback\(/);
-assert.match(java, /public void onPause\(\) \{\s*finishLaunchHold\(\)/);
-assert.match(java, /public void onDestroy\(\) \{\s*finishLaunchHold\(\)/);
-assert.match(java, /if \(!isPlainLauncherIntent\(intent\)\) finishLaunchHold\(\)/);
+assert.match(java, /public void onPause\(\) \{\s*cancelLaunch\(\)/);
+assert.match(java, /public void onDestroy\(\) \{\s*cancelLaunch\(\)/);
+assert.match(java, /if \(!isPlainLauncherIntent\(intent\)\) cancelLaunch\(\)/);
 assert.match(patcher, /applyLaunchScreen\(resolve\(mobileRoot, "android\/app\/src\/main"\)\)/);
 assert.match(java, /view\.evaluateJavascript\(HANDLE_IN_APP_BACK_JS/, "Android must use the in-app navigation dispatcher");
 assert.ok(backScript.indexOf("dialog[open]") < backScript.indexOf(".byeolharu.reflection-layout"),
