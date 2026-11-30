@@ -1,3 +1,4 @@
+import { recordDayKey, addCalendarDays, zonedParts, RECORD_DAY_START_HOUR } from "../../lib/habits/record-day.js";
 /**
  * Android-only STEP 5 prototype: pure schedule planner for the existing Habit
  * model. This module neither reads browser storage nor contacts a server.
@@ -13,23 +14,8 @@ export const REMINDER_DELIVERY_POLICY = "prefer-exact-v3";
 const TIME_PATTERN = /^([01]\d|2[0-3]):([0-5]\d)$/;
 const ALL_DAYS = [0, 1, 2, 3, 4, 5, 6];
 
-// Member calendar follows the persisted account timezone. Guest stays device-local.
-function zonedParts(date, timeZone) {
-  const parts = new Intl.DateTimeFormat("en-GB", {timeZone, year:"numeric", month:"2-digit", day:"2-digit", hour:"2-digit", minute:"2-digit", second:"2-digit", hourCycle:"h23"}).formatToParts(date);
-  const p = Object.fromEntries(parts.filter(x=>x.type!=="literal").map(x=>[x.type,Number(x.value)]));
-  return p;
-}
-export function localDayKey(date, timeZone) {
-  if (timeZone !== undefined) {
-    const p = zonedParts(date, timeZone);
-    return [p.year,p.month,p.day].map((x,i)=>String(x).padStart(i===0?4:2,"0")).join("-");
-  }
-  return [
-    String(date.getFullYear()).padStart(4, "0"),
-    String(date.getMonth() + 1).padStart(2, "0"),
-    String(date.getDate()).padStart(2, "0"),
-  ].join("-");
-}
+// Shared record date (not civil midnight) for snapshot and notification identities.
+export const localDayKey = recordDayKey;
 
 // Resolve a local wall-clock minute to a real instant. Probe offsets on either
 // side of the date to handle DST gaps/folds: skip nonexistent times and choose
@@ -138,9 +124,11 @@ export function buildReminderPlan(
       const [, hh, mm] = TIME_PATTERN.exec(habit.scheduledTime);
       const hour = Number(hh);
       const minute = Number(mm);
+      const civilDay = hour < RECORD_DAY_START_HOUR ? addCalendarDays(day, 1) : day;
+      const [y, m, d] = civilDay.split("-").map(Number);
       const at = timeZone === undefined
-        ? new Date(calendar.getUTCFullYear(), calendar.getUTCMonth(), calendar.getUTCDate(), hour, minute)
-        : zonedMinute(day,hour,minute,timeZone);
+        ? new Date(y, m - 1, d, hour, minute)
+        : zonedMinute(civilDay,hour,minute,timeZone);
       // Reject nonexistent local clock times and past alarms.
       if (!at || (timeZone === undefined && (at.getHours() !== hour || at.getMinutes() !== minute)) || at <= now) continue;
       const id = reminderId(habit.id, day);

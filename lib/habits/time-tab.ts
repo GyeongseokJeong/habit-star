@@ -42,7 +42,7 @@ export function startupDataReady(
 
 /**
  * Show only pending habits from time groups that have already ended today.
- * Night spans midnight: from 00:00–04:59, today's morning/day are still ahead.
+ * Night spans midnight: from 00:00–04:59, the record day's morning/day have ended.
  * Callers pass today's scheduled habits only; no stored records are changed.
  */
 export function countEarlierPendingHabits<T extends { timeGroup: TimeGroup; completed: boolean }>(
@@ -52,8 +52,9 @@ export function countEarlierPendingHabits<T extends { timeGroup: TimeGroup; comp
   isCompleted: (habit: T) => boolean = (habit) => habit.completed,
 ): number {
   if (!Number.isInteger(localHour) || localHour < 0 || localHour > 23) return 0;
-  const includeMorning = (tab === "day" || tab === "night") && localHour >= 11;
-  const includeDay = tab === "night" && localHour >= 17;
+  const lateNight = localHour < 5;
+  const includeMorning = (tab === "day" || tab === "night") && (localHour >= 11 || lateNight);
+  const includeDay = tab === "night" && (localHour >= 17 || lateNight);
   if (!includeMorning && !includeDay) return 0;
 
   return scheduledHabits.filter((habit) =>

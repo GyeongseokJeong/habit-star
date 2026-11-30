@@ -65,7 +65,7 @@ test("actual native result poll transports canonical ISO dates for cancel and re
         assert.equal(alarm.kind,completed?"cancel":"restore");
         const payload=completed?alarm.expected:alarm.notification;
         assert.ok(payload.schedule.at instanceof Date);
-        const result={status:"saved",alarm,summary:{ready:true,expiresAt:clock.getTime()+3600000,
+        const result={status:"saved",alarm,summary:{ready:true,day,expiresAt:clock.getTime()+3600000,
           timezone:timeZone??Intl.DateTimeFormat().resolvedOptions().timeZone,
           rows:[{title:"별하루 ✦ \"\\\n🌟",icon:"📚",group:"night",completed}]}};
         const decoded=pollColdWebView({__byeolharuColdResult:result});
@@ -209,10 +209,10 @@ test("only an exact post-commit day, scope, revision, entry version and target s
     {...base.snapshot,state:{...base.snapshot.state,entities:{entry:{...base.snapshot.state.entities.entry,data:{completed:false,rating:3}}}}},
     {...base.snapshot,state:{...base.snapshot.state,entities:{}}}])
     assert.equal(planColdWidgetReminder({...base,snapshot}).kind,"defer");
-  assert.equal(planColdWidgetReminder({...base,now:new Date("2026-11-28T00:01:00+09:00")}).kind,"defer");
+  assert.equal(planColdWidgetReminder({...base,now:new Date("2026-11-28T05:01:00+09:00")}).kind,"defer");
 });
 test("guest uses device day; members use account timezone",()=>{
-  const instant=new Date("2026-11-27T00:01:00+09:00");
+  const instant=new Date("2026-11-27T05:01:00+09:00");
   const guestNow=new Date(2026,10,27,8,0);
   const d=localDayKey(guestNow);
   const b=input(false,{memberId:null,now:guestNow});
@@ -252,7 +252,7 @@ test("wrap-up is never modified by the single-habit decision",()=>{
 
 test("member DST gap is not restored to a different clock minute",()=>{
   const b=input(false,{now:new Date("2027-03-14T00:30:00-05:00")});
-  const d="2027-03-14";
+  const d="2027-03-13";
   const h={...habit,scheduledTime:"02:30"};
   b.command={...b.command,day:d};
   b.snapshot={...b.snapshot,day:d,habits:[h],history:{[d]:[h]},
@@ -261,7 +261,7 @@ test("member DST gap is not restored to a different clock minute",()=>{
 });
 
 test("completion accepts only the canonical earlier instant of a repeated member wall minute",()=>{
-  const d="2027-11-07", timeZone="America/New_York";
+  const d="2027-11-06", timeZone="America/New_York";
   const n=new Date("2027-11-07T00:00:00-04:00");
   const h={...habit,completed:true,rating:5,scheduledTime:"04:00",title:"변경된 독서"};
   const b=input(true,{now:n});

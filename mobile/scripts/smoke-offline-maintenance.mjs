@@ -27,7 +27,7 @@ export async function assertOfflineMaintenance(browser) {
       if(route.request().url()===origin+"/")return route.fulfill({contentType:"text/html",body:"<!doctype html><html><body></body></html>"});
       external.push(route.request().url());return route.abort();
     });
-    await page.clock.setFixedTime(new Date("2026-11-29T15:00:01Z")); // Seoul midnight, Monday
+    await page.clock.setFixedTime(new Date("2026-11-29T20:00:01Z")); // Seoul record cutoff (05:00), Monday
     await page.goto(origin+"/");
     await page.evaluate(async ({memberId,habitId,scope,opt})=>{
       localStorage.setItem("byeolharu_android_auth_v1",JSON.stringify({user:{id:memberId,email_confirmed_at:"2025-01-01"},expires_at:1,
@@ -57,7 +57,7 @@ export async function assertOfflineMaintenance(browser) {
     await page.waitForFunction(()=>Boolean(window.__byeolharuMaintenanceResult),null,{timeout:8000});
     const result=JSON.parse(await page.evaluate(()=>JSON.stringify(window.__byeolharuMaintenanceResult)));
     assert.equal(result.status,"ready");
-    assert.equal(result.nextAt,Date.parse("2026-11-30T15:00:00Z"));
+    assert.equal(result.nextAt,Date.parse("2026-11-30T20:00:00Z"));
     assert.equal(result.summary.rows[0].completed,false);
     assert.match(result.summary.rows[0].actionKey,/^[0-9a-f-]{36}$/);
     assert.equal(result.reminders.notifications.length,8);
@@ -95,7 +95,7 @@ export async function assertOfflineMaintenance(browser) {
     assert.equal(saved.entities["habit_entries:2026-11-29:"+habitId].data.rating,4);
     assert.deepEqual(errors,[]);
     assert.deepEqual(external,[]);
-    console.log("PASS: detached packaged maintenance at member midnight opens expired local identity, seeds once, renews plan and issues a working cold widget key without network");
+    console.log("PASS: detached packaged maintenance at member 05:00 cutoff opens expired local identity, seeds once, renews plan and issues a working cold widget key without network");
     // The same durable operations from the two detached offline paths must
     // reach the real packaged backup SDK unchanged. All HTTP is synthetic.
     const backup=new URL("../www-packaged-guest/background-backup-runtime.js",import.meta.url);
@@ -162,7 +162,7 @@ export async function assertOfflineMaintenance(browser) {
       assert.equal(backedUp.entities["habit_entries:2026-11-29:"+habitId].data.memo,"이전 날짜 기록");
       assert.deepEqual(external,[]);
       assert.deepEqual(errors,[]);
-      console.log("PASS: actual Debug backup bundle recovers lost final pull in a new renderer without replay; retains original midnight/widget IDs, history and session");
+      console.log("PASS: actual Debug backup bundle recovers lost final pull in a new renderer without replay; retains original cutoff/widget IDs, history and session");
     }
 
   } finally { await page.close(); }

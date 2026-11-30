@@ -16,6 +16,7 @@ export async function seedLegacyFiveHabits(page: Page) {
   ] as const;
   await page.addInitScript((oldRows) => {
     const date = new Date();
+    if (date.getHours() < 5) date.setDate(date.getDate() - 1);
     const day = [
       date.getFullYear(),
       String(date.getMonth() + 1).padStart(2, "0"),

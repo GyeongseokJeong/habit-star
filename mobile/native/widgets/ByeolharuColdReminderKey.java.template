@@ -3,6 +3,27 @@ package __PACKAGE__;
 /** Exact UTF-16 FNV-1a identity/fingerprint used by the shared JS planner.
  * Kept free of Android I/O for a cross-language JVM vector check in CI. */
 final class ByeolharuColdReminderKey {
+    static final int RECORD_DAY_START_HOUR = 5;
+    static String civilDay(long instant, java.util.TimeZone zone) {
+        java.text.SimpleDateFormat format=new java.text.SimpleDateFormat("yyyy-MM-dd",java.util.Locale.US);
+        format.setTimeZone(zone);
+        return format.format(new java.util.Date(instant));
+    }
+    static String recordDay(long instant, java.util.TimeZone zone) {
+        java.util.Calendar calendar=java.util.Calendar.getInstance(zone,java.util.Locale.US);
+        calendar.setTimeInMillis(instant);
+        if(calendar.get(java.util.Calendar.HOUR_OF_DAY)>=RECORD_DAY_START_HOUR)
+            return civilDay(instant,zone);
+        // Calendar arithmetic in a UTC date container, not elapsed hours or
+        // local wall-time subtraction (including skipped civil dates).
+        java.util.TimeZone utc=java.util.TimeZone.getTimeZone("UTC");
+        java.util.Calendar date=java.util.Calendar.getInstance(utc,java.util.Locale.US);
+        date.clear();
+        date.set(calendar.get(java.util.Calendar.YEAR),calendar.get(java.util.Calendar.MONTH),
+            calendar.get(java.util.Calendar.DAY_OF_MONTH),12,0,0);
+        date.add(java.util.Calendar.DAY_OF_MONTH,-1);
+        return civilDay(date.getTimeInMillis(),utc);
+    }
     private static long hash(String input) {
         int h=0x811c9dc5;
         for(int i=0;i<input.length();i++)h=(h^input.charAt(i))*16777619;

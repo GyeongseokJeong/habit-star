@@ -137,7 +137,7 @@ final class ByeolharuColdReminder {
         }
         boolean current(long now) {
             TimeZone device=TimeZone.getDefault();
-            return deviceZone.equals(device.getID()) && day.equals(format(now,"yyyy-MM-dd",zone)) &&
+            return deviceZone.equals(device.getID()) && day.equals(ByeolharuColdReminderKey.recordDay(now,zone)) &&
                 (!"guest".equals(scope)||zone.getOffset(now)==device.getOffset(now));
         }
         boolean owner(JSONObject j) { return owner(j,"habit"); }
@@ -278,7 +278,7 @@ final class ByeolharuColdReminder {
                 !n.getSchedule().allowWhileIdle() || n.getCancelled() || n.getId()==null || n.getId()!=t.id)return null;
             long time=n.getSchedule().getAt().getTime();
             if(!at.equals(format(time,"yyyy-MM-dd'T'HH:mm:ss.SSS'Z'",TimeZone.getTimeZone("UTC"))) ||
-                !t.day.equals(format(time,"yyyy-MM-dd",t.zone)) ||
+                !t.day.equals(ByeolharuColdReminderKey.recordDay(time,t.zone)) ||
                 !"00.000".equals(format(time,"ss.SSS",t.zone)) || !firstWallMinute(time,t.zone))return null;
             String localTime=format(time,"HH:mm",t.zone);
             String fingerprint;

@@ -35,22 +35,34 @@ async function fixture(member:boolean) {
   await repo.update(habitId,{completed:true,rating:4,memo:"어제의 기록"});
   return {repo,values,storage};
 }
-function localMidnight(member:boolean) {
-  return member?new Date("2026-11-30T08:00:00Z"):new Date(2026,10,30,0,0,0);
+function localCutoff(member:boolean) {
+  return member?new Date("2026-11-30T13:00:00Z"):new Date(2026,10,30,5,0,0);
 }
 describe("Android detached offline maintenance",()=>{
   beforeEach(()=>{vi.stubGlobal("indexedDB",new IDBFactory());vi.useFakeTimers({toFake:["Date"]});});
   afterEach(()=>{vi.useRealTimers();vi.unstubAllGlobals();});
   for(const member of [false,true])it("creates today's seed once, preserves history and restores real widget actions: member="+member,async()=>{
-    const midnight=localMidnight(member);
-    vi.setSystemTime(new Date(midnight.getTime()-60000));
+    const cutoff=localCutoff(member);
+    vi.setSystemTime(new Date(cutoff.getTime()-6*3600000));
     const {repo,storage,values}=await fixture(member);
     try{
       const past=await repo.load(),before=await repo.state();
       const old=await runOfflineMaintenance(inputs(storage));
       if(old.status!=="ready"||!old.summary)throw Error("old projection missing");
       const previousKey=old.summary.rows[0].actionKey!;
-      vi.setSystemTime(new Date(midnight.getTime()+1000));
+      // A click at 00:30 must stay on the evening's record, not seed tomorrow.
+      vi.setSystemTime(new Date(cutoff.getTime()-4.5*3600000));
+      const afterMidnight=await runOfflineMaintenance(inputs(storage));
+      expect(afterMidnight).toMatchObject({status:"ready",summary:{day:past.day,rows:[{completed:true,actionKey:previousKey}]}});
+      expect(await repo.state()).toEqual(before);
+      const tapAtNight={origin,actionKey:previousKey,deadline:Date.now()+6500,storage,nativeAllowed:()=>true};
+      expect((await runColdWidgetPractice(tapAtNight)).status).toBe("saved");
+      expect((await repo.loadToday()).day).toBe(past.day);
+      expect((await repo.loadToday()).habits[0].completed).toBe(false);
+      // Complete again to verify today's new generation still cannot overwrite this record.
+      await repo.update(habitId,{completed:true,rating:4,memo:"어제의 기록"});
+      const beforeCutoff=await repo.state();
+      vi.setSystemTime(new Date(cutoff.getTime()+1000));
       const result=await runOfflineMaintenance(inputs(storage));
       if(result.status!=="ready"||!result.summary||!result.reminders)throw Error("new day missing");
       const today=await repo.loadToday();
@@ -63,7 +75,7 @@ describe("Android detached offline maintenance",()=>{
       expect(result.reminders.notifications).toHaveLength(8);
       expect(result.reminders.notifications[0].extra.day).toBe(today.day);
       const seeded=await repo.state();
-      expect(seeded.outbox).toHaveLength(before.outbox.length+(member?1:0));
+      expect(seeded.outbox).toHaveLength(beforeCutoff.outbox.length+(member?1:0));
       const retry=await runOfflineMaintenance(inputs(storage));
       expect(result.backupPending).toBe(member?true:undefined);
       if(retry.status!=="ready")throw Error("retry projection missing");
@@ -80,7 +92,7 @@ describe("Android detached offline maintenance",()=>{
       expect((await repo.loadToday()).habits[0]).toMatchObject({completed:true,rating:5,memo:""});
       expect((await repo.state()).outbox).toHaveLength(seeded.outbox.length+(member?1:0));
       // Returning the clock to yesterday must not reset a prior record.
-      vi.setSystemTime(new Date(midnight.getTime()-60000));
+      vi.setSystemTime(new Date(cutoff.getTime()-60000));
       const backward=await runOfflineMaintenance(inputs(storage));
       expect(backward.status).toBe("ready");
       expect((await repo.loadToday()).habits[0]).toMatchObject({completed:true,rating:4,memo:"어제의 기록"});
@@ -88,14 +100,14 @@ describe("Android detached offline maintenance",()=>{
     }finally{repo.close();}
   });
   it("recovers a lost daily-seed handoff from the unchanged durable queue",async()=>{
-    const midnight=localMidnight(true);
-    vi.setSystemTime(new Date(midnight.getTime()-60000));
+    const cutoff=localCutoff(true);
+    vi.setSystemTime(new Date(cutoff.getTime()-60000));
     const {repo,storage}=await fixture(true);
     try {
       // Simulate previously backed-up records; only the new day creates work.
       await repo.mutate(s=>{s.outbox=[];s.cursor=1;s.sync={phase:"succeeded"};});
       const yesterday=await repo.loadToday();
-      vi.setSystemTime(new Date(midnight.getTime()+1000));
+      vi.setSystemTime(new Date(cutoff.getTime()+1000));
       let allowed=true;
       const original=LocalRepository.prototype.ensureDay;
       const spy=vi.spyOn(LocalRepository.prototype,"ensureDay").mockImplementation(async function(this:LocalRepository,guard,hydrated){
@@ -128,11 +140,11 @@ describe("Android detached offline maintenance",()=>{
     }finally{member.close();}
   });
   it("refuses an account switch or consent loss at the actual daily transaction",async()=>{
-    vi.setSystemTime(new Date("2026-11-30T07:59:00Z"));
+    vi.setSystemTime(new Date("2026-11-30T12:59:00Z"));
     const {repo,storage,values}=await fixture(true);
     try{
       const before=await repo.state();
-      vi.setSystemTime(new Date("2026-11-30T08:00:01Z"));
+      vi.setSystemTime(new Date("2026-11-30T13:00:01Z"));
       const original=LocalRepository.prototype.ensureDay;
       const spy=vi.spyOn(LocalRepository.prototype,"ensureDay").mockImplementation(function(this:LocalRepository,guard,hydrated){
         delete values[VERIFIED_USER_KEY];
@@ -147,7 +159,7 @@ describe("Android detached offline maintenance",()=>{
     }finally{repo.close();}
   });
   it("uses repeat days, independent wrap-up consent and explicit opt-out; corrupt preferences do not produce cancellation plans",async()=>{
-    vi.setSystemTime(new Date(2026,10,30,0,0,1)); // Monday
+    vi.setSystemTime(new Date(2026,10,30,5,0,1)); // Monday
     const {repo,storage,values}=await fixture(false);
     try {
       await repo.update(habitId,{repeatDays:[1],completed:false,rating:0});

@@ -114,7 +114,7 @@ public abstract class ByeolharuWidgetProvider extends AppWidgetProvider {
         try {
             JSONObject data = new JSONObject(new String(cache(c).readFully(), StandardCharsets.UTF_8));
             long expiry = data.optLong("expiresAt"), now = System.currentTimeMillis();
-            if (expiry > now && expiry - now <= MAX_TTL) return data;
+            if (expiry > now && expiry - now <= MAX_TTL && validRecordDay(data,now)) return data;
             clear(c);
         } catch (Exception ignored) {}
         return null;
@@ -123,7 +123,7 @@ public abstract class ByeolharuWidgetProvider extends AppWidgetProvider {
         long expiry = data.optLong("expiresAt"), now = System.currentTimeMillis();
         clear(c);
         JSONArray incoming = data.optJSONArray("rows");
-        if (anyConfigured(c) && data.optBoolean("ready") && incoming != null && expiry > now && expiry - now <= MAX_TTL) {
+        if (anyConfigured(c) && data.optBoolean("ready") && incoming != null && expiry > now && expiry - now <= MAX_TTL && validRecordDay(data,now)) {
             JSONArray rows = new JSONArray();
             for (int i=0; i<incoming.length(); i++) {
                 JSONObject row = incoming.optJSONObject(i);
@@ -137,13 +137,18 @@ public abstract class ByeolharuWidgetProvider extends AppWidgetProvider {
                 if(directPracticeEnabled(c)&&validKey(key)) projectedRow.put("actionKey",key);
                 rows.put(projectedRow);
             }
-            JSONObject projected = new JSONObject().put("expiresAt",expiry).put("timezone",data.optString("timezone")).put("rows",rows);
+            JSONObject projected = new JSONObject().put("expiresAt",expiry).put("timezone",data.optString("timezone")).put("day",data.optString("day")).put("rows",rows);
             AtomicFile file = cache(c);
             FileOutputStream out = file.startWrite();
             try { out.write(projected.toString().getBytes(StandardCharsets.UTF_8)); file.finishWrite(out); }
             catch (Exception e) { file.failWrite(out); throw e; }
         }
         refreshAll(c);
+    }
+    private static boolean validRecordDay(JSONObject data,long now) {
+        String day=data.optString("day"),tz=data.optString("timezone");
+        return java.util.Arrays.asList(TimeZone.getAvailableIDs()).contains(tz) &&
+            day.equals(ByeolharuColdReminderKey.recordDay(now,zone(data)));
     }
     static String group(JSONObject data) {
         Calendar time = Calendar.getInstance(zone(data));
@@ -215,6 +220,16 @@ public abstract class ByeolharuWidgetProvider extends AppWidgetProvider {
     static String label(String group) {
         switch(group){case "morning":return "아침";case "day":return "낮";case "night":return "저녁";default:return "오늘";}
     }
+    static String recordLabel(String group,JSONObject data,long now) {
+        String label=label(group);
+        if(data==null)return label;
+        String day=data.optString("day");
+        if(day.length()==10 && !day.equals(ByeolharuColdReminderKey.civilDay(now,zone(data)))) {
+            String date=Integer.parseInt(day.substring(5,7))+"/"+Integer.parseInt(day.substring(8,10));
+            return date+"\n"+("all".equals(group)?"전체":label);
+        }
+        return label;
+    }
     static void schedule(Context c, JSONObject data) {
         AlarmManager alarm=(AlarmManager)c.getSystemService(Context.ALARM_SERVICE);
         if(alarm==null)return;
@@ -225,11 +240,12 @@ public abstract class ByeolharuWidgetProvider extends AppWidgetProvider {
             if(data==null||!anyConfigured(c))return;
             Calendar current=Calendar.getInstance(zone(data));
             long next=data.optLong("expiresAt");
-            for(int hour:new int[]{5,11,17}){
+            for(int hour:new int[]{0,5,11,17}){
                 Calendar boundary=(Calendar)current.clone();
                 boundary.set(Calendar.HOUR_OF_DAY,hour);boundary.set(Calendar.MINUTE,0);
                 boundary.set(Calendar.SECOND,0);boundary.set(Calendar.MILLISECOND,0);
-                if(boundary.after(current))next=Math.min(next,boundary.getTimeInMillis());
+                if(!boundary.after(current))boundary.add(Calendar.DAY_OF_MONTH,1);
+                next=Math.min(next,boundary.getTimeInMillis());
             }
             alarm.set(AlarmManager.RTC,next,pi);
         }catch(RuntimeException ignored){}
@@ -403,7 +419,7 @@ public abstract class ByeolharuWidgetProvider extends AppWidgetProvider {
         textColor(v,R.id.widget_private,theme,"#716B79","#A4AABD");
         List<JSONObject> all=filteredRows(c,id,data);
         int done=0;for(JSONObject row:all)if(row.optBoolean("completed"))done++;
-        v.setTextViewText(R.id.widget_label,label(filter(c,id,data)));
+        v.setTextViewText(R.id.widget_label,recordLabel(filter(c,id,data),ready?data:null,System.currentTimeMillis()));
         v.setTextViewText(R.id.widget_count,ready?done+"/"+all.size():"—");
         v.setTextViewText(R.id.widget_empty,all.isEmpty()?"예정된 습관이 없어요":"모든 실천을 마쳤어요");
         // Hide the entire collection container even if the launcher still has

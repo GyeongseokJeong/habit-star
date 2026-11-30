@@ -119,6 +119,6 @@ test("individual reminder tap reuses guarded record detail without auto-completi
   assert.match(ui, /resolveHabitReminder\(nativeHabitNavigation/);
   assert.match(ui, /blocked: Boolean\(editing \|\| detailId \|\| accountOpen/);
   assert.match(ui, /setDetailId\(result\.habit\.id\)/);
-  assert.match(ui, /nativeDetailOrigin\.day !== dateKey\(new Date\(\)/);
+  assert.match(ui, /nativeDetailOrigin\.day !== recordDayKey\(new Date\(\)/);
   assert.match(native, /extra\?\.category === "wrapup"/);
 });

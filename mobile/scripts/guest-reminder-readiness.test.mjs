@@ -10,10 +10,12 @@ test("missing or unloading guest snapshot must preserve existing Android alarms"
   assert.equal(guestReminderAction(true, undefined, now), "await-snapshot");
   assert.equal(guestReminderAction(true, {day:"2026-11-20"}, now), "await-snapshot");
 });
-test("local midnight rollover waits for the newly loaded daily record", () => {
+test("local 05:00 rollover waits for the newly loaded daily record", () => {
   assert.equal(guestReminderAction(true, {day:"2026-11-19", habits:[]}, now), "await-today");
   assert.equal(guestReminderAction(true, {day:"2026-11-21", habits:[]}, now), "await-today");
   assert.equal(guestReminderAction(true, today, now), "sync");
+  assert.equal(guestReminderAction(true, today, new Date(2026,10,21,4,59)), "sync");
+  assert.equal(guestReminderAction(true, today, new Date(2026,10,21,5,0)), "await-today");
 });
 test("explicit guest opt-out cancels even with no repository snapshot", () => {
   assert.equal(guestReminderAction(false, null, now), "disable");

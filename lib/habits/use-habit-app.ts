@@ -1,4 +1,5 @@
 "use client";
+import { recordDayKey } from "./record-day.js";
 import { failurePhase, syncStatus } from "./sync-status";
 import type { LoadingPhase, SyncProgressPhase } from "./starlight-loading";
 import type { RecordErrorSource } from "./record-storage-view";
@@ -13,7 +14,7 @@ import { clearDeletedMemberLocalData } from "./member-deletion-cache";
 import { requestAccountDeletion } from "../supabase/delete-account";
 import { canUseOfflineVerifiedSession } from "../supabase/offline-auth";
 import { readAndroidLocalIdentity, VERIFIED_USER_KEY } from "../supabase/android-local-identity";
-import { dateKey, entityKey, type Habit, type Conflict } from "./domain";
+import { entityKey, type Habit, type Conflict } from "./domain";
 import {
   LocalRepository,
   GuestRepository,
@@ -446,7 +447,7 @@ export function useHabitApp(samples: () => Habit[], nativeBackupExport?: (conten
       try {
         const rendered = renderedDay.current;
         const sameDay = androidPackaged && rendered?.repo === r &&
-          rendered.day === dateKey(new Date(), r.member ? rendered.timezone : undefined);
+          rendered.day === recordDayKey(new Date(), r.member ? rendered.timezone : undefined);
         // A same-day idle tick needs neither an IndexedDB write nor a full
         // history projection. Foreground/reconnect still reload committed data.
         if (sameDay && !forceLocalRefresh) return;
@@ -566,7 +567,7 @@ export function useHabitApp(samples: () => Habit[], nativeBackupExport?: (conten
         await r.ensureDay();
         await r.changeHabits((h) =>
           typeof update === "function" ? update(h) : update,
-          allowed,
+          allowed, snapshot.day,
         );
         await refresh(r);
         // Guest writes have no cloud sync to clear a previous storage error.
@@ -575,8 +576,14 @@ export function useHabitApp(samples: () => Habit[], nativeBackupExport?: (conten
         if (!androidPackaged) void sync(false);
       } catch (e) {
         if (repo.current !== r || epoch.current !== token) throw e;
+        if (e instanceof Error && e.message === "day_changed" && allowed()) {
+          await r.ensureDay(allowed);
+          await refresh(r);
+        }
         setError(
-          e instanceof Error && e.message === "account_changed"
+          e instanceof Error && e.message === "day_changed"
+            ? "기록 날짜가 바뀌었어요. 오늘의 습관을 다시 열어주세요."
+            : e instanceof Error && e.message === "account_changed"
             ? "계정이 변경되어 기록을 저장하지 못했어요."
             : e instanceof Error && e.message === "conflict"
             ? "계정 메뉴에서 충돌을 먼저 해결해주세요."

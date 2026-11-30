@@ -1,3 +1,4 @@
+import { recordDayKey } from "../lib/habits/record-day.js";
 import { describe, expect, it } from "vitest";
 import { parseHabitReminder, resolveHabitReminder } from "../lib/habits/reminder-navigation";
 import { dateKey, type Habit } from "../lib/habits/domain";
@@ -27,9 +28,9 @@ describe("native individual reminder navigation", () => {
     expect(resolveHabitReminder(target, context)).toEqual({ kind: "open", habit });
   });
   it("allows a valid guest target with device-local day", () => {
-    const localDay = dateKey(now);
+    const localDay = recordDayKey(now);
     expect(resolveHabitReminder({ ...target, scope: "guest", day: localDay },
-      { ...context, memberId: null, snapshot: { ...snapshot, day: localDay } })).toEqual({ kind: "open", habit });
+      { ...context, memberId: null, snapshot: { ...snapshot, day: localDay, history: {[localDay]: [habit]} } })).toEqual({ kind: "open", habit });
   });
   it("ignores cross-account, stale, deleted and already completed targets", () => {
     const cases: Array<Parameters<typeof resolveHabitReminder>> = [
@@ -54,6 +55,10 @@ describe("native individual reminder navigation", () => {
     const memberContext = { ...context, now: boundary, snapshot: memberSnapshot };
     expect(resolveHabitReminder({ ...target, day: memberDay }, memberContext)).toEqual({ kind: "open", habit });
     expect(resolveHabitReminder({ ...target, day: "2026-11-25" }, memberContext)).toEqual({ kind: "ignore" });
+  });
+  it("routes late-night taps to the previous record day until 05:00", () => {
+    expect(resolveHabitReminder(target, {...context, now: new Date("2026-11-25T01:00:00+09:00")})).toEqual({kind:"open",habit});
+    expect(resolveHabitReminder(target, {...context, now: new Date("2026-11-25T05:00:00+09:00")})).toEqual({kind:"ignore"});
   });
   it("waits for rollover instead of navigating into yesterday's snapshot", () => {
     const yesterday = "2026-11-23";

@@ -53,7 +53,7 @@ test("Android diagnostics engine remains native-only without developer buttons i
   const entry=readFileSync(resolve(root,"mobile/packaged-guest/main.tsx"),"utf8");
   const account=readFileSync(resolve(root,"components/account/account-panel.tsx"),"utf8");
   const website=readFileSync(resolve(root,"app/page.tsx"),"utf8");
-  assert.match(entry,/summarizeGuestPending\(pending.notifications, new Date\(\), scope\)/);
+  assert.match(entry,/summarizeGuestPending\(pending.notifications, new Date\(\), scope, timeZone\)/);
   assert.match(entry,/LocalNotifications\.checkPermissions\(\)/);
   assert.match(entry,/LocalNotifications\.getPending\(\)/);
   assert.match(entry,/const onInspectPending = useCallback/);
@@ -61,4 +61,12 @@ test("Android diagnostics engine remains native-only without developer buttons i
   assert.doesNotMatch(account,/onInspectPending|inspect-reminders|알림 문제 해결/);
   assert.match(account,/nativeReminders\.onRequestPermission\(/);
   assert.doesNotMatch(website,/LocalNotifications|onInspectPending|Capacitor/);
+});
+
+test("remaining alarms include after-midnight times until the account cutoff",()=>{
+  const queue=[
+    notification(1,new Date("2026-12-01T01:00:00+09:00"),"member:user-one"),
+    notification(2,new Date("2026-12-01T05:00:00+09:00"),"member:user-one")
+  ];
+  assert.equal(summarizeGuestPending(queue,new Date("2026-11-30T23:00:00+09:00"),"member:user-one","Asia/Seoul").todayRemaining,1);
 });

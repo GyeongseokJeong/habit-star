@@ -1,3 +1,4 @@
+import { recordDayKey } from "./record-day.js";
 import type { SyncMetadata } from "./sync-status";
 import { validateWidgetPractice, type WidgetPracticeCommand, type WidgetPracticeResult } from "./widget-practice";
 import { openDB, type IDBPDatabase } from "idb";
@@ -8,7 +9,6 @@ import {
   type History,
   type Operation,
   type Conflict,
-  dateKey,
   entityKey,
   definition,
   entry,
@@ -132,7 +132,7 @@ export class LocalRepository implements HabitRepository {
       await db.put("backups", backup, backup.sourceId);
       state.migration = migrateLegacy(
         backup,
-        dateKey(new Date()),
+        recordDayKey(new Date()),
         this.samples(),
       );
       state.entities = Object.fromEntries(
@@ -171,7 +171,7 @@ export class LocalRepository implements HabitRepository {
   }
   async load(): Promise<Snapshot> {
     const state = await this.state(),
-      day = dateKey(new Date(), this.member ? state.timezone : undefined),
+      day = recordDayKey(new Date(), this.member ? state.timezone : undefined),
       entities = Object.values(state.entities),
       history: History = {};
     for (const e of entities)
@@ -181,7 +181,7 @@ export class LocalRepository implements HabitRepository {
   }
   /** Today's projection only; cold runtime does not calculate every historical day. */
   async loadToday(): Promise<Snapshot> {
-    const state = await this.state(), day = dateKey(new Date(), this.member ? state.timezone : undefined);
+    const state = await this.state(), day = recordDayKey(new Date(), this.member ? state.timezone : undefined);
     const habits = view(Object.values(state.entities), day);
     const row = state.entities[entityKey("days", day, day)];
     return { day, habits, history: row && !row.deleted ? { [day]: habits } : {}, state };
@@ -242,7 +242,7 @@ export class LocalRepository implements HabitRepository {
     await this.mutate((s) => {
       if (!stillAllowed()) throw Error("account_changed");
       if (requireHydration && !s.hydrated) return;
-      const day = dateKey(new Date(), this.member ? s.timezone : undefined),
+      const day = recordDayKey(new Date(), this.member ? s.timezone : undefined),
         key = entityKey("days", day, day);
       if (s.entities[key]) return;
       const changes: Change[] = [
@@ -279,7 +279,7 @@ export class LocalRepository implements HabitRepository {
   }
   async create(h: Habit) {
     await this.mutate((s) => {
-      const day = dateKey(new Date(), this.member ? s.timezone : undefined),
+      const day = recordDayKey(new Date(), this.member ? s.timezone : undefined),
         position =
           Math.max(
             -1,
@@ -320,7 +320,7 @@ export class LocalRepository implements HabitRepository {
   }
   private async edit(id: string, patch: Partial<Habit>, deleted: boolean) {
     await this.mutate((s) => {
-      const day = dateKey(new Date(), this.member ? s.timezone : undefined),
+      const day = recordDayKey(new Date(), this.member ? s.timezone : undefined),
         changes: Change[] = [];
       const definitionFields = [
         "title",
@@ -369,7 +369,7 @@ export class LocalRepository implements HabitRepository {
     }
     try {
       await this.mutate((s) => {
-        const day = dateKey(new Date(), this.member ? s.timezone : undefined);
+        const day = recordDayKey(new Date(), this.member ? s.timezone : undefined);
         if (!stillAllowed()) throw new Rejected("not-ready");
         const checked = validateWidgetPractice(command, this.scope, day, s, this.member);
         if (checked.kind !== "ready") throw new Rejected(checked.kind);
@@ -389,11 +389,12 @@ export class LocalRepository implements HabitRepository {
       throw error;
     }
   }
-  async changeHabits(update: (habits: Habit[]) => Habit[], stillAllowed = () => true) {
+  async changeHabits(update: (habits: Habit[]) => Habit[], stillAllowed = () => true, expectedDay?: string) {
     await this.mutate((s) => {
       if (!stillAllowed()) throw Error("account_changed");
-      const day = dateKey(new Date(), this.member ? s.timezone : undefined),
-        before = view(Object.values(s.entities), day),
+      const day = recordDayKey(new Date(), this.member ? s.timezone : undefined);
+      if (expectedDay !== undefined && day !== expectedDay) throw Error("day_changed");
+      const before = view(Object.values(s.entities), day),
         after = update(structuredClone(before));
       const changes: Change[] = [];
       let nextPosition =
@@ -588,10 +589,10 @@ export class MemberRepository extends LocalRepository {
   override async ensureDay(stillAllowed = () => true) {
     await super.ensureDay(stillAllowed, true);
   }
-  override async changeHabits(update: (habits: Habit[]) => Habit[], stillAllowed = () => true) {
+  override async changeHabits(update: (habits: Habit[]) => Habit[], stillAllowed = () => true, expectedDay?: string) {
     if (!(await this.state()).hydrated)
       throw Error("처음 로그인할 때는 한 번의 동기화가 필요해요.");
-    await super.changeHabits(update, stillAllowed);
+    await super.changeHabits(update, stillAllowed, expectedDay);
   }
   constructor(userId: string, existingOnly = false) {
     if (!/^[0-9a-f-]{36}$/.test(userId)) throw Error("invalid_user_id");

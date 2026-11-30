@@ -1,3 +1,4 @@
+import { recordClockMinutes } from "../../lib/habits/record-day.js";
 /**
  * Android-only period wrap-up preferences and pure candidate planner.
  * No storage reads, background network calls or native scheduling here.
@@ -54,7 +55,7 @@ export function buildWrapupCandidates(snapshot, { now = new Date(), daysAhead = 
       habit && habit.timeGroup === group &&
       habit.alarmEnabled === true &&
       typeof habit.scheduledTime === "string" &&
-      habit.scheduledTime < atTime
+      recordClockMinutes(habit.scheduledTime) < recordClockMinutes(atTime)
     );
     if (!eligible.length) continue;
     const days = (habit) => habit.repeatDays === undefined ? ALL_DAYS : habit.repeatDays;

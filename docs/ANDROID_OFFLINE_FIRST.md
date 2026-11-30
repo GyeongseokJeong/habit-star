@@ -28,22 +28,22 @@
 ## STEP OF-02 — 앱 미실행 로컬 날짜 갱신 (#250 병합)
 
 - 원본은 기존 IndexedDB의 scope별 기록/Outbox. 위젯 표시 사본이나 알림 큐를 원본으로 읽지 않는다. Android 로컬 identity(OF-01), hydrated 회원 scope 및 guest existing store를 사용하여 기존 idempotent 날짜 생성 transaction만 실행한다. 이미 존재하는 날짜·습관 entry(별점/메모/삭제 포함)를 덮어쓰지 않는다. 날짜/계정/원본 revision/동의가 변경될 때는 현재 작업 결과를 폐기한다.
-- 앱이 살아 있으면 기존 WebView에 local-day-refresh 이벤트만 전달; 서버 요청을 유발하지 않는다. 앱이 없으면 6.5초 작업 예산의 network 차단 WebView로 동일 origin의 기존 저장소를 읽는다. 위젯이나 리마인더가 설정된 기기에서만 동작. 단말이 잠금 해제된 뒤의 BOOT_COMPLETED, MY_PACKAGE_REPLACED, 날짜/시간/시간대 변경 이벤트, 명시적 inexact 자정 예약 및 기존 위젯 호스트 갱신을 사용한다. 비회원의 단말 시간대 및 회원의 저장된 시간대 기준을 유지하고, 새 날짜에 새 위젯 action key를 생성한다. 만료된 클릭을 새 날짜 기록에 자동 재생하지 않는다.
+- 앱이 살아 있으면 기존 WebView에 local-day-refresh 이벤트만 전달; 서버 요청을 유발하지 않는다. 앱이 없으면 6.5초 작업 예산의 network 차단 WebView로 동일 origin의 기존 저장소를 읽는다. 위젯이나 리마인더가 설정된 기기에서만 동작. 단말이 잠금 해제된 뒤의 BOOT_COMPLETED, MY_PACKAGE_REPLACED, 날짜/시간/시간대 변경 이벤트, 명시적 inexact 오전 5시 기록일 전환 예약 및 기존 위젯 호스트 갱신을 사용한다. 비회원의 단말 시간대 및 회원의 저장된 시간대 기준을 유지하고, 새 날짜에 새 위젯 action key를 생성한다. 만료된 클릭을 새 날짜 기록에 자동 재생하지 않는다.
 - 기존 8일/48개 한도와 동일한 습관·마무리 알림 planner 및 현재 사용자 동의를 사용한다. 잘못된 scope/ID 충돌·알 수 없는 예약·손상된 설정·권한/실행 lease 변경 시에는 작업을 중단한다. 다른 앱/알림 종류 및 이미 표시된 알림은 취소하지 않는다. 이전 별하루 scope의 소유권이 확인된 미래 예약은 기존 foreground diff 정책과 동일하게 제거할 수 있다. 알림 권한·채널·정확 예약 권한을 자동 요청/생성하지 않는다. 과거/이미 발화한 ID 재생 금지, 가까운 발화 시간은 보수적으로 보존, 미래 ID는 하나씩 교체한다. OS 예약 호출은 원자 transaction이 아니므로 부분 실패 시 실패로 기록하고 다음 로컬 갱신에서 복구한다.
 - 새로운 원격 endpoint, DB schema, 백그라운드 sync, 인증 복제, exact alarm 권한과 상시 foreground service는 추가하지 않는다. native의 새로운 영속 값은 리마인더 갱신 대상 여부 boolean뿐이다. 기존 위젯 단일 실천의 same-day 대상 습관 알림 처리 계약은 유지하며 마무리 알림은 날짜 갱신/정상 앱 reconcile에서 재계산한다.
-- Android 정책상 inexact 예약, 위젯 호스트 갱신 및 시스템 broadcast는 best effort이다. 강제 중지, Doze, 제조사 배터리 제한, 아직 첫 잠금 해제하지 않은 경우, OS 권한 철회에서 정확한 자정·알림 전달을 보장하지 않는다. [Android alarms](https://developer.android.com/develop/background-work/services/alarms/schedule), [broadcast exceptions](https://developer.android.com/develop/background-work/background-tasks/broadcasts/broadcast-exceptions).
+- Android 정책상 inexact 예약, 위젯 호스트 갱신 및 시스템 broadcast는 best effort이다. 강제 중지, Doze, 제조사 배터리 제한, 아직 첫 잠금 해제하지 않은 경우, OS 권한 철회에서 정확한 오전 5시 전환·알림 전달을 보장하지 않는다. [Android alarms](https://developer.android.com/develop/background-work/services/alarms/schedule), [broadcast exceptions](https://developer.android.com/develop/background-work/background-tasks/broadcasts/broadcast-exceptions).
 
 ### OF-02 검토 및 검증 기준 (동일 모델의 구조화된 2회 검토)
 
 | 관점 | 1차 설계 및 수용 | 2차 반례 검토 / 반영 |
 |---|---|---|
-| PM / UX / 사용자 | 오프라인 자정 이후 새 날짜를 별도 실행/로그인 없이 사용; 원래 입력 유지 | 만료된 위젯 체크를 어제/오늘에 자동 재생하지 않고 새 표시를 요청. 강제중지/OS 지연을 정상 보장으로 표현하지 않음 |
+| PM / UX / 사용자 | 오프라인 오전 5시 이후 새 기록일를 별도 실행/로그인 없이 사용; 원래 입력 유지 | 만료된 위젯 체크를 어제/오늘에 자동 재생하지 않고 새 표시를 요청. 강제중지/OS 지연을 정상 보장으로 표현하지 않음 |
 | 아키텍처 / Android | 전용 native 원본/알림 복제 및 상시 서비스 대신 OF-01과 기존 WebView/Capacitor planner 재사용 | 살아 있는 bridge와 detached runtime 경쟁, 부팅 복구 순서, 회원 고정 시간대와 단말 시간 변경, 중복 trigger, 위젯 미설정/알림 미동의를 검토. main exclusive lease 및 제한 시간, 명시적 비공개 receiver, 단일 예약/재시도 적용 |
 | 데이터 보호 / 보안 | existingOnly, 회원 hydration, 네이티브 consent와 날짜/계정 guard | 원본 entry가 존재하지만 day metadata가 없는 반례에서 보존. 원격 네트워크 차단, native 결과 canonicality/ID/scope/권한/가시 ID 확인, 날짜/시간 역행 시 이전 ID 재생 방지 |
 | 풀스택 / 클린코드 | 공통 날짜 seed와 planner 재사용, 오늘 projection만 계산 | action history 전체 재구축 회피, 기존 회원 hydration 계약/guest 동작 회귀 보존, 예약 교체 단위 제한, malformed 설정이면 기존 예약 유지 |
-| QA / 품질 | fake IndexedDB 및 고정 시간으로 guest/member/계정/반복·마무리 정책 검증 | 실제 패키징 JS Chromium 테스트에서 네트워크 차단, 토큰 만료, 자정 후 key로 원본 기록 갱신 확인. native fingerprint 벡터 확장 및 static 검증. 실제 Java/Gradle·기기 전달 및 boot/시간 변경 인수 시험은 별도 게이트 |
+| QA / 품질 | fake IndexedDB 및 고정 시간으로 guest/member/계정/반복·마무리 정책 검증 | 실제 패키징 JS Chromium 테스트에서 네트워크 차단, 토큰 만료, 오전 5시 이후 새 key로 원본 기록 갱신 확인. native fingerprint 벡터 확장 및 static 검증. 실제 Java/Gradle·기기 전달 및 boot/시간 변경 인수 시험은 별도 게이트 |
 
-인수 체크리스트: 위젯 Mini/Compact 모두 비행기모드에서 자정 전후 조회/새 키 실천·취소; 재부팅 첫 unlock 후 표시·기록; guest 시간대 변경 및 회원 고정 시간대; 오전/낮/밤 마무리와 반복 요일·권한 철회·정확 권한 변경; 앱이 열려 있거나 닫혀 있을 때 동시 갱신/이전 클릭 안전성; 8일 이상 미실행, Doze/강제 종료, 기존 설치 업데이트. 이 환경은 Android SDK/JDK compiler·실기기·실서비스 자격 증명이 없으므로 실제 OS/서명 앱/운영 DB 검증은 NOT RUN. 테스트 통과는 해당 범위에 한정하며 출시 승인은 아님.
+인수 체크리스트: 위젯 Mini/Compact 모두 비행기모드에서 자정 전후 동일 기록·키 실천/취소, 오전 5시 이후 새 키 실천·취소; 재부팅 첫 unlock 후 표시·기록; guest 시간대 변경 및 회원 고정 시간대; 오전/낮/밤 마무리와 반복 요일·권한 철회·정확 권한 변경; 앱이 열려 있거나 닫혀 있을 때 동시 갱신/이전 클릭 안전성; 8일 이상 미실행, Doze/강제 종료, 기존 설치 업데이트. 이 환경은 Android SDK/JDK compiler·실기기·실서비스 자격 증명이 없으므로 실제 OS/서명 앱/운영 DB 검증은 NOT RUN. 테스트 통과는 해당 범위에 한정하며 출시 승인은 아님.
 
 ## STEP OF-03 — foreground 클라우드 동기화 실행 정책 (#251 병합 완료)
 
@@ -142,7 +142,7 @@ P1 1건 / P2 2건 전체 수용. 기준 head에서 리뷰의 실패 경로를 �
 ### OF-04B 출시 전 필수 실기기 게이트 (현재 NOT RUN)
 
 - API 28/최신 Android의 실제 JobScheduler, WebView same-origin IDB/localStorage·CORS/preflight·CSP·Web Locks/AbortSignal, renderer 종료·OS reclaim·앱 swipe/재부팅 첫 unlock/시계 변경/Doze 및 연결 차단·전환·절전. 실제 Debug JobService 일정/status와 대기 job 수 확인.
-- 로그인 cache hydration→비행기 모드→앱 종료→위젯 실천/자정 seed→온라인→별도의 웹에서 동일 기록 확인. 중복 실행·접속 만료·명시적 Auth 거절(widget/알림 privacy 포함)·다른 기기 동시 변경과 충돌·서버 응답 유실·처리 한도 초과·동시 앱/위젯/알림·오전/낮/밤 예약 및 기존 설치 업데이트. 앱 최소화/소비 전력/요청·예약 횟수 실측. 테스트용 계정/실제 환경 별도 허가.
+- 로그인 cache hydration→비행기 모드→앱 종료→위젯 실천/오전 5시 seed→온라인→별도의 웹에서 동일 기록 확인. 중복 실행·접속 만료·명시적 Auth 거절(widget/알림 privacy 포함)·다른 기기 동시 변경과 충돌·서버 응답 유실·처리 한도 초과·동시 앱/위젯/알림·오전/낮/밤 예약 및 기존 설치 업데이트. 앱 최소화/소비 전력/요청·예약 횟수 실측. 테스트용 계정/실제 환경 별도 허가.
 - 실험의 시간/배터리/서버 비용 절감은 N/E. stale/failed SDK나 사용자 force-stop 환경을 성공으로 처리하지 않는다. CI의 Java/Gradle·실제 Debug/Release APK/AAB 검증 + 실기기 인수, 운영 출시 승인을 통과할 때만 OF-04B 활성화 범위 재평가.
 
 ## STEP OF-05 — 회원 가치와 데이터 관리 UX (이번 구현)
@@ -218,3 +218,16 @@ Route architecture + data + android + implementation 및 new-feature + data + an
 - 2차: 명시적 서버 거절, 실제 계정 전환 중 늦은 이전 응답, transient refresh 실패, 초기 hydration/날짜 변경에서 불일치를 재검토. auth 이벤트와 epoch/verification guard, local-only 기존 scope, 저장 완료 후 projection, transient retry 분리 및 회귀 테스트를 적용. 신규 서버 credential/원본 추가, 운영 DB 변경 및 웹 정책 재작성은 제외. 동일 기준 재평가 결과 구현 범위의 핵심 원칙 합의; 실제 real Auth/OS/Play 설치 복합 검증 미실행은 출시 차단으로 남긴다.
 
 검증 기준: 기존 CI verify/cloud/Android + 단위(identity/기존 scope/transport/cold), 실제 packaged JS Chromium smoke(합성 cache/차단 네트워크, 느린 Auth/명시적 거절), 실제 로컬 Supabase RPC/RLS 회귀. 기존 앱 데이터 삭제 없이 Release 실제 기기에서 회원/비회원 오프라인 재진입, 토큰 자연 만료, 앱·위젯 기록, 동기화 후 독립 웹에서 확인 필요. 실기기/서명/운영 환경 검증은 NOT RUN.
+
+### 기록일 05:00 정책 (웹 / Android 공통)
+
+- 비회원은 단말 시간대, 회원은 저장된 계정 시간대 기준으로 기록일을 계산한다. 오전 05:00부터 다음날 04:59:59.999까지 동일한 기록일이다. 아침 05–11시, 낮 11–17시, 밤 17–다음날 05시 시간대 분류는 변경하지 않는다.
+- 기존 달력·백업·history·Outbox의 날짜 및 ID는 이동/재작성하지 않는다. 이전 버전에서 자정 이후에 이미 작성한 다음날 기록도 오전 5시가 되어 다시 표시될 때 그대로 유지한다. 서버 스키마/RPC 변경 없이 명시적인 기록일 키를 전송한다.
+- 앱 상단은 기록일 날짜를 표시하고 00–05시에는 조용한 마무리 안내를 덧붙인다. 위젯은 자정에 날짜 표시만 추가하며, 오전 5시에 새 목록과 키를 생성한다. 작은 위젯에서는 날짜와 시간대를 두 줄로 배치한다.
+- 해당 기록일의 반복 요일을 사용한다. 예: 월요일 밤 01:00 습관은 화요일 01:00 실제 예약과 월요일 기록 ID를 갖는다. 22시 마무리 알림에는 아직 도래하지 않은 01시 습관을 포함하지 않는다. DST gap은 건너뛰고 fold는 첫 번째 실제 시간을 사용한다.
+- 이전 기록일의 위젯 키·알림 탭 및 경계를 지난 화면의 저장은 새 기록에 자동 적용하지 않는다. 기록 상세 초안은 열린 화면에서 보존하되 저장을 차단하고 안내한다. 시스템 갱신/알람은 Android 제약상 best effort; 사용자가 앱을 열거나 복귀할 때 로컬 기록일을 재확인한다. 구버전 웹 탭/앱과 동시에 실행 중인 경우 서로 다른 날짜 정책을 사용할 수 있으므로 업데이트 및 다시 열기를 권장한다.
+- 설정 가능한 시작 시각, 기존 데이터 보정, 서버 정책 변경은 이번 범위에서 제외한다.
+
+검토 기록 (동일 모델의 역할별 점검, 실제 사용자 조사·실기기 시험 아님):
+1. PM/UX/사용자: 자정에 새 날짜를 만들면 취침 전 실천이 다음날에 들어가는 반례 → 05시 일관 기준, 별도 팝업 대신 실제 기록 날짜 표시. 기술/데이터/보안: 달력 날짜까지 바꾸면 기존 날짜 키가 오염될 위험 → 별도 순수 계산 함수, 영속 기록 불변, scope/날짜/revision guard 유지. QA/Android: 자정과 경계, 회원 시간대·DST, 위젯 키 및 알림 예약을 비교한다.
+2. Android/QA 재검토: 01시 알림 요일, 22시 마무리의 선행 여부, 자정에 키를 갱신하는 부수효과 및 좁은 헤더 잘림 → 실제 예약 날짜와 논리 날짜 분리, 05시 만료, 자정에 표시만 갱신, 날짜/시간대 두 줄. 데이터/보안 재평가: 05시 직전 화면을 저장하는 경계 race는 동일 트랜잭션에서 expectedDay를 확인하고 기존 다음날 기록을 보존한다. 검증은 단위/회귀, JVM parity, 웹/패키징 빌드, CI와 실기기 인수 체크를 분리한다.

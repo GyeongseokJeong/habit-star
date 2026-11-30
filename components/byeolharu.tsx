@@ -61,7 +61,8 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { ReminderPermissionDialog, useReminderPermissionGuide } from "@/components/reminder-permission-dialog";
 import { THEME_PREFERENCE_KEY, parseThemePreference, resolveTheme, type ThemePreference } from "@/lib/theme-preference";
 import { StarlitHero } from "@/components/starlit-hero";
-import { countEarlierPendingHabits, countOtherPendingHabits, initialRoutineTab, startupDataReady } from "@/lib/habits/time-tab";
+import { calendarDayKey, recordDayKey, zonedParts } from "@/lib/habits/record-day.js";
+import { countEarlierPendingHabits, countOtherPendingHabits, currentTimeGroup, initialRoutineTab, startupDataReady } from "@/lib/habits/time-tab";
 import { getFirstUseState, canCelebrateFirstPractice } from "@/lib/habits/onboarding";
 import { sortHabitsForDisplay } from "@/lib/habits/display-order";
 import { ConstellationGrowthView } from "@/components/constellation-growth-view";
@@ -169,12 +170,6 @@ const QUICK_HABIT_TEMPLATE_TITLES = ["독서 20분", "물 마시기", "10분 산
 const QUICK_HABIT_ICONS = ["💧", "🏃‍♂️", "📚", "🧘‍♂️", "🌱"];
 
 const uid = () => crypto.randomUUID();
-const timeGroup = (date: Date): TimeGroup =>
-  date.getHours() >= 5 && date.getHours() < 11
-    ? "morning"
-    : date.getHours() >= 11 && date.getHours() < 17
-      ? "day"
-      : "night";
 const initialHabits = (): Habit[] =>
   [
     // One completed and one pending example are enough to demonstrate both
@@ -541,8 +536,10 @@ function HabitEditor({
                 scheduledTime: draft.scheduledTime || undefined,
                 alarmEnabled: nativeAlarmEditor ? alarmEnabled : draft.alarmEnabled,
               }, { alarmPermissionDenied, alarmPermissionDeferred });
-            } catch {
-              setAlarmNotice(isCurrentEditorScope() ? "습관을 저장하지 못했어요. 다시 시도해 주세요."
+            } catch (error) {
+              setAlarmNotice(error instanceof Error && error.message === "day_changed"
+                ? "기록 날짜가 바뀌었어요. 습관을 다시 열어 주세요."
+                : isCurrentEditorScope() ? "습관을 저장하지 못했어요. 다시 시도해 주세요."
                 : "계정이 변경되었어요. 현재 계정에서 습관을 다시 열어 주세요.");
             } finally {
               alarmCheckingRef.current = false;
@@ -792,8 +789,10 @@ function HabitDetail({
   onClose,
   fallbackFocusId,
   guardUnsaved = false,
+  recordDayChanged = false,
 }: {
   habit: Habit;
+  recordDayChanged?: boolean;
   onSave: (data: DailyRecordPatch) => void;
   onClose: () => void;
   fallbackFocusId: string;
@@ -821,6 +820,7 @@ function HabitDetail({
         <h3>{habit.title}</h3>
         <p>결과보다, 오늘 실천의 순간을 기억해요.</p>
       </div>
+      {recordDayChanged && <p className="intro-subtitle" role="status">기록 날짜가 바뀌었어요. 이 화면을 닫고 오늘의 습관을 다시 열어 주세요.</p>}
       <StarRating
         label="상세"
         rating={draft.rating}
@@ -870,7 +870,7 @@ function HabitDetail({
       </label>
       <button
         className="primary full"
-        disabled={draft.rating <= 0}
+        disabled={draft.rating <= 0 || recordDayChanged}
         onClick={() =>
           onSave({
             rating: draft.rating,
@@ -884,6 +884,7 @@ function HabitDetail({
       </button>
       <button
         className="text-button full"
+        disabled={recordDayChanged}
         onClick={() =>
           onSave({
             completed: true,
@@ -899,6 +900,7 @@ function HabitDetail({
         <button
           type="button"
           className="text-button full habit-detail-undo"
+          disabled={recordDayChanged}
           onClick={() => onSave({ completed: false, rating: 0, memo: draft.memo })}
         >
           오늘 실천 기록 취소
@@ -1308,7 +1310,12 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
     setReflectionOpen(false);
   }, [ready, nativeReminderNavigation]);
   const [month, setMonth] = useState(new Date(2026, 10, 1));
-  const [editing, setEditing] = useState<Habit | "new" | null>(null);
+  const [editing, setEditingState] = useState<Habit | "new" | null>(null);
+  const editorDay = useRef("");
+  const setEditing = (value: Habit | "new" | null) => {
+    if (value) editorDay.current = app.snapshot?.day ?? "";
+    setEditingState(value);
+  };
   const [detailId, setDetailId] = useState<string | null>(null);
   const [nativeDetailOrigin, setNativeDetailOrigin] = useState<{ scope: string; day: string } | null>(null);
   const handledHabitNavigation = useRef(0);
@@ -1338,7 +1345,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
     if (editorScope.current !== scope) {
       // An old account's unsaved alarm draft cannot be reused by the next account.
       editorScope.current = scope;
-      setEditing(null);
+      setEditingState(null);
     }
   }, [scope]);
   // A dismissed first-use hint stays dismissed for this local account scope.
@@ -1397,7 +1404,6 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
     }
     setCompactPreferenceLoaded(true);
     setNow(date);
-    setMonth(new Date(date.getFullYear(), date.getMonth(), 1));
     const clock = setInterval(() => setNow(new Date()), 1000);
     const install = (event: Event) => {
       event.preventDefault();
@@ -1459,7 +1465,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
   // reliable, background-capable notification channel is available.
   useEffect(() => {
     if (!ready || !now) return;
-    const actualDay = dateKey(
+    const actualDay = recordDayKey(
       now,
       app.user ? app.snapshot?.state.timezone : undefined,
     );
@@ -1576,6 +1582,8 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
     // The permission choice may leave the app for Android Settings. Never
     // write an old editor draft into an account that changed in the meantime.
     if (scope !== activeScope.current) throw Error("계정이 변경되었어요.");
+    if (editorDay.current !== recordDayKey(new Date(), app.user ? app.snapshot?.state.timezone : undefined))
+      throw Error("day_changed");
     if (editing === "new") {
       const newHabit: Habit = {
         id: uid(),
@@ -1616,12 +1624,34 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
   };
   const handleDelete = async () => {
     if (!editing || editing === "new") return;
+    if (editorDay.current !== recordDayKey(new Date(), app.user ? app.snapshot?.state.timezone : undefined)) {
+      showToast("기록 날짜가 바뀌었어요. 습관을 다시 열어주세요.");
+      return;
+    }
     const id = editing.id;
     await setHabits((prev) => prev.filter((h) => String(h.id) !== String(id)));
     setEditing(null);
     showToast("습관이 삭제되었습니다.");
   };
   const today = app.snapshot?.day ?? "";
+  const recordTimezone = app.user ? app.snapshot?.state.timezone : undefined;
+  const closingDay = Boolean(now && today && recordDayKey(now, recordTimezone) === today &&
+    calendarDayKey(now, recordTimezone) !== today);
+  const lastRecordMonth = useRef<string | null>(null);
+  useEffect(() => {
+    if (!today) return;
+    const recordMonth = today.slice(0, 7);
+    const previous = lastRecordMonth.current;
+    if (previous === recordMonth) return;
+    lastRecordMonth.current = recordMonth;
+    const [year, monthNumber] = recordMonth.split("-").map(Number);
+    setMonth(current => !previous || calendarDayKey(current).slice(0, 7) === previous
+      ? new Date(year, monthNumber - 1, 1) : current);
+  }, [today]);
+  const openDetail = (id: string) => {
+    setNativeDetailOrigin({ scope, day: today });
+    setDetailId(id);
+  };
   const firstUse = useMemo(() => app.snapshot
     ? getFirstUseState(app.snapshot, !!app.user) : null,
     [app.snapshot, app.user]);
@@ -1692,24 +1722,17 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
     if (!app.snapshot || (app.user && !app.snapshot.state.hydrated)) return null;
     return calculateWeeklyReflection({ ...app.snapshot, habits: visibleHabits });
   }, [app.snapshot, app.user, visibleHabits]);
-  const displayNow =
-    now && app.user
-      ? new Date(
-          now.toLocaleString("en-US", {
-            timeZone: app.snapshot?.state.timezone,
-          }),
-        )
-      : now;
-  const group = displayNow ? timeGroup(displayNow) : "day";
+  const displayHour = now ? zonedParts(now, recordTimezone).hour : null;
+  const group = now ? currentTimeGroup(now, recordTimezone) : "day";
   // A newly signed-in member may publish an empty, unhydrated local snapshot
   // before the initial cloud pull. Wait for hydrated member data so that
   // both the actual routines and the account timezone decide the first tab.
   // The cloud pull sets hydrated before ensureDay seeds today\'s entries.
-  // Re-resolve for a new identity only if the user has not navigated manually.
+  // Re-resolve for a new identity or record date only if the user has not navigated manually.
   useEffect(() => {
     if (!now || !app.snapshot || tabChosenManually.current) return;
     if (!startupDataReady(!!app.user, app.snapshot)) return;
-    const identity = app.user?.id ?? "guest";
+    const identity = (app.user?.id ?? "guest") + ":" + app.snapshot.day;
     if (startupTabResolved.current === identity) return;
     startupTabResolved.current = identity;
     setActiveTab(initialRoutineTab(
@@ -1751,8 +1774,11 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
     detailId, accountOpen, constellationOpen, pastDate, sampleCleanupOpen,
     app.busy, scope, today]);
 
-  const nativeDetailValid = !nativeDetailOrigin ||
-    (nativeDetailOrigin.scope === scope && nativeDetailOrigin.day === today);
+  const nativeDetailValid = !nativeDetailOrigin || nativeDetailOrigin.scope === scope;
+  const detailDayChanged = Boolean(nativeDetailOrigin && (
+    nativeDetailOrigin.day !== today ||
+    (now && nativeDetailOrigin.day !== recordDayKey(now, recordTimezone))
+  ));
   useEffect(() => {
     if (!nativeDetailValid) {
       setDetailId(null);
@@ -1867,9 +1893,9 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
   }, [today, scope]);
 
   // Only after this time group is clear, gently surface earlier pending habits.
-  // The active account's day and timezone are already reflected in scheduledHabits/displayNow.
-  const earlierPendingCount = completionDataReady && compactPending.length === 0 && displayNow
-    ? countEarlierPendingHabits(activeTab, scheduledHabits, displayNow.getHours(),
+  // The active account's day and timezone are already reflected in scheduledHabits/displayHour.
+  const earlierPendingCount = completionDataReady && compactPending.length === 0 && displayHour !== null
+    ? countEarlierPendingHabits(activeTab, scheduledHabits, displayHour,
         (habit) => heldCompletion.get(habit.id) ?? habit.completed)
     : 0;
   let streak = 0;
@@ -1929,7 +1955,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
           }, firstCompletion ? FIRST_PRACTICE_HOLD_MS - 100 : 600);
         }
       }}
-      onOpen={() => setDetailId(habit.id)}
+      onOpen={() => openDetail(habit.id)}
       onEdit={() => setEditing(habit)}
     />
   );
@@ -1969,7 +1995,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
           compactCollapseTimer.current = null;
         }, firstCompletion ? FIRST_PRACTICE_HOLD_MS - 100 : 700);
       }}
-      onOpen={() => setDetailId(habit.id)}
+      onOpen={() => openDetail(habit.id)}
       onEdit={() => setEditing(habit)}
     />
   );
@@ -2064,7 +2090,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
             onRecord={(habitId) => {
               const habit = visibleHabits.find((item) => item.id === habitId);
               if (habit && today && isScheduled(habit, today) && !habit.completed)
-                setDetailId(habitId);
+                openDetail(habitId);
             }}
           />
         ) : (
@@ -2072,11 +2098,9 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
         <div className="page-intro">
           <div>
             <p className="eyebrow">
-              {now
-                ? now.toLocaleDateString("ko-KR", {
-                    timeZone: app.user
-                      ? app.snapshot?.state.timezone
-                      : undefined,
+              {today
+                ? new Date(today + "T12:00:00Z").toLocaleDateString("ko-KR", {
+                    timeZone: "UTC",
                     year: "numeric",
                     month: "long",
                     day: "numeric",
@@ -2090,6 +2114,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
             <p className="intro-subtitle">
               완벽하지 않아도 괜찮아요. 작은 실천 하나면 충분해요.
             </p>
+            {closingDay && <p className="intro-subtitle">하루를 마무리하는 시간이에요.</p>}
           </div>
         </div>
         <StarlitHero
@@ -2491,13 +2516,12 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
           habit={detail}
           fallbackFocusId={reflectionOpen ? "weekly-reflection-back" : `tab-${activeTab}`}
           guardUnsaved={Boolean(nativeReminders)}
+          recordDayChanged={detailDayChanged}
           onClose={() => { setDetailId(null); setNativeDetailOrigin(null); }}
           onSave={(data) => {
-            // Do not write a reminder-opened draft into another day's record.
+            // Do not write an open detail draft into another day's record.
             if (nativeDetailOrigin && (nativeDetailOrigin.scope !== activeScope.current ||
-                nativeDetailOrigin.day !== dateKey(new Date(), app.user ? app.snapshot?.state.timezone : undefined))) {
-              setDetailId(null);
-              setNativeDetailOrigin(null);
+                nativeDetailOrigin.day !== recordDayKey(new Date(), app.user ? app.snapshot?.state.timezone : undefined))) {
               showToast("기록 날짜가 바뀌었어요. 오늘의 습관을 다시 열어주세요.");
               return;
             }
