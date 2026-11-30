@@ -92,6 +92,7 @@ public abstract class ByeolharuWidgetProvider extends AppWidgetProvider {
         if (!options(c).edit().putBoolean(id+":consent",consent).putString(id+":filter",filter)
             .putBoolean(id+":hide",hide).putString(id+":theme",theme).putBoolean(id+":showIcons",showIcons).commit()) return false;
         refreshAll(c);
+        ByeolharuOfflineMaintenance.widgetOptionsChanged(c);
         return true;
     }
     static synchronized void clear(Context c) { cache(c).delete(); }
@@ -239,6 +240,7 @@ public abstract class ByeolharuWidgetProvider extends AppWidgetProvider {
             for(int id:ids)for(String k:new String[]{":consent",":filter",":hide",":theme",":showIcons"})e.remove(id+k);
             e.commit();
             refreshAll(c);
+            ByeolharuOfflineMaintenance.widgetOptionsChanged(c);
         }
     }
     @Override public void onReceive(Context c,Intent intent){
@@ -249,9 +251,12 @@ public abstract class ByeolharuWidgetProvider extends AppWidgetProvider {
         }
         super.onReceive(c,intent);
         String a=intent.getAction();
-        if(Intent.ACTION_TIME_CHANGED.equals(a)||Intent.ACTION_TIMEZONE_CHANGED.equals(a)){clear(c);refreshAll(c);}
-        else if(EXPIRE.equals(a)||Intent.ACTION_DATE_CHANGED.equals(a))refreshAll(c);
+        if(EXPIRE.equals(a))refreshAll(c);
+        if((EXPIRE.equals(a)||AppWidgetManager.ACTION_APPWIDGET_UPDATE.equals(a))&&
+            anyConfigured(c)&&read(c)==null)
+            ByeolharuOfflineMaintenance.missingWidget(c,goAsync());
     }
+    static synchronized boolean practicePending(){return pending!=null;}
     private static boolean currentKey(Context c,int id,String key) {
         if(!directPracticeEnabled(c)||!configured(c,id)||!validKey(key))return false;
         for(JSONObject row:rows(c,id,read(c),options(c).getBoolean(id+":hide",false)))
@@ -281,7 +286,14 @@ public abstract class ByeolharuWidgetProvider extends AppWidgetProvider {
             }
             return;
         }
-        if(pending!=null||!currentKey(c,id,key)) {
+        if(pending==null&&!ByeolharuOfflineMaintenance.running()&&configured(c,id)&&read(c)==null) {
+            // A stale launcher tap is a refresh hint only; never replay it
+            // against tomorrow's (or a different account's) record.
+            refreshAll(c);
+            ByeolharuOfflineMaintenance.missingWidget(c,broadcast);
+            return;
+        }
+        if(pending!=null||ByeolharuOfflineMaintenance.running()||!currentKey(c,id,key)) {
             broadcast.finish(); message(c,"별하루 앱에서 오늘 기록을 확인해 주세요."); return;
         }
         PracticeRequest request=new PracticeRequest(key,id,broadcast);pending=request;

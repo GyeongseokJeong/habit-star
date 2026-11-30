@@ -1,0 +1,257 @@
+package __PACKAGE__;
+
+import android.app.AlarmManager;
+import android.app.PendingIntent;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
+import android.os.UserManager;
+import android.util.Log;
+import android.webkit.JavascriptInterface;
+import android.webkit.RenderProcessGoneDetail;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import com.getcapacitor.JSObject;
+import org.json.JSONObject;
+import org.json.JSONTokener;
+import java.io.InputStream;
+import java.util.Scanner;
+import java.util.TimeZone;
+
+/** One bounded, network-blocked, same-origin job for a configured widget or
+ * reminder-enabled device. No service, remote auth, token store or exact-alarm
+ * access request. System delivery is best effort (Doze/force-stop may defer). */
+public final class ByeolharuOfflineMaintenance extends BroadcastReceiver {
+    private static final String ACTION="byeolharu.offline.MAINTAIN", ORIGIN="https://localhost/";
+    private static final long DAY=86400000L, MAX_TTL=36L*3600000L, RETRY=3600000L, LIMIT=6500L;
+    private static final Handler MAIN=new Handler(Looper.getMainLooper());
+    private static volatile Job active;
+    private static long scheduledAt;
+    private static long lastAttempt=-1;
+    static boolean running(){return active!=null;}
+    private static SharedPreferences prefs(Context c){return c.getSharedPreferences("byeolharu_maintenance_v1",Context.MODE_PRIVATE);}
+    private static boolean unlocked(Context c){
+        UserManager u=c.getSystemService(UserManager.class);
+        return u!=null&&u.isUserUnlocked();
+    }
+    private static boolean reminderWanted(Context c){
+        SharedPreferences p=prefs(c);
+        return ByeolharuMaintenanceReminders.permitted(c)&&
+            (p.contains("reminders")?p.getBoolean("reminders",false):ByeolharuMaintenanceReminders.hasPriorReservations(c));
+    }
+    private static boolean eligible(Context c){
+        return unlocked(c)&&(ByeolharuWidgetProvider.anyConfigured(c)||reminderWanted(c));
+    }
+    private static boolean validNext(long next,long now){return next>now&&next-now<=MAX_TTL;}
+    private static PendingIntent alarmIntent(Context c) {
+        return PendingIntent.getBroadcast(c,8103,new Intent(c,ByeolharuOfflineMaintenance.class).setAction(ACTION),
+            PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE);
+    }
+    /** Use one inexact alarm. Existing widget filter-boundary alarms are
+     * presentation-only and never open a WebView unless today's cache is missing. */
+    private static void arm(Context c,long next,boolean reset) {
+        try {
+            AlarmManager alarms=(AlarmManager)c.getSystemService(Context.ALARM_SERVICE);
+            if(alarms==null)return;
+            PendingIntent pi=alarmIntent(c);
+            if(!eligible(c)) {
+                alarms.cancel(pi);pi.cancel();scheduledAt=0;return;
+            }
+            long now=System.currentTimeMillis();
+            if(!validNext(next,now))next=now+RETRY;
+            if(!reset&&scheduledAt==next)return;
+            alarms.cancel(pi);
+            alarms.set(AlarmManager.RTC_WAKEUP,next,pi);
+            scheduledAt=next;
+        }catch(RuntimeException ignored){}
+    }
+    // Foreground owns preferences and calendar; native stores only a wake-up
+    // hint, never the scope, session or habit data outside the existing stores.
+    static void updateFromApp(Context context,boolean reminders,long next) {
+        Context c=context.getApplicationContext();
+        MAIN.post(()->{
+            if(!validNext(next,System.currentTimeMillis()))return;
+            prefs(c).edit().putBoolean("reminders",reminders).apply();
+            arm(c,next,false);
+        });
+    }
+    static void widgetOptionsChanged(Context context) {
+        Context c=context.getApplicationContext();
+        MAIN.post(()->{
+            if(!eligible(c)){arm(c,0,true);return;}
+            if(ByeolharuWidgetProvider.anyConfigured(c)&&ByeolharuWidgetProvider.read(c)==null)
+                arm(c,System.currentTimeMillis()+1000L,true);
+            else if(scheduledAt==0)arm(c,System.currentTimeMillis()+RETRY,false);
+        });
+    }
+    static void activityStarted(){
+        Job current=active;
+        if(current!=null)current.finish(null);
+    }
+    @Override public void onReceive(Context context,Intent intent) {
+        String action=intent.getAction();
+        if(!ACTION.equals(action)&&!Intent.ACTION_BOOT_COMPLETED.equals(action)&&!Intent.ACTION_MY_PACKAGE_REPLACED.equals(action)&&
+            !Intent.ACTION_TIME_CHANGED.equals(action)&&!Intent.ACTION_TIMEZONE_CHANGED.equals(action)&&
+            !Intent.ACTION_DATE_CHANGED.equals(action))return;
+        Context c=context.getApplicationContext();
+        if(!unlocked(c))return;
+        // Do not let a prior-clock cache survive an explicit clock/zone change.
+        if(Intent.ACTION_TIME_CHANGED.equals(action)||Intent.ACTION_TIMEZONE_CHANGED.equals(action)) {
+            activityStarted();lastAttempt=-1;ByeolharuWidgetProvider.clear(c);
+        }
+        ByeolharuWidgetProvider.refreshAll(c);
+        scheduledAt=0;
+        // The pinned notification restore receiver also runs on boot. Yield
+        // the main looper before inspecting its restored reservation store.
+        begin(c,goAsync(),true,Intent.ACTION_BOOT_COMPLETED.equals(action)?750L:0L);
+    }
+    /** Widget host periodic update/expiry is a second best-effort trigger.
+     * Coalesce duplicate Mini/Compact broadcasts and daily alarm delivery. */
+    static void missingWidget(Context c,PendingResult broadcast) {
+        begin(c.getApplicationContext(),broadcast,false,0L);
+    }
+    private static void begin(Context c,PendingResult broadcast,boolean daily,long delay) {
+        if(!eligible(c)){arm(c,0,true);broadcast.finish();return;}
+        if(active!=null){broadcast.finish();return;}
+        boolean widget=ByeolharuWidgetProvider.anyConfigured(c);
+        boolean reminders=reminderWanted(c);
+        // Missing widgets may coincide with the daily alarm; this single job
+        // also owns reminder renewal so the daily delivery is not lost.
+        if(!daily&&!widget){broadcast.finish();return;}
+        if(ByeolharuWidgetColdPractice.hasActivity()) {
+            ByeolharuDeviceSettingsPlugin.dispatchLocalDayRefresh();
+            arm(c,System.currentTimeMillis()+RETRY,false);
+            broadcast.finish();return;
+        }
+        // Never overlap a direct practice or a known live/draining native
+        // plugin worker; the existing foreground path will own that queue.
+        if(ByeolharuWidgetProvider.practicePending()||!ByeolharuWidgetColdPractice.reminderProcessExclusive()) {
+            arm(c,System.currentTimeMillis()+120000L,true);broadcast.finish();return;
+        }
+        long elapsed=SystemClock.elapsedRealtime();
+        if(!daily&&lastAttempt>=0&&elapsed-lastAttempt<60000L){broadcast.finish();return;}
+        if(daily&&lastAttempt>=0&&elapsed-lastAttempt<1000L) {
+            // Another delivery may already have installed the next alarm.
+            if(scheduledAt==0)arm(c,System.currentTimeMillis()+RETRY,false);
+            broadcast.finish();return;
+        }
+        lastAttempt=elapsed;
+        Job job=new Job(c,broadcast,widget,reminders);
+        active=job;
+        MAIN.postDelayed(job::open,delay);
+    }
+    private static final class Job {
+        final Context context;
+        final PendingResult broadcast;
+        final boolean widgets,reminders,exact;
+        final long deadline=System.currentTimeMillis()+LIMIT,elapsedDeadline=SystemClock.elapsedRealtime()+LIMIT;
+        final String deviceZone=TimeZone.getDefault().getID();
+        final long startedAt=System.currentTimeMillis(),startedElapsed=SystemClock.elapsedRealtime();
+        private WebView view;
+        private boolean finished,started;
+        private final Runnable timeout=()->finish(null);
+        private final Runnable poll=this::readResult;
+        Job(Context c,PendingResult result,boolean widgets,boolean reminders){
+            context=c;broadcast=result;this.widgets=widgets;this.reminders=reminders;
+            exact=ByeolharuMaintenanceReminders.exact(c);
+        }
+        boolean allowed() {
+            long wall=System.currentTimeMillis(),elapsed=SystemClock.elapsedRealtime();
+            return active==this&&wall<deadline&&elapsed<elapsedDeadline&&
+                Math.abs((wall-startedAt)-(elapsed-startedElapsed))<1000L&&deviceZone.equals(TimeZone.getDefault().getID())&&
+                !ByeolharuWidgetColdPractice.hasActivity()&&ByeolharuWidgetColdPractice.reminderProcessExclusive()&&
+                !ByeolharuWidgetProvider.practicePending()&&
+                (widgets&&ByeolharuWidgetProvider.anyConfigured(context)||reminders&&ByeolharuMaintenanceReminders.permitted(context));
+        }
+        public final class Gate {
+            @JavascriptInterface public boolean allowed(){return Job.this.allowed();}
+            @JavascriptInterface public boolean widgetAllowed(){return Job.this.allowed()&&widgets&&ByeolharuWidgetProvider.anyConfigured(context);}
+        }
+        void open() {
+            if(finished||!allowed()){finish(null);return;}
+            MAIN.postDelayed(timeout,Math.max(0,elapsedDeadline-SystemClock.elapsedRealtime()));
+            try(InputStream in=context.getAssets().open("public/offline-maintenance-runtime.js");
+                Scanner scanner=new Scanner(in,"UTF-8")){
+                String script=scanner.useDelimiter("\\A").next();
+                view=new WebView(context);
+                view.getSettings().setJavaScriptEnabled(true);
+                view.getSettings().setDomStorageEnabled(true);
+                view.getSettings().setAllowFileAccess(false);
+                view.getSettings().setAllowContentAccess(false);
+                view.getSettings().setBlockNetworkLoads(true);
+                view.addJavascriptInterface(new Gate(),"ByeolharuMaintenanceGate");
+                view.setWebViewClient(new WebViewClient(){
+                    @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest req){return true;}
+                    @Override public boolean onRenderProcessGone(WebView v,RenderProcessGoneDetail detail){finish(null);return true;}
+                    @Override public void onPageFinished(WebView v,String url){
+                        if(finished||started)return;
+                        if(!ORIGIN.equals(url)||!allowed()){finish(null);return;}
+                        started=true;
+                        v.evaluateJavascript(script+"\n;window.__byeolharuMaintenanceStart("+deadline+","+widgets+","+
+                            ByeolharuWidgetProvider.directPracticeEnabled(context)+","+reminders+","+exact+");",ignored->{
+                            if(!finished)MAIN.postDelayed(poll,100);
+                        });
+                    }
+                });
+                view.loadDataWithBaseURL(ORIGIN,"<!doctype html><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'\">",
+                    "text/html","UTF-8",null);
+            }catch(RuntimeException|java.io.IOException e){finish(null);}
+        }
+        private void readResult(){
+            if(finished||view==null)return;
+            if(!allowed()){finish(null);return;}
+            try {
+                view.evaluateJavascript("JSON.stringify(window.__byeolharuMaintenanceResult||null)",value->{
+                    if(finished)return;
+                    try{
+                        Object parsed=new JSONTokener(value).nextValue();
+                        if(!(parsed instanceof String)){finish(null);return;}
+                        String json=(String)parsed;
+                        if("null".equals(json)){MAIN.postDelayed(poll,150);return;}
+                        if(json.length()>512*1024){finish(null);return;}
+                        finish(new JSONObject(json));
+                    }catch(Exception e){finish(null);}
+                });
+            }catch(RuntimeException e){finish(null);}
+        }
+        void finish(JSONObject result){
+            if(finished)return;finished=true;
+            MAIN.removeCallbacks(timeout);MAIN.removeCallbacks(poll);
+            boolean ready=false,alarmOk=!reminders;
+            long next=0;
+            try {
+                if(result!=null&&allowed()&&"ready".equals(result.optString("status"))) {
+                    next=result.optLong("nextAt");
+                    if(validNext(next,System.currentTimeMillis())) {
+                        ready=true;
+                        JSONObject summary=result.optJSONObject("summary");
+                        if(widgets&&ByeolharuWidgetProvider.anyConfigured(context)) {
+                            if(summary==null||summary.optLong("expiresAt")!=next||!allowed())ready=false;
+                            else ByeolharuWidgetProvider.publish(context,new JSObject(summary.toString()));
+                        }
+                        JSONObject plan=result.optJSONObject("reminders");
+                        if(reminders&&plan!=null&&allowed()) {
+                            alarmOk=new ByeolharuMaintenanceReminders(context,this::allowed).reconcile(plan);
+                            if(alarmOk) prefs(context).edit().putBoolean("reminders",plan.optBoolean("enabled")).apply();
+                        }
+                    }
+                }
+            }catch(Exception ignored){ready=false;}
+            finally {
+                WebView old=view;view=null;
+                if(old!=null)try{old.removeJavascriptInterface("ByeolharuMaintenanceGate");old.destroy();}catch(RuntimeException ignored){}
+                if(active==this)active=null;
+                // Keep the last valid display if nothing was committed; guard
+                // failure never invents success. A bounded retry precedes tomorrow.
+                arm(context,ready&&alarmOk?next:System.currentTimeMillis()+RETRY,true);
+                broadcast.finish();
+                Log.i("ByeolharuMaintenance",ready&&alarmOk?"ready":"deferred");
+            }
+        }
+    }
+}

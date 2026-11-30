@@ -87,7 +87,7 @@ if (!returnManifest.includes("android.permission.SCHEDULE_EXACT_ALARM")) {
 // Compact V4 widgets (both validated packages).
 const widgetNative = resolve(mobileRoot, "native/widgets");
 const mainRoot = resolve(mobileRoot, "android/app/src/main");
-for (const name of ["ByeolharuWidgetProvider", "ByeolharuWidgetConfigActivity", "ByeolharuWidgetListService", "ByeolharuWidgetApplication", "ByeolharuWidgetRuntimeProbe", "ByeolharuWidgetColdPractice", "ByeolharuColdReminder", "ByeolharuColdReminderKey", "ByeolharuWidgetBridgeLease"]) {
+for (const name of ["ByeolharuWidgetProvider", "ByeolharuWidgetConfigActivity", "ByeolharuWidgetListService", "ByeolharuWidgetApplication", "ByeolharuWidgetRuntimeProbe", "ByeolharuWidgetColdPractice", "ByeolharuColdReminder", "ByeolharuColdReminderKey", "ByeolharuWidgetBridgeLease", "ByeolharuOfflineMaintenance", "ByeolharuMaintenanceReminders"]) {
   writeFileSync(join(dirname(path), name + ".java"),
     readFileSync(join(widgetNative, name + ".java.template"), "utf8").replaceAll("__PACKAGE__", targetPackage));
 }
@@ -119,14 +119,30 @@ for (const [name, resource, label] of [
         <receiver android:name="${receiver}" android:exported="false" android:label="${label}">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="android.intent.action.DATE_CHANGED" />
-                <action android:name="android.intent.action.TIME_SET" />
-                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/${resource}" />
         </receiver>
     </application>`);
   }
+}
+// Replace old per-provider date broadcasts on reused generated projects.
+returnManifest = returnManifest.replace(/<receiver\b[^>]*android:name="\.ByeolharuWidgetProvider\$(?:Mini|Compact)"[^>]*>[\s\S]*?<\/receiver>/g,
+  block => block.replace(/\s*<action android:name="android\.intent\.action\.(?:DATE_CHANGED|TIME_SET|TIMEZONE_CHANGED)"\s*\/>/g, ""));
+if (!returnManifest.includes('android.permission.RECEIVE_BOOT_COMPLETED')) {
+  returnManifest = returnManifest.replace(/<manifest\b[^>]*>/, header => header + '\n    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />');
+}
+if (!returnManifest.includes('android:name=".ByeolharuOfflineMaintenance"')) {
+  returnManifest = returnManifest.replace("</application>", `
+    <receiver android:name=".ByeolharuOfflineMaintenance" android:exported="false" android:directBootAware="false">
+      <intent-filter>
+        <action android:name="android.intent.action.BOOT_COMPLETED" />
+        <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+        <action android:name="android.intent.action.DATE_CHANGED" />
+        <action android:name="android.intent.action.TIME_SET" />
+        <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+      </intent-filter>
+    </receiver>
+    </application>`);
 }
 if (!returnManifest.includes('android:name=".ByeolharuWidgetConfigActivity"')) {
   returnManifest = returnManifest.replace("</application>", `

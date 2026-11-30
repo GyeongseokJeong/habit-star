@@ -13,7 +13,7 @@ function fixture(variant, kind, mode = variant === "debug" ? "debug" : "release-
   return {
     expected, embedded: { ...expected }, kind,
     metadata: { applicationId: expected.applicationId, versionCode: "7", versionName: "0.2.0", minSdk: "24", targetSdk: "36", debuggable: variant === "debug", widgetReleaseDirectPractice: mode === "release-enabled", label: variant === "debug" ? "별하루 비회원 STEP 9" : "별하루" },
-    assets: ["app.js", "app.css", "index.html", "build-info.json", "widget-cold-runtime.js"].map(name => prefix + name),
+    assets: ["app.js", "app.css", "index.html", "build-info.json", "widget-cold-runtime.js", "offline-maintenance-runtime.js"].map(name => prefix + name),
   };
 }
 
@@ -136,7 +136,7 @@ test("normal Release APK and AAB require enabled practice, correct provenance, a
       assert.throws(()=>verifyArtifactMetadata(stale),/Embedded build-info/);
     }
     const bad=structuredClone(release);
-    bad.assets.pop();
+    bad.assets=bad.assets.filter(asset=>!asset.endsWith("/widget-cold-runtime.js"));
     assert.throws(()=>verifyArtifactMetadata(bad),/Missing or duplicate.*widget-cold-runtime/);
   }
   const debug=fixture("debug","apk");

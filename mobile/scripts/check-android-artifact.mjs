@@ -10,7 +10,7 @@ import { WIDGET_RELEASE_META, WIDGET_LEGACY_CANDIDATE_META } from "./widget-prac
 const root = resolve(fileURLToPath(new URL("../../", import.meta.url)));
 const run = (command, args) => execFileSync(command, args, { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 });
 const readArchive = (filename, path) => execFileSync("unzip", ["-p", filename, path], { maxBuffer: 16 * 1024 * 1024 });
-const requiredAssets = ["app.js", "app.css", "index.html", "build-info.json", "widget-cold-runtime.js"];
+const requiredAssets = ["app.js", "app.css", "index.html", "build-info.json", "widget-cold-runtime.js", "offline-maintenance-runtime.js"];
 const assetPrefix = kind => kind === "aab" ? "base/assets/public/" : "assets/public/";
 
 export function parseApkBadging(badging) {

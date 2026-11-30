@@ -11,6 +11,7 @@ import { fileURLToPath } from "node:url";
 import { chromium } from "@playwright/test";
 import { assertWrapupSettingsStable } from "./smoke-wrapup-settings.mjs";
 import { assertOfflineIdentity } from "./smoke-offline-identity.mjs";
+import { assertOfflineMaintenance } from "./smoke-offline-maintenance.mjs";
 
 const dir = resolve(fileURLToPath(new URL("../www-packaged-guest/", import.meta.url)));
 const mime = { ".js":"application/javascript", ".html":"text/html; charset=utf-8", ".css":"text/css; charset=utf-8", ".svg":"image/svg+xml", ".png":"image/png", ".woff2":"font/woff2", ".webp":"image/webp", ".json":"application/json" };
@@ -142,6 +143,7 @@ try {
   if(errors.length)throw new Error("Packaged app runtime exceptions: "+errors.join("\n")+"\nFailed resources: "+requests.join(", "));
   console.log("PASS: first-party guest UI mounted from packaged assets, no JS startup errors");
   await assertOfflineIdentity(browser, "http://127.0.0.1:"+port);
+  await assertOfflineMaintenance(browser);
   await assertWrapupSettingsStable(browser, "http://127.0.0.1:"+port);
 } finally {
   if(browser)await browser.close();

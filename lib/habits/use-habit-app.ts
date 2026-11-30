@@ -363,6 +363,15 @@ export function useHabitApp(samples: () => Habit[], nativeBackupExport?: (conten
     const visibleOnce = () => {
       if (document.visibilityState === "visible") foregroundTick();
     };
+    // A living Android WebView owns the local day; the system maintenance
+    // receiver cannot open a competing detached runtime. Do not start cloud
+    // work in response to this local-only signal.
+    const localDayRefresh = () => {
+      const r = repo.current;
+      if (!r) return;
+      void r.ensureDay(() => repo.current === r).then(() => refresh(r)).catch(() => {});
+    };
+    window.addEventListener("byeolharu:local-day-refresh", localDayRefresh);
     window.addEventListener("byeolharu:native-resume", nativeResume);
     window.addEventListener("online", online);
     document.addEventListener("visibilitychange", visibleOnce);
@@ -372,6 +381,7 @@ export function useHabitApp(samples: () => Habit[], nativeBackupExport?: (conten
       widgetIdentityReady.current = false;
       ++epoch.current;
       clearInterval(timer);
+      window.removeEventListener("byeolharu:local-day-refresh", localDayRefresh);
       window.removeEventListener("byeolharu:native-resume", nativeResume);
       window.removeEventListener("online", online);
       document.removeEventListener("visibilitychange", visibleOnce);

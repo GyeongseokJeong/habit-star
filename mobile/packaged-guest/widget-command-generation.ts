@@ -6,17 +6,26 @@ const STORE = "generation";
 const KEY = "current";
 
 /** One replaceable generation; not a queue, identity store, or authoritative record. */
-export async function writeWidgetCommandGeneration(origin: string, value: WidgetCommandGeneration | null): Promise<void> {
+export async function writeWidgetCommandGeneration(origin: string, value: WidgetCommandGeneration | null, stillAllowed = () => true): Promise<void> {
   if (origin !== "https://localhost") throw Error("widget_generation_origin");
   if (value && !validWidgetCommandGeneration(value)) throw Error("widget_generation_invalid");
   const db = await openDB(DB, 1, { upgrade(db) { db.createObjectStore(STORE); } });
   try {
     const tx = db.transaction(STORE, "readwrite");
-    // Retire the navigation-only secret from upgraded installations.
-    await tx.store.delete("detail-secret");
-    if (value) await tx.store.put({ nonce: value.nonce, expiresAt: value.expiresAt }, KEY);
-    else await tx.store.delete(KEY);
-    await tx.done;
+    try {
+      if (!stillAllowed()) throw Error("widget_generation_stale");
+      // Retire the navigation-only secret from upgraded installations.
+      await tx.store.delete("detail-secret");
+      if (!stillAllowed()) throw Error("widget_generation_stale");
+      if (value) await tx.store.put({ nonce: value.nonce, expiresAt: value.expiresAt }, KEY);
+      else await tx.store.delete(KEY);
+      if (!stillAllowed()) throw Error("widget_generation_stale");
+      await tx.done;
+    } catch (error) {
+      try { tx.abort(); } catch {}
+      await tx.done.catch(() => {});
+      throw error;
+    }
   } finally { db.close(); }
 }
 
