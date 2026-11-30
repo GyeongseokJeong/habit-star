@@ -1,5 +1,6 @@
 "use client";
-import { syncStatus } from "./sync-status";
+import { failurePhase, syncStatus } from "./sync-status";
+import { SYNC_CONNECTION_WAITING } from "./sync-notice-policy";
 import type { WidgetPracticeCommand, WidgetPracticeResult } from "./widget-practice";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { User } from "@supabase/supabase-js";
@@ -8,14 +9,15 @@ import { clearDeletedMemberLocalData } from "./member-deletion-cache";
 import { requestAccountDeletion } from "../supabase/delete-account";
 import { canUseOfflineVerifiedSession } from "../supabase/offline-auth";
 import { readAndroidLocalIdentity, VERIFIED_USER_KEY } from "../supabase/android-local-identity";
-import { type Habit, type Conflict } from "./domain";
+import { dateKey, entityKey, type Habit, type Conflict } from "./domain";
 import {
   LocalRepository,
   GuestRepository,
   MemberRepository,
   type Snapshot,
 } from "./repository";
-import { SyncEngine, SupabaseTransport, importGuest } from "./sync";
+import { SyncEngine, SupabaseTransport, importGuest, nextSendableOperation } from "./sync";
+import { AndroidSyncCoordinator, type SyncAttempt } from "./android-sync-coordinator";
 export function downloadBackup(content: string) {
   const url = URL.createObjectURL(
     new Blob([content], { type: "application/json" }),
@@ -43,14 +45,37 @@ export function useHabitApp(samples: () => Habit[], nativeBackupExport?: (conten
     engine = useRef<SyncEngine | null>(null),
     cloud = useRef<SupabaseTransport | null>(null),
     epoch = useRef(0),
-    running = useRef<{ engine: SyncEngine; promise: Promise<void> } | null>(
+    running = useRef<{ engine: SyncEngine; promise: Promise<SyncAttempt> } | null>(
       null,
     );
+  const coordinator = useRef<AndroidSyncCoordinator | null>(null);
+  const nativeForeground = useRef(true);
+  const observedRevision = useRef<{ repo: LocalRepository; revision: number } | null>(null);
+  const renderedDay = useRef<{ repo: LocalRepository; day: string; timezone: string } | null>(null);
+  const foreground = () => nativeForeground.current && document.visibilityState !== "hidden";
+  const currentLocalMember = (r: LocalRepository, token: number) => {
+    if (repo.current !== r || epoch.current !== token) return false;
+    if (!androidPackaged) return true;
+    const local = readAndroidLocalIdentity(localStorage);
+    return local.kind === "member" && r.scope === "member:" + local.user.id;
+  };
   const refresh = useCallback(async (r = repo.current) => {
     if (!r) return;
     const s = await r.load();
     if (repo.current === r) {
       setSnapshot(s);
+      if (androidPackaged) renderedDay.current = s.state.entities[entityKey("days",s.day,s.day)]
+        ? {repo:r,day:s.day,timezone:s.state.timezone} : null;
+      if (androidPackaged && r.member) {
+        const revision = s.state.localRevision ?? 0;
+        const previous = observedRevision.current;
+        // The subscription observes both local UI and warm/cold widget writes.
+        // Sync metadata/pull transactions do not advance localRevision.
+        if ((!previous || previous.repo !== r || previous.revision !== revision) &&
+            nextSendableOperation(s.state)) coordinator.current?.changed();
+        observedRevision.current = {repo:r,revision};
+      }
+      return s;
     }
   }, []);
   const activeIdentity = useRef<string | null | undefined>(undefined);
@@ -58,58 +83,76 @@ export function useHabitApp(samples: () => Habit[], nativeBackupExport?: (conten
   const widgetLogoutPending = useRef(false);
   const failures = useRef(0),
     retryAt = useRef(0);
-  const sync = useCallback(
-    async (force = true) => {
-      if (deletionInFlight.current || (!force && (Date.now() < retryAt.current ||
-          (androidPackaged && navigator.onLine === false)))) return;
+  const runSync = useCallback(
+    async (force = true): Promise<SyncAttempt> => {
+      if (deletionInFlight.current || (androidPackaged &&
+          (navigator.onLine === false || !foreground())) ||
+          (!androidPackaged && !force && Date.now() < retryAt.current))
+        return {status:"skipped"};
       const current = repo.current,
-        activeEngine = engine.current;
-      if (!current || !activeEngine) return;
+        activeEngine = engine.current,
+        token = epoch.current;
+      if (!current || !activeEngine || (androidPackaged && !currentLocalMember(current, token)))
+        return {status:"skipped"};
       if (running.current?.engine === activeEngine)
         return running.current.promise;
-      const task = async () => {
+      const active = () => repo.current === current && engine.current === activeEngine &&
+        (!androidPackaged || currentLocalMember(current, token));
+      const task = async (): Promise<SyncAttempt> => {
         try {
           const result = await activeEngine.run();
-          if (repo.current === current && engine.current === activeEngine) {
-            if (result?.status !== "skipped") {
-              failures.current = 0;
-              retryAt.current = 0;
-              setError("");
-            }
-            // Initial pull can hydrate a member that had no local day yet.
-            if (result?.status === "completed") await current.ensureDay();
+          if (!active()) return {status:"skipped"};
+          if (result?.status !== "completed") {
             await refresh(current);
+            return {status:"skipped"};
           }
+          failures.current = 0;
+          retryAt.current = 0;
+          setError("");
+          // Initial pull can hydrate a member that had no local day yet.
+          await current.ensureDay(active);
+          const fresh = await refresh(current);
+          if (!active() || !fresh) return {status:"skipped"};
+          return {status:"completed",pending:!!nextSendableOperation(fresh.state)};
         } catch (e) {
-          if (repo.current === current && engine.current === activeEngine) {
-            const message = e instanceof Error ? e.message : "동기화 실패";
-            failures.current++;
-            retryAt.current = /auth_required|invalid_|operation_id_reused/.test(
-              message,
-            )
-              ? Infinity
-              : Date.now() +
-                Math.min(300000, 1000 * 2 ** Math.min(failures.current, 9)) *
-                  (0.8 + Math.random() * 0.4);
-            setError(
-              message === "auth_required"
+          const message = e instanceof Error ? e.message : "동기화 실패";
+          if (active()) {
+            if (!androidPackaged) {
+              failures.current++;
+              retryAt.current = /auth_required|invalid_|operation_id_reused/.test(message)
+                ? Infinity : Date.now() + Math.min(300000, 1000 * 2 ** Math.min(failures.current, 9)) *
+                    (0.8 + Math.random() * 0.4);
+            }
+            // Normal offline/background deferral is not a failed local save.
+            // The persisted sync status remains waiting; explicit retries
+            // receive feedback using the existing status surface.
+            if (!androidPackaged || force || failurePhase(e) !== "waiting")
+              setError(message === "auth_required"
                 ? "인증이 만료되었습니다. 다시 로그인해주세요. 미전송 기록은 보존됩니다."
-                : "동기화하지 못했습니다. 로컬 기록은 보존됩니다. 연결을 확인하고 다시 시도해주세요.",
-            );
-            await refresh(current);
+                : androidPackaged && failurePhase(e) === "waiting"
+                  ? SYNC_CONNECTION_WAITING
+                  : "동기화하지 못했습니다. 로컬 기록은 보존됩니다. 연결을 확인하고 다시 시도해주세요.");
+            await refresh(current).catch(() => {});
           }
+          return {status:"failed",error:message};
         }
       };
       const promise = task();
       running.current = { engine: activeEngine, promise };
       try {
-        await promise;
+        return await promise;
       } finally {
         if (running.current?.promise === promise) running.current = null;
       }
     },
     [refresh],
   );
+  const sync = useCallback(async (force = true): Promise<void> => {
+    if (!androidPackaged) { await runSync(force); return; }
+    if (force) await coordinator.current?.manual();
+    // Automatic changes are driven by committed localRevision in refresh(),
+    // not UI click frequency or storage metadata writes.
+  }, [runSync]);
   useEffect(() => {
     let disposed = false,
       verification = 0,
@@ -118,6 +161,10 @@ export function useHabitApp(samples: () => Habit[], nativeBackupExport?: (conten
       activeIdentity.current = undefined;
       ++epoch.current;
       widgetIdentityReady.current = false;
+      coordinator.current?.stop();
+      coordinator.current = null;
+      observedRevision.current = null;
+      renderedDay.current = null;
       engine.current?.stop();
       engine.current = null;
       cloud.current = null;
@@ -147,9 +194,11 @@ export function useHabitApp(samples: () => Habit[], nativeBackupExport?: (conten
       }
       if (activeIdentity.current === identity && repo.current) {
         if (!localOnly) {
-          retryAt.current = 0;
           if (u) setUser(u);
-          void sync();
+          if (!androidPackaged) {
+            retryAt.current = 0;
+            void sync();
+          }
         }
         return;
       }
@@ -166,10 +215,16 @@ export function useHabitApp(samples: () => Habit[], nativeBackupExport?: (conten
         if (!active()) { r.close(); return; }
         // Materialize today before any network work, including a cached
         // member opening on a new date. An unhydrated member cannot seed it.
-        if (localOnly || !u) await r.ensureDay();
+        if (localOnly || !u) await r.ensureDay(active);
         if (!active()) { r.close(); return; }
         if (u) {
           const memberId = u.id;
+          const memberActive = () => !disposed && currentLocalMember(r, token);
+          const requestGuard = () => {
+            if (!memberActive()) throw Error("account_changed");
+            if (navigator.onLine === false) throw Error("network_unavailable");
+            if (!foreground() || deletionInFlight.current) throw Error("sync_deferred");
+          };
           const transport = new SupabaseTransport(supabase(), memberId, androidPackaged ? () => {
             // A definitive rejection during sync must also revoke local access.
             // Never revoke the new account from a stale in-flight request.
@@ -183,9 +238,19 @@ export function useHabitApp(samples: () => Habit[], nativeBackupExport?: (conten
             detach();
             setStatus("로그인 확인 필요");
             setError("인증을 다시 확인해주세요. 기기의 기존 기록은 보존됩니다.");
-          } : undefined);
+          } : undefined, androidPackaged ? requestGuard : undefined);
           cloud.current = transport;
-          engine.current = new SyncEngine(r, transport);
+          engine.current = new SyncEngine(r, transport, androidPackaged ?
+            {singlePullWhenIdle:true,active:memberActive} : {});
+          if (androidPackaged) coordinator.current = new AndroidSyncCoordinator({
+            run: runSync,
+            online: () => navigator.onLine !== false,
+            foreground: () => foreground() && !deletionInFlight.current,
+            active: memberActive,
+            offlineManual: () => {
+              if (memberActive()) setError(SYNC_CONNECTION_WAITING);
+            },
+          });
         }
         repo.current = r;
         setUser(u);
@@ -193,6 +258,7 @@ export function useHabitApp(samples: () => Habit[], nativeBackupExport?: (conten
         unsubscribe = r.subscribe(() => {
           void refresh(r).catch(() => {
             if (repo.current === r) {
+              coordinator.current?.stop();
               engine.current?.stop();
               setSnapshot(null);
               setStatus("로그인 필요");
@@ -201,7 +267,9 @@ export function useHabitApp(samples: () => Habit[], nativeBackupExport?: (conten
         });
         await refresh(r);
         if (!active() || repo.current !== r) return;
-        if (!localOnly && u) {
+        if (androidPackaged && u) {
+          coordinator.current?.start();
+        } else if (!localOnly && u) {
           await sync(false);
           if (!active() || repo.current !== r) return;
           // If first hydration seeded a day, deliver that pending operation.
@@ -301,7 +369,7 @@ export function useHabitApp(samples: () => Habit[], nativeBackupExport?: (conten
         void openLocal(id).then(() => {
           booting = false;
           if (!disposed && id === verification) {
-            if (navigator.onLine !== false) void refreshIdentity();
+            if (navigator.onLine !== false && !repo.current?.member) void refreshIdentity();
             else if (!repo.current) setStatus("로그인 확인 필요");
           }
         });
@@ -320,6 +388,9 @@ export function useHabitApp(samples: () => Habit[], nativeBackupExport?: (conten
               try { localStorage.removeItem(VERIFIED_USER_KEY); } catch {}
               detach();
             } else if (booting) return;
+            else if (incoming !== null && repo.current?.member &&
+                activeIdentity.current === incoming && localMatches(incoming) &&
+                (event === "TOKEN_REFRESHED" || event === "SIGNED_IN")) return;
             else ++verification;
           } else widgetIdentityReady.current = false;
           setTimeout(() => {
@@ -331,41 +402,76 @@ export function useHabitApp(samples: () => Habit[], nativeBackupExport?: (conten
       if (!disposed && repo.current && activeIdentity.current === null) widgetIdentityReady.current = true;
     });
 
-    const tick = async () => {
+    const tick = async (forceLocalRefresh = false) => {
       const r = repo.current;
-      if (!r) return;
+      if (!r || (androidPackaged && !foreground())) return;
       try {
-        await r.ensureDay();
+        const rendered = renderedDay.current;
+        const sameDay = androidPackaged && rendered?.repo === r &&
+          rendered.day === dateKey(new Date(), r.member ? rendered.timezone : undefined);
+        // A same-day idle tick needs neither an IndexedDB write nor a full
+        // history projection. Foreground/reconnect still reload committed data.
+        if (sameDay && !forceLocalRefresh) return;
+        if (!sameDay) await r.ensureDay(() => repo.current === r && !disposed &&
+          (!androidPackaged || !r.member || currentLocalMember(r, epoch.current)));
         await refresh(r);
-        await sync(false);
+        // Android remote timing is completely separate from local date ticks.
+        if (!androidPackaged) await sync(false);
       } catch {}
     };
     const timer = setInterval(() => {
       void tick();
     }, 30000);
+    const hasActiveMember = () => !!repo.current?.member &&
+      currentLocalMember(repo.current, epoch.current) && !!coordinator.current;
     const online = () => {
-      retryAt.current = 0;
-      if (refreshAndroidIdentity) void refreshAndroidIdentity();
-      void tick();
+      if (androidPackaged) {
+        coordinator.current?.connectivityChanged();
+        if (!hasActiveMember() && refreshAndroidIdentity && foreground())
+          void refreshAndroidIdentity();
+      } else retryAt.current = 0;
+      void tick(true);
     };
-    // Android native resume and browser visibility changes may arrive together.
-    // Coalesce foreground-triggered reloads; timed and online refreshes remain
-    // independent so normal web behavior is not altered.
+    const offline = () => coordinator.current?.connectivityChanged();
+    // Native and browser foreground events can arrive together. Use elapsed
+    // time rather than wall time; clock/timezone changes must not starve sync.
     let lastForegroundTick = -Infinity;
     const foregroundTick = () => {
-      const now = Date.now();
+      if (androidPackaged) {
+        coordinator.current?.foregroundChanged();
+        if (!foreground()) return;
+      }
+      const now = androidPackaged ? performance.now() : Date.now();
       if (now - lastForegroundTick < 800) return;
       lastForegroundTick = now;
-      if (refreshAndroidIdentity && navigator.onLine !== false) void refreshAndroidIdentity();
-      void tick();
+      if (refreshAndroidIdentity && navigator.onLine !== false && !hasActiveMember())
+        void refreshAndroidIdentity();
+      void tick(true);
     };
-    const nativeResume = foregroundTick;
+    // This debounced refresh signal is also emitted by document visibility.
+    // Only explicit native activity events may open the native gate.
+    const nativeResume = () => {
+      foregroundTick();
+    };
+    // The native event itself must re-evaluate the schedule and local day:
+    // the paired visibility/resume event may have fired too early or been
+    // suppressed by the bridge's 800ms debounce.
+    const nativeActive = () => {
+      nativeForeground.current = true;
+      foregroundTick();
+    };
+    const nativePause = () => {
+      nativeForeground.current = false;
+      coordinator.current?.foregroundChanged();
+    };
     const visibleOnce = () => {
       if (document.visibilityState === "visible") foregroundTick();
+      else if (androidPackaged) coordinator.current?.foregroundChanged();
     };
     // A living Android WebView owns the local day; the system maintenance
-    // receiver cannot open a competing detached runtime. Do not start cloud
-    // work in response to this local-only signal.
+    // receiver cannot open a competing detached runtime. This signal performs
+    // only a local transaction; any new Outbox revision follows normal
+    // foreground batch scheduling, never a special background cloud request.
     const localDayRefresh = () => {
       const r = repo.current;
       if (!r) return;
@@ -373,7 +479,10 @@ export function useHabitApp(samples: () => Habit[], nativeBackupExport?: (conten
     };
     window.addEventListener("byeolharu:local-day-refresh", localDayRefresh);
     window.addEventListener("byeolharu:native-resume", nativeResume);
+    window.addEventListener("byeolharu:native-pause", nativePause);
+    window.addEventListener("byeolharu:native-active", nativeActive);
     window.addEventListener("online", online);
+    window.addEventListener("offline", offline);
     document.addEventListener("visibilitychange", visibleOnce);
     return () => {
       disposed = true;
@@ -383,14 +492,25 @@ export function useHabitApp(samples: () => Habit[], nativeBackupExport?: (conten
       clearInterval(timer);
       window.removeEventListener("byeolharu:local-day-refresh", localDayRefresh);
       window.removeEventListener("byeolharu:native-resume", nativeResume);
+      window.removeEventListener("byeolharu:native-pause", nativePause);
+      window.removeEventListener("byeolharu:native-active", nativeActive);
       window.removeEventListener("online", online);
+      window.removeEventListener("offline", offline);
       document.removeEventListener("visibilitychange", visibleOnce);
       unsubscribe?.();
       subscription?.unsubscribe();
+      coordinator.current?.stop();
+      coordinator.current = null;
+      observedRevision.current = null;
+      renderedDay.current = null;
       engine.current?.stop();
+      engine.current = null;
+      cloud.current = null;
       repo.current?.close();
+      repo.current = null;
+      activeIdentity.current = undefined;
     };
-  }, [samples, refresh, sync]);
+  }, [samples, refresh, sync, runSync]);
   const setHabits = useCallback(
     async (update: Habit[] | ((h: Habit[]) => Habit[])) => {
       const r = repo.current, token = epoch.current;
@@ -413,7 +533,7 @@ export function useHabitApp(samples: () => Habit[], nativeBackupExport?: (conten
         // Guest writes have no cloud sync to clear a previous storage error.
         // Hide a stale failure only after the local transaction has succeeded.
         if (!user) setError("");
-        void sync(false);
+        if (!androidPackaged) void sync(false);
       } catch (e) {
         if (repo.current !== r || epoch.current !== token) throw e;
         setError(
@@ -452,7 +572,7 @@ export function useHabitApp(samples: () => Habit[], nativeBackupExport?: (conten
     if (result === "saved" && repo.current === r && epoch.current === token) {
       // A failed projection refresh is not proof the local commit failed.
       await refresh(r).catch(() => {});
-      void sync(false);
+      if (!androidPackaged) void sync(false);
     }
     return result;
   }, [refresh, sync]);
@@ -571,7 +691,8 @@ export function useHabitApp(samples: () => Habit[], nativeBackupExport?: (conten
     if (repo.current !== target || epoch.current !== token)
       throw Error("계정이 변경되어 작업을 중단했습니다.");
     await refresh(target);
-    void sync(false);
+    if (androidPackaged) coordinator.current?.start();
+    else void sync(false);
   };
   const changeTimezone = async (timezone: string) => {
     const target = repo.current,
@@ -619,24 +740,44 @@ export function useHabitApp(samples: () => Habit[], nativeBackupExport?: (conten
         return;
     }
     if (repo.current !== r || epoch.current !== token) return;
+    const verifiedBeforeLogout = androidPackaged && currentLocalMember(r, token);
     engine.current?.stop();
     setSnapshot(null);
     try {
       localStorage.removeItem(VERIFIED_USER_KEY);
     } catch {}
-    const { error: logoutError } = await supabase().auth.signOut({
-      scope: "local",
-    });
-    if (logoutError) {
+    try {
+      const { error: logoutError } = await supabase().auth.signOut({
+        scope: "local",
+      });
+      if (logoutError) throw logoutError;
+    } catch (logoutError) {
       if (repo.current === r && epoch.current === token && cloud.current) {
-        engine.current = new SyncEngine(r, cloud.current);
-        try {
-          localStorage.setItem(
-            VERIFIED_USER_KEY,
-            r.scope.slice("member:".length),
-          );
-        } catch {}
-        await refresh(r);
+        const memberId = r.scope.slice("member:".length);
+        // SDK local sign-out normally removes the session and emits SIGNED_OUT
+        // even if remote revocation fails. Only recover a still-present,
+        // previously verified same-account session, never resurrect one.
+        const retained = androidPackaged && verifiedBeforeLogout
+          ? readAndroidLocalIdentity({getItem: key => {
+              const stored = localStorage.getItem(key);
+              return key === VERIFIED_USER_KEY && stored === null ? memberId : stored;
+            }})
+          : null;
+        if (!androidPackaged || (retained?.kind === "member" && retained.user.id === memberId)) {
+          try { localStorage.setItem(VERIFIED_USER_KEY, memberId); } catch {}
+          if (!androidPackaged || currentLocalMember(r, token)) {
+            engine.current = new SyncEngine(r, cloud.current, androidPackaged ?
+              {singlePullWhenIdle:true,active:()=>currentLocalMember(r, token)} : {});
+            try { await refresh(r); }
+            finally {
+              // The identity gate can consume an expired timer while signOut
+              // is pending. Re-arm even if localRevision did not change.
+              // start() preserves backoff/terminal state and single-flight.
+              if (androidPackaged && currentLocalMember(r, token))
+                coordinator.current?.start();
+            }
+          }
+        }
       }
       throw logoutError;
     }
@@ -682,6 +823,7 @@ export function useHabitApp(samples: () => Habit[], nativeBackupExport?: (conten
     } finally {
       deletionInFlight.current = false;
       setDeletingAccount(false);
+      coordinator.current?.foregroundChanged();
     }
   };
   return {

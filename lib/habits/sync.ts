@@ -21,18 +21,21 @@ export class SupabaseTransport implements CloudTransport {
     private client: SupabaseClient,
     private userId: string,
     private onAuthRejected?: () => void,
+    private requestGuard?: () => void,
   ) {}
   private rejectAuth(): never {
     this.onAuthRejected?.();
     throw Error("auth_required");
   }
   async rpc<T>(name: string, args: Record<string, unknown>): Promise<T> {
+    this.requestGuard?.();
     const {
       data: { session },
       error: sessionError,
     } = await this.client.auth.getSession();
     if (canUseOfflineVerifiedSession(sessionError)) throw Error("network_unavailable");
     if (sessionError || !session) this.rejectAuth();
+    this.requestGuard?.();
     // Verify this exact token, then pin it on the RPC. The global session can change
     // between awaits (another tab/login); it must never redirect A's command to B.
     const {
@@ -43,15 +46,23 @@ export class SupabaseTransport implements CloudTransport {
       throw Error(authError?.status && authError.status >= 500 ? "sync_server_error" : "network_unavailable");
     if (authError || user?.id !== this.userId || !user.email_confirmed_at)
       this.rejectAuth();
+    this.requestGuard?.();
     const { data, error, status } = await this.client
       .rpc(name, args)
       .setHeader("Authorization", `Bearer ${session.access_token}`);
-    if (error)
-      throw Error(
-        status === 401 || error.message.includes("auth_required")
-          ? "auth_required"
-          : error.message,
-      );
+    if (error) {
+      if (error.message.includes("auth_required")) this.rejectAuth();
+      // A pinned token may expire between successful getUser and PostgREST.
+      // Re-verify on a later Android attempt; do not revoke local access from
+      // a bare gateway 401. Keep the established web error contract.
+      if (status === 401) throw Error(this.requestGuard ? "sync_auth_retry" : "auth_required");
+      // The PostgREST builder reports fetch/timeout errors with status 0.
+      // Keep transient transport and throttling separate from a bad operation.
+      if (status === 0) throw Error("network_unavailable");
+      if (status === 429) throw Error("sync_rate_limited");
+      if (status >= 500) throw Error("sync_server_error");
+      throw Error(error.message);
+    }
     return data as T;
   }
   prepare() {
@@ -150,59 +161,80 @@ export function acknowledge(state: State, op: Operation, result: SyncResult) {
     }
   overlay(state, result.entities);
 }
+/** Conflicted keys stay blocked; a user-selected resolution may still send.
+ * The scheduler uses the same predicate as the actual Outbox consumer. */
+export function nextSendableOperation(state: State): Operation | undefined {
+  const blocked = new Set(state.conflicts.filter(c => !c.resolved)
+    .flatMap(c => c.operation.changes.map(x => x.key)));
+  return state.outbox.find(o => o.conflictId || !o.changes.some(c => blocked.has(c.key)));
+}
+type EngineOptions = {
+  /** Android hydrated idle sessions only: initial hydration and all sent
+   * operations still require the full existing final-pull contract. */
+  singlePullWhenIdle?: boolean;
+  active?: () => boolean;
+};
 export class SyncEngine {
   private stopped = false;
   constructor(
     private repo: LocalRepository,
     private cloud: CloudTransport,
+    private options: EngineOptions = {},
   ) {}
   stop() {
     this.stopped = true;
   }
+  private active() {
+    return !this.stopped && (this.options.active?.() ?? true);
+  }
+  private mutate(fn: (state: State) => void) {
+    return this.repo.mutate(state => {
+      if (!this.active()) throw Error("account_changed");
+      fn(state);
+    });
+  }
   async run() {
     const attemptId = crypto.randomUUID();
     const work = async () => {
-      if (this.stopped) return;
-      await this.repo.mutate((s) => {
-        s.sync = {
-          ...s.sync,
-          phase: "syncing",
-          attemptId,
-          lastAttemptAt: new Date().toISOString(),
-          error: undefined,
-        };
-      });
+      if (!this.active()) return;
       try {
+        await this.mutate((s) => {
+          s.sync = {
+            ...s.sync,
+            phase: "syncing",
+            attemptId,
+            lastAttemptAt: new Date().toISOString(),
+            error: undefined,
+          };
+        });
         // Pull before sending, but preserve original operation bases for CAS.
         if (this.cloud.prepare) {
           const timezone = await this.cloud.prepare();
-          if (this.stopped) return;
-          await this.repo.mutate((s) => {
+          if (!this.active()) return;
+          await this.mutate((s) => {
             s.timezone = timezone;
           });
         }
-        const state = await this.repo.state(),
-          pulled = await this.cloud.pull(
-            state.cursor === 0 ? -1 : state.cursor,
-          );
-        if (this.stopped) return;
-        await this.repo.mutate((s) => {
+        const state = await this.repo.state();
+        if (!this.active()) return;
+        const pulled = await this.cloud.pull(
+          // Cursor zero also means a restored cache requires a full snapshot.
+          state.cursor === 0 ? -1 : state.cursor,
+        );
+        if (!this.active()) return;
+        await this.mutate((s) => {
           s.hydrated = true;
           reconcileConflicts(s, pulled.conflicts);
           overlay(s, pulled.entities);
           s.cursor = Math.max(s.cursor, pulled.cursor);
         });
-        for (let i = 0; i < 100 && !this.stopped; i++) {
+        let sent = false;
+        for (let i = 0; i < 100 && this.active(); i++) {
           const s = await this.repo.state();
-          const blocked = new Set(
-            s.conflicts
-              .filter((c) => !c.resolved)
-              .flatMap((c) => c.operation.changes.map((x) => x.key)),
-          );
-          const op = s.outbox.find(
-            (o) => o.conflictId || !o.changes.some((c) => blocked.has(c.key)),
-          );
+          if (!this.active()) return;
+          const op = nextSendableOperation(s);
           if (!op) break;
+          sent = true;
           let result: SyncResult;
           try {
             result = await this.cloud.apply(op);
@@ -213,15 +245,16 @@ export class SyncEngine {
             )
               throw error;
             // Preserve this device's choice if another device already resolved it.
+            if (!this.active()) return;
             const snapshot = await this.cloud.pull(-1);
-            if (this.stopped) return;
+            if (!this.active()) return;
             if (
               !snapshot.conflicts.some(
                 (c) => c.id === op.conflictId && c.resolved,
               )
             )
               throw error;
-            await this.repo.mutate((s) => {
+            await this.mutate((s) => {
               const index = s.outbox.findIndex((o) => o.id === op.id);
               if (index < 0) return;
               const { conflictId, ...original } = s.outbox[index];
@@ -236,16 +269,21 @@ export class SyncEngine {
             });
             continue;
           }
-          if (this.stopped) return;
-          await this.repo.mutate((s) => acknowledge(s, op, result));
+          if (!this.active()) return;
+          await this.mutate((s) => acknowledge(s, op, result));
         }
-        const latest = await this.repo.state(),
-          delta = await this.cloud.pull(latest.cursor);
-        if (this.stopped) return;
-        await this.repo.mutate((s) => {
-          reconcileConflicts(s, delta.conflicts);
-          overlay(s, delta.entities);
-          s.cursor = Math.max(s.cursor, delta.cursor);
+        if (!this.active()) return;
+        const latest = await this.repo.state();
+        if (!this.active()) return;
+        const delta = this.options.singlePullWhenIdle && state.hydrated && !sent
+          ? null : await this.cloud.pull(latest.cursor);
+        if (!this.active()) return;
+        await this.mutate((s) => {
+          if (delta) {
+            reconcileConflicts(s, delta.conflicts);
+            overlay(s, delta.entities);
+            s.cursor = Math.max(s.cursor, delta.cursor);
+          }
           if (s.sync?.attemptId === attemptId) {
             const pending =
               s.outbox.length > 0 ||
@@ -267,8 +305,8 @@ export class SyncEngine {
         });
         return { status: "completed" as const };
       } catch (error) {
-        if (!this.stopped)
-          await this.repo.mutate((s) => {
+        if (!this.active()) return;
+        await this.mutate((s) => {
             if (s.sync?.attemptId === attemptId)
               s.sync = {
                 ...s.sync,

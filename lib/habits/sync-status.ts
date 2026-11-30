@@ -40,7 +40,7 @@ export function failurePhase(
   const code = errorCode(error);
   return code === "auth_required"
     ? "auth_required"
-    : /network_unavailable|Failed to fetch|fetch failed|NetworkError|offline/i.test(
+    : /network_unavailable|sync_deferred|sync_rate_limited|sync_auth_retry|Failed to fetch|fetch failed|NetworkError|offline/i.test(
           code,
         )
       ? "waiting"

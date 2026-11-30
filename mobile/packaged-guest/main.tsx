@@ -543,7 +543,7 @@ function GuestNativeApp() {
     let disposed = false;
     const emit = createResumeDispatcher(() => {
       if (!disposed) window.dispatchEvent(new Event("byeolharu:native-resume"));
-    });
+    }, {clock:()=>performance.now()});
     const onVisible = () => {
       if (document.visibilityState === "visible") {
         emit();
@@ -555,9 +555,10 @@ function GuestNativeApp() {
     // transition; refresh the committed repository snapshot before scheduling.
     const listener = App.addListener("appStateChange", ({ isActive }) => {
       if (isActive) {
+        if (!disposed) window.dispatchEvent(new Event("byeolharu:native-active"));
         emit();
         void refreshPermission(false);
-      }
+      } else if (!disposed) window.dispatchEvent(new Event("byeolharu:native-pause"));
     }).catch(() => {
       if (!disposed) setStatus("Android 앱 복귀 감지를 사용할 수 없어요.");
       return null;
