@@ -62,7 +62,9 @@ async function confirm(
 }
 
 async function openRecords(page: Page) {
-  const open = page.getByRole("button", { name: "데이터 관리", exact: true });
+  // Starlight recovery can expose the same action beneath the active modal.
+  const hub = page.getByRole("dialog", { name: "내 계정", exact: true });
+  const open = hub.getByRole("button", { name: "데이터 관리", exact: true });
   if (await open.isVisible()) await open.click();
 }
 async function openImport(page: Page) {

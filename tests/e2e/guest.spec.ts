@@ -323,15 +323,23 @@ test("guest IndexedDB open failure keeps explicit legacy original rescue and log
     };
   }, raw);
   await page.goto("/");
-  await page.getByRole("button", { name: "계정 및 데이터 관리" }).click();
-  await expect(page.getByText("기기 기록 확인 필요", { exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "로그인", exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "로그인", exact: true }).click();
-  await expect(page.getByRole("button", { name: "로그인", exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "내 계정으로" }).click();
-  await page.getByRole("button", { name: "데이터 관리", exact: true }).click();
-  await expect(page.getByRole("button", { name: "기록 백업 내려받기", exact: true })).toBeDisabled();
-  const rescue = page.getByRole("button", { name: "이전 기록 원문 백업", exact: true });
+  // The loader must offer a usable recovery entry before the account modal.
+  const loader = page.getByRole("region", { name: "별하루 기록 준비", exact: true });
+  await expect(loader.getByRole("heading", { name: "기기 기록을 확인해 주세요", exact: true })).toBeVisible();
+  await loader.getByRole("button", { name: "데이터 관리", exact: true }).click({ trial: true });
+  await loader.getByRole("button", { name: "계정 및 데이터 관리" }).click();
+  // The full-screen recovery controls remain mounted beneath the native dialog.
+  // All account actions must target the active dialog, not the inert background.
+  const hub = page.getByRole("dialog", { name: "내 계정", exact: true });
+  const login = page.getByRole("dialog", { name: "로그인", exact: true });
+  const records = page.getByRole("dialog", { name: "데이터 관리", exact: true });
+  await expect(hub.getByText("기기 기록 확인 필요", { exact: true })).toBeVisible();
+  await hub.getByRole("button", { name: "로그인", exact: true }).click();
+  await expect(login.getByRole("button", { name: "로그인", exact: true })).toBeVisible();
+  await login.getByRole("button", { name: "내 계정으로" }).click();
+  await hub.getByRole("button", { name: "데이터 관리", exact: true }).click();
+  await expect(records.getByRole("button", { name: "기록 백업 내려받기", exact: true })).toBeDisabled();
+  const rescue = records.getByRole("button", { name: "이전 기록 원문 백업", exact: true });
   await expect(rescue).toBeEnabled();
   expect(await rescue.evaluate(el => el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
   expect(await page.locator(".account-screen-body").evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
@@ -367,15 +375,15 @@ test("guest IndexedDB open failure keeps explicit legacy original rescue and log
     if (path === "/auth/v1/user") return route.fulfill({ status: 200, headers, json: member });
     return route.abort();
   });
-  await page.getByRole("button", { name: "내 계정으로" }).click();
-  await page.getByRole("button", { name: "로그인", exact: true }).click();
-  await page.getByLabel("이메일", { exact: true }).fill(member.email);
-  await page.getByLabel("비밀번호", { exact: true }).fill("Synthetic-Only-123!");
-  await page.getByRole("button", { name: "로그인", exact: true }).last().click();
+  await records.getByRole("button", { name: "내 계정으로" }).click();
+  await hub.getByRole("button", { name: "로그인", exact: true }).click();
+  await login.getByLabel("이메일", { exact: true }).fill(member.email);
+  await login.getByLabel("비밀번호", { exact: true }).fill("Synthetic-Only-123!");
+  await login.getByRole("button", { name: "로그인", exact: true }).click();
   await page.waitForFunction(id => localStorage.getItem("byeolharu_verified_user") === id, uid);
-  await expect(page.getByText("기기 기록 확인 필요", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "데이터 관리", exact: true }).click();
-  await expect(page.getByRole("button", { name: "기록 백업 내려받기", exact: true })).toBeDisabled();
+  await expect(hub.getByText("기기 기록 확인 필요", { exact: true })).toBeVisible();
+  await hub.getByRole("button", { name: "데이터 관리", exact: true }).click();
+  await expect(records.getByRole("button", { name: "기록 백업 내려받기", exact: true })).toBeDisabled();
   await expect(rescue).toHaveCount(0);
   expect(await page.evaluate(keys => Object.fromEntries(keys.map(key => [key, localStorage.getItem(key)])), Object.keys(raw))).toEqual(raw);
 });
