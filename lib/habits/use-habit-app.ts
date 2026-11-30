@@ -6,7 +6,7 @@ import type { RecordErrorSource } from "./record-storage-view";
 import { captureLegacy } from "./migration";
 import { parseRestorableState } from "./restore-backup";
 import { SYNC_CONNECTION_WAITING } from "./sync-notice-policy";
-import type { WidgetPracticeCommand, WidgetPracticeResult } from "./widget-practice";
+import { blockWidgetPractice, widgetPracticeBlocked, WIDGET_PRACTICE_BLOCK_KEY, type WidgetPracticeCommand, type WidgetPracticeResult } from "./widget-practice";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { User } from "@supabase/supabase-js";
 import { cloudEnabled, supabase } from "../supabase/client";
@@ -400,6 +400,12 @@ export function useHabitApp(samples: () => Habit[], nativeBackupExport?: (conten
         await switchTo(u, false, () => id === verification && (!androidPackaged || localMatches(u?.id ?? null)));
         if (!disposed && id === verification && activeIdentity.current === (u?.id ?? null) && repo.current)
           widgetIdentityReady.current = !androidPackaged || localMatches(u?.id ?? null);
+        // A previous process may have died during logout/deletion. Only a
+        // fresh non-transient verification may retire that abandoned fence.
+        if (androidPackaged && !disposed && id === verification &&
+            widgetIdentityReady.current && !widgetLogoutPending.current && !deletionInFlight.current) {
+          try { localStorage.removeItem(WIDGET_PRACTICE_BLOCK_KEY); } catch {}
+        }
       };
       let booting = androidPackaged;
       if (androidPackaged) {
@@ -408,7 +414,7 @@ export function useHabitApp(samples: () => Habit[], nativeBackupExport?: (conten
         void openLocal(id).then(() => {
           booting = false;
           if (!disposed && id === verification) {
-            if (navigator.onLine !== false && !repo.current?.member) void refreshIdentity();
+            if (navigator.onLine !== false && (!repo.current?.member || widgetPracticeBlocked(localStorage))) void refreshIdentity();
             else if (!repo.current) setStatus("로그인 확인 필요");
           }
         });
@@ -467,7 +473,7 @@ export function useHabitApp(samples: () => Habit[], nativeBackupExport?: (conten
       setOnline(true);
       if (androidPackaged) {
         coordinator.current?.connectivityChanged();
-        if (!hasActiveMember() && refreshAndroidIdentity && foreground())
+        if ((!hasActiveMember() || widgetPracticeBlocked(localStorage)) && refreshAndroidIdentity && foreground())
           void refreshAndroidIdentity();
       } else retryAt.current = 0;
       void tick(true);
@@ -484,7 +490,7 @@ export function useHabitApp(samples: () => Habit[], nativeBackupExport?: (conten
       const now = androidPackaged ? performance.now() : Date.now();
       if (now - lastForegroundTick < 800) return;
       lastForegroundTick = now;
-      if (refreshAndroidIdentity && navigator.onLine !== false && !hasActiveMember())
+      if (refreshAndroidIdentity && navigator.onLine !== false && (!hasActiveMember() || widgetPracticeBlocked(localStorage)))
         void refreshAndroidIdentity();
       void tick(true);
     };
@@ -596,13 +602,15 @@ export function useHabitApp(samples: () => Habit[], nativeBackupExport?: (conten
   );
   // Android experimental warm-runtime entry only. Never open a scope from
   // the command; reuse the verified repository already owned by this hook.
-  const applyWidgetPractice = useCallback(async (command: WidgetPracticeCommand, deadline: number): Promise<WidgetPracticeResult> => {
+  const applyWidgetPractice = useCallback(async (command: WidgetPracticeCommand, deadline: number,
+    onCommitted?: (snapshot: Snapshot, memberUserId: string | null) => void): Promise<WidgetPracticeResult> => {
     const r = repo.current, token = epoch.current;
     const local = androidPackaged && cloudEnabled() ? readAndroidLocalIdentity(localStorage) : null;
     const localScope = local?.kind === "member" ? "member:" + local.user.id : local?.kind === "guest" ? "guest" : null;
     const allowed = () => Boolean(r && repo.current === r && epoch.current === token &&
       (!local || (local.kind !== "unverified" && localScope === r.scope && local.unchanged())) &&
       widgetIdentityReady.current && !widgetLogoutPending.current && !deletionInFlight.current &&
+      (!androidPackaged || !widgetPracticeBlocked(localStorage)) &&
       r.scope === command.scope && Date.now() < deadline);
     if (deletionInFlight.current || !r || !allowed()) return "not-ready";
     if (cloudEnabled() && !androidPackaged) {
@@ -615,10 +623,15 @@ export function useHabitApp(samples: () => Habit[], nativeBackupExport?: (conten
     }
     if (!allowed()) return "not-ready";
     const result = await r.applyWidgetPractice(command, allowed);
-    if (result === "saved" && repo.current === r && epoch.current === token) {
+    if ((result === "saved" || result === "stale") && repo.current === r && epoch.current === token) {
       // A failed projection refresh is not proof the local commit failed.
-      await refresh(r).catch(() => {});
-      if (!androidPackaged) void sync(false);
+      const committed = await refresh(r).catch(() => undefined);
+      // Do not wait for a hidden React tree to render or flush effects before
+      // publishing the committed state to the launcher.
+      if (committed && allowed()) {
+        try { onCommitted?.(committed, r.member ? r.scope.slice("member:".length) : null); } catch {}
+      }
+      if (result === "saved" && !androidPackaged) void sync(false);
     }
     return result;
   }, [refresh, sync]);
@@ -790,7 +803,8 @@ export function useHabitApp(samples: () => Habit[], nativeBackupExport?: (conten
   };
   const logout = async () => {
     const r = repo.current;
-    if (!r?.member) return;
+    if (!r?.member || widgetLogoutPending.current || deletionInFlight.current) return;
+    const unblockWidget = androidPackaged ? blockWidgetPractice(localStorage) : () => {};
     widgetLogoutPending.current = true;
     try {
     const token = epoch.current;
@@ -864,12 +878,13 @@ export function useHabitApp(samples: () => Habit[], nativeBackupExport?: (conten
         !(activeIdentity.current === memberId && repo.current !== r));
     } catch { /* Preserve the cache if we cannot verify safe cleanup. */ }
     if (!cleared) setLogoutNotice("로그아웃했어요. 변경되었거나 정리가 끝나지 않은 회원 기록은 이 기기에 남겼어요. 같은 계정으로 다시 로그인해 확인해주세요.");
-    } finally { widgetLogoutPending.current = false; }
+    } finally { widgetLogoutPending.current = false; unblockWidget(); }
   };
   const deleteAccount = async (password: string, expectedUserId: string) => {
     const r = repo.current;
-    if (deletionInFlight.current || !r?.member || r.scope !== "member:" + expectedUserId || user?.id !== expectedUserId)
+    if (deletionInFlight.current || widgetLogoutPending.current || !r?.member || r.scope !== "member:" + expectedUserId || user?.id !== expectedUserId)
       throw Error("로그인 계정을 확인한 뒤 다시 시도해 주세요.");
+    const unblockWidget = androidPackaged ? blockWidgetPractice(localStorage) : () => {};
     deletionInFlight.current = true;
     setDeletingAccount(true);
     const client = supabase();
@@ -904,6 +919,7 @@ export function useHabitApp(samples: () => Habit[], nativeBackupExport?: (conten
         : "회원 탈퇴는 완료되었어요. 기기의 회원 기록 정리를 확인해 주세요.");
     } finally {
       deletionInFlight.current = false;
+      unblockWidget();
       setDeletingAccount(false);
       coordinator.current?.foregroundChanged();
     }

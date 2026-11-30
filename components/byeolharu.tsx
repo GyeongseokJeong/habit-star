@@ -1743,12 +1743,17 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
   }, [now, app.snapshot, app.user, scheduledHabits]);
   const registerWidgetPractice = nativeReminders?.registerWidgetPractice;
   useEffect(() => {
-    return registerWidgetPractice?.((command, deadline) => {
-      if (editing || detailId || accountOpen || constellationOpen || pastDate || sampleCleanupOpen ||
-          app.busy || ratingOverrides.size || document.querySelector("dialog[open]")) return Promise.resolve("not-ready");
-      return app.applyWidgetPractice(command, deadline);
+    return registerWidgetPractice?.((command, deadline, background) => {
+      // The home-screen widget is a separate entry point. A read-only
+      // screen left behind in a stopped WebView must not block local practice.
+      // Pending edits/ratings/import remain protected even when hidden.
+      const visible = !background;
+      if (editing || detailId || sampleCleanupOpen || app.busy || ratingOverrides.size ||
+          (visible && (accountOpen || constellationOpen || pastDate || document.querySelector("dialog[open]"))))
+        return Promise.resolve("not-ready");
+      return app.applyWidgetPractice(command, deadline, onAccountSnapshot);
     });
-  }, [registerWidgetPractice, app.applyWidgetPractice, editing, detailId, accountOpen, constellationOpen,
+  }, [registerWidgetPractice, app.applyWidgetPractice, onAccountSnapshot, editing, detailId, accountOpen, constellationOpen,
     pastDate, sampleCleanupOpen, app.busy, ratingOverrides]);
   // Native taps are navigation-only. Resolve against the actual hydrated
   // account/day, never the notification payload or a stale guest placeholder.

@@ -136,6 +136,18 @@ public class MainActivity extends BridgeActivity {
     }
 
     @Override
+    public void onStart() {
+        ByeolharuWidgetColdPractice.activityVisible(widgetBridgeLease);
+        super.onStart();
+    }
+
+    @Override
+    public void onStop() {
+        super.onStop();
+        ByeolharuWidgetColdPractice.activityHidden(widgetBridgeLease);
+    }
+
+    @Override
     public void onResume() {
         super.onResume();
         lastRootBackAt = 0L;

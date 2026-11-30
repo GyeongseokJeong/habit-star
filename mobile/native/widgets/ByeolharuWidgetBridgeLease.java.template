@@ -15,7 +15,7 @@ final class ByeolharuWidgetBridgeLease {
 
     static final class Lease {
         private Thread worker;
-        private boolean destroyed, ambiguous;
+        private boolean destroyed, ambiguous, stopped;
     }
 
     private final Set<Lease> outstanding=new HashSet<>();
@@ -27,6 +27,20 @@ final class ByeolharuWidgetBridgeLease {
         Lease lease=new Lease();
         outstanding.add(lease);
         return lease;
+    }
+
+    // A created or restarted Activity closes the detached-record gate before
+    // Capacitor can resume JS. Only a completed onStop opens it, not onPause
+    // (the Activity may still be visible in split screen).
+    synchronized void activityVisible(Lease lease) {
+        if(outstanding.contains(lease)&&!lease.destroyed)lease.stopped=false;
+    }
+    synchronized void activityHidden(Lease lease) {
+        if(outstanding.contains(lease)&&!lease.destroyed)lease.stopped=true;
+    }
+    synchronized boolean hasVisibleActivity() {
+        for(Lease lease:outstanding)if(!lease.destroyed&&!lease.stopped)return true;
+        return false;
     }
 
     synchronized void workerCaptured(Lease lease,Thread worker) {

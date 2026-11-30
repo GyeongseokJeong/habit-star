@@ -1,9 +1,10 @@
 import { readAndroidLocalIdentity } from "../../lib/supabase/android-local-identity";
+import { widgetPracticeBlocked } from "../../lib/habits/widget-practice";
 import { LocalRepository } from "../../lib/habits/repository";
 import { buildWidgetActionProjection, buildWidgetSummary, type WidgetSummary } from "../../lib/habits/widget-summary";
-import { newWidgetCommandGeneration, recoverableWidgetProjection, recoverWidgetPracticeCommand } from "../../lib/habits/widget-command-recovery";
+import { recoverableWidgetProjection, recoverWidgetPracticeCommand } from "../../lib/habits/widget-command-recovery";
 import { decideCommittedColdReminder, type ColdReminderDecision, type ColdReminderTransport } from "./cold-reminder-transport";
-import { readWidgetCommandGeneration, writeWidgetCommandGeneration } from "./widget-command-generation";
+import { readWidgetCommandGeneration } from "./widget-command-generation";
 
 const ORIGIN = "https://localhost";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -14,9 +15,11 @@ type Identity = { memberId: string | null; unchanged: () => boolean };
  * copy tokens to native, or silently fall back to guest on corrupt auth.
  */
 export function coldWidgetIdentity(storage: StorageRead): Identity | null {
+  if (widgetPracticeBlocked(storage)) return null;
   const identity = readAndroidLocalIdentity(storage);
   if (identity.kind === "unverified") return null;
-  return { memberId: identity.kind === "member" ? identity.user.id : null, unchanged: identity.unchanged };
+  return { memberId: identity.kind === "member" ? identity.user.id : null,
+    unchanged: () => !widgetPracticeBlocked(storage) && identity.unchanged() };
 }
 
 export type ColdWidgetResult = { status: "saved" | "not-ready" | "stale" | "error"; summary?: WidgetSummary; backupPending?: true; alarm?: ColdReminderDecision };
@@ -38,8 +41,19 @@ export async function runColdWidgetPractice(input: { origin: string; actionKey: 
     // No initialize(), ensureDay(), migration, or scope creation on widget taps.
     repo = new LocalRepository(identity.memberId ? "member:" + identity.memberId : "guest",
       () => [], undefined, Intl.DateTimeFormat().resolvedOptions().timeZone, true);
-    const command = await recoverWidgetPracticeCommand(await repo.load(), identity.memberId, actionKey, generation);
-    if (!command || !allowed()) return {status:"stale"};
+    const original = await repo.load();
+    const command = await recoverWidgetPracticeCommand(original, identity.memberId, actionKey, generation);
+    if (!allowed()) return {status:"stale"};
+    if (!command) {
+      // A launcher can retain the previous revision's opaque row. Refresh
+      // from the confirmed current local record, but NEVER replay its tap.
+      const projection = buildWidgetActionProjection(original, identity.memberId);
+      const summary = projection.summary && projection.summary.expiresAt === generation.expiresAt
+        ? (await recoverableWidgetProjection(projection, generation)).summary : null;
+      const latest = await readWidgetCommandGeneration(origin);
+      return summary && latest?.nonce === generation.nonce && latest.expiresAt === generation.expiresAt && allowed()
+        ? {status:"stale", summary} : {status:"stale"};
+    }
     // Recheck the exact generation after asynchronous recovery, then use the
     // existing transaction's own synchronous guard/revision/version checks.
     const latest = await readWidgetCommandGeneration(origin);
@@ -55,15 +69,12 @@ export async function runColdWidgetPractice(input: { origin: string; actionKey: 
     const display = buildWidgetSummary(snapshot, identity.memberId);
     if (!display) return savedResult();
     let summary=display;
-    let expectedGeneration=generation;
     try {
       const projection=buildWidgetActionProjection(snapshot, identity.memberId);
       if (projection.summary && projection.commands.size) {
-        const next=newWidgetCommandGeneration(projection.summary);
-        const recovered=await recoverableWidgetProjection(projection,next);
-        if (!allowed()) return savedResult();
-        await writeWidgetCommandGeneration(origin,next);
-        expectedGeneration=next;
+        // Use the same valid daily secret. Changed record revisions produce
+        // new signed handles without racing a stopped WebView's publication.
+        const recovered=await recoverableWidgetProjection(projection,generation);
         if (!allowed()) return savedResult();
         summary=recovered.summary ?? display;
       }
@@ -78,8 +89,8 @@ export async function runColdWidgetPractice(input: { origin: string; actionKey: 
       freshSnapshot:async()=>{
         const current=await repository.load();
         const currentGeneration=await readWidgetCommandGeneration(origin);
-        return currentGeneration && currentGeneration.nonce === expectedGeneration.nonce &&
-          currentGeneration.expiresAt === expectedGeneration.expiresAt ? current : null;
+        return currentGeneration && currentGeneration.nonce === generation.nonce &&
+          currentGeneration.expiresAt === generation.expiresAt ? current : null;
       },
     });
     if (!allowed()) return savedResult();

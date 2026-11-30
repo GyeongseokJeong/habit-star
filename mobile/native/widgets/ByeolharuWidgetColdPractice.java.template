@@ -16,7 +16,7 @@ import org.json.JSONTokener;
 import java.io.InputStream;
 import java.util.Scanner;
 
-/** Debug-only detached, same-origin runtime. The bridge exposes only a
+/** Detached, same-origin offline record runtime. The bridge exposes only a
  * request-bound permission check; the result poll owns the one-shot alarm
  * preparation/application and exposes no general native write methods. */
 final class ByeolharuWidgetColdPractice {
@@ -26,6 +26,12 @@ final class ByeolharuWidgetColdPractice {
     static ByeolharuWidgetBridgeLease.Lease activityStarted(){return BRIDGES.started();}
     static void workerCaptured(ByeolharuWidgetBridgeLease.Lease lease,Thread worker){BRIDGES.workerCaptured(lease,worker);}
     static void activityStopped(ByeolharuWidgetBridgeLease.Lease lease){BRIDGES.destroyed(lease);}
+    static void activityVisible(ByeolharuWidgetBridgeLease.Lease lease){BRIDGES.activityVisible(lease);}
+    static void activityHidden(ByeolharuWidgetBridgeLease.Lease lease){BRIDGES.activityHidden(lease);}
+    // Record-only fallback can run behind a fully stopped Activity. Native
+    // alarm writes, maintenance and network work still require their original
+    // exclusive-process lease; never weaken that boundary.
+    static boolean detachedPracticeAllowed(){return !BRIDGES.hasVisibleActivity();}
     static boolean hasActivity(){return BRIDGES.hasActivity()||ByeolharuDeviceSettingsPlugin.hasWidgetActivity();}
     static String reminderProcessState(){
         return ByeolharuDeviceSettingsPlugin.hasWidgetActivity()?ByeolharuWidgetBridgeLease.LIVE_ACTIVITY:BRIDGES.state();
@@ -51,7 +57,7 @@ final class ByeolharuWidgetColdPractice {
         context=c.getApplicationContext();this.requestId=requestId;this.key=key;this.deadline=deadline;
     }
     static void start(Context c,String requestId,String key,long deadline){
-        if(!ByeolharuWidgetProvider.directPracticeEnabled(c)||hasActivity()||
+        if(!ByeolharuWidgetProvider.directPracticeEnabled(c)||!detachedPracticeAllowed()||
             !ByeolharuWidgetProvider.coldAllowed(c,requestId)){
             ByeolharuWidgetProvider.complete(c,requestId,"not-ready");return;
         }

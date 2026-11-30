@@ -41,6 +41,7 @@ public abstract class ByeolharuWidgetProvider extends AppWidgetProvider {
     static final String EXPIRE = "byeolharu.widget.REFRESH";
     static final String PRACTICE = "byeolharu.widget.PRACTICE";
     static final long REQUEST_TTL = 8000L;
+    private static final long WARM_CLAIM_GRACE = 600L;
     static boolean debuggable(Context c) { return (c.getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0; }
     private static Boolean releaseDirectPractice;
     // Loaded once from immutable compiled application metadata. Do not use
@@ -62,7 +63,7 @@ public abstract class ByeolharuWidgetProvider extends AppWidgetProvider {
     private static class PracticeRequest {
         final String requestId = UUID.randomUUID().toString();
         final String key; final int widget; final long deadline; final PendingResult broadcast;
-        boolean claimed;
+        boolean claimed, cold;
         PracticeRequest(String key,int widget,PendingResult broadcast) {
             this.key=key; this.widget=widget; this.broadcast=broadcast; deadline=System.currentTimeMillis()+REQUEST_TTL;
         }
@@ -337,27 +338,61 @@ public abstract class ByeolharuWidgetProvider extends AppWidgetProvider {
             // pending already closes the worker gate. Destroy the renderer
             // outside the provider monitor, before starting the record path.
             ByeolharuBackgroundSync.preempt();
-            if(ByeolharuDeviceSettingsPlugin.dispatchWidgetPractice(payload)) return;
-            // The detached runtime reconstructs from the existing committed
-            // store, never from titles or the native display cache.
-            if(!ByeolharuWidgetColdPractice.hasActivity() && claim(c,payload))
-                ByeolharuWidgetColdPractice.start(c,request.requestId,key,request.deadline);
-            else complete(c,request.requestId,"not-ready");
+            if(ByeolharuDeviceSettingsPlugin.dispatchWidgetPractice(payload)) {
+                // A stopped WebView may have listeners but never receive the
+                // event. Give it a short chance to claim; only an UNCLAIMED
+                // request may move to the independent local runtime.
+                MAIN.postDelayed(()->tryCold(c,request,false),WARM_CLAIM_GRACE);
+            } else tryCold(c,request,true);
         });
         MAIN.postDelayed(()->complete(c,request.requestId,"timeout"),REQUEST_TTL);
     }
+    private static void tryCold(Context c,PracticeRequest request,boolean failIfUnavailable) {
+        synchronized(ByeolharuWidgetProvider.class) {
+            if(pending!=request||request.claimed)return;
+            if(System.currentTimeMillis()>=request.deadline||
+                !ByeolharuWidgetColdPractice.detachedPracticeAllowed()||
+                !currentKey(c,request.widget,request.key)) {
+                if(failIfUnavailable)complete(c,request.requestId,"not-ready");
+                return;
+            }
+            request.cold=true;request.claimed=true;
+        }
+        // WebView creation is outside this monitor and on the main thread.
+        ByeolharuWidgetColdPractice.start(c,request.requestId,request.key,request.deadline);
+    }
     static synchronized boolean claim(Context c,JSObject data) {
         PracticeRequest request=pending;
-        if(request==null||request.claimed||System.currentTimeMillis()>=request.deadline||
+        if(request==null||request.claimed||request.cold||System.currentTimeMillis()>=request.deadline||
             !request.requestId.equals(data.optString("requestId"))||!request.key.equals(data.optString("actionKey"))||
             !currentKey(c,request.widget,request.key))return false;
         request.claimed=true;return true;
     }
+    static void completeWarm(Context c,String id,String result) {
+        MAIN.post(()->{
+            PracticeRequest request;
+            synchronized(ByeolharuWidgetProvider.class) {
+                request=pending;
+                // A delayed warm callback cannot end its cold successor.
+                if(request==null||request.cold||!request.requestId.equals(id))return;
+                if(request.claimed||"saved".equals(result)) {
+                    complete(c,id,result);return;
+                }
+            }
+            tryCold(c,request,true);
+        });
+    }
+    // An ordinary React snapshot publication must not invalidate an in-flight
+    // detached request. Explicit clear (auth/privacy) always wins.
+    static synchronized boolean publishFromActivity(Context c,JSObject data) throws Exception {
+        if(pending!=null&&pending.cold&&ByeolharuWidgetColdPractice.detachedPracticeAllowed()&&data.optBoolean("ready"))return false;
+        publish(c,data);return true;
+    }
     static synchronized boolean coldAllowed(Context c,String requestId) {
         PracticeRequest request=pending;
-        return request!=null && request.claimed && request.requestId.equals(requestId)
+        return request!=null && request.claimed && request.cold && request.requestId.equals(requestId)
             && System.currentTimeMillis()<request.deadline
-            && !ByeolharuWidgetColdPractice.hasActivity()
+            && ByeolharuWidgetColdPractice.detachedPracticeAllowed()
             && currentKey(c,request.widget,request.key);
     }
     static synchronized void completeCold(Context c,String id,JSObject result,String alarmDiagnostic) {
@@ -373,6 +408,13 @@ public abstract class ByeolharuWidgetProvider extends AppWidgetProvider {
                 catch(Exception ignored){}
             }
             complete(c,id,alarmCheck?"saved-refresh-alarm-check":"saved-refresh-needed",alarmDiagnostic);return;
+        }
+        // A stale tap may refresh an authenticated snapshot, not mutate it.
+        if("stale".equals(status)&&result.optJSONObject("summary")!=null) {
+            try {
+                publish(c,new JSObject(result.optJSONObject("summary").toString()));
+                complete(c,id,"refreshed");return;
+            } catch(Exception ignored){}
         }
         complete(c,id,"not-ready");
     }
@@ -397,6 +439,10 @@ public abstract class ByeolharuWidgetProvider extends AppWidgetProvider {
                 "기록은 저장했어요. 앱에서 위젯과 알림을 확인해 주세요.");
         } else if("saved-refresh-needed".equals(result)&&request.claimed) {
             message(c,"기록은 저장했어요. 앱에서 위젯을 갱신해 주세요.");
+        } else if("refreshed".equals(result)&&request.claimed) {
+            message(c,"최신 기록으로 갱신했어요. 다시 눌러 주세요.");
+        } else if("stale".equals(result)&&request.claimed) {
+            message(c,"기록이 바뀌었어요. 위젯을 다시 확인해 주세요.");
         } else if(!"saved".equals(result)||!request.claimed)
             message(c,"별하루 앱에서 오늘 기록을 확인해 주세요.");
     }
