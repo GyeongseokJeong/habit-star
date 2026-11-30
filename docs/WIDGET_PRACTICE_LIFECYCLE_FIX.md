@@ -32,3 +32,15 @@ route: user-facing-bug / android / data / implementation. UX, 사용자(B 바쁜
 - W05 기존 앱 위에 동일 서명 APK 업데이트, 등록 위젯 ID·설정·기록 보존, Release/Debug 빌드 출처 확인. 강제 중지는 OS 제한으로 정상 백그라운드와 구분한다.
 
 자동화: vitest의 기존 repository/Outbox/identity/ABA 테스트와 신규 fence·stable handle·stale refresh, Android `npm run check`, Java fixture(`test-widget-practice-routing.mjs`, 기존 `test-cold-reminder-native-key.mjs`)의 실제 소스 경로 컴파일·경계 검증. 플랫폼 stubs는 Android WebView·OEM launcher 실측을 대체하지 않는다. DB·RPC·RLS·스키마 및 운영 데이터 변경 없음. 실제 기기 W01–W05는 NOT RUN; CI 및 테스트 APK에서 검증 필요.
+
+## 2026-12-01 — PR #265 Cloud CI 계정 격리 회귀
+
+`CI #1423 / cloud / pnpm test:e2e:cloud`의 10번 실제 로컬 Supabase 시나리오가 실패했다(10/11 PASS, verify 및 Android #421 PASS). A의 미전송 기록은 변경되지 않았으나 A의 `actionKey`를 검증된 B 계정으로 전달했을 때 `stale.summary`가 B의 습관 projection을 반환했다. #263의 revision 불일치 갱신이 계정/세대 불일치와 구별되지 않은 원인이다. 기존 실패 assertion을 유지하고 B의 새 generation이 native 게시보다 먼저 존재하는 경쟁 경계도 검증한다.
+
+- v2 opaque key는 기존 UUID형 128bit 공간 내에 generation nonce와 만료·scope를 domain-separated HMAC으로 확인하는 64bit tag, 전체 scope/day/habit/revision/version/예상 상태/목표의 별도 64bit command tag를 구성한다. **native가 정확한 표시 행의 key 및 claim/consent/deadline을 확인하는 전제**는 그대로 유지한다. prefix만으로 기록을 저장하지 않는다. 원본 transaction/repository의 scope/version/revision/동의 검증도 그대로다. raw scope, ID, 토큰, 새로운 저장 필드는 추가하지 않는다.
+- 명령 복구 실패 시 현재 독립 검증된 scope 및 현재 generation에 일치하는 opaque tag가 있는 경우에만 stale read-only projection을 제공한다. 계정/비회원/새 generation/임의 key/malformed/만료 불일치에서 summary·alarm·backupPending 없이 거부한다. generation 및 identity guard를 재확인한다.
+- 기존 설치 v1의 전체 128bit 서명은 정확히 현재 명령과 일치하는 경우에만 저장 경로에서 복구한다. v1 stale key는 scope proof가 없으므로 표시 재생성이 아니라 앱 확인을 안내한다. 다음 정상 게시 시 v2로 자연 갱신된다. DB/RPC/기존 습관/Outbox migration 없음.
+
+구조화된 관점 검토(동일 모델 2회, 독립 전문가·실기기 아님; user-facing-bug + data + android + implementation):
+1. QA/보안/아키텍트: 실패 assertion을 완화하거나 모든 stale projection을 제거하는 대안은 각각 계정 격리 위반 및 #263 사용성 회귀. generation에 scope만 저장하는 대안도 새 generation과 이전 native 표시 key 사이 경쟁에서 불충분. 현재 generation+scope와 key 자체의 일치를 확인하는 v2 설계 채택. 새 원본/계정 정보 저장 없음.
+2. Android/풀스택/클린코드/UX/사용자: 기존 UUID shape와 native exact-key 계약 유지, v1 exact-match 호환으로 업데이트 시 유효 실천 보존. 권한은 native gate + full command match + 기존 transaction, v2 scope proof만으로는 read-only refresh. scope tag 공유 및 절반 크기 MAC은 generation의 제한 수명과 local/native exact-key 보호 하에서만 사용; 외부 인증 토큰으로 재사용 금지. 같은 계정 stale의 재시도, A/B/guest·새 generation publication race·unknown key 및 v1 호환 검증 추가. 실제 계정의 재현/OS 시험은 별도; 기존 cloud 격리 테스트 그대로 유지. 핵심 이견 해소, CI 재검증 전 PASS 선언 없음.

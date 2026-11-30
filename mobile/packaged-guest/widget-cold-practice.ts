@@ -2,7 +2,7 @@ import { readAndroidLocalIdentity } from "../../lib/supabase/android-local-ident
 import { widgetPracticeBlocked } from "../../lib/habits/widget-practice";
 import { LocalRepository } from "../../lib/habits/repository";
 import { buildWidgetActionProjection, buildWidgetSummary, type WidgetSummary } from "../../lib/habits/widget-summary";
-import { recoverableWidgetProjection, recoverWidgetPracticeCommand } from "../../lib/habits/widget-command-recovery";
+import { recoverableWidgetProjection, recoverWidgetPracticeCommand, widgetRefreshScopeMatches } from "../../lib/habits/widget-command-recovery";
 import { decideCommittedColdReminder, type ColdReminderDecision, type ColdReminderTransport } from "./cold-reminder-transport";
 import { readWidgetCommandGeneration } from "./widget-command-generation";
 
@@ -45,8 +45,11 @@ export async function runColdWidgetPractice(input: { origin: string; actionKey: 
     const command = await recoverWidgetPracticeCommand(original, identity.memberId, actionKey, generation);
     if (!allowed()) return {status:"stale"};
     if (!command) {
-      // A launcher can retain the previous revision's opaque row. Refresh
-      // from the confirmed current local record, but NEVER replay its tap.
+      // Unknown and other-scope handles must not reveal the current user's
+      // projection. Only a native-approved key with a matching generation /
+      // scope proof can recover a stale display; never replay its tap.
+      if (!await widgetRefreshScopeMatches(actionKey, identity.memberId, generation) || !allowed())
+        return {status:"stale"};
       const projection = buildWidgetActionProjection(original, identity.memberId);
       const summary = projection.summary && projection.summary.expiresAt === generation.expiresAt
         ? (await recoverableWidgetProjection(projection, generation)).summary : null;

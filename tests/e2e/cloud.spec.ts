@@ -1110,6 +1110,15 @@ test("member cold widget permits expired local credentials but rejects account c
       expect(rejected.summary).toBeUndefined();
       expect(await repo.state()).toEqual(beforeA);
       expect(await bRepo.state()).toEqual(beforeB);
+      // Publication of the new account's generation can precede the native
+      // replacement of the old displayed row. The previous key must not
+      // acquire read or write authority in that window either.
+      await publishWidgetHandle(bRepo, sessionB.user.id, "B 계정의 별도 습관");
+      const rejectedAfterPublication = await offlineWidget(freshAHandle, bStorage);
+      expect(rejectedAfterPublication.status).not.toBe("saved");
+      expect(rejectedAfterPublication.summary).toBeUndefined();
+      expect(await repo.state()).toEqual(beforeA);
+      expect(await bRepo.state()).toEqual(beforeB);
       await expect(new SyncEngine(repo, cloud).run()).rejects.toThrow("auth_required");
       const protectedA = await repo.state();
       expect(protectedA.outbox).toEqual([op]);

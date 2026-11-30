@@ -129,6 +129,41 @@ describe("debug cold widget practice",()=>{
       expect(await r.state()).toEqual(edited);
     }finally{r.close();await writeWidgetCommandGeneration(origin,null);}
   });
+  it("never projects another verified account for a stale key, even across generation publication",async()=>{
+    vi.useFakeTimers({toFake:["Date"]});
+    vi.setSystemTime(new Date(2026,10,30,20,0,0));
+    const a=await setup(true);
+    const genA=(await readWidgetCommandGeneration(origin))!;
+    const b=await setup(true);
+    const genB=(await readWidgetCommandGeneration(origin))!;
+    const guest=await setup(false);
+    const genGuest=(await readWidgetCommandGeneration(origin))!;
+    try {
+      const beforeA=await a.r.state(), beforeB=await b.r.state(), beforeGuest=await guest.r.state();
+      // Same-day generations, including the race where the new generation
+      // exists before the launcher has replaced the previous displayed key.
+      expect(genA.expiresAt).toBe(genB.expiresAt);
+      for(const [generation,key,values] of [
+        [genA,a.key,b.values], [genB,a.key,b.values], [genA,a.key,guest.values],
+        [genGuest,a.key,guest.values], [genGuest,guest.key,b.values], [genB,guest.key,b.values],
+        [genB,crypto.randomUUID(),b.values],
+      ] as const) {
+        await writeWidgetCommandGeneration(origin,generation);
+        const rejected=await runColdWidgetPractice({origin,actionKey:key,deadline:Date.now()+7500,
+          storage:storage(values),nativeAllowed:()=>true});
+        expect(rejected).toEqual({status:"stale"});
+      }
+      expect(await a.r.state()).toEqual(beforeA);
+      expect(await b.r.state()).toEqual(beforeB);
+      expect(await guest.r.state()).toEqual(beforeGuest);
+      // Verify recovery remains usable after the legitimate publication.
+      await writeWidgetCommandGeneration(origin,genB);
+      expect((await runColdWidgetPractice({origin,actionKey:b.key,deadline:Date.now()+7500,
+        storage:storage(b.values),nativeAllowed:()=>true})).status).toBe("saved");
+    } finally {
+      a.r.close();b.r.close();guest.r.close();await writeWidgetCommandGeneration(origin,null);vi.useRealTimers();
+    }
+  });
   it("completes and undoes with expired cloud credentials, preserving the memo and local Outbox", async () => {
     const {r,values,key}=await setup(true);
     try {
