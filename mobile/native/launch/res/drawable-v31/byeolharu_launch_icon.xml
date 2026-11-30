@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/byeolharu_launch_stars">
+  <target android:name="halo" android:animation="@animator/byeolharu_launch_glow" />
+</animated-vector>

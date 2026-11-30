@@ -67,6 +67,38 @@ function javaStringConstant(name) {
 }
 
 const backScript = javaStringConstant("HANDLE_IN_APP_BACK_JS");
+const launchScript = javaStringConstant("READ_LAUNCH_SURFACE_JS");
+function runLaunchSurface(surface, errors = []) {
+  return runInNewContext(launchScript, {
+    window: { __byeolharuStartupErrors: errors },
+    document: {
+      querySelector: selector => {
+        assert.equal(selector, ".byeolharu[data-launch-surface]");
+        return surface === null ? null : {
+          getAttribute: name => {
+            assert.equal(name, "data-launch-surface");
+            return surface;
+          },
+        };
+      },
+    },
+  });
+}
+assert.equal(runLaunchSurface(null), "preparing"); // no committed React surface
+assert.equal(runLaunchSurface("preparing"), "preparing"); // first local/cloud read
+assert.equal(runLaunchSurface("presentable"), "presentable"); // usable home or recovery
+assert.equal(runLaunchSurface("unexpected"), "preparing");
+assert.equal(runLaunchSurface(null, ["broken bundled asset"]), "presentable");
+assert.ok(java.indexOf("SplashScreen.installSplashScreen(this)") < java.indexOf("super.onCreate(state)"));
+assert.match(java, /LAUNCH_HOLD_MAX_MS = 2000L/);
+assert.match(java, /state == null && isPlainLauncherIntent\(getIntent\(\)\)/);
+assert.match(java, /setKeepOnScreenCondition\(\(\) -> launchHolding && SystemClock\.uptimeMillis\(\) < launchDeadline\)/);
+assert.match(java, /handler\.postAtTime\(launchTimeout, launchDeadline\)/);
+assert.match(java, /view\.postVisualStateCallback\(/);
+assert.match(java, /public void onPause\(\) \{\s*finishLaunchHold\(\)/);
+assert.match(java, /public void onDestroy\(\) \{\s*finishLaunchHold\(\)/);
+assert.match(java, /if \(!isPlainLauncherIntent\(intent\)\) finishLaunchHold\(\)/);
+assert.match(patcher, /applyLaunchScreen\(resolve\(mobileRoot, "android\/app\/src\/main"\)\)/);
 assert.match(java, /view\.evaluateJavascript\(HANDLE_IN_APP_BACK_JS/, "Android must use the in-app navigation dispatcher");
 assert.ok(backScript.indexOf("dialog[open]") < backScript.indexOf(".byeolharu.reflection-layout"),
   "A modal over the reflection must close before navigating to the calendar");

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <color name="byeolharu_launch_background">#0C111B</color>
+  <color name="byeolharu_launch_wordmark">#F4F1E9</color>
+  <color name="byeolharu_launch_star_highlight">#FFF4C1</color>
+  <color name="byeolharu_launch_star_gold">#EBC67B</color>
+  <color name="byeolharu_launch_star_shadow">#D68B31</color>
+  <color name="byeolharu_launch_halo">#55E5B76E</color>
+  <bool name="byeolharu_launch_light_bars">false</bool>
+</resources>

@@ -186,6 +186,7 @@ export async function assertOfflineIdentity(browser, origin) {
       const loader=page.locator(".starlight-loading-full");
       const progress=loader.getByRole("progressbar",{name:"습관과 기록을 불러오고 있어요"});
       await progress.waitFor({timeout:10000});
+      assert.equal(await page.locator(".byeolharu").getAttribute("data-launch-surface"), "preparing");
       assert.equal(await progress.getAttribute("aria-valuenow"),null);
       assert.equal(await loader.locator(".starlight-track-comet").evaluate(e=>getComputedStyle(e).animationName),"none");
       assert.equal(await page.getByRole("button",{name:"새 습관 추가",exact:true}).count(),0);
@@ -199,6 +200,7 @@ export async function assertOfflineIdentity(browser, origin) {
         window.dispatchEvent(new Event("offline"));
       });
       await loader.getByText("인터넷 연결을 기다리고 있어요",{exact:true}).waitFor({timeout:5000});
+      assert.equal(await page.locator(".byeolharu").getAttribute("data-launch-surface"), "presentable");
       assert.equal(await loader.getByRole("progressbar").count(),0);
       await page.evaluate(()=>{
         window.__starlightOnline=true;
@@ -207,6 +209,7 @@ export async function assertOfflineIdentity(browser, origin) {
       release();
       await page.getByRole("button",{name:title+" 4점",exact:true}).waitFor({timeout:10000});
       assert.equal(await loader.count(),0);
+      assert.equal(await page.locator(".byeolharu").getAttribute("data-launch-surface"), "presentable");
       assert.equal((await readState(page)).hydrated,true);
       console.log("PASS: first member restore shows actual indeterminate progress, accessible reduced motion, slow/offline recovery, then local habits");
     } finally {release();await page.close();}

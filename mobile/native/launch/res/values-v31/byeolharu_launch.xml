@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <style name="Byeolharu.LaunchTheme" parent="Byeolharu.LaunchBase">
+    <item name="android:windowSplashScreenBrandingImage">@drawable/byeolharu_launch_wordmark</item>
+  </style>
+</resources>

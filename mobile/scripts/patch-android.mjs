@@ -7,6 +7,7 @@ import { resolve, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
 import { applyLauncherIcons } from "./generate-launcher-icons.mjs";
+import { applyLaunchScreen } from "./patch-launch-screen.mjs";
 import { androidVariant, patchGradleVersion, readAndroidVersion } from "./android-release-version.mjs";
 import { patchWidgetPracticeManifest, widgetPracticeMode } from "./widget-practice-mode.mjs";
 
@@ -198,4 +199,5 @@ writeFileSync(gradlePath, versionedGradle);
 
 // Replace Capacitor's default launcher icon in both debug and release variants.
 applyLauncherIcons(resolve(mobileRoot, "android/app/src/main"));
+applyLaunchScreen(resolve(mobileRoot, "android/app/src/main"));
 

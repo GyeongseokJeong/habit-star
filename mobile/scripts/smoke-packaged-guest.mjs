@@ -50,6 +50,7 @@ try {
     // The root can now mount with the truthful startup progress surface.
     // Measure the normal safe-viewport header only after local data is ready.
     await page.locator(".site-header").waitFor({timeout:12000,state:"visible"});
+    assert.equal(await page.locator(".byeolharu").getAttribute("data-launch-surface"), "presentable");
   } catch(e) {
     await page.screenshot({path:resolve(dir,"startup-failure.png"),fullPage:true});
     const fallback=await page.locator("#byeolharu-root").innerText().catch(()=>"(root missing)");

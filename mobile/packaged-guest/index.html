@@ -5,6 +5,20 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#19242a">
   <title>별하루 — Android 비회원 테스트</title>
+  <!-- Match the native starting window before the bundled stylesheet/React
+       are available. The theme bootstrap below also respects explicit mode. -->
+  <style>
+    html { background: #f7f6f2; color: #303847; color-scheme: light; }
+    @media (prefers-color-scheme: dark) {
+      html:not([data-byeolharu-theme]) { background: #0c111b; color: #f4f1e9; color-scheme: dark; }
+    }
+    html[data-byeolharu-theme="dark"] { background: #0c111b; color: #f4f1e9; color-scheme: dark; }
+    body { margin: 0; }
+    #byeolharu-startup-fallback {
+      margin: 0; padding: 24px; min-height: 100vh; box-sizing: border-box;
+      display: grid; place-content: center; text-align: center; font: 14px/1.7 system-ui, sans-serif;
+    }
+  </style>
   <link rel="stylesheet" href="./app.css">
   <link rel="stylesheet" href="./safe-area.css">
   <script>
@@ -37,7 +51,7 @@
       if (!root) return;
       root.replaceChildren();
       const panel = document.createElement("section");
-      panel.style.cssText = "padding:24px;font-family:system-ui;line-height:1.7;color:#241e2b";
+      panel.style.cssText = "padding:24px;font-family:system-ui;line-height:1.7;color:inherit";
       const title = document.createElement("strong");
       title.textContent = "별하루 실행에 문제가 생겼어요.";
       const detail = document.createElement("p");
@@ -64,6 +78,6 @@
   <script defer src="./app.js"></script>
 </head>
 <body>
-  <div id="byeolharu-root"><p style="padding:24px">별하루 준비 중…</p></div>
+  <div id="byeolharu-root"><p id="byeolharu-startup-fallback" role="status">별하루 준비 중…</p></div>
 </body>
 </html>

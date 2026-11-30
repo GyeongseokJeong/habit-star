@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Wordmark outlines: Noto Sans CJK KR Regular, SIL OFL 1.1 (see bundled Noto Sans license). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="200dp" android:height="80dp" android:viewportWidth="200" android:viewportHeight="80">
+  <group android:scaleX="0.024000" android:scaleY="-0.024000" android:translateX="65.280" android:translateY="35">
+    <path android:fillColor="@color/byeolharu_launch_wordmark" android:pathData="M177 591H421V458H177ZM711 634V534H503V634ZM94 785V391H503V469H711V355H793V827H711V698H503V785H421V656H177V785ZM213 1V-66H827V1H295V96H793V311H211V245H711V159H213Z" />
+  </group>
+  <group android:scaleX="0.024000" android:scaleY="-0.024000" android:translateX="88.960" android:translateY="35">
+    <path android:fillColor="@color/byeolharu_launch_wordmark" android:pathData="M316 540C188 540 95 454 95 332C95 209 188 124 316 124C443 124 536 209 536 332C536 454 443 540 316 540ZM316 471C397 471 457 413 457 332C457 250 397 193 316 193C234 193 174 250 174 332C174 413 234 471 316 471ZM663 827V-78H745V386H893V455H745V827ZM273 816V682H45V614H578V682H356V816Z" />
+  </group>
+  <group android:scaleX="0.024000" android:scaleY="-0.024000" android:translateX="112.640" android:translateY="35">
+    <path android:fillColor="@color/byeolharu_launch_wordmark" android:pathData="M150 439V371H790V439H233V554H770V791H147V724H686V618H150ZM49 278V210H416V-79H499V210H869V278Z" />
+  </group>
+  <group android:scaleX="0.010000" android:scaleY="-0.010000" android:translateX="63.230" android:translateY="52">
+    <path android:fillColor="@color/byeolharu_launch_wordmark" android:pathData="M101 0H334C498 0 612 71 612 215C612 315 550 373 463 390V395C532 417 570 481 570 554C570 683 466 733 318 733H101ZM193 422V660H306C421 660 479 628 479 542C479 467 428 422 302 422ZM193 74V350H321C450 350 521 309 521 218C521 119 447 74 321 74Z" />
+  </group>
+  <group android:scaleX="0.010000" android:scaleY="-0.010000" android:translateX="71.800" android:translateY="52">
+    <path android:fillColor="@color/byeolharu_launch_wordmark" android:pathData="M219 0H311V284L532 733H436L342 526C319 472 294 420 268 365H264C238 420 216 472 192 526L97 733H-1L219 284Z" />
+  </group>
+  <group android:scaleX="0.010000" android:scaleY="-0.010000" android:translateX="79.110" android:translateY="52">
+    <path android:fillColor="@color/byeolharu_launch_wordmark" android:pathData="M101 0H534V79H193V346H471V425H193V655H523V733H101Z" />
+  </group>
+  <group android:scaleX="0.010000" android:scaleY="-0.010000" android:translateX="87.000" android:translateY="52">
+    <path android:fillColor="@color/byeolharu_launch_wordmark" android:pathData="M371 -13C555 -13 684 134 684 369C684 604 555 746 371 746C187 746 58 604 58 369C58 134 187 -13 371 -13ZM371 68C239 68 153 186 153 369C153 552 239 665 371 665C503 665 589 552 589 369C589 186 503 68 371 68Z" />
+  </group>
+  <group android:scaleX="0.010000" android:scaleY="-0.010000" android:translateX="96.420" android:translateY="52">
+    <path android:fillColor="@color/byeolharu_launch_wordmark" android:pathData="M101 0H514V79H193V733H101Z" />
+  </group>
+  <group android:scaleX="0.010000" android:scaleY="-0.010000" android:translateX="103.850" android:translateY="52">
+    <path android:fillColor="@color/byeolharu_launch_wordmark" android:pathData="M101 0H193V346H535V0H628V733H535V426H193V733H101Z" />
+  </group>
+  <group android:scaleX="0.010000" android:scaleY="-0.010000" android:translateX="113.130" android:translateY="52">
+    <path android:fillColor="@color/byeolharu_launch_wordmark" android:pathData="M4 0H97L168 224H436L506 0H604L355 733H252ZM191 297 227 410C253 493 277 572 300 658H304C328 573 351 493 378 410L413 297Z" />
+  </group>
+  <group android:scaleX="0.010000" android:scaleY="-0.010000" android:translateX="121.210" android:translateY="52">
+    <path android:fillColor="@color/byeolharu_launch_wordmark" android:pathData="M193 385V658H316C431 658 494 624 494 528C494 432 431 385 316 385ZM503 0H607L421 321C520 345 586 413 586 528C586 680 479 733 330 733H101V0H193V311H325Z" />
+  </group>
+  <group android:scaleX="0.010000" android:scaleY="-0.010000" android:translateX="129.560" android:translateY="52">
+    <path android:fillColor="@color/byeolharu_launch_wordmark" android:pathData="M361 -13C510 -13 624 67 624 302V733H535V300C535 124 458 68 361 68C265 68 190 124 190 300V733H98V302C98 67 211 -13 361 -13Z" />
+  </group>
+</vector>
