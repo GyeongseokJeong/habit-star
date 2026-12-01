@@ -48,9 +48,10 @@ async function fixture(count=1) {
     }
     throw Error("unexpected HTTP");
   });
-  const run=()=>runBackgroundBackup({origin:"https://localhost",deadline:Date.now()+39000,storage,nativeAllowed:()=>allowed,
+  const runReport=()=>runBackgroundBackup({origin:"https://localhost",deadline:Date.now()+39000,storage,nativeAllowed:()=>allowed,
     clearRejectedDisplay,supabaseUrl:url,publishableKey:"sb_publishable_synthetic",fetch:http});
-  return {repo,values,original,calls,operations,run,clearRejectedDisplay,setBehavior:(v:typeof behavior)=>{behavior=v;allowed=true;}};
+  const run=async()=>(await runReport()).result;
+  return {repo,values,original,calls,operations,run,runReport,clearRejectedDisplay,setBehavior:(v:typeof behavior)=>{behavior=v;allowed=true;}};
 }
 describe("Android pending-only detached backup",()=>{
   beforeEach(()=>{vi.stubGlobal("indexedDB",new IDBFactory());lock();});
@@ -60,15 +61,16 @@ describe("Android pending-only detached backup",()=>{
     try {
       expect(f.original.length).toBeGreaterThan(10);
       const oldSession=f.values.get(ANDROID_AUTH_KEY);
-      expect(await f.run()).toBe("retry");
+      expect(await f.runReport()).toEqual({result:"retry",reason:"work-remaining",requests:f.calls.length});
       expect(f.operations.map(op=>op.id)).toEqual(f.original.slice(0,10).map(op=>op.id));
       expect((await f.repo.state()).outbox.map(op=>op.id)).toEqual(f.original.slice(10).map(op=>op.id));
-      expect(await f.run()).toBe("done");
+      const firstCount=f.calls.length;
+      expect(await f.runReport()).toEqual({result:"done",reason:"confirmed",requests:f.calls.length-firstCount});
       expect((await f.repo.state()).outbox).toEqual([]);
       expect(f.values.get(ANDROID_AUTH_KEY)).toBe(oldSession);
       expect(f.calls.every(path=>!path.includes("token"))).toBe(true);
       const count=f.calls.length;
-      expect(await f.run()).toBe("deferred");
+      expect(await f.runReport()).toEqual({result:"deferred",reason:"queue-not-ready",requests:0});
       expect(f.calls).toHaveLength(count);
     }finally{f.repo.close();}
   });
@@ -87,7 +89,10 @@ describe("Android pending-only detached backup",()=>{
         if(scenario==="conflict")await f.repo.mutate(s=>{s.conflicts=[{id:"conflict",operation:s.outbox[0],remote:[],resolved:false}];});
         if(scenario==="offline")vi.stubGlobal("navigator",{onLine:false});
         if(scenario==="busy")lock(false);
-        expect(await f.run()).toBe(scenario==="busy"?"retry":"deferred");
+        const expectedReason = scenario==="guest"||scenario==="unverified" ? "not-member" :
+          scenario==="expired" ? "token-window" : scenario==="offline" ? "offline" :
+          scenario==="busy" ? "incomplete" : "queue-not-ready";
+        expect(await f.runReport()).toEqual({result:scenario==="busy"?"retry":"deferred",reason:expectedReason,requests:0});
         expect(f.calls).toEqual([]);
         expect((await f.repo.state()).outbox).toEqual(f.original);
       }finally{f.repo.close();}
@@ -162,7 +167,8 @@ describe("Android pending-only detached backup",()=>{
       expect(await f.run()).toBe("retry");
       await f.repo.mutate(s=>{s.conflicts=[{id:"conflict",operation:f.original[0],remote:[],resolved:false}];});
       f.setBehavior("ok");
-      expect(await f.run()).toBe("done");
+      const before=f.calls.length;
+      expect(await f.runReport()).toEqual({result:"done",reason:"no-sendable-work",requests:f.calls.length-before});
       const state=await f.repo.state();
       expect(state.sync?.phase).toBe("waiting");
       expect(state.sync?.finalPullPending).toBeUndefined();
@@ -193,7 +199,7 @@ describe("Android pending-only detached backup",()=>{
     const f=await fixture();
     try{
       f.setBehavior("denied");
-      expect(await f.run()).toBe("auth-denied");
+      expect(await f.runReport()).toEqual({result:"auth-denied",reason:"auth-denied",requests:1});
       expect(f.clearRejectedDisplay).toHaveBeenCalledOnce();
       expect(f.values.has(VERIFIED_USER_KEY)).toBe(false);
       expect(f.values.has(ANDROID_AUTH_KEY)).toBe(true);

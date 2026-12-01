@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { LocalRepository } from "../lib/habits/repository";
 import { buildWidgetActionProjection } from "../lib/habits/widget-summary";
-import { newWidgetCommandGeneration, recoverableWidgetProjection, recoverWidgetPracticeCommand } from "../lib/habits/widget-command-recovery";
+import { newWidgetCommandGeneration, recoverableWidgetProjection, recoverWidgetPracticeCommand, widgetRefreshScopeMatches } from "../lib/habits/widget-command-recovery";
 import { readWidgetCommandGeneration, writeWidgetCommandGeneration } from "../mobile/packaged-guest/widget-command-generation";
 
 const ORIGIN = "https://localhost";
@@ -41,12 +41,32 @@ describe("widget recoverable handles (no cold write)", () => {
       const identical=await recoverableWidgetProjection(buildWidgetActionProjection(await r.load(),id),stored!);
       expect(identical.summary).toEqual(projected.summary);
       expect(await r.state()).toEqual(before);
+      expect(await widgetRefreshScopeMatches(key,id,generation)).toBe(true);
+      expect(await widgetRefreshScopeMatches(key,"other-account",generation)).toBe(false);
+      expect(await widgetRefreshScopeMatches(key,null,generation)).toBe(false);
+      expect(await widgetRefreshScopeMatches(key,id,newWidgetCommandGeneration(original.summary!))).toBe(false);
+      expect(await widgetRefreshScopeMatches(key,id,generation,generation.expiresAt)).toBe(false);
       expect(await recoverWidgetPracticeCommand(snapshot,"other-account",key,generation)).toBeNull();
       expect(await recoverWidgetPracticeCommand(snapshot,id,key,newWidgetCommandGeneration(original.summary!))).toBeNull();
       expect(await recoverWidgetPracticeCommand(snapshot,id,key,generation,new Date(generation.expiresAt))).toBeNull();
       expect(await recoverWidgetPracticeCommand(snapshot,id,"invalid",generation)).toBeNull();
+      // Exact V1 keys from an upgraded installation still recover a command
+      // but cannot be used as a read-only stale refresh proof.
+      const c=projected.commands.get(key)!;
+      const encoder=new TextEncoder();
+      const secret=await crypto.subtle.importKey("raw",encoder.encode(generation.nonce),{name:"HMAC",hash:"SHA-256"},false,["sign"]);
+      const digest=new Uint8Array(await crypto.subtle.sign("HMAC",secret,encoder.encode(JSON.stringify([
+        "byeolharu-widget-command-v1",generation.expiresAt,c.scope,c.day,c.habitId,c.revision,c.version,
+        c.expectedCompleted,c.expectedRating,c.completed,
+      ]))));
+      const hex=Array.from(digest.slice(0,16),b=>b.toString(16).padStart(2,"0")).join("");
+      const legacy=[hex.slice(0,8),hex.slice(8,12),hex.slice(12,16),hex.slice(16,20),hex.slice(20)].join("-");
+      expect(await recoverWidgetPracticeCommand(snapshot,id,legacy,generation)).toEqual(c);
+      expect(await widgetRefreshScopeMatches(legacy,id,generation)).toBe(false);
       await r.update(habit.id,{completed:true,rating:4});
+      expect(await recoverWidgetPracticeCommand(await r.load(),id,legacy,generation)).toBeNull();
       expect(await recoverWidgetPracticeCommand(await r.load(),id,key,generation)).toBeNull();
+      expect(await widgetRefreshScopeMatches(key,id,generation)).toBe(true);
       await r.update(habit.id,{completed:false,rating:0});
       expect(await recoverWidgetPracticeCommand(await r.load(),id,key,generation)).toBeNull();
     } finally { await writeWidgetCommandGeneration(ORIGIN,null); r.close(); }

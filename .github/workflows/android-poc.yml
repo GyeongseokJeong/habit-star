@@ -54,6 +54,8 @@ jobs:
           java-version: "21"
       - name: Test native widget completion display policy
         run: node mobile/scripts/test-widget-completion-display.mjs
+      - name: Test background backup job gates and evidence contract
+        run: node mobile/scripts/test-background-backup-native.mjs
       - name: Test native launch timing and lifecycle
         run: node mobile/scripts/test-launch-screen-lifecycle.mjs
       - name: Verify Android SDK

@@ -19,26 +19,59 @@ export function newWidgetCommandGeneration(summary: WidgetSummary): WidgetComman
   return { nonce: crypto.randomUUID(), expiresAt: summary.expiresAt };
 }
 
+function scopeFor(memberId: string | null): string {
+  return memberId === null ? "guest" : "member:" + memberId;
+}
+
 async function signer(g: WidgetCommandGeneration) {
   const encoder = new TextEncoder();
   const key = await crypto.subtle.importKey("raw", encoder.encode(g.nonce),
     { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  return async (c: WidgetPracticeCommand) => {
-    // Domain separation and explicit, ordered fields prevent ambiguous encodings.
-    const bytes = new Uint8Array(await crypto.subtle.sign("HMAC", key, encoder.encode(JSON.stringify([
-      "byeolharu-widget-command-v1", g.expiresAt, c.scope, c.day, c.habitId,
-      c.revision, c.version, c.expectedCompleted, c.expectedRating, c.completed,
-    ]))));
-    const hex = Array.from(bytes.slice(0, 16), b => b.toString(16).padStart(2, "0")).join("");
-    return [hex.slice(0,8),hex.slice(8,12),hex.slice(12,16),hex.slice(16,20),hex.slice(20)].join("-");
+  const digest = async (fields: unknown[], size: number) => {
+    const bytes = new Uint8Array(await crypto.subtle.sign("HMAC", key, encoder.encode(JSON.stringify(fields))));
+    return Array.from(bytes.slice(0, size), b => b.toString(16).padStart(2, "0")).join("");
   };
+  const fields = (c: WidgetPracticeCommand) => [g.expiresAt, c.scope, c.day, c.habitId,
+    c.revision, c.version, c.expectedCompleted, c.expectedRating, c.completed];
+  const scopeTags = new Map<string, Promise<string>>();
+  const scopeTag = (scope: string) => {
+    let tag = scopeTags.get(scope);
+    if (!tag) {
+      tag = digest(["byeolharu-widget-scope-v2", g.expiresAt, scope], 8);
+      scopeTags.set(scope, tag);
+    }
+    return tag;
+  };
+  const uuid = (hex: string) => [hex.slice(0,8),hex.slice(8,12),hex.slice(12,16),hex.slice(16,20),hex.slice(20)].join("-");
+  return {
+    scopeTag,
+    // A UUID-shaped opaque 64-bit scope tag + 64-bit command tag. Native
+    // MUST still check the exact displayed key before any claim. The scope
+    // tag alone permits only read-only stale refresh, never a record write.
+    sign: async (c: WidgetPracticeCommand) => uuid(
+      await scopeTag(c.scope) + await digest(["byeolharu-widget-command-v2", ...fields(c)], 8)),
+    // Upgraded installations can still execute their previous EXACT key;
+    // legacy keys without scope proof must not refresh an unknown row.
+    legacy: async (c: WidgetPracticeCommand) => uuid(await digest(["byeolharu-widget-command-v1", ...fields(c)], 16)),
+  };
+}
+
+/** Stale refresh needs proof of current scope AND generation, independent of
+ * command revision. No scope identifier is stored or sent to native. */
+export async function widgetRefreshScopeMatches(actionKey: string, verifiedMemberId: string | null,
+    generation: WidgetCommandGeneration, now = Date.now()): Promise<boolean> {
+  if (!UUID.test(actionKey) || !validWidgetCommandGeneration(generation, now)) return false;
+  try {
+    const { scopeTag } = await signer(generation);
+    return actionKey.replace(/-/g, "").slice(0,16) === await scopeTag(scopeFor(verifiedMemberId));
+  } catch { return false; }
 }
 
 /** Remap the existing validated projection; the launcher still gets only opaque UUID-shaped handles. */
 export async function recoverableWidgetProjection(projection: Projection, generation: WidgetCommandGeneration, now = Date.now()): Promise<Projection> {
   if (!projection.summary || !validWidgetCommandGeneration(generation, now) ||
       projection.summary.expiresAt !== generation.expiresAt) throw Error("widget_generation_invalid");
-  const sign = await signer(generation);
+  const { sign } = await signer(generation);
   const commands = new Map<string, WidgetPracticeCommand>();
   const rows = await Promise.all(projection.summary.rows.map(async row => {
     if (!row.actionKey) return { ...row };
@@ -63,6 +96,14 @@ export async function recoverWidgetPracticeCommand(snapshot: Snapshot, verifiedM
   if (!projection.summary || projection.summary.expiresAt !== generation.expiresAt) return null;
   try {
     const recovered = await recoverableWidgetProjection(projection, generation, now.getTime());
-    return recovered.commands.get(actionKey) ?? null;
+    const current = recovered.commands.get(actionKey);
+    if (current) return current;
+    // V1 compatibility is restricted to an exact, currently valid command.
+    // An old key for a changed revision/account cannot regain authority.
+    const { legacy } = await signer(generation);
+    for (const command of projection.commands.values()) {
+      if (await legacy(command) === actionKey) return command;
+    }
+    return null;
   } catch { return null; }
 }

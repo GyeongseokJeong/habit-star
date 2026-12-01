@@ -111,7 +111,7 @@ Route: code-review + architecture + data + android. 위 표는 동일 모델의 
 | foreground 진입/위젯 직접 실천/오프라인 maintenance 우선 | worker gate를 닫고 renderer를 정리한 뒤 기존 경로 사용. 앱이 단순히 최소화되어 Activity가 살아 있거나 drain 증거가 없는 경우 이 job은 동기화하지 않음. 기존 foreground 복귀/수동 동기화가 담당. 만료 token도 foreground SDK가 갱신할 때까지 기다림 |
 | 실제 클라우드 작업 종료/취소 | 이미 반영된 원격 row version/cursor/충돌에 맞춰 기존 network-blocked maintenance로 위젯·알림 projection 갱신 요청(설정되어 있을 때만). cloud-triggered projection-only alarm에는 기존 작업 재예약 금지(새로운 일일 seed만 예외). 일반 maintenance는 예약 유실을 복구. 확정 auth 거절 시 native 위젯 캐시를 scope lease 내부에서 먼저 제거한 뒤 검증 marker 무효화; 기존 원본/session 보존. 기존 foreground의 미확인 로그인 상태와 동일하게 이전 예약 알림은 다음 유효한 scope reconcile 전까지 보존(실기기 privacy 인수 필요) |
 
-이 job은 별도 renderer의 좁은 egress 권한만 가진다. JS fetch allowlist + redirect 거절, native request allowlist, CSP, navigation/SSL/mixed-content/file/content 차단; HTTPS public project에 GET /auth/v1/user와 POST /rest/v1/rpc/{initialize_profile,pull_changes,apply_operation} 및 CORS preflight만 허용. 기존 cold widget/maintenance의 완전 네트워크 차단은 유지. native JS bridge는 lease 확인과 고정 표시 제거만 제공하며 로그는 결과 enum뿐이다. DB migration, Auth 설정, 새 서비스 credential·원본 복제, 새 의존성, 운영 배포/버전 증가 없음. 예약 실패·OS 지연·강제중지·절전·OEM 제약은 즉시/주기 보장하지 않으며 실험의 데이터 기준은 LocalRepository + durable Outbox이다.
+이 job은 별도 renderer의 좁은 egress 권한만 가진다. JS fetch allowlist + redirect 거절, native request allowlist, CSP, navigation/SSL/mixed-content/file/content 차단; HTTPS public project에 GET /auth/v1/user와 POST /rest/v1/rpc/{initialize_profile,pull_changes,apply_operation} 및 CORS preflight만 허용. 기존 cold widget/maintenance의 완전 네트워크 차단은 유지. native JS bridge는 lease 확인과 고정 표시 제거만 제공하며 로그는 결과 enum 및 OF-04B-1의 고정된 진단 항목만 허용한다. DB migration, Auth 설정, 새 서비스 credential·원본 복제, 새 의존성, 운영 배포/버전 증가 없음. 예약 실패·OS 지연·강제중지·절전·OEM 제약은 즉시/주기 보장하지 않으며 실험의 데이터 기준은 LocalRepository + durable Outbox이다.
 
 대안: (A) WorkManager + native DB/token 복제 → 인증/원본 이중 저장 및 추가 무결성 경계로 보류; (B) 상시 foreground service → 상시 알림·배터리/OS 정책 및 과도한 권한으로 제외; (C) JobScheduler + 동일 origin의 분리 renderer + 공유 엔진 → 최소 의존성의 Debug 타당성 검증으로 채택. [JobScheduler](https://developer.android.com/reference/android/app/job/JobScheduler), [JobInfo.Builder](https://developer.android.com/reference/android/app/job/JobInfo.Builder), [JobService](https://developer.android.com/reference/android/app/job/JobService), [WebView](https://developer.android.com/reference/android/webkit/WebView), [Supabase getUser](https://supabase.com/docs/reference/javascript/auth-getuser).
 
@@ -231,3 +231,15 @@ Route architecture + data + android + implementation 및 new-feature + data + an
 검토 기록 (동일 모델의 역할별 점검, 실제 사용자 조사·실기기 시험 아님):
 1. PM/UX/사용자: 자정에 새 날짜를 만들면 취침 전 실천이 다음날에 들어가는 반례 → 05시 일관 기준, 별도 팝업 대신 실제 기록 날짜 표시. 기술/데이터/보안: 달력 날짜까지 바꾸면 기존 날짜 키가 오염될 위험 → 별도 순수 계산 함수, 영속 기록 불변, scope/날짜/revision guard 유지. QA/Android: 자정과 경계, 회원 시간대·DST, 위젯 키 및 알림 예약을 비교한다.
 2. Android/QA 재검토: 01시 알림 요일, 22시 마무리의 선행 여부, 자정에 키를 갱신하는 부수효과 및 좁은 헤더 잘림 → 실제 예약 날짜와 논리 날짜 분리, 05시 만료, 자정에 표시만 갱신, 날짜/시간대 두 줄. 데이터/보안 재평가: 05시 직전 화면을 저장하는 경계 race는 동일 트랜잭션에서 expectedDay를 확인하고 기존 다음날 기록을 보존한다. 검증은 단위/회귀, JVM parity, 웹/패키징 빌드, CI와 실기기 인수 체크를 분리한다.
+
+### OF-04B-1 — 실제 기기 인수 가능성 보강 (2026-12-01)
+
+이전 #263/#264 최신 APK 위젯 및 05:00 기록일 동작 사용자 확인. OF-04B는 출시 활성화가 아닌 인수 단계다. [B01~B06 실행표](ANDROID_OFFLINE_FIRST_ACCEPTANCE.md#2026-12-01-사용자-실기기-보고-및-of-04b-인수-준비) 참조.
+
+- Debug local evidence: OS 예약 수락/거부/취소, job dispatch, 닫힌 reason enum, JS fetch 시도수와 단조 경과시간을 `ByeolharuBackground` 태그에서만 기록한다. 보고서의 결과/사유/요청수는 native에서 조합을 검증하고 임의 문자열은 로그에 포함시키지 않는다. `done/confirmed`와 `done/no-sendable-work`를 구분하고 스케줄 수락을 실제 전송/완료로 간주하지 않는다. 요청수는 browser preflight 등을 포함한 패킷 계측이 아니며 renderer 중단 시 -1(미확인)로 기록. 기존 JS bridge 두 메서드와 Release manifest/assets exclusion 유지.
+- 잠긴 상태의 합법 job dispatch에서 `onStartJob`이 false를 반환하면 완료로 처리되어 pending wakeup을 잃을 수 있다. ID/Debug guard 후 `open()`이 잠금·Activity·drain·위젯·maintenance·validated network·deadline을 검사하여 renderer 생성 없이 retry로 종료하게 보강한다. native 결과 수신 직전에도 gate를 검사한다. JobScheduler가 실제 언제 전달하는지는 별도 인수.
+- 실제 Java 결정 메서드에 대한 JVM vectors, 합성 worker 테스트 및 실제 Debug JS bundle smoke에서 reason/count/최종 pull 기준 검증. 이 테스트들은 Android OS/실제 Auth/전력 비용 또는 실제 회원의 웹 기록 증거를 대체하지 않는다.
+
+관점 검토(동일 모델의 2회 구조화된 검토, 독립 전문가·실기기 아님; technical + data + android + qa + release):
+1. Android/QA/아키텍트: 현상 유지(모호한 result enum) vs 바로 Release 켜기 vs Debug 인수 도구. 전자는 CORS/직렬화/인증/예약 실패 원인 구분 불가, 후자는 OF-04A 안전 게이트 위반. 기존 native lease와 공유 엔진을 재사용하고 Debug에서만 닫힌 결과·사유/횟수 로그로 진단. 잠금 시 job이 소실되는 반례를 수용하여 예약된 job의 gate 거부는 retry 처리. Java 실제 결정 메서드 벡터로 잠금·drain·중복·연결·기한 재검토.
+2. 보안/데이터/풀스택/운영: 임의 예외/ID/URL 로깅 및 원격 telemetry는 거부. 확인된 완료와 충돌만 남은 경우의 `done` 분리, 허용 보고서 조합 및 요청수 검증, 비정상 응답 retry와 -1 unknown. 실제 서버 미반영 상태를 성공으로 판정하지 않도록 ACK/final pull 및 별도 웹 확인을 유지. 비용 실측 N/E, 운영 데이터/스키마·권한·토큰·스케줄 주기/Release 기능 변경 없음. 동일 기준 검토에서 구현 범위 핵심 이견 해소; 실제 B01~B06은 NOT RUN으로 활성화 보류.
