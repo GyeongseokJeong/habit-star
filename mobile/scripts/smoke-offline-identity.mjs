@@ -365,6 +365,7 @@ export async function assertForegroundSync(browser, origin) {
     await page.goto(origin+"/",{waitUntil:"domcontentloaded"});
     const star=n=>page.getByRole("button",{name:title+" "+n+"점",exact:true});
     await star(4).waitFor({timeout:8000});
+    assert.equal(await page.locator(".starlight-sync-home").count(),0,"offline home has no running progress");
     await star(4).click();
     const local=await waitState(s=>entries(s).at(-1)?.data.rating===4);
     assert.ok(local.outbox.length>=2);
@@ -395,9 +396,49 @@ export async function assertForegroundSync(browser, origin) {
     const manualProgress=waiting.getByRole("progressbar",{name:"계정 정보를 확인하고 있어요"});
     await manualProgress.waitFor({timeout:5000});
     assert.equal(await manualProgress.getAttribute("aria-valuenow"),null);
+    await waiting.locator(".starlight-sync-in-records").getByText("계정 정보를 확인하고 있어요",{exact:true}).waitFor();
     await page.keyboard.press("Escape");await page.keyboard.press("Escape");
-    await page.locator(".starlight-sync-progress").getByRole("progressbar").waitFor({timeout:5000});
-    assert.equal(await page.getByRole("button",{name:"새 습관 추가",exact:true}).isEnabled(),true);
+    const homeProgress=page.locator(".starlight-sync-home");
+    const homeTrack=homeProgress.getByRole("progressbar",{name:"계정 정보를 확인하고 있어요"});
+    await homeTrack.waitFor({timeout:5000});
+    assert.equal(await homeTrack.getAttribute("aria-valuenow"),null);
+    const homeStatus=homeProgress.getByRole("status");
+    assert.equal(await homeStatus.locator("strong").innerText(),"기록 동기화 중");
+    assert.equal(await homeStatus.locator(".sr-only").textContent(),"계정 정보를 확인하고 있어요");
+    assert.doesNotMatch(await homeStatus.textContent(),/기록 가능|동기화하는 동안에도/);
+    assert.equal(await homeStatus.locator("p, small").count(),0);
+    // Home is a single compact status row, not another account-style card.
+    // Keep phase announcements and a real indeterminate track in both themes.
+    for(const colorScheme of ["dark","light"]){
+      await page.emulateMedia({colorScheme,reducedMotion:"reduce"});
+      await page.waitForFunction(theme=>document.querySelector(".byeolharu")?.classList.contains(theme)&&document.documentElement.dataset.byeolharuTheme===theme,colorScheme);
+      for(const width of [320,390,430]){
+        await page.setViewportSize({width,height:852});
+        const geometry=await homeProgress.evaluate(e=>{
+          const rect=e.getBoundingClientRect(), style=getComputedStyle(e);
+          const track=e.querySelector(".starlight-track").getBoundingClientRect();
+          const phase=e.querySelector(".sr-only");
+          const hiddenStyle=getComputedStyle(phase);
+          return {height:rect.height,border:style.borderTopWidth,background:style.backgroundColor,
+            padding:style.paddingTop,trackHeight:track.height,
+            phaseHidden:hiddenStyle.position==="absolute"&&hiddenStyle.overflow==="hidden"&&phase.getBoundingClientRect().width<=1,
+            animation:getComputedStyle(e.querySelector(".starlight-track-comet")).animationName,
+            overflow:e.scrollWidth>e.clientWidth||document.documentElement.scrollWidth>innerWidth};
+        });
+        assert.equal(geometry.border,"0px");
+        assert.equal(geometry.background,"rgba(0, 0, 0, 0)");
+        assert.equal(geometry.padding,"0px");
+        assert.equal(geometry.trackHeight,4);
+        assert.equal(geometry.phaseHidden,true);
+        assert.equal(geometry.animation,"none");
+        assert.equal(geometry.overflow,false);
+        assert.ok(geometry.height<=55,`Compact home sync at ${width}px/${colorScheme}: ${geometry.height}px`);
+      }
+    }
+    await page.setViewportSize({width:393,height:852});
+    await page.emulateMedia({colorScheme:"light",reducedMotion:"no-preference"});
+    assert.equal(await homeProgress.locator(".starlight-track-comet").evaluate(e=>getComputedStyle(e).animationName),"starlight-journey");
+    await page.getByRole("button",{name:"새 습관 추가",exact:true}).click({trial:true});
     assert.equal(await page.locator(".starlight-loading-full").count(),0);
     await page.getByRole("button",{name:"계정 및 데이터 관리"}).click();
     await page.getByRole("button",{name:"데이터 관리",exact:true}).click();
@@ -412,6 +453,7 @@ export async function assertForegroundSync(browser, origin) {
     assert.equal(await cloud.getByText(/전송 대기 변경사항/).count(),0);
     assert.match(await cloud.innerText(),/마지막 동기화 성공 · 20/);
     await page.keyboard.press("Escape");await page.keyboard.press("Escape");
+    await homeProgress.waitFor({state:"detached",timeout:5000});
     // Simulated elapsed minute: the old 30s idle poll would have run twice.
     await page.clock.fastForward(60000);
     assert.equal(count("initialize_profile"),1);

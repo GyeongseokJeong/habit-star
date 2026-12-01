@@ -489,7 +489,7 @@ export function AccountPanel({
                 {storage.finalPullPending && <p>전송한 변경사항의 최종 확인 대기</p>}
               </div>
               {storage.cloud.tone === "syncing" && app.syncPhase && (
-                <StarlightSyncProgress phase={app.syncPhase} localReady={storage.localReady} inRecords />
+                <StarlightSyncProgress phase={app.syncPhase} inRecords />
               )}
               {storage.scope === "member" && <div className="account-sync-footer">
                 <span>마지막 동기화 성공 · {formatStorageTime(storage.lastSuccessAt)}</span>
