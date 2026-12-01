@@ -80,8 +80,8 @@ await build({
   tsconfig: resolve(root, "tsconfig.json"),
   platform: "browser", format: "iife", bundle: true, minify: true, target: "es2022",
 });
-// OF-04 feasibility: never package a network-capable detached runtime in Release.
-if (provenance.variant === "debug") {
+// Only Debug and explicit Release acceptance APKs get this runtime.
+if (provenance.backgroundBackup !== "disabled") {
   await build({
     absWorkingDir: root,
     entryPoints: [resolve(mobile, "packaged-guest/background-backup-entry.ts")],

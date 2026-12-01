@@ -243,3 +243,16 @@ Route architecture + data + android + implementation 및 new-feature + data + an
 관점 검토(동일 모델의 2회 구조화된 검토, 독립 전문가·실기기 아님; technical + data + android + qa + release):
 1. Android/QA/아키텍트: 현상 유지(모호한 result enum) vs 바로 Release 켜기 vs Debug 인수 도구. 전자는 CORS/직렬화/인증/예약 실패 원인 구분 불가, 후자는 OF-04A 안전 게이트 위반. 기존 native lease와 공유 엔진을 재사용하고 Debug에서만 닫힌 결과·사유/횟수 로그로 진단. 잠금 시 job이 소실되는 반례를 수용하여 예약된 job의 gate 거부는 retry 처리. Java 실제 결정 메서드 벡터로 잠금·drain·중복·연결·기한 재검토.
 2. 보안/데이터/풀스택/운영: 임의 예외/ID/URL 로깅 및 원격 telemetry는 거부. 확인된 완료와 충돌만 남은 경우의 `done` 분리, 허용 보고서 조합 및 요청수 검증, 비정상 응답 retry와 -1 unknown. 실제 서버 미반영 상태를 성공으로 판정하지 않도록 ACK/final pull 및 별도 웹 확인을 유지. 비용 실측 N/E, 운영 데이터/스키마·권한·토큰·스케줄 주기/Release 기능 변경 없음. 동일 기준 검토에서 구현 범위 핵심 이견 해소; 실제 B01~B06은 NOT RUN으로 활성화 보류.
+
+
+### OF-04B-2 — non-debuggable Release 인수 APK (2026-12-01)
+
+사용자 B01 정상 시나리오 보고와 Release 활성화 진행 승인에 따라 실제 Release 실행 경로를 별도로 준비한다. [후보 증거와 인수표](ANDROID_OFFLINE_FIRST_ACCEPTANCE.md#2026-12-01--of-04b-2-release-실행-경로-인수-후보). 위 OF-04A의 Debug-only 정책은 **표준 Release/Play AAB**에는 계속 적용된다. B02~B06 실제 기기와 전력/비용 근거를 확보하기 위한 non-debuggable 테스트 APK 한정이다.
+
+- BuildInfo schema 5의 `backgroundBackup=debug|disabled|release-candidate`를 단일 명시적 빌드 정책에서 연결한다. Debug는 기존 package/debuggable 경계; 후보는 API 28 이상 정확한 Release package/non-debuggable/컴파일 시 활성 플래그를 모두 요구한다. Intent/preference/서버 값으로 켤 수 없다. 표준 APK/AAB는 service 및 network JS 없음. 후보는 기존 BIND_JOB_SERVICE, validated network, 기존 pinned bearer/RPC·owner/Outbox·동시성/시간 제한·local-only 폐쇄 진단을 그대로 사용한다. 별도 사용자 저장소·토큰·SDK/권한 확대 없음.
+- CI는 표준 APK/AAB를 검증·업로드한 뒤 분리된 산출물의 후보 APK만 재번들/생성·검증한다. Play 서명 요청에서는 후보 생성 제외, disabled provenance 확인. 후보 AAB는 검증 거부. 기존 동일 실행의 임시 test signer를 재사용하며 Play 서명은 사용하지 않는다.
+- 롤백: 동일 서명·호환 버전의 정상 Release를 설치하여 worker/asset 제외; 실행 가능 작업은 기존 IndexedDB Outbox에 남고 foreground 수동/자동 동기화 유지. 기존 계정 데이터·설정 삭제 금지. 테스트 APK는 Play 설치본을 업데이트할 수 없다.
+
+관점 검토 (route technical + data + android + qa + release, 동일 모델의 2회 구조화 검토; 독립 전문가/실기기 아님):
+1. Architect/Android/QA: 즉시 기본 Release 활성화 vs Debug 유지 vs 실제 Release acceptance APK. B01 사용자 확인만으로 미검증 B02~B06을 통과로 판단할 수 없고, Debug만 유지하면 non-debuggable WebView/ID 동작을 검증할 수 없다. 후보로 범위 축소. SDK/패키지/debug/candidate의 전 조합 Java vector, strict flag와 provenance를 적용.
+2. Data/보안/운영/풀스택: 후보를 정상 AAB 입력으로 잘못 선택하거나 stale 생성 트리에서 worker가 섞이는 위험. 단일 build mode/명시적 component 생성, staging bytes 비교, AAB 거절, 표준 artifacts 먼저 업로드하고 후보 파일을 별도 경로·이름으로 저장, 보호 서명 요청에서 후보 경로 제외 및 disabled stamp 검증. 로컬 고정 reason/count 로그는 후보 인수에만 유지. 기존 계정/원본·network/SDK/lock 제한과 CI 회귀를 유지. 후보 코드의 핵심 이견 해소; 정상 배포의 실제 B02~B06·전력/비용 게이트는 별도 미확인으로 유지.

@@ -11,7 +11,7 @@ assert.ok(existsSync(path), "Missing build-info.json");
 const expected = sourceBuildInfo(root, true);
 assert.deepEqual(JSON.parse(readFileSync(path, "utf8")), expected);
 assert.equal(existsSync(resolve(out, "widget-cold-runtime.js")), true, "Cold runtime/capability mismatch");
-assert.equal(existsSync(resolve(out, "background-backup-runtime.js")), expected.variant === "debug", "Background backup must be Debug-only");
+assert.equal(existsSync(resolve(out, "background-backup-runtime.js")), expected.backgroundBackup !== "disabled", "Background backup asset must match build capability");
 for (const file of ["app.js", "app.css", "index.html", "offline-maintenance-runtime.js"]) {
   assert.ok(existsSync(resolve(out, file)), "Missing Android bundled asset " + file);
 }

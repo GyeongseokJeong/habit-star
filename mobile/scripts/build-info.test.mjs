@@ -4,6 +4,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { backgroundBackupMode } from "./background-backup-mode.mjs";
 import { buildInfoFor, sourceBuildInfo } from "./build-info.mjs";
 import { widgetPracticeMode, patchWidgetPracticeManifest, WIDGET_RELEASE_META, WIDGET_LEGACY_CANDIDATE_META } from "./widget-practice-mode.mjs";
 import { androidVariant, assertNewPlayVersion, patchGradleVersion, validateAndroidVersion } from "./android-release-version.mjs";
@@ -14,9 +15,9 @@ const sha = "a".repeat(40);
 test("Android provenance records version, package and variant without affecting web version", () => {
   const result = buildInfoFor(version, sha, true, "release");
   assert.deepEqual(result, {
-    schemaVersion: 4, app: "byeolharu", platform: "android-packaged-guest",
+    schemaVersion: 5, app: "byeolharu", platform: "android-packaged-guest",
     version: "0.2.0", versionCode: 7, variant: "release",
-    applicationId: "app.byeolharu.android", sourceSha: sha, cloudEnabled: true, widgetPractice: "release-enabled",
+    applicationId: "app.byeolharu.android", sourceSha: sha, cloudEnabled: true, widgetPractice: "release-enabled", backgroundBackup: "disabled",
   });
   assert.equal(Object.isFrozen(result), true);
   const debug = buildInfoFor(version, sha, false, "debug");
@@ -24,6 +25,7 @@ test("Android provenance records version, package and variant without affecting 
   assert.equal(debug.version, result.version);
   assert.equal(debug.versionCode, result.versionCode);
   assert.equal(debug.widgetPractice, "debug");
+  assert.equal(debug.backgroundBackup, "debug");
   assert.throws(() => buildInfoFor(version, sha, true, "release", "release-candidate"), /widget mode/);
   assert.throws(() => buildInfoFor(version, sha, true, "release", "read-only"), /widget mode/);
   assert.throws(() => buildInfoFor(version, sha, true, "debug", "release-candidate"), /widget mode/);
@@ -144,4 +146,17 @@ test("release practice manifest marker is application-only, idempotent, and migr
   assert.throws(() => patchWidgetPracticeManifest(release.replace("<activity />", tag.replace(WIDGET_RELEASE_META, WIDGET_LEGACY_CANDIDATE_META)), "release-enabled"), /Duplicate/);
   assert.throws(() => patchWidgetPracticeManifest(base.replace("<activity />", '<activity>' + tag + '</activity>'), "release-enabled"), /belong to application/);
   assert.throws(() => patchWidgetPracticeManifest(base, "read-only"), /Invalid widget mode/);
+});
+
+test("background backup is default-disabled for Release and explicitly enabled for test APK only", () => {
+  assert.equal(backgroundBackupMode("release", "0"), "disabled");
+  assert.equal(backgroundBackupMode("release", "1"), "release-candidate");
+  assert.equal(backgroundBackupMode("debug", "0"), "debug");
+  assert.throws(() => backgroundBackupMode("debug", "1"), /requires Release/);
+  for (const value of ["", "true", "false", "2"]) assert.throws(() => backgroundBackupMode("release", value), /Invalid/);
+  const candidate = buildInfoFor(version, sha, true, "release", "release-enabled", "release-candidate");
+  assert.equal(candidate.backgroundBackup, "release-candidate");
+  assert.equal(candidate.applicationId, "app.byeolharu.android");
+  assert.throws(() => buildInfoFor(version, sha, true, "debug", "debug", "release-candidate"), /Invalid background/);
+  assert.throws(() => buildInfoFor(version, sha, true, "release", "release-enabled", "debug"), /Invalid background/);
 });

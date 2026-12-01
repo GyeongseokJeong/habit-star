@@ -94,7 +94,7 @@ Route qa + data + android. 아키텍트/풀스택/QA/Android/보안.
 
 | ID | 실제 시험 | 합격 기준 | 상태 |
 |---|---|---|---|
-| B01 | 위 1~3: 앱 종료·오프라인 기록→정상 재연결 | 같은 날짜 기록이 앱 재진입 없이 독립 웹에 나타남, job 1개만 예약, 기존 기록 보존 | NOT RUN |
+| B01 | 위 1~3: 앱 종료·오프라인 기록→정상 재연결 | 같은 날짜 기록이 앱 재진입 없이 독립 웹에 나타남, job 1개만 예약, 기존 기록 보존 | USER PASS (재연결·웹 반영); 예약 수/측정 미확인 |
 | B02 | 연결 유지 중 앱 복귀/위젯 동시 탭/네트워크 전환 | worker 양보 또는 안전 재시도, 중복·누락 및 잘못된 완료 표시 없음 | NOT RUN |
 | B03 | 토큰 만료·미검증 세션 / 비회원 / 다른 회원·사용자 로그아웃 / 충돌 | 승인된 유효 회원 작업만 전송, defer/blocked와 성공 구별, 타 scope 변경·토큰 회전 없음 | NOT RUN |
 | B04 | OS 재부팅 첫 잠금 해제, 절전/Doze·정상 job 재시도, 강제중지 별도 | 잠금/전력/네트워크 제한에서는 안전 보류, 가능해진 뒤 OS 정책 하 재개 또는 명시적 앱 복귀; 기록 원본 보존 | NOT RUN |
@@ -102,3 +102,13 @@ Route qa + data + android. 아키텍트/풀스택/QA/Android/보안.
 | B06 | 최신 Android 및 지원 최저(API 28), 같은 서명 설치 업데이트·기기 재부팅, 여러 실행의 벽시계 소요/배터리·요청수 | 실측 기록, Release APK/AAB에서 worker 서비스·bundle 제외, 기존 앱/위젯 로컬 기록 정상 | NOT RUN |
 
 `adb shell cmd jobscheduler run -f`로 constraints를 우회한 시험은 자연 재연결 PASS의 근거가 아니다. 강제 중지/Activity가 살아 있는 단순 최소화/만료 토큰은 현 정책상 자동 동기화를 보장하지 않는다. **B01~B06 및 실제 비용·전력 평가, 출시 승인 전에는 Release 활성화하지 않는다.**
+
+
+## 2026-12-01 — OF-04B-2 Release 실행 경로 인수 후보
+
+- 사용자 보고: 앞서 제시한 “테스트 회원 로그인 → 비행기 모드 → 위젯 완료 → 최근 앱 제거 → 인터넷 재연결 → 앱 미실행 상태의 웹 확인” 시나리오 정상, Release 활성화 진행 승인. **B01 기능 동작 USER PASS (보고 범위)**. 실제 설치 SHA·OS·JobScheduler 단일 예약 수/로그·측정값은 아직 미제공. B02~B06과 R01~R13 전체의 PASS로 확대하지 않는다.
+- 이전 기본 Release 제외 게이트의 검증 범위를 유지하면서, 사용자가 승인한 Release 실행 경로를 실제 non-debuggable APK에서 검증한다. 명시적 빌드 플래그의 별도 테스트 서명 APK만 활성화하고, 기본 Release 및 Play 서명 AAB는 계속 제외. **운영 배포/전체 자동 백업 활성화 승인이 아니다.**
+- 후보의 ID는 실제 Release ID `app.byeolharu.android`, 동일 versionName/code, 같은 실행의 일반 test-signed APK와 임시 서명이 일치한다. 기존 Play 설치와는 서명이 다르므로 별도 테스트 기기/프로필에서만 사용하고 설치 중 서명 충돌 시 기존 앱을 삭제하지 않는다.
+- Android CI artifact: `byeolharu-background-release-candidate-apk-test-signed`. `build-info.json`: schema 5, variant=release, widgetPractice=release-enabled, backgroundBackup=release-candidate. 정상 Release/AAB의 backgroundBackup=disabled. APK의 compiled manifest는 보호된 JobService 및 실제 JS asset/동일 staging byte를 검증한다. 후보의 AAB 검증을 거부하고 Play 입력은 disabled stamp만 허용.
+- 후보 B01 재검증: 앱을 실제로 다시 열지 않고 독립 웹 상태를 확인. B02~B06, 특히 계정 전환/만료 및 절전·재부팅/전력·요청수·동일 서명 보존 검증은 위 인수표대로 수행한다. B06의 “Release APK/AAB에서 worker 제외”는 **표준** Release APK/AAB에 해당하며 별도 후보는 실제 worker 포함/실행을 확인한다. API 28 미만은 백그라운드 백업 대신 기존 로컬/foreground 경로를 유지한다.
+- 실제 운영 공개/Play용 Release 기본 활성화는 B01~B06 근거 및 별도 최종 검토 후 결정. 실패 시 후보 사용을 중단하고 기존 foreground 동기화로 복귀(동일 서명 업데이트로 표준 Release, 원본 삭제 금지). 운영 DB·RLS·Auth·스키마·버전/서명 정책 변경 없음.

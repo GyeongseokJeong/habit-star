@@ -38,6 +38,7 @@ class BackgroundBackupVectors {
     }
     static Handler MAIN=new Handler();
     static Run active;
+    ${fromTo("    private static boolean enabledFor(", "    private static boolean enabled(Context c)") }
     ${fromTo("    private static String exclusiveBlock()", "    private static boolean connected(")}
     ${fromTo("    static boolean validReport(", "    private final class Run")}
     ${fromTo("    @Override public boolean onStartJob(", "    @Override public boolean onStopJob(").replace("@Override ","")}
@@ -56,6 +57,12 @@ class BackgroundBackupVectors {
     }
     static void check(boolean check,String name){if(!check)throw new AssertionError(name);}
     public static void main(String[] args){
+        String debugPackage="io.github.gyeongseokjeong.byeolharu.packagedgueststep9",releasePackage="app.byeolharu.android";
+        for(int sdk:new int[]{24,27,28,36})for(String pkg:new String[]{debugPackage,releasePackage,"other"})
+          for(boolean debug:new boolean[]{false,true})for(boolean candidate:new boolean[]{false,true}){
+            boolean expected=sdk>=28&&((debug&&pkg.equals(debugPackage)&&!candidate)||(!debug&&pkg.equals(releasePackage)&&candidate));
+            check(enabledFor(sdk,pkg,debug,candidate)==expected,"build/package/SDK gate");
+          }
         BackgroundBackupVectors worker=new BackgroundBackupVectors();
         check(!worker.onStartJob(new JobParameters(1)),"unexpected ID");
         enabled=false;check(!worker.onStartJob(new JobParameters(ID)),"non-debug gate");enabled=true;

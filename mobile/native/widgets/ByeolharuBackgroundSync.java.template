@@ -32,7 +32,7 @@ import java.util.Scanner;
 import org.json.JSONTokener;
 import org.json.JSONObject;
 
-/** OF-04 Debug experiment. One pending-only job, constraints managed by OS.
+/** OF-04 Debug / explicitly enabled Release acceptance experiment. One pending-only job, constraints managed by OS.
  * No token/data in native storage, extras, logs or bridges. The existing
  * foreground and offline widget/maintenance work always have priority. */
 public final class ByeolharuBackgroundSync extends JobService {
@@ -42,9 +42,15 @@ public final class ByeolharuBackgroundSync extends JobService {
     private static final String ORIGIN="https://localhost/", CLOUD="__CLOUD_ORIGIN__";
     private static final Handler MAIN=new Handler(Looper.getMainLooper());
     private static volatile Run active;
+    private static boolean enabledFor(int sdk,String packageName,boolean debug,boolean releaseCandidate) {
+        if(sdk<28)return false;
+        return debug
+            ? "io.github.gyeongseokjeong.byeolharu.packagedgueststep9".equals(packageName)&&!releaseCandidate
+            : "app.byeolharu.android".equals(packageName)&&releaseCandidate;
+    }
     private static boolean enabled(Context c) {
-        return Build.VERSION.SDK_INT>=28&&c.getPackageName().equals("io.github.gyeongseokjeong.byeolharu.packagedgueststep9") &&
-            (c.getApplicationInfo().flags&ApplicationInfo.FLAG_DEBUGGABLE)!=0;
+        return enabledFor(Build.VERSION.SDK_INT,c.getPackageName(),
+            (c.getApplicationInfo().flags&ApplicationInfo.FLAG_DEBUGGABLE)!=0,__BACKGROUND_RELEASE_CANDIDATE__);
     }
     private static boolean unlocked(Context c) {
         UserManager u=c.getSystemService(UserManager.class);
@@ -77,7 +83,7 @@ public final class ByeolharuBackgroundSync extends JobService {
      * pending/running job (schedule on the same ID would reset its backoff). */
     static boolean ensureHint(Context context,boolean pending) {
         Context c=context.getApplicationContext();
-        if(!enabled(c))return true; // Production/unsupported device: no job.
+        if(!enabled(c))return true; // Disabled/unsupported device: no job.
         if(Looper.myLooper()!=Looper.getMainLooper())return false;
         try {
             JobScheduler scheduler=c.getSystemService(JobScheduler.class);

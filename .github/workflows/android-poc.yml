@@ -129,6 +129,7 @@ jobs:
     timeout-minutes: 40
     env:
       BYEOLHARU_ANDROID_RELEASE: "1"
+      BYEOLHARU_BACKGROUND_RELEASE_CANDIDATE: "0"
       BYEOLHARU_POC_PACKAGED_GUEST: "1"
     steps:
       - uses: actions/checkout@v4
@@ -223,6 +224,46 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+      # Separate, non-debuggable OF-04B acceptance APK. Never part of the
+      # normal AAB/signing path; when signing is requested, skip this step.
+      - name: Build and verify background backup Release acceptance APK
+        if: github.event_name == 'pull_request' || !inputs.sign_internal
+        env:
+          BYEOLHARU_BACKGROUND_RELEASE_CANDIDATE: "1"
+          TEST_STORE_PASSWORD: ci-release-apk-test-only
+        working-directory: mobile
+        run: |
+          set -euo pipefail
+          npm run packaged-guest:build
+          npm run packaged-guest:verify
+          npm run android:sync
+          (cd android && ./gradlew assembleRelease --no-daemon)
+          unsigned="android/app/build/outputs/apk/release/app-release-unsigned.apk"
+          aligned="$RUNNER_TEMP/byeolharu-background-candidate-aligned.apk"
+          output="$RUNNER_TEMP/byeolharu-background-candidate"
+          mkdir -p "$output"
+          signed="$output/byeolharu-background-release-candidate.apk"
+          "$ANDROID_HOME/build-tools/36.0.0/zipalign" -f -v 4 "$unsigned" "$aligned"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" sign \
+            --ks "$RUNNER_TEMP/byeolharu-test-release.p12" --ks-type PKCS12 --ks-key-alias test-release \
+            --ks-pass env:TEST_STORE_PASSWORD --key-pass env:TEST_STORE_PASSWORD --out "$signed" "$aligned"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$signed"
+          node scripts/check-android-artifact.mjs apk "$signed" "$ANDROID_HOME/build-tools/36.0.0/aapt"
+          node scripts/check-guest-boot-manifest.mjs "$signed"
+          cp www-packaged-guest/build-info.json "$output/"
+          (cd "$output" && sha256sum byeolharu-background-release-candidate.apk build-info.json > SHA256SUMS)
+      - name: Upload background backup Release acceptance APK (test only)
+        if: github.event_name == 'pull_request' || !inputs.sign_internal
+        uses: actions/upload-artifact@v4
+        with:
+          name: byeolharu-background-release-candidate-apk-test-signed
+          path: |
+            ${{ runner.temp }}/byeolharu-background-candidate/byeolharu-background-release-candidate.apk
+            ${{ runner.temp }}/byeolharu-background-candidate/build-info.json
+            ${{ runner.temp }}/byeolharu-background-candidate/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 7
+
   sign-internal:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.sign_internal
     needs: release-bundle
@@ -248,6 +289,7 @@ jobs:
       - name: Verify downloaded unsigned artifact, source and Play version acknowledgement
         env:
           PLAY_MAX_VERSION_CODE: ${{ inputs.highest_play_version_code }}
+          BYEOLHARU_BACKGROUND_RELEASE_CANDIDATE: "0"
         run: |
           node --input-type=module -e 'import {assertNewPlayVersion, readAndroidVersion} from "./mobile/scripts/android-release-version.mjs"; assertNewPlayVersion(readAndroidVersion("mobile"), process.env.PLAY_MAX_VERSION_CODE);'
           (cd unsigned && sha256sum --check SHA256SUMS)

@@ -741,11 +741,14 @@ assert.match(maintenanceAlarms,/manager.currentlyVisibleIds\(\).contains\(id\)/)
 assert.doesNotMatch(maintenanceAlarms,/cancelAll\(|dismissVisibleNotification\(id\)|@JavascriptInterface/);
 console.log("Offline maintenance manifest, exclusive lease, bounded offline runtime and alarm source contracts OK (not an Android device test)");
 
-// OF-04: the only network-capable worker is an explicitly Debug-gated,
+// OF-04: the only network-capable worker is explicitly build-gated,
 // fixed, bounded JobService. This is source checking, not OS execution.
 const background=readFileSync(resolve(root,"native/widgets/ByeolharuBackgroundSync.java.template"),"utf8");
 assert.match(background,/extends JobService/);
-assert.match(background,/Build.VERSION.SDK_INT>=28/);
+assert.match(background,/if\(sdk<28\)return false;/);
+assert.match(background,/__BACKGROUND_RELEASE_CANDIDATE__/);
+assert.match(patcher,/\.replaceAll\("__BACKGROUND_RELEASE_CANDIDATE__", String\(backgroundMode === "release-candidate"\)\)/);
+assert.match(background,/"app\.byeolharu\.android"\.equals\(packageName\)&&releaseCandidate/);
 assert.match(background,/FLAG_DEBUGGABLE/);
 assert.match(background,/setPersisted\(true\)/);
 assert.match(background,/setRequiredNetworkType\(JobInfo.NETWORK_TYPE_ANY\)/);
@@ -765,9 +768,9 @@ assert.match(background,/onStopJob\(JobParameters params\)/);
 assert.match(background,/finished=true;[\s\S]*?old.destroy\(\)/);
 assert.match(java,/ByeolharuBackgroundSync.preempt\(\)/);
 assert.match(maintenance,/ByeolharuBackgroundSync.preempt\(\)/);
-assert.match(patcher,/if \(androidVariant\(\) === "debug"\) \{[\s\S]*?android:name="\.ByeolharuBackgroundSync"[\s\S]*?android:permission="android.permission.BIND_JOB_SERVICE"/);
+assert.match(patcher,/if \(backgroundMode !== "disabled"\) \{[\s\S]*?android:name="\.ByeolharuBackgroundSync"[\s\S]*?android:permission="android.permission.BIND_JOB_SERVICE"/);
 assert.equal([...background.matchAll(/@JavascriptInterface/g)].length,2);
-console.log("Debug-only background job source, lifecycle/egress boundaries and fixed native lease bridge OK (not an Android device test)");
+console.log("Build-gated background job source, lifecycle/egress boundaries and fixed native lease bridge OK (not an Android device test)");
 // OF-04A review: native acceptance means a real existing or newly scheduled
 // job. Maintenance recovers missing handoffs but not from a projection-only
 // refresh of unchanged work; a failed schedule gets the bounded local retry.
@@ -779,7 +782,7 @@ assert.match(maintenance,/getBooleanExtra\("projectionOnly",false\)/);
 assert.match(maintenance,/!projectionOnly\|\|result.optBoolean\("backupNewWork",false\)/);
 assert.match(maintenance,/backupOk=ByeolharuBackgroundSync.ensureHint\(context,true\)/);
 assert.match(maintenance,/ready&&alarmOk&&backupOk\?next:System.currentTimeMillis\(\)\+RETRY/);
-console.log("Debug background scheduling acceptance, handoff recovery and projection-only loop guards OK (source contracts, not OS execution)");
+console.log("Background scheduling acceptance, handoff recovery and projection-only loop guards OK (source contracts, not OS execution)");
 
 // OF-04B evidence is closed-enum, local-only and does not consume the
 // persisted OS job if the device is temporarily locked at dispatch.
