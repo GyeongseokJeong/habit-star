@@ -55,6 +55,9 @@ test("B4.4 changes no desktop spacing", async ({ page }) => {
   await page.setViewportSize({ width: 1365, height: 900 });
   await page.goto("/");
   await expect(page.getByRole("button", { name: "새 습관 추가", exact: true })).toBeEnabled();
+  // Explicitly select the ordinary list: auto-selected completed time tabs use an intentional 8px gap.
+  await page.getByRole("tab", { name: "전체", exact: true }).click();
+  await expect(page.locator(".routine-completion-card")).toHaveCount(0);
   await expect(page.locator(".dashboard-layout")).toHaveCSS("margin-top", "28px");
   await expect(page.locator(".routine-heading")).toHaveCSS("margin-bottom", "16px");
   await expect(page.locator(".tabs + #routine-panel")).toHaveCSS("margin-top", "16px");
