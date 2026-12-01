@@ -31,7 +31,8 @@ on:
 jobs:
   android-packaged-guest-step9:
     # Bundles actual first-party Byeolharu React UI, no remote WebView, no live account.
-    runs-on: ubuntu-latest
+    # Keep Chromium smoke dependencies on the same pinned LTS as CI.
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
     timeout-minutes: 40
