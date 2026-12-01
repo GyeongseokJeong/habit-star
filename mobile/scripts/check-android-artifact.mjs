@@ -4,6 +4,7 @@ import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { validateBackgroundBackupMode } from "./background-backup-mode.mjs";
 import { sourceBuildInfo } from "./build-info.mjs";
 import { WIDGET_RELEASE_META, WIDGET_LEGACY_CANDIDATE_META } from "./widget-practice-mode.mjs";
 
@@ -94,6 +95,8 @@ export function verifyArtifactMetadata({ metadata, embedded, assets, expected, k
   assert.equal(metadata.targetSdk, "36", "Artifact targetSdk mismatch");
   assert.equal(metadata.debuggable, expected.variant === "debug", "Artifact debuggable mismatch");
   assert.ok(kind !== "aab" || expected.variant === "release", "AAB must use release variant");
+  validateBackgroundBackupMode(expected.variant, expected.backgroundBackup);
+  assert.ok(kind !== "aab" || expected.backgroundBackup === "disabled", "Acceptance candidate cannot be an AAB");
   assert.equal(metadata.widgetReleaseDirectPractice, expected.widgetPractice === "release-enabled", "Artifact widget practice metadata mismatch");
   if (kind === "apk") {
     assert.equal(metadata.label, expected.variant === "release" ? "별하루" : "별하루 비회원 STEP 9", "APK label mismatch");
@@ -104,14 +107,15 @@ export function verifyArtifactMetadata({ metadata, embedded, assets, expected, k
     assert.equal(assets.filter(name => name === prefix + file).length, 1, "Missing or duplicate asset: " + file);
   }
 
-  assert.equal(assets.filter(name => name === prefix + backgroundAsset).length, expected.variant === "debug" ? 1 : 0, "Missing or duplicate Debug background asset, or Release leak");
+  assert.equal(assets.filter(name => name === prefix + backgroundAsset).length, expected.backgroundBackup === "disabled" ? 0 : 1, "Missing or duplicate background asset, or Release leak");
 }
 
 // Compare the archive bytes to the verified same-job staging inputs, not
 // merely the self-reported build-info stamp. Do not print bundle contents.
-export function verifyPackagedAssetBytes({ kind, widgetPractice, readEmbedded, readStaged }) {
+export function verifyPackagedAssetBytes({ kind, widgetPractice, backgroundBackup, readEmbedded, readStaged }) {
   assert.ok(["debug", "release-enabled"].includes(widgetPractice), "Invalid expected widget practice mode");
-  for (const file of [...requiredAssets, ...(widgetPractice === "debug" ? [backgroundAsset] : [])]) {
+  validateBackgroundBackupMode(widgetPractice === "debug" ? "debug" : "release", backgroundBackup);
+  for (const file of [...requiredAssets, ...(backgroundBackup !== "disabled" ? [backgroundAsset] : [])]) {
     const embedded = readEmbedded(assetPrefix(kind) + file);
     const staged = readStaged(file);
     assert.ok(Buffer.isBuffer(embedded) && Buffer.isBuffer(staged) && staged.length > 0,
@@ -120,11 +124,12 @@ export function verifyPackagedAssetBytes({ kind, widgetPractice, readEmbedded, r
   }
 }
 
-export function validateBackgroundManifest(tree, variant) {
+export function validateBackgroundManifest(tree, mode) {
+  assert.ok(["debug", "disabled", "release-candidate"].includes(mode), "Invalid background manifest mode");
   const services = tree.split(/\n(?=\s*E: )/).filter(section => /^\s*E: service\b/.test(section) &&
     section.includes(backgroundService));
-  assert.equal(services.length, variant === "debug" ? 1 : 0, "Background service must be Debug-only");
-  if (variant === "debug") {
+  assert.equal(services.length, mode === "disabled" ? 0 : 1, "Background service registration must match build capability");
+  if (mode !== "disabled") {
     const service = services[0];
     assert.match(service, /android:permission(?:\(0x[0-9a-f]+\))?="android.permission.BIND_JOB_SERVICE"/i);
     assert.match(service, /android:exported(?:\(0x[0-9a-f]+\))?=\(type 0x12\)0x(?:ffffffff|1)\s*$/mi);
@@ -140,11 +145,12 @@ function verifyArtifact(kind, filename, tool) {
   let metadata;
   if (kind === "apk") {
     const tree = run(tool, ["dump", "xmltree", filename, "AndroidManifest.xml"]);
-    validateBackgroundManifest(tree, expected.variant);
+    validateBackgroundManifest(tree, expected.backgroundBackup);
     metadata = { ...parseApkBadging(run(tool, ["dump", "badging", filename])),
       widgetReleaseDirectPractice: parseApkWidgetPractice(tree) };
   } else {
     assert.equal(expected.variant, "release", "AAB must use release variant");
+    assert.equal(expected.backgroundBackup, "disabled", "Acceptance candidate cannot be an AAB");
     assert.equal(expected.widgetPractice, "release-enabled", "AAB must include direct practice");
     run("java", ["-jar", tool, "validate", "--bundle=" + filename]);
     const dump = path => run("java", ["-jar", tool, "dump", "manifest", "--bundle=" + filename, "--xpath=" + path]).trim();
@@ -166,7 +172,7 @@ function verifyArtifact(kind, filename, tool) {
   const embedded = JSON.parse(run("unzip", ["-p", filename, prefix + "build-info.json"]));
   verifyArtifactMetadata({ metadata, embedded, assets, expected, kind });
   verifyPackagedAssetBytes({
-    kind, widgetPractice: expected.widgetPractice,
+    kind, widgetPractice: expected.widgetPractice, backgroundBackup: expected.backgroundBackup,
     readEmbedded: file => readArchive(filename, file),
     readStaged: file => readFileSync(resolve(root, "mobile/www-packaged-guest", file)),
   });

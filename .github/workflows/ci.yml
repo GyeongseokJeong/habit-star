@@ -9,7 +9,8 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    # Pin the Playwright/apt environment; ubuntu-latest moved to 26.04.
+    runs-on: ubuntu-24.04
     outputs:
       cloud_required: ${{ steps.cloud_scope.outputs.required }}
     steps:
@@ -81,7 +82,8 @@ jobs:
           name: test-results
           path: test-results/
   cloud:
-    runs-on: ubuntu-latest
+    # Pin the Playwright/apt environment; ubuntu-latest moved to 26.04.
+    runs-on: ubuntu-24.04
     needs: verify
     # Full cloud test remains mandatory for main and PRs changing runtime/DB.
     if: needs.verify.outputs.cloud_required == 'true'

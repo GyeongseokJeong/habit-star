@@ -1,17 +1,18 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
+import { backgroundBackupMode, validateBackgroundBackupMode } from "./background-backup-mode.mjs";
 import { widgetPracticeMode } from "./widget-practice-mode.mjs";
 import { ANDROID_APPLICATION_IDS, androidVariant, readAndroidVersion, validateAndroidVersion } from "./android-release-version.mjs";
 
-export function buildInfoFor(version, sourceSha, cloudEnabled, variant, mode = widgetPracticeMode(variant)) {
+export function buildInfoFor(version, sourceSha, cloudEnabled, variant, mode = widgetPracticeMode(variant), background = backgroundBackupMode(variant)) {
   const { code, name } = validateAndroidVersion(version);
   assert.match(sourceSha, /^(?:[a-f0-9]{40}|unknown)$/i, "Invalid Git revision");
   assert.ok(Object.hasOwn(ANDROID_APPLICATION_IDS, variant), "Invalid Android variant");
   assert.equal(typeof cloudEnabled, "boolean", "Invalid cloud capability");
   assert.ok(mode === (variant === "debug" ? "debug" : "release-enabled"), "Invalid widget mode for variant");
   return Object.freeze({
-    schemaVersion: 4,
+    schemaVersion: 5,
     app: "byeolharu",
     platform: "android-packaged-guest",
     version: name,
@@ -21,6 +22,7 @@ export function buildInfoFor(version, sourceSha, cloudEnabled, variant, mode = w
     sourceSha,
     cloudEnabled,
     widgetPractice: mode,
+    backgroundBackup: validateBackgroundBackupMode(variant, background),
   });
 }
 

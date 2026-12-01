@@ -7,18 +7,18 @@ import { parseApkBadging, parseBundleDebuggable, parseApkWidgetPractice, parseBu
 
 import { WIDGET_RELEASE_META, WIDGET_LEGACY_CANDIDATE_META } from "./widget-practice-mode.mjs";
 
-function fixture(variant, kind, mode = variant === "debug" ? "debug" : "release-enabled") {
-  const expected = buildInfoFor({ code: 7, name: "0.2.0" }, "a".repeat(40), true, variant, mode);
+function fixture(variant, kind, mode = variant === "debug" ? "debug" : "release-enabled", background = variant === "debug" ? "debug" : "disabled") {
+  const expected = buildInfoFor({ code: 7, name: "0.2.0" }, "a".repeat(40), true, variant, mode, background);
   const prefix = kind === "aab" ? "base/assets/public/" : "assets/public/";
   return {
     expected, embedded: { ...expected }, kind,
     metadata: { applicationId: expected.applicationId, versionCode: "7", versionName: "0.2.0", minSdk: "24", targetSdk: "36", debuggable: variant === "debug", widgetReleaseDirectPractice: mode === "release-enabled", label: variant === "debug" ? "별하루 비회원 STEP 9" : "별하루" },
-    assets: ["app.js", "app.css", "index.html", "build-info.json", "widget-cold-runtime.js", "offline-maintenance-runtime.js", ...(variant === "debug" ? ["background-backup-runtime.js"] : [])].map(name => prefix + name),
+    assets: ["app.js", "app.css", "index.html", "build-info.json", "widget-cold-runtime.js", "offline-maintenance-runtime.js", ...(background !== "disabled" ? ["background-backup-runtime.js"] : [])].map(name => prefix + name),
   };
 }
 
 test("APK and AAB metadata and packaged provenance validate for the matching variant", () => {
-  for (const args of [fixture("debug", "apk"), fixture("release", "apk"), fixture("release", "aab")]) verifyArtifactMetadata(args);
+  for (const args of [fixture("debug", "apk"), fixture("release", "apk"), fixture("release", "aab"), fixture("release","apk","release-enabled","release-candidate")]) verifyArtifactMetadata(args);
 });
 
 test("final package, version, SDK, label, SHA and variant discrepancies fail", () => {
@@ -66,11 +66,11 @@ test("final manifest must enforce the variant's native widget debug guard", () =
 });
 
 test("same-job generated assets must match actual archive bytes in both variants", () => {
-  for (const [variant, kind] of [["debug", "apk"], ["release", "apk"], ["release", "aab"]]) {
-    const args = fixture(variant, kind);
+  for (const [variant, kind, mode, background] of [["debug", "apk"], ["release", "apk"], ["release", "aab"], ["release","apk","release-enabled","release-candidate"]]) {
+    const args = fixture(variant, kind, mode, background);
     const files = new Map(args.assets.map(path => [path, Buffer.from("expected:" + path.split("/").at(-1))]));
     const staged = file => Buffer.from("expected:" + file);
-    const check = () => verifyPackagedAssetBytes({ kind, widgetPractice: args.expected.widgetPractice, readEmbedded: path => files.get(path), readStaged: staged });
+    const check = () => verifyPackagedAssetBytes({ kind, widgetPractice: args.expected.widgetPractice, backgroundBackup: args.expected.backgroundBackup, readEmbedded: path => files.get(path), readStaged: staged });
     check();
     for (const [path, original] of files) {
       files.set(path, Buffer.from("stale"));
@@ -184,7 +184,7 @@ test("normal Release artifacts are the only Play signing inputs; old candidate p
   assert.match(play,/sourceBuildInfo\(process.cwd\(\),true,"release"\)/);
 });
 
-test("background job is absent in Release and protected in Debug", () => {
+test("background job is absent in standard Release and protected in Debug and explicit candidate", () => {
   const tree = `E: manifest
   E: uses-permission
     A: android:name="android.permission.ACCESS_NETWORK_STATE"
@@ -195,11 +195,42 @@ test("background job is absent in Release and protected in Debug", () => {
       A: android:exported=(type 0x12)0xffffffff
       A: android:directBootAware=(type 0x12)0x0`;
   validateBackgroundManifest(tree, "debug");
-  validateBackgroundManifest("E: manifest", "release");
-  assert.throws(() => validateBackgroundManifest(tree, "release"));
+  validateBackgroundManifest(tree, "release-candidate");
+  validateBackgroundManifest("E: manifest", "disabled");
+  assert.throws(() => validateBackgroundManifest(tree, "disabled"));
+  assert.throws(() => validateBackgroundManifest("E: manifest", "release-candidate"));
+  assert.throws(() => validateBackgroundManifest(tree.replace("0xffffffff", "0x0"), "release-candidate"));
   assert.throws(() => validateBackgroundManifest(tree.replace("android.permission.BIND_JOB_SERVICE", "other"), "debug"));
   assert.throws(() => validateBackgroundManifest(tree + '\n      A: android:process=":separate"', "debug"));
   const leak = fixture("release", "aab");
   leak.assets.push("base/assets/public/background-backup-runtime.js");
   assert.throws(() => verifyArtifactMetadata(leak), /Release leak/);
+  assert.throws(() => verifyArtifactMetadata(fixture("release","aab","release-enabled","release-candidate")), /cannot be an AAB/);
+  const candidate = fixture("release","apk","release-enabled","release-candidate");
+  candidate.assets.pop();
+  assert.throws(() => verifyArtifactMetadata(candidate), /Missing or duplicate background/);
+  const wrong = fixture("release","apk","release-enabled","release-candidate");
+  wrong.embedded.backgroundBackup = "disabled";
+  assert.throws(() => verifyArtifactMetadata(wrong), /Embedded build-info/);
+  const debug = structuredClone(fixture("debug","apk"));
+  debug.expected.backgroundBackup = "release-candidate";
+  assert.throws(() => verifyArtifactMetadata(debug), /Invalid background backup mode/);
+});
+
+test("background acceptance APK is separate from standard AAB and Play signing", () => {
+  const workflow=readFileSync(new URL("../../.github/workflows/android-poc.yml",import.meta.url),"utf8");
+  const start=workflow.indexOf("      - name: Build and verify background backup Release acceptance APK");
+  const end=workflow.indexOf("\n  sign-internal:");
+  const upload=workflow.indexOf("name: byeolharu-android-release-unsigned");
+  assert.ok(upload>=0 && start>upload && end>start);
+  const normal=workflow.slice(0,start), candidate=workflow.slice(start,end), play=workflow.slice(end);
+  assert.match(normal,/BYEOLHARU_BACKGROUND_RELEASE_CANDIDATE: "0"/);
+  assert.match(candidate,/BYEOLHARU_BACKGROUND_RELEASE_CANDIDATE: "1"/);
+  assert.match(candidate,/github.event_name == 'pull_request' \|\| !inputs.sign_internal/);
+  assert.match(candidate,/\.\/gradlew assembleRelease/);
+  assert.match(candidate,/check-android-artifact\.mjs apk/);
+  assert.match(candidate,/name: byeolharu-background-release-candidate-apk-test-signed/);
+  assert.doesNotMatch(candidate,/bundleRelease|\.aab|secrets\.|name: byeolharu-android-release-unsigned/);
+  assert.match(play,/BYEOLHARU_BACKGROUND_RELEASE_CANDIDATE: "0"/);
+  assert.doesNotMatch(play,/background-release-candidate-apk/);
 });
