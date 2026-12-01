@@ -112,18 +112,20 @@ export function StarlightLoading({ view, onRetry, onLogin, onRecords, onAccount,
   );
 }
 
-export function StarlightSyncProgress({ phase, localReady = true, inRecords = false }: {
+export function StarlightSyncProgress({ phase, inRecords = false }: {
   phase: SyncProgressPhase;
-  localReady?: boolean;
   inRecords?: boolean;
 }) {
   const label = loadingPhaseLabel[phase];
   return (
-    <section className={`starlight-sync-progress${inRecords ? " starlight-sync-in-records" : ""}`} aria-label="동기화 진행 상태">
+    <section className={`starlight-sync-progress ${inRecords ? "starlight-sync-in-records" : "starlight-sync-home"}`} aria-label="동기화 진행 상태">
       <div role="status" aria-live="polite" aria-atomic="true">
-        {!inRecords && <strong><Sparkles size={17} aria-hidden="true" /> 클라우드 기록 동기화 중</strong>}
-        <p>{label}</p>
-        {!inRecords && localReady && <small>동기화하는 동안에도 습관을 기록할 수 있어요.</small>}
+        {inRecords ? <p>{label}</p> : (
+          <>
+            <strong><Sparkles size={17} aria-hidden="true" /> 기록 동기화 중</strong>
+            <span className="sr-only">{label}</span>
+          </>
+        )}
       </div>
       <StarlightTrack label={label} />
     </section>
