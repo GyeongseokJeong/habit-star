@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { buildInfoFor } from "./build-info.mjs";
 import { validateWidgetManifest } from "./check-guest-boot-manifest.mjs";
-import { parseApkBadging, parseBundleDebuggable, parseApkWidgetPractice, parseBundleWidgetPractice, verifyArtifactMetadata, verifyPackagedAssetBytes, validateBackgroundManifest } from "./check-android-artifact.mjs";
+import { parseApkBadging, parseBundleDebuggable, parseApkWidgetPractice, parseBundleWidgetPractice, verifyArtifactMetadata, verifyPackagedAssetBytes, validateBackgroundManifest, verifyNotificationIcon } from "./check-android-artifact.mjs";
 
 import { WIDGET_RELEASE_META, WIDGET_LEGACY_CANDIDATE_META } from "./widget-practice-mode.mjs";
 
@@ -16,6 +16,24 @@ function fixture(variant, kind, mode = variant === "debug" ? "debug" : "release-
     assets: ["app.js", "app.css", "index.html", "build-info.json", "widget-cold-runtime.js", "offline-maintenance-runtime.js", ...(background !== "disabled" ? ["background-backup-runtime.js"] : [])].map(name => prefix + name),
   };
 }
+
+test("compiled debug/release notification drawable and packaged plugin config are required", () => {
+  for (const [variant, kind] of [["debug","apk"],["release","apk"],["release","aab"]]) {
+    const { expected } = fixture(variant,kind);
+    const applicationId = expected.applicationId;
+    const config = {plugins:{LocalNotifications:{smallIcon:"ic_stat_byeolharu"}}};
+    const resourceTable = kind === "apk"
+      ? "    spec resource 0x7f080042 " + applicationId + ":drawable/ic_stat_byeolharu: flags=0x00000000"
+      : "Package '" + applicationId + "':\n0x7f080042 - drawable/ic_stat_byeolharu\n\t(default)";
+    const args={kind,config,resourceTable,applicationId};
+    verifyNotificationIcon(args);
+    for (const bad of [{config:{}},{config:{plugins:{LocalNotifications:{smallIcon:"ic_launcher"}}}},
+      {resourceTable:""},{resourceTable:resourceTable.replaceAll("ic_stat_byeolharu","ic_launcher")},
+      {resourceTable:resourceTable.replaceAll(applicationId,"other.package")}]) {
+      assert.throws(()=>verifyNotificationIcon({...args,...bad}), /smallIcon|missing Byeolharu/);
+    }
+  }
+});
 
 test("APK and AAB metadata and packaged provenance validate for the matching variant", () => {
   for (const args of [fixture("debug", "apk"), fixture("release", "apk"), fixture("release", "aab"), fixture("release","apk","release-enabled","release-candidate")]) verifyArtifactMetadata(args);

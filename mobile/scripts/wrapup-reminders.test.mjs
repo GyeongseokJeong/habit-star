@@ -53,6 +53,8 @@ test("at most one period summary per day, regardless of the number of eligible h
   assert.equal(native.extra.timeGroup, "morning");
   assert.equal(native.extra.scope, "guest");
   assert.equal(native.isExactNotification, false);
+  assert.equal(native.smallIcon, "ic_stat_byeolharu");
+  assert.match(native.extra.fingerprint, /:star-icon-v1$/);
 });
 
 test("only opted-in, scheduled and still unfinished habits before the wrap-up time count", () => {

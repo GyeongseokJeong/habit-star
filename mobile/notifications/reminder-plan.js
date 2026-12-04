@@ -7,6 +7,10 @@ import { recordDayKey, addCalendarDays, zonedParts, RECORD_DAY_START_HOUR } from
 export const REMINDER_KIND = "byeolharu-habit-reminder-v1";
 export const DEMO_SCOPE = "step5-isolated-demo";
 export const MAX_REMINDERS = 48;
+export const REMINDER_SMALL_ICON = "ic_stat_byeolharu";
+// getPending() does not expose smallIcon in LocalNotifications 8.3.1.
+// Version the reservation fingerprint to replace pre-update pending alarms.
+export const REMINDER_ICON_FINGERPRINT = ":star-icon-v1";
 // Include the native scheduling policy in fingerprints so an app update
 // replaces pending alarms created by the old, non-idle-capable policy.
 export const REMINDER_DELIVERY_POLICY = "prefer-exact-v3";
@@ -176,6 +180,7 @@ export function toNativeNotification(planItem, scope, { exact = false } = {}) {
     // Capacitor Local Notifications 8.3+ puts this on LocalNotificationSchema,
     // NOT schedule. Do not trigger an unexpected exact-alarm settings prompt.
     isExactNotification: exact,
+    smallIcon: REMINDER_SMALL_ICON,
     channelId: "byeolharu-habit-reminders-step5",
     extra: {
       kind: REMINDER_KIND,
@@ -184,7 +189,7 @@ export function toNativeNotification(planItem, scope, { exact = false } = {}) {
       habitId: planItem.habitId,
       ...(isWrapup ? { timeGroup: planItem.timeGroup, remainingCount: planItem.remainingCount } : {}),
       day: planItem.day,
-      fingerprint: planItem.fingerprint,
+      fingerprint: planItem.fingerprint + REMINDER_ICON_FINGERPRINT,
     },
   };
 }

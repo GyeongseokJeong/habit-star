@@ -89,6 +89,27 @@ test("delivery policy update replaces old pending alarms without changing IDs or
   assert.ok(diff.schedule.every(n=>n.schedule.allowWhileIdle===true && n.isExactNotification===false));
   assert.equal(diffScopedNotifications([...diff.schedule,unrelated],desired).schedule.length,0);
 });
+test("icon upgrade replaces legacy habit and wrap-up reservations once, even when getPending omits smallIcon", () => {
+  const desired = buildScopedReminderPlan(snapshot([habit({timeGroup:"morning"})]), {
+    scope, now, daysAhead:2, wrapupSettings:{morning:{enabled:true,time:"10:30"}},
+  });
+  for (const exact of [false,true]) {
+    const current = diffScopedNotifications([],desired,{exact}).schedule;
+    assert.ok(current.some(n=>n.extra.category==="habit"));
+    assert.ok(current.some(n=>n.extra.category==="wrapup"));
+    const pending = current.map(({smallIcon,...n}) => n);
+    const legacy = pending.map(n=>({...n,extra:{...n.extra,
+      fingerprint:n.extra.fingerprint.replace(/:star-icon-v1(?=:exact-v1$|$)/,"")}}));
+    const foreign = {id:7301,extra:{kind:REMINDER_KIND,scope:"guest"}};
+    const upgraded = diffScopedNotifications([...legacy,foreign],desired,{exact});
+    assert.deepEqual(upgraded.cancel.map(n=>n.id),current.map(n=>n.id));
+    assert.deepEqual(upgraded.schedule,current);
+    assert.ok(upgraded.schedule.every(n=>n.smallIcon==="ic_stat_byeolharu"));
+    const unchanged = diffScopedNotifications([...pending,foreign],desired,{exact});
+    assert.equal(unchanged.cancel.length,0);
+    assert.equal(unchanged.schedule.length,0);
+  }
+});
 test("exact alarm permission changes reservations without changing notification IDs", async () => {
   const native=fakeNative();
   native.checkExactNotificationSetting=async()=>({exact_alarm:"granted"});

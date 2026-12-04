@@ -42,6 +42,7 @@ import java.util.function.BooleanSupplier;
 final class ByeolharuColdReminder {
     private static final String KIND="byeolharu-habit-reminder-v1";
     private static final String CHANNEL="byeolharu-habit-reminders-step5";
+    private static final String SMALL_ICON="ic_stat_byeolharu";
     private static final String TITLE="별하루 ✦ ";
     private static final String BODY="오늘의 작은 실천을 떠올려 볼까요?";
     private static final long MARGIN=2000L;
@@ -258,7 +259,8 @@ final class ByeolharuColdReminder {
     private static LocalNotification canonical(Target t,JSONObject j,boolean wrapup) {
         try {
             if(id(j)!=t.id || !t.owner(j,wrapup?"wrapup":"habit") ||
-                !only(j,"id","title","body","schedule","isExactNotification","channelId","extra","cancelled") ||
+                !only(j,"id","title","body","schedule","isExactNotification","smallIcon","channelId","extra","cancelled") ||
+                (j.has("smallIcon")&&!SMALL_ICON.equals(j.opt("smallIcon"))) ||
                 (j.has("cancelled")&&!Boolean.FALSE.equals(j.opt("cancelled"))) ||
                 !CHANNEL.equals(j.opt("channelId")) || (!wrapup&&!BODY.equals(j.opt("body"))) ||
                 !(j.opt("isExactNotification") instanceof Boolean))return null;
@@ -281,6 +283,8 @@ final class ByeolharuColdReminder {
                 !t.day.equals(ByeolharuColdReminderKey.recordDay(time,t.zone)) ||
                 !"00.000".equals(format(time,"ss.SSS",t.zone)) || !firstWallMinute(time,t.zone))return null;
             String localTime=format(time,"HH:mm",t.zone);
+            // Missing icon is valid only with the legacy fingerprint.
+            boolean branded=j.has("smallIcon");
             String fingerprint;
             if(wrapup) {
                 String group=text(e,"timeGroup"), label, times;
@@ -297,14 +301,16 @@ final class ByeolharuColdReminder {
                     !t.habit.equals("__byeolharu_wrapup__"+group)||!habitTitle.equals(label+" 마무리")||
                     !Arrays.asList(times.split(",")).contains(localTime)||
                     !text(j,"body").equals(label+"의 작은 실천 "+count+"개가 남아 있어요. 가볍게 돌아볼까요?"))return null;
-                fingerprint=ByeolharuColdReminderKey.wrapupFingerprint(t.scope,t.habit,t.day,habitTitle,localTime,time,n.isExactNotification(),count);
-            } else fingerprint=ByeolharuColdReminderKey.fingerprint(t.scope,t.habit,t.day,habitTitle,localTime,time,n.isExactNotification());
+                fingerprint=ByeolharuColdReminderKey.wrapupFingerprint(t.scope,t.habit,t.day,habitTitle,localTime,time,n.isExactNotification(),count,branded);
+            } else fingerprint=ByeolharuColdReminderKey.fingerprint(t.scope,t.habit,t.day,habitTitle,localTime,time,n.isExactNotification(),branded);
             if(!fingerprint.equals(e.opt("fingerprint")))return null;
             return n;
         } catch(Exception failure) {return null;}
     }
     static LocalNotification maintenanceNotification(JSONObject j,String scope,String timeZone,boolean exact,long now) {
         try {
+            // Maintenance may replace legacy rows, but never schedule one.
+            if(!SMALL_ICON.equals(j.opt("smallIcon")))return null;
             JSONObject e=j.getJSONObject("extra");
             String category=text(e,"category");
             if(!category.equals("habit")&&!category.equals("wrapup"))return null;
@@ -398,7 +404,7 @@ final class ByeolharuColdReminder {
             JSONObject payload=decision.optJSONObject(cancel?"expected":"notification");
             if(payload==null)return result("invalid-decision",true);
             LocalNotification n=canonical(target,payload);
-            if(n==null)return result("canonical-invalid",true);
+            if(n==null||(!cancel&&!SMALL_ICON.equals(payload.opt("smallIcon"))))return result("canonical-invalid",true);
             if(!withinTime(n))return result("time-guard",true);
             if(cancel) {
                 // The stored row may have the previous title/time. It must

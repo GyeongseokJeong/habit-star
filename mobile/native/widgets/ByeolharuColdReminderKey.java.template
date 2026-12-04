@@ -32,12 +32,21 @@ final class ByeolharuColdReminderKey {
     static int id(String scope,String habit,String day) {
         return 1000000000+(int)(hash(scope+":"+habit+":"+day)%900000000L);
     }
+    private static String suffix(boolean exact,boolean branded) {
+        return (branded?":star-icon-v1":"")+(exact?":exact-v1":"");
+    }
     static String wrapupFingerprint(String scope,String habit,String day,String title,String localTime,long at,boolean exact,int count) {
+        return wrapupFingerprint(scope,habit,day,title,localTime,at,exact,count,true);
+    }
+    static String wrapupFingerprint(String scope,String habit,String day,String title,String localTime,long at,boolean exact,int count,boolean branded) {
         return hash(habit+":"+day+":"+title+":"+localTime+":prefer-exact-v3")+":wrapup-v1:"+count+":"+at+":"+scope+
-            (exact?":exact-v1":"");
+            suffix(exact,branded);
     }
     static String fingerprint(String scope,String habit,String day,String title,String localTime,long at,boolean exact) {
+        return fingerprint(scope,habit,day,title,localTime,at,exact,true);
+    }
+    static String fingerprint(String scope,String habit,String day,String title,String localTime,long at,boolean exact,boolean branded) {
         return hash(habit+":"+day+":"+title+":"+localTime+":prefer-exact-v3")+":"+at+":"+scope+
-            (exact?":exact-v1":"");
+            suffix(exact,branded);
     }
 }
