@@ -1,4 +1,4 @@
-import { MAX_REMINDERS, localDayKey, reminderId, REMINDER_KIND } from "./reminder-plan.js";
+import { MAX_REMINDERS, localDayKey, reminderId, REMINDER_KIND, REMINDER_ICON_FINGERPRINT } from "./reminder-plan.js";
 import { buildScopedReminderPlan, diffScopedNotifications } from "./scoped-reminder-runtime.js";
 import { WRAPUP_GROUPS, WRAPUP_TIMES } from "./wrapup-reminders.js";
 import { effectiveHabitReminderOptIn } from "./habit-reminder-intent.js";
@@ -34,6 +34,7 @@ function sameOwner(actual, expected) {
     a.day === e.day && a.fingerprint === e.fingerprint &&
     actual.cancelled !== true && actual.channelId === expected.channelId &&
     actual.title === expected.title && actual.body === expected.body &&
+    actual.smallIcon === expected.smallIcon &&
     actual.isExactNotification === expected.isExactNotification &&
     at === expected.schedule.at.getTime() && schedule.allowWhileIdle === true &&
     (schedule.repeats === undefined || schedule.repeats === false) &&
@@ -57,7 +58,7 @@ function onlyFields(value, fields) {
  * Native independently validates the same stored payload before mutation.
  * This helper must NEVER be used to decide what to restore. */
 function canonicalStoredTarget(stored, { scope, habit, day, timeZone, now }) {
-  if (!onlyFields(stored, ["id", "title", "body", "schedule", "isExactNotification", "channelId", "extra", "cancelled"]) ||
+  if (!onlyFields(stored, ["id", "title", "body", "schedule", "isExactNotification", "smallIcon", "channelId", "extra", "cancelled"]) ||
       (stored.cancelled !== undefined && stored.cancelled !== false) ||
       typeof stored.title !== "string" || !stored.title.startsWith(titlePrefix) || stored.title.length > 8192 ||
       typeof stored.isExactNotification !== "boolean" ||
@@ -76,7 +77,16 @@ function canonicalStoredTarget(stored, { scope, habit, day, timeZone, now }) {
   const plan = buildScopedReminderPlan({ day, timeZone, habits: [{ ...habit, title,
     scheduledTime: minute, repeatDays: undefined, completed: false }] },
   { scope, now, daysAhead: 1, habitOptIn: true });
-  const expected = nativeTarget(plan, habit.id, day, stored.isExactNotification);
+  let expected = nativeTarget(plan, habit.id, day, stored.isExactNotification);
+  // An installed upgrade may still have pre-icon reservations. Allow their
+  // exact canonical payload for completion/cancellation only, not restoration.
+  if (expected && !Object.hasOwn(stored, "smallIcon")) {
+    const { smallIcon, ...legacy } = expected;
+    const suffix = REMINDER_ICON_FINGERPRINT + (stored.isExactNotification ? ":exact-v1" : "");
+    expected = { ...legacy, extra: { ...legacy.extra,
+      fingerprint: legacy.extra.fingerprint.slice(0, -suffix.length) +
+        (stored.isExactNotification ? ":exact-v1" : "") } };
+  }
   return expected && sameOwner(stored, expected) ? expected : null;
 }
 

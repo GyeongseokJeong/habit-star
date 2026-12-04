@@ -11,6 +11,7 @@ import { WIDGET_RELEASE_META, WIDGET_LEGACY_CANDIDATE_META } from "./widget-prac
 const root = resolve(fileURLToPath(new URL("../../", import.meta.url)));
 const run = (command, args) => execFileSync(command, args, { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 });
 const readArchive = (filename, path) => execFileSync("unzip", ["-p", filename, path], { maxBuffer: 16 * 1024 * 1024 });
+const notificationIcon = "ic_stat_byeolharu";
 const requiredAssets = ["app.js", "app.css", "index.html", "build-info.json", "widget-cold-runtime.js", "offline-maintenance-runtime.js"];
 const backgroundAsset = "background-backup-runtime.js";
 const backgroundService = "ByeolharuBackgroundSync";
@@ -138,6 +139,21 @@ export function validateBackgroundManifest(tree, mode) {
     assert.ok(tree.includes("android.permission.ACCESS_NETWORK_STATE"), "Missing network state permission");
   }
 }
+// Verify the *compiled resource table*, not the filename: aapt can rename
+// packaged files while Android still resolves their drawable resource names.
+export function verifyNotificationIcon({ kind, config, resourceTable, applicationId }) {
+  assert.equal(config?.plugins?.LocalNotifications?.smallIcon, notificationIcon,
+    "Packaged LocalNotifications smallIcon must use the Byeolharu star");
+  if (kind === "apk") {
+    assert.ok(resourceTable.includes(applicationId + ":drawable/" + notificationIcon + ":"),
+      "APK missing Byeolharu notification drawable");
+  } else {
+    assert.equal(kind, "aab");
+    assert.ok(resourceTable.includes("Package '" + applicationId + "':") &&
+      resourceTable.split(/\r?\n/).some(line => line.trim().endsWith(" - drawable/" + notificationIcon)),
+      "AAB missing Byeolharu notification drawable");
+  }
+}
 function verifyArtifact(kind, filename, tool) {
   assert.ok(kind === "apk" || kind === "aab", "Expected apk or aab");
   assert.ok(filename && tool, "Usage: check-android-artifact.mjs apk|aab ARTIFACT AAPT_OR_BUNDLETOOL");
@@ -170,6 +186,12 @@ function verifyArtifact(kind, filename, tool) {
   const prefix = assetPrefix(kind);
   const assets = run("unzip", ["-Z1", filename]).trim().split(/\r?\n/);
   const embedded = JSON.parse(run("unzip", ["-p", filename, prefix + "build-info.json"]));
+  const configPath = (kind === "aab" ? "base/" : "") + "assets/capacitor.config.json";
+  const config = JSON.parse(run("unzip", ["-p", filename, configPath]));
+  const resourceTable = kind === "apk" ? run(tool, ["dump", "resources", filename]) :
+    run("java", ["-jar", tool, "dump", "resources", "--bundle=" + filename,
+      "--resource=drawable/" + notificationIcon]);
+  verifyNotificationIcon({ kind, config, resourceTable, applicationId: expected.applicationId });
   verifyArtifactMetadata({ metadata, embedded, assets, expected, kind });
   verifyPackagedAssetBytes({
     kind, widgetPractice: expected.widgetPractice, backgroundBackup: expected.backgroundBackup,

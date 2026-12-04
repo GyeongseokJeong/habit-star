@@ -56,12 +56,16 @@ try {
 public final class Vectors {
   static void check(String scope,String habit,String day,String title,String local,long at,boolean exact,int id,String fp){
     if(ByeolharuColdReminderKey.id(scope,habit,day)!=id ||
-      !ByeolharuColdReminderKey.fingerprint(scope,habit,day,title,local,at,exact).equals(fp))
+      !ByeolharuColdReminderKey.fingerprint(scope,habit,day,title,local,at,exact).equals(fp) ||
+      !ByeolharuColdReminderKey.fingerprint(scope,habit,day,title,local,at,exact,false)
+        .equals(fp.replace(":star-icon-v1","")))
       throw new AssertionError("Cold reminder native identity mismatch");
   }
   static void checkWrapup(String scope,String habit,String day,String title,String local,long at,boolean exact,int id,String fp,int count){
     if(ByeolharuColdReminderKey.id(scope,habit,day)!=id ||
-      !ByeolharuColdReminderKey.wrapupFingerprint(scope,habit,day,title,local,at,exact,count).equals(fp))
+      !ByeolharuColdReminderKey.wrapupFingerprint(scope,habit,day,title,local,at,exact,count).equals(fp) ||
+      !ByeolharuColdReminderKey.wrapupFingerprint(scope,habit,day,title,local,at,exact,count,false)
+        .equals(fp.replace(":star-icon-v1","")))
       throw new AssertionError("Wrap-up reminder native identity mismatch");
   }
   static void checkDay(long at,String zone,String day){

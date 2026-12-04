@@ -101,6 +101,20 @@ test("completion selects only its current-day owned reservation; other days/scop
   assert.deepEqual(planColdWidgetReminder(input(true,{queue:queue([stored,...untouched])})),
     {kind:"cancel",expected:target});
 });
+test("an upgrade can cancel canonical pre-icon alarms but cannot restore them or accept a mismatched icon",()=>{
+  for(const current of [target,ordinary]) {
+    const {smallIcon,...legacy}=current;
+    legacy.extra={...legacy.extra,fingerprint:legacy.extra.fingerprint.replace(/:star-icon-v1(?=:exact-v1$|$)/,"")};
+    assert.deepEqual(planColdWidgetReminder(input(true,{queue:queue([legacy])})),{kind:"cancel",expected:legacy});
+    assert.deepEqual(planColdWidgetReminder(input(false,{queue:queue([legacy])})),{kind:"defer",reason:"occupied-id"});
+    assert.equal(planColdWidgetReminder(input(false,{queue:queue([]),exact:current.isExactNotification})).notification.smallIcon,
+      "ic_stat_byeolharu");
+    for(const bad of [{...current,smallIcon:"other_drawable"},{...current,smallIcon:null},
+      {...legacy,smallIcon:"ic_stat_byeolharu"},{...legacy,extra:current.extra}]) {
+      assert.deepEqual(planColdWidgetReminder(input(true,{queue:queue([bad])})),{kind:"defer",reason:"occupied-id"});
+    }
+  }
+});
 test("target-only completion inventory still rejects a corrupt, visible or foreign target and never invents a reservation",()=>{
   const stored=JSON.parse(JSON.stringify(target));
   assert.deepEqual(planColdWidgetReminder(input(true,{queue:queue([stored])})),{kind:"cancel",expected:target});
