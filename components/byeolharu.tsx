@@ -48,6 +48,7 @@ import {
   stats,
 } from "@/lib/habits/domain";
 import { dailyStarlight } from "@/lib/habits/daily-starlight";
+import { actualPracticeHistory } from "@/lib/habits/practice-statistics";
 import { useHabitApp } from "@/lib/habits/use-habit-app";
 import { hasUnsavedHabitSettings, hasUnsavedDailyRecord } from "@/lib/habits/unsaved-draft";
 import { AppUpdateNotice } from "@/components/app-update-notice";
@@ -1122,7 +1123,7 @@ function MonthlyMatrix({
   const count = new Date(year, index + 1, 0).getDate(),
     offset = new Date(year, index, 1).getDay();
   const records = Object.entries(history).filter(([key]) =>
-    key.startsWith(`${year}-${String(index + 1).padStart(2, "0")}`),
+    key <= today && key.startsWith(`${year}-${String(index + 1).padStart(2, "0")}`),
   );
   const recordedDays = records.filter(([day, habits]) =>
     habits.some((h) => h.completed && isScheduled(h, day)),
@@ -1708,16 +1709,22 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
   const emptyRoutineDescription = isRestDay
     ? "등록한 습관은 선택한 반복 요일에 다시 나타나요."
     : "가볍게 시작할 수 있는 작은 약속을 만들어보세요.";
-  const summary = stats(visibleHabits, today);
+  // Keep the routine cards/seed examples unchanged. Actual statistical
+  // surfaces share a read-only observation view of the current scope.
+  const allHistory = useMemo(() => actualPracticeHistory({
+    ...history,
+    ...(today ? { [today]: visibleHabits } : {}),
+  }, app.snapshot?.state), [history, today, visibleHabits, app.snapshot?.state]);
+  const actualToday = allHistory[today] ?? [];
+  const summary = stats(actualToday, today);
+  const actualScheduledCount = today
+    ? actualToday.filter((habit) => isScheduled(habit, today)).length
+    : 0;
   const growth = useMemo(() => app.snapshot
     ? calculateConstellationGrowth({ ...app.snapshot, habits: visibleHabits })
     : { totalPoints: 0, totalCompletedHabits: 0, days: [] },
     [app.snapshot, visibleHabits]);
   const growthPoints = growth.totalPoints;
-  const allHistory = {
-    ...history,
-    ...(today ? { [today]: visibleHabits } : {}),
-  };
   const weeklyReflection = useMemo(() => {
     if (!app.snapshot || (app.user && !app.snapshot.state.hydrated)) return null;
     return calculateWeeklyReflection({ ...app.snapshot, habits: visibleHabits });
@@ -2129,7 +2136,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
         />
         {compactView ? (
           <section className="compact-metrics" aria-label="오늘의 통계">
-            <span>오늘 <strong>{summary.completed}/{scheduledHabits.length}</strong></span>
+            <span>오늘 <strong>{summary.completed}/{actualScheduledCount}</strong></span>
             <span aria-hidden="true">·</span>
             <span><Star size={13} fill="currentColor" aria-hidden="true" /> <strong>{summary.average ? summary.average.toFixed(1) : "—"}</strong></span>
             <span aria-hidden="true">·</span>
@@ -2140,7 +2147,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
           <div className="metric completion-metric">
             <div className="metric-label">오늘의 실천</div>
             <div className="metric-value">
-              {summary.completed}<span className="muted">/ {scheduledHabits.length}</span>
+              {summary.completed}<span className="muted">/ {actualScheduledCount}</span>
             </div>
           </div>
           <div className="metric">
