@@ -437,7 +437,11 @@ export async function assertForegroundSync(browser, origin) {
     }
     await page.setViewportSize({width:393,height:852});
     await page.emulateMedia({colorScheme:"light",reducedMotion:"no-preference"});
-    assert.equal(await homeProgress.locator(".starlight-track-comet").evaluate(e=>getComputedStyle(e).animationName),"starlight-journey");
+    const cometMotion=await homeProgress.locator(".starlight-track-comet").evaluate(e=>{
+      const style=getComputedStyle(e);
+      return {name:style.animationName,direction:style.animationDirection,duration:style.animationDuration,timing:style.animationTimingFunction};
+    });
+    assert.deepEqual(cometMotion,{name:"starlight-journey",direction:"normal",duration:"2.5s",timing:"linear"});
     await page.getByRole("button",{name:"새 습관 추가",exact:true}).click({trial:true});
     assert.equal(await page.locator(".starlight-loading-full").count(),0);
     await page.getByRole("button",{name:"계정 및 데이터 관리"}).click();

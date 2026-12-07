@@ -60,6 +60,9 @@ html[data-byeolharu-theme="dark"] .byeolharu.light .starlight-loading-mark {
   background: var(--line);
   position: relative;
   margin: 9px 7px 7px;
+  /* Clip the trail horizontally without cutting off the 14px star. */
+  overflow-x: clip;
+  overflow-y: visible;
 }
 .starlight-track-comet {
   position: absolute;
@@ -70,10 +73,15 @@ html[data-byeolharu-theme="dark"] .byeolharu.light .starlight-loading-mark {
   border-radius: inherit;
   background: linear-gradient(90deg, transparent, var(--gold), var(--accent));
   color: var(--accent);
-  animation: starlight-journey 2.5s ease-in-out infinite alternate;
+  animation: starlight-journey 2.5s linear infinite;
 }
 .starlight-track-comet svg { position: absolute; right: -6px; top: 50%; transform: translateY(-50%); }
-@keyframes starlight-journey { from { transform: translateX(0); } to { transform: translateX(240%); } }
+@keyframes starlight-journey {
+  /* The 28%-wide trail begins outside the track; its tip reaches the end. */
+  from { transform: translateX(-100%); opacity: 0; }
+  12%, 88% { opacity: 1; }
+  to { transform: translateX(257.14%); opacity: 0; }
+}
 .starlight-loading-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .starlight-loading-actions button, .starlight-account-link { min-height: 44px; }
 .starlight-account-link { justify-self: center; color: var(--muted); font-size: 12px; }
@@ -99,5 +107,5 @@ html[data-byeolharu-theme="dark"] .byeolharu.light .starlight-loading-mark {
 .starlight-sync-in-records { padding: 4px 0; margin: 8px 0; border: 0; background: transparent; }
 .starlight-sync-in-records p { color: var(--muted); font-size: 12px; margin: 2px 0 0; }
 @media (prefers-reduced-motion: reduce) {
-  .starlight-track-comet { animation: none; transform: translateX(120%); }
+  .starlight-track-comet { animation: none; transform: translateX(120%); opacity: 1; }
 }
