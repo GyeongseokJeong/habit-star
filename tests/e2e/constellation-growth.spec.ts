@@ -239,13 +239,13 @@ test("growth derives from real check-only completion and survives reload without
   await expect(dialog.getByText("1점", { exact: true })).toBeVisible();
 });
 
-test("constellation stays readable in dark theme without changing the home completion metric", async ({ page }) => {
+test("constellation stays readable in dark theme with actual-only home metrics", async ({ page }) => {
   await page.setViewportSize({ width: 395, height: 844 });
   await page.goto("/");
   const hero = page.getByRole("region", { name: "나의 별자리 미리보기" });
   const completion = page.locator(".completion-metric .metric-value");
   await expect(hero).toContainText("첫 번째 별빛");
-  await expect(completion).toHaveText("1/ 2");
+  await expect(completion).toHaveText("0/ 1");
   await page.getByRole("button", { name: "다크 모드로 전환" }).click();
   await page.getByRole("button", { name: /나의 별자리 STAGE 1/ }).click();
   const dialog = page.getByRole("dialog", { name: "나의 별자리" });
@@ -254,7 +254,7 @@ test("constellation stays readable in dark theme without changing the home compl
   await expect(dialog.getByRole("progressbar", { name: /Stage 2/ })).toHaveAttribute("aria-valuenow", "0");
   await page.keyboard.press("Escape");
   await expect(hero).toContainText("첫 번째 별빛");
-  await expect(completion).toHaveText("1/ 2");
+  await expect(completion).toHaveText("0/ 1");
 });
 
 for (const width of [320, 360, 390, 430]) {

@@ -17,6 +17,7 @@ test("calendar intensity reflects scheduled habits, not only recorded ratings", 
       "2026-11-24": records(8, 8),
       "2026-11-25": records(8, 4),
       "2026-11-26": records(8, 0, [6]),
+      "2026-11-29": records(8, 8),
     }));
   });
   await page.goto("/");
@@ -28,7 +29,45 @@ test("calendar intensity reflects scheduled habits, not only recorded ratings", 
   await expect(page.getByRole("button", { name: /11월 26일, 예정된 습관 없음/ })).toHaveClass(/tier-0/);
   await expect(page.getByRole("button", { name: /11월 27일, 기록 없음/ })).toHaveClass(/tier-0/);
   await expect(page.getByRole("button", { name: /11월 29일, 미래 날짜/ })).toBeDisabled();
+  await expect(page.locator(".calendar-summary > div").first()).toContainText("3일");
   await today.click();
   await expect(page.getByRole("heading", { name: "1/8 실천 · 하루 별빛 12.5%" })).toBeVisible();
   await expect(page.getByText("기록한 별점 평균 5.0★")).toBeVisible();
+});
+
+test("actual home, streak and calendar exclude prefilled demo completion without deleting it", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-12-08T09:00:00+09:00"));
+  await page.goto("/");
+  await page.getByRole("tab", { name: "전체", exact: true }).click();
+  const metrics = page.getByRole("region", { name: "오늘의 통계" });
+  const completion = metrics.locator(".completion-metric .metric-value");
+  await expect(completion).toHaveText("0/ 1");
+  await expect(metrics.locator(".metric").nth(1).locator(".metric-value")).toHaveText("—");
+  await expect(metrics.locator(".metric").nth(2).locator(".metric-value")).toHaveText("0일");
+  await page.getByRole("tab", { name: "달력", exact: true }).click();
+  const date = page.getByRole("button", { name: /12월 8일 오늘, 0\/1 실천, 별점 기록 없음, 하루 별빛 0%/ });
+  await expect(date).toHaveClass(/tier-0/);
+  await expect(page.locator(".calendar-summary > div").first()).toContainText("0일");
+  await date.click();
+  const detail = page.getByRole("dialog", { name: "12월 8일의 별 기록" });
+  await expect(detail.getByRole("heading", { name: "0/1 실천 · 하루 별빛 0%" })).toBeVisible();
+  await expect(detail.getByText("미온수 한 잔 & 영양제", { exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "닫기", exact: true }).click();
+  await page.getByRole("tab", { name: "전체", exact: true }).click();
+  await page.locator(".normal-done-toggle").click();
+  const demo = page.locator(".habit-card").filter({ has: page.getByRole("heading", { name: "미온수 한 잔 & 영양제", exact: true }) });
+  await expect(demo.locator(".habit-sample-badge")).toBeVisible();
+  // Deliberately rate the seeded habit. It becomes an actual observation.
+  await demo.getByRole("button", { name: "미온수 한 잔 & 영양제 4점", exact: true }).click();
+  await expect(completion).toHaveText("1/ 2");
+  await expect(metrics.locator(".metric").nth(1).locator(".metric-value")).toHaveText("4.0");
+  await expect(metrics.locator(".metric").nth(2).locator(".metric-value")).toHaveText("1일");
+  await page.reload();
+  await expect(completion).toHaveText("1/ 2");
+  await page.getByRole("tab", { name: "달력", exact: true }).click();
+  const verified = page.getByRole("button", { name: /12월 8일 오늘, 1\/2 실천, 평균 4\.0점, 하루 별빛 40%/ });
+  await expect(verified).toHaveClass(/tier-2/);
+  await expect(page.locator(".calendar-summary > div").first()).toContainText("1일");
+  await verified.click();
+  await expect(detail.getByText("미온수 한 잔 & 영양제", { exact: true })).toBeVisible();
 });
