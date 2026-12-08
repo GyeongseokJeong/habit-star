@@ -121,7 +121,7 @@ assert.ok(backScript.indexOf("dialog[open]") < backScript.indexOf(".byeolharu.re
   "A modal over the reflection must close before navigating to the calendar");
 const themeScript = javaStringConstant("READ_THEME_JS");
 
-function runBack({ dialog = null, confirmDialog = null, reflection = null, selected = null, interacted = false } = {}) {
+function runBack({ dialog = null, confirmDialog = null, reflection = null, timeline = null, selected = null, interacted = false } = {}) {
   const clicks = [];
   const all = { click: () => clicks.push("all") };
   const guard = { __byeolharuBackInteraction: interacted };
@@ -130,6 +130,7 @@ function runBack({ dialog = null, confirmDialog = null, reflection = null, selec
       if (selector === ".byeolharu-confirm-dialog[open]") return confirmDialog;
       if (selector === "dialog[open]") return dialog;
       if (selector === ".byeolharu.reflection-layout") return reflection;
+      if (selector === ".byeolharu.timeline-layout") return timeline;
       if (selector === "[role=tab][aria-selected=true]") return selected;
       return null;
     },
@@ -155,6 +156,12 @@ assert.equal(runBack({ reflection: fromReflection, selected: { id: "tab-matrix" 
 assert.equal(fromReflection.clicks, 1);
 assert.equal(runBack({ reflection: { querySelector: () => null } }).result, "handled",
   "Never exit when a reflection is open even if its return button is missing");
+const fromTimeline = { querySelector: selector => selector === "#habit-timeline-back"
+  ? { click: () => { fromTimeline.clicks++; } } : null, clicks: 0 };
+assert.equal(runBack({ timeline: fromTimeline, selected: { id: "tab-matrix" } }).result, "handled");
+assert.equal(fromTimeline.clicks, 1);
+assert.equal(runBack({ timeline: { querySelector: () => null } }).result, "handled",
+  "Never exit when a timeline is open even if the return button is missing");
 const dialogClicks = [];
 const modal = {
   querySelector: selector => {
@@ -178,6 +185,11 @@ assert.ok(backScript.indexOf(".byeolharu-confirm-dialog[open]") < backScript.ind
 assert.equal(runBack({ dialog: modal, reflection: fromReflection }).result, "handled");
 assert.deepEqual(dialogClicks, ["back"], "Account detail must return to its parent first");
 assert.equal(fromReflection.clicks, 1, "Dialog takes priority over reflection");
+assert.equal(runBack({ timeline: fromTimeline, dialog: { querySelector: () => ({ click: () => {} }) } }).result, "handled");
+assert.equal(fromTimeline.clicks, 1, "Picker takes priority over timeline");
+assert.ok(backScript.indexOf("dialog[open]") < backScript.indexOf(".byeolharu.timeline-layout"));
+assert.ok(backScript.indexOf(".byeolharu.timeline-layout") < backScript.indexOf("[role=tab][aria-selected=true]"));
+
 assert.equal(runBack({ dialog: { querySelector: selector => selector === ".modal-top button:last-child"
   ? { click: () => dialogClicks.push("close") } : null } }).result, "handled");
 assert.deepEqual(dialogClicks, ["back", "close"]);
@@ -202,7 +214,7 @@ function runTheme(value) {
 assert.equal(runTheme("dark"), "dark");
 assert.equal(runTheme("light"), "light");
 assert.equal(runTheme(null), "unknown");
-console.log("Native back: dialog > reflection > routine tab > history > 2-second root exit, theme OK (not a device test)");
+console.log("Native back: dialog > reflection/timeline > routine tab > history > 2-second root exit, theme OK (not a device test)");
 
 const widget = readFileSync(resolve(root, "native/widgets/ByeolharuWidgetProvider.java.template"), "utf8");
 const configActivity = readFileSync(resolve(root,"native/widgets/ByeolharuWidgetConfigActivity.java.template"),"utf8");
