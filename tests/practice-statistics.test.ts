@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { actualPracticeHistory } from "../lib/habits/practice-statistics";
+import { actualPracticeHistory, monthlyPracticeSummary } from "../lib/habits/practice-statistics";
 import { dailyStarlight } from "../lib/habits/daily-starlight";
 import { entityKey, stats, type Entity, type Habit, type History } from "../lib/habits/domain";
 import type { State } from "../lib/habits/repository";
@@ -73,5 +73,78 @@ describe("actual practice statistics", () => {
     s.migration!.backup.raw.byeolharu_v1_habits = "[]";
     expect(actualPracticeHistory(original, s)).toBe(original);
     expect(actualPracticeHistory(original, undefined)).toBe(original);
+  });
+});
+
+describe("monthly practice footprint", () => {
+  it("uses historical schedule and habit identity, includes zero-star checks, and excludes future/other months", () => {
+    const history: History = {
+      "2026-11-28": [
+        { ...habit("read", true, 0), title: "독서 20분", icon: "📖" },
+        habit("water", true, 4),
+        habit("not-done", false, 2), // Rated but not completed: existing average policy.
+      ],
+      "2026-11-01": [
+        { ...habit("read", true, 5), title: "독서", icon: "📚" },
+        habit("water", true, 3),
+        habit("archived", true, 5),
+        { ...habit("not-scheduled"), repeatDays: [1] }, // Sunday.
+      ],
+      "2026-11-15": [habit("read", true, 4), habit("walk", true, 4)],
+      "2026-11-18": [],
+      "2026-11-29": [habit("future")],
+      "2026-10-31": [habit("other-month")],
+      "2026-12-01": [habit("other-month")],
+    };
+    const before = structuredClone(history);
+    const result = monthlyPracticeSummary(history, 2026, 10, "2026-11-28");
+    expect(result).toEqual({
+      hasStarted: true, recordedDays: 3, averageRating: 27 / 7, totalCompleted: 7,
+      topHabits: [
+        { id: "read", title: "독서 20분", icon: "📖", completedCount: 3 },
+        { id: "water", title: "water", icon: "⭐", completedCount: 2 },
+        { id: "archived", title: "archived", icon: "⭐", completedCount: 1 },
+      ],
+      otherCompleted: 1,
+    });
+    expect(history).toEqual(before);
+  });
+
+  it("separates same-title habits and chooses a stable top three regardless of input order", () => {
+    const rows = ["d", "b", "a", "c"].map(id => ({ ...habit(id), title: "독서" }));
+    const history = { "2026-11-01": rows };
+    const result = monthlyPracticeSummary(history, 2026, 10, "2026-11-02");
+    expect(result.topHabits.map(h => h.id)).toEqual(["a", "b", "c"]);
+    expect(result.totalCompleted).toBe(4);
+    expect(result.otherCompleted).toBe(1);
+    expect(monthlyPracticeSummary({ "2026-11-01": [...rows].reverse() }, 2026, 10, "2026-11-02")).toEqual(result);
+  });
+
+  it("uses actual-history provenance and includes an explicitly confirmed demo only after interaction", () => {
+    const demo = habit("demo");
+    const s = state([demo]);
+    const original = { [day]: [demo], [nextDay]: [demo] };
+    const before = monthlyPracticeSummary(actualPracticeHistory(original, s), 2026, 11, day);
+    expect(before).toMatchObject({ totalCompleted: 0, topHabits: [], recordedDays: 0 });
+    s.demoConfirmedDailyEntryKeys = [entityKey("habit_entries", demo.id, day)];
+    const confirmed = monthlyPracticeSummary(actualPracticeHistory(original, s), 2026, 11, day);
+    expect(confirmed).toMatchObject({ totalCompleted: 1, topHabits: [{ id: "demo", completedCount: 1 }] });
+  });
+
+  it("distinguishes empty months, future months, and the year boundary", () => {
+    const history = { "2026-12-31": [habit("dec")], "2027-01-01": [habit("jan")] };
+    const today = "2027-01-01";
+    expect(monthlyPracticeSummary(history, 2026, 11, today)).toMatchObject({
+      hasStarted: true, totalCompleted: 1, topHabits: [{ id: "dec" }], otherCompleted: 0,
+    });
+    expect(monthlyPracticeSummary(history, 2027, 0, today)).toMatchObject({
+      hasStarted: true, totalCompleted: 1, topHabits: [{ id: "jan" }], otherCompleted: 0,
+    });
+    expect(monthlyPracticeSummary(history, 2026, 10, today)).toEqual({
+      hasStarted: true, recordedDays: 0, averageRating: null, totalCompleted: 0, topHabits: [], otherCompleted: 0,
+    });
+    expect(monthlyPracticeSummary(history, 2027, 1, today)).toMatchObject({
+      hasStarted: false, totalCompleted: 0, topHabits: [],
+    });
   });
 });

@@ -48,7 +48,7 @@ import {
   stats,
 } from "@/lib/habits/domain";
 import { dailyStarlight } from "@/lib/habits/daily-starlight";
-import { actualPracticeHistory } from "@/lib/habits/practice-statistics";
+import { actualPracticeHistory, monthlyPracticeSummary } from "@/lib/habits/practice-statistics";
 import { useHabitApp } from "@/lib/habits/use-habit-app";
 import { hasUnsavedHabitSettings, hasUnsavedDailyRecord } from "@/lib/habits/unsaved-draft";
 import { AppUpdateNotice } from "@/components/app-update-notice";
@@ -1122,17 +1122,8 @@ function MonthlyMatrix({
     index = month.getMonth();
   const count = new Date(year, index + 1, 0).getDate(),
     offset = new Date(year, index, 1).getDay();
-  const records = Object.entries(history).filter(([key]) =>
-    key <= today && key.startsWith(`${year}-${String(index + 1).padStart(2, "0")}`),
-  );
-  const recordedDays = records.filter(([day, habits]) =>
-    habits.some((h) => h.completed && isScheduled(h, day)),
-  ).length;
-  const ratings = records.flatMap(([day, habits]) =>
-    habits
-      .filter((h) => isScheduled(h, day) && h.rating > 0)
-      .map((h) => h.rating),
-  );
+  const monthly = useMemo(() => monthlyPracticeSummary(history, year, index, today),
+    [history, year, index, today]);
   return (
     <section className="panel matrix-panel expanded">
       <div className="section-label">
@@ -1210,7 +1201,7 @@ function MonthlyMatrix({
         <div>
           <span>이번 달 기록</span>
           <b>
-            {recordedDays}
+            {monthly.recordedDays}
             <small>일</small>
           </b>
         </div>
@@ -1218,13 +1209,37 @@ function MonthlyMatrix({
           <span>기록한 별점 평균</span>
           <b className="gold">
             <Star size={15} fill="currentColor" />
-            {ratings.length
-              ? (ratings.reduce((a, b) => a + b, 0) / ratings.length).toFixed(1)
-              : "—"}
+            {monthly.averageRating?.toFixed(1) ?? "—"}
           </b>
         </div>
       </div>
       <p className="calendar-footnote">예정된 습관 전체의 별점으로 하루의 색이 채워져요.</p>
+      {monthly.hasStarted && (
+        <section className="monthly-footprint" aria-labelledby="monthly-footprint-heading">
+          <div className="monthly-footprint-header">
+            <h4 id="monthly-footprint-heading">
+              <Sparkles size={16} aria-hidden="true" /> {index + 1}월의 발자취
+            </h4>
+            <span>총 <strong>{monthly.totalCompleted}회</strong> 실천</span>
+          </div>
+          {monthly.topHabits.length > 0 ? (
+            <ul className="monthly-footprint-list">
+              {monthly.topHabits.map((habit) => (
+                <li key={habit.id}>
+                  <span className="monthly-footprint-emoji" aria-hidden="true">{habit.icon}</span>
+                  <span className="monthly-footprint-name">{habit.title}</span>
+                  <span className="monthly-footprint-count">{habit.completedCount}회</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="monthly-footprint-empty">아직 실천 기록이 없어요.</p>
+          )}
+          {monthly.otherCompleted > 0 && (
+            <p className="monthly-footprint-other">그 외 습관 {monthly.otherCompleted}회</p>
+          )}
+        </section>
+      )}
     </section>
   );
 }
