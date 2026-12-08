@@ -9,6 +9,7 @@ import { StarlightCardPreview } from "@/components/starlight-card-preview";
 import { type ConstellationStageNumber } from "@/lib/constellation/art";
 import { ConstellationCollectionGallery } from "@/components/constellation-collection-selector";
 import { collectionArt, BASE_COLLECTIONS, DEFAULT_COLLECTION, type ConstellationCollection } from "@/lib/constellation/collections";
+import type { CollectionClaimResult } from "@/lib/constellation/collection-choice-policy";
 import { CONSTELLATION_CAPTIONS, describeConstellationGrowth } from "@/lib/constellation/presentation";
 
 /**
@@ -33,6 +34,12 @@ export function ConstellationGrowthView({
   totalPoints = points,
   savedMilestone = 0,
   lockedTodayOwner = "",
+  ownedCollections = BASE_COLLECTIONS,
+  availableCollections = [],
+  ownedEarnedIds = [],
+  onClaimCollection,
+  collectionClaimEnabled = true,
+  selectedCollectionId = collection.id,
 }: {
   points: number;
   completedHabits: number;
@@ -51,6 +58,12 @@ export function ConstellationGrowthView({
   totalPoints?: number;
   savedMilestone?: number;
   lockedTodayOwner?: string;
+  ownedCollections?: readonly ConstellationCollection[];
+  availableCollections?: readonly ConstellationCollection[];
+  ownedEarnedIds?: readonly string[];
+  onClaimCollection?: (id: string) => Promise<CollectionClaimResult["status"]>;
+  collectionClaimEnabled?: boolean;
+  selectedCollectionId?: string;
 }) {
   const { art, next, progressPercent, remainingPoints, extraGlow } =
     describeConstellationGrowth(points);
@@ -68,7 +81,7 @@ export function ConstellationGrowthView({
   const previousCollection = useRef(collection.id);
   const collectionChanged = previousCollection.current !== collection.id;
   const galleryStage = (collectionChanged ? currentStage : Math.min(selectedStage, currentStage)) as ConstellationStageNumber;
-  const otherOwner = lockedTodayOwner && lockedTodayOwner !== collection.id ? BASE_COLLECTIONS.find(item => item.id === lockedTodayOwner) : undefined;
+  const otherOwner = lockedTodayOwner && lockedTodayOwner !== collection.id ? ownedCollections.find(item => item.id === lockedTodayOwner) : undefined;
   const selectedArt = collectionArt(collection, galleryStage);
   // Keep up to three 44px touch targets without overflowing 320px mobile screens.
   const windowStart = Math.max(1, Math.min(galleryStage - 1, currentStage - 2));
@@ -162,7 +175,12 @@ export function ConstellationGrowthView({
   if (collectionGalleryOpen && onChooseCollection) {
     return (
       <ConstellationCollectionGallery
-        collections={BASE_COLLECTIONS}
+        collections={ownedCollections}
+        availableCollections={availableCollections}
+        ownedEarnedIds={ownedEarnedIds}
+        onClaim={onClaimCollection}
+        claimEnabled={collectionClaimEnabled}
+        selectedCollectionId={selectedCollectionId}
         collection={collection}
         pointsByCollection={pointsByCollection}
         totalPoints={totalPoints}
@@ -183,7 +201,7 @@ export function ConstellationGrowthView({
 
   return (
     <section className="constellation-growth-view constellation-growth-detail" aria-label="별자리 성장 현황">
-      {onOpenCollectionGallery && BASE_COLLECTIONS.length > 1 && (
+      {onOpenCollectionGallery && ownedCollections.length > 1 && (
         <>
           <button ref={collectionEntryButton} type="button" className="constellation-collection-entry"
             aria-label={`${collection.label}, 컬렉션 보기`}

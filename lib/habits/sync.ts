@@ -6,7 +6,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { canUseOfflineVerifiedSession } from "../supabase/offline-auth";
 import { LocalRepository, type State } from "./repository";
 import { type Entity, type Operation, type Conflict, same, type Payload } from "./domain";
-import { COLLECTION_OWNER, COLLECTION_PEAK } from "../constellation/collection-attribution";
+import { mergeOwnedCollectionIds } from "../constellation/collection-choice-policy";
+import { COLLECTION_OWNER, COLLECTION_PEAK, COLLECTION_OWNED } from "../constellation/collection-attribution";
 
 /** Immutable first server-committed owner and earned milestone win over a
  * stale local operation. Other day fields use the existing overlay rules. */
@@ -24,6 +25,8 @@ export type PullResult = {
   entities: Entity[];
   cursor: number;
   conflicts: Conflict[];
+  /** Additive wire field; older servers omit it before the migration. */
+  collectionOwnedIds?: string[];
 };
 export interface CloudTransport {
   prepare?(): Promise<string>;
@@ -105,8 +108,11 @@ export class SupabaseTransport implements CloudTransport {
       });
       entities.push(...page.entities);
     }
-    return { entities, cursor: page.cursor, conflicts: page.conflicts };
+    return { entities, cursor: page.cursor, conflicts: page.conflicts, collectionOwnedIds: page.collectionOwnedIds };
   }
+}
+export function reconcileCollectionOwnership(state: State, incoming?: string[]) {
+  if (incoming !== undefined) state.collectionOwnedIds = mergeOwnedCollectionIds(state.collectionOwnedIds, incoming);
 }
 export function reconcileConflicts(state: State, incoming: Conflict[]) {
   const all = new Map(state.conflicts.map((c) => [c.id, c]));
@@ -256,6 +262,7 @@ export class SyncEngine {
           s.hydrated = true;
           reconcileConflicts(s, pulled.conflicts);
           overlay(s, pulled.entities);
+          reconcileCollectionOwnership(s, pulled.collectionOwnedIds);
           s.cursor = Math.max(s.cursor, pulled.cursor);
         });
         let sent = false;
@@ -298,6 +305,7 @@ export class SyncEngine {
               };
               reconcileConflicts(s, snapshot.conflicts);
               overlay(s, snapshot.entities);
+              reconcileCollectionOwnership(s, snapshot.collectionOwnedIds);
               s.cursor = Math.max(s.cursor, snapshot.cursor);
             });
             continue;
@@ -322,6 +330,7 @@ export class SyncEngine {
           if (delta) {
             reconcileConflicts(s, delta.conflicts);
             overlay(s, delta.entities);
+            reconcileCollectionOwnership(s, delta.collectionOwnedIds);
             s.cursor = Math.max(s.cursor, delta.cursor);
           }
           if (s.sync?.attemptId === attemptId) {
@@ -517,6 +526,10 @@ async function importGuestUnlocked(
   });
   const snapshot = await cloud.pull(-1);
   assertActive();
+  const ownedProof = [...new Set(frozen.items.filter(e => e.kind === "days" && !e.deleted)
+    .flatMap(e => Array.isArray(e.data[COLLECTION_OWNED]) ? e.data[COLLECTION_OWNED] as string[] : []))];
+  if (ownedProof.some(id => !snapshot.collectionOwnedIds?.includes(id)))
+    throw new ImportWorkflowError("import_verification_collection_ownership");
   const rows = new Map(snapshot.entities.map((e) => [e.key, e]));
   if (
     snapshot.cursor < result.revision ||
@@ -554,6 +567,7 @@ async function importGuestUnlocked(
     )
       throw new ImportWorkflowError("import_verification_pending");
     overlay(s, snapshot.entities);
+    reconcileCollectionOwnership(s, snapshot.collectionOwnedIds);
     for (const expected of result.entities) {
       const actual = rows.get(expected.key)!;
       if (!same(s.entities[actual.key], actual))

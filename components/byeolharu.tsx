@@ -65,7 +65,7 @@ import { ReminderPermissionDialog, useReminderPermissionGuide } from "@/componen
 import { THEME_PREFERENCE_KEY, parseThemePreference, resolveTheme, type ThemePreference } from "@/lib/theme-preference";
 import { allocateCollectionGrowth, lockedCollectionId, needsFirstCollectionChoice, storedCollectionPeak } from "@/lib/constellation/collection-growth";
 import { COLLECTION_FIRST_CHOICE_POINTS, COLLECTION_CHOICE_INTERVAL } from "@/lib/constellation/collection-choice-policy";
-import { BASE_COLLECTIONS, DEFAULT_COLLECTION, resolveCollection } from "@/lib/constellation/collections";
+import { BASE_COLLECTIONS, DEFAULT_COLLECTION, resolveCollection, collectionAccess } from "@/lib/constellation/collections";
 import { FirstCollectionDialog } from "@/components/constellation-collection-selector";
 import { StarlitHero } from "@/components/starlit-hero";
 import { calendarDayKey, recordDayKey, zonedParts } from "@/lib/habits/record-day.js";
@@ -1827,7 +1827,9 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
     ? allocateCollectionGrowth(app.snapshot, growth)
     : { selectedId: DEFAULT_COLLECTION.id, todayOwner: DEFAULT_COLLECTION.id, pointsByCollection: {} as Record<string, number>, totalPoints: 0 },
     [app.snapshot, growth]);
-  const collection = resolveCollection(collectionGrowth.selectedId);
+  const ownedEarnedIds = app.snapshot?.state.collectionOwnedIds ?? [];
+  const collectionCatalog = collectionAccess(ownedEarnedIds);
+  const collection = resolveCollection(collectionGrowth.selectedId, collectionCatalog.owned);
   const growthPoints = collectionGrowth.pointsByCollection[collection.id] ?? 0;
   // Collection acquisition progress uses only committed practice, not an
   // optimistic rating that may fail to save.
@@ -2749,7 +2751,14 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
           onClose={() => setConstellationPage(null)}
         >
           <ConstellationGrowthView
+            key={scope}
             collection={collection}
+            ownedCollections={collectionCatalog.owned}
+            availableCollections={collectionCatalog.available}
+            ownedEarnedIds={ownedEarnedIds}
+            onClaimCollection={app.claimCollection}
+            collectionClaimEnabled={!app.user || (app.online && app.snapshot?.state.collectionOwnedIds !== undefined)}
+            selectedCollectionId={collectionGrowth.selectedId}
             onChooseCollection={async (id) => {
               const actionScope = scope;
               await app.chooseCollection(id);
