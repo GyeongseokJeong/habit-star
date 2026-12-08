@@ -78,3 +78,20 @@ for (const width of [320, 390, 430]) for (const theme of ["light", "dark"]) {
     }
   });
 }
+
+test("approved whale home stages 4 and 5 load the distinct, user-confirmed assets", async ({ page }) => {
+  const whale = CONSTELLATION_COLLECTIONS.find(collection => collection.id === "whale")!;
+  expect(whale).toBeDefined();
+  await page.clock.setFixedTime(new Date("2026-11-19T20:00:00+09:00"));
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: /나의 별자리 STAGE 1/ })).toBeVisible();
+  await page.evaluate(key => localStorage.setItem(key, "whale"), COLLECTION_PREFERENCE_KEY);
+  for (const [points, stage] of [[50, 4], [100, 5]] as const) {
+    await seedConstellationPoints(page, points);
+    const hero = page.getByRole("button", { name: new RegExp("나의 별자리 STAGE " + stage) });
+    const art = hero.locator("img");
+    await expect(art).toHaveAttribute("src", collectionArt(whale, stage).homeSrc);
+    await expect.poll(() => art.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(1950);
+  }
+  expect(collectionArt(whale, 4).homeSrc).not.toBe(collectionArt(whale, 5).homeSrc);
+});
