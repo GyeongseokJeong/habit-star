@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calculateWeeklyReflection, nextScheduledDay, shiftDay, summarizeTodayRecovery } from "../lib/habits/weekly-reflection";
+import { calculateWeeklyReflection, formatReflectionSchedule, nextScheduledDay, shiftDay, summarizeTodayRecovery } from "../lib/habits/weekly-reflection";
 import { entityKey, type Habit, type Entity } from "../lib/habits/domain";
 import type { Snapshot, State } from "../lib/habits/repository";
 
@@ -44,7 +44,7 @@ describe("weekly reflection V1", () => {
   });
 
   it("uses each historical record's repeat schedule, not today's updated settings", () => {
-    const today = habit("reading", false, [6]); // Changed to Saturday today
+    const today = { ...habit("reading", false, [6]), scheduledTime: "22:30" }; // Changed to Saturday today
     const historical = habit("reading", false, [1, 2, 3, 4, 5]);
     const history = dated({
       "2026-11-16": [historical],
@@ -55,6 +55,16 @@ describe("weekly reflection V1", () => {
     expect(result.recommendations[0].observedDays).toBe(3);
     expect(result.recommendations[0].todayScheduled).toBe(false);
     expect(result.recommendations[0].nextScheduledDay).toBe("2026-11-21");
+    expect(result.recommendations[0].currentScheduleLabel).toBe("토 · 밤 10:30");
+  });
+
+  it("formats current daily, preset and custom schedules without inventing a time", () => {
+    expect(formatReflectionSchedule({ ...habit("daily"), scheduledTime: "22:30" })).toBe("매일 · 밤 10:30");
+    expect(formatReflectionSchedule({ ...habit("custom", false, [5, 1, 3]), timeGroup: "day", scheduledTime: "12:30" })).toBe("월·수·금 · 낮 12:30");
+    expect(formatReflectionSchedule({ ...habit("weekdays", false, [5, 4, 3, 2, 1]), timeGroup: "morning" })).toBe("평일 · 아침 루틴");
+    expect(formatReflectionSchedule({ ...habit("weekend", false, [0, 6]), scheduledTime: "00:05" })).toBe("주말 · 새벽 12:05");
+    expect(formatReflectionSchedule({ ...habit("morning"), scheduledTime: "05:00" })).toBe("매일 · 아침 5:00");
+    expect(formatReflectionSchedule({ ...habit("evening"), scheduledTime: "17:00" })).toBe("매일 · 밤 5:00");
   });
 
   it("prioritizes missed days, handles check-only completion, and limits recommendations to two", () => {
@@ -165,7 +175,7 @@ describe("weekly reflection V1", () => {
   });
 
   it("places available action first, future scheduled habit second, recovered habit last", () => {
-    const a = { ...habit("a"), observedDays: 5, completedDays: 1, missedDays: 4,
+    const a = { ...habit("a"), currentScheduleLabel: "매일 · 밤 루틴", observedDays: 5, completedDays: 1, missedDays: 4,
       lastCompletedDay: null, todayScheduled: false, todayCompleted: false, nextScheduledDay: "2026-11-23" };
     const b = { ...a, id: "b", todayScheduled: true };
     const c = { ...a, id: "c", todayScheduled: true, todayCompleted: true };

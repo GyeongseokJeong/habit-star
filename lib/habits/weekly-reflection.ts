@@ -8,6 +8,7 @@ export type HabitReflection = {
   id: string;
   title: string;
   icon: string;
+  currentScheduleLabel: string;
   observedDays: number;
   completedDays: number;
   missedDays: number;
@@ -16,6 +17,23 @@ export type HabitReflection = {
   todayCompleted: boolean;
   nextScheduledDay: string | null;
 };
+
+/** Display the active habit's settings, never the historical schedule or an inferred cause. */
+export function formatReflectionSchedule(habit: Pick<Habit, "repeatDays" | "timeGroup" | "scheduledTime">): string {
+  const weekdays = [1, 2, 3, 4, 5, 6, 0];
+  const names = ["일", "월", "화", "수", "목", "금", "토"];
+  const days = weekdays.filter(day => habit.repeatDays === undefined || habit.repeatDays.includes(day));
+  const repeat = days.length === 7 ? "매일"
+    : days.join() === "1,2,3,4,5" ? "평일"
+      : days.join() === "6,0" ? "주말"
+        : days.map(day => names[day]).join("·");
+  const groups = { morning: "아침", day: "낮", night: "밤" };
+  if (!habit.scheduledTime) return `${repeat} · ${groups[habit.timeGroup]} 루틴`;
+  const [hour, minute] = habit.scheduledTime.split(":");
+  const hours = Number(hour);
+  const period = hours < 5 ? "새벽" : hours < 11 ? "아침" : hours < 17 ? "낮" : "밤";
+  return `${repeat} · ${period} ${hours % 12 || 12}:${minute}`;
+}
 
 export type WeeklyReflection = {
   startDay: string;
@@ -95,6 +113,7 @@ export function calculateWeeklyReflection(
       id: habit.id,
       title: habit.title,
       icon: habit.icon,
+      currentScheduleLabel: formatReflectionSchedule(habit),
       observedDays,
       completedDays,
       missedDays: observedDays - completedDays,

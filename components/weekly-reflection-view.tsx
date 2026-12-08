@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, CalendarDays, CheckCircle2, Sparkles, Star } from "lucide-react";
+import { ArrowLeft, ArrowRight, CalendarDays, CheckCircle2, Pencil, Sparkles, Star } from "lucide-react";
 import { StarlitClosingFooter } from "@/components/starlit-closing-footer";
 import { summarizeTodayRecovery, type WeeklyReflection } from "@/lib/habits/weekly-reflection";
 
@@ -18,11 +18,13 @@ export function WeeklyReflectionView({
   onBack,
   onToday,
   onRecord,
+  onEdit,
 }: {
   reflection: WeeklyReflection | null;
   onBack: () => void;
   onToday: () => void;
   onRecord: (habitId: string) => void;
+  onEdit: (habitId: string) => void;
 }) {
   const recovery = reflection?.status === "restart"
     ? summarizeTodayRecovery(reflection.recommendations)
@@ -62,7 +64,18 @@ export function WeeklyReflectionView({
                   <span className="weekly-reflection-emoji" aria-hidden="true">{habit.icon}</span>
                   <div className="weekly-reflection-card-info">
                     <h3>{habit.title}</h3>
-                    <p>지난 7일 · 확인된 예정일 {habit.observedDays}일 중 완료 {habit.completedDays}일</p>
+                    <p>확인된 예정일 {habit.observedDays}일 중 {habit.completedDays}일 실천</p>
+                    <div className="weekly-reflection-schedule">
+                      <span className="weekly-reflection-schedule-label">
+                        <CalendarDays size={15} aria-hidden="true" />
+                        <span>{habit.currentScheduleLabel}</span>
+                      </span>
+                      {!habit.todayCompleted && (
+                        <button type="button" className="weekly-reflection-edit" aria-label={`${habit.title} 습관 수정`} onClick={() => onEdit(habit.id)}>
+                          <Pencil size={15} aria-hidden="true" /> 수정
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </div>
                 <div className="weekly-reflection-card-bottom">
