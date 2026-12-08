@@ -21,9 +21,10 @@ for (const width of [320, 390, 430]) {
     const dialog = page.getByRole("dialog", { name: "나의 별자리" });
     await expect(dialog).toBeVisible();
     await expect(dialog.getByRole("heading", { name: "첫 번째 별빛" })).toBeVisible();
-    await expect(dialog.getByText("0 ~ 6점")).toBeVisible();
+    await expect(dialog.getByText("0 ~ 6점")).toHaveCount(0);
+    await expect(dialog.locator(".constellation-stage-mark")).toHaveText("STAGE 1");
     await expect(dialog.getByText("0점", { exact: true })).toBeVisible();
-    await expect(dialog.getByText("다음 별자리까지")).toContainText("7점");
+    await expect(dialog.getByText("다음 단계까지")).toContainText("7점");
     const art = dialog.locator("img");
     await expect(art).toBeVisible();
     // Next/Image may deliver a responsive optimized width: verify aspect, not a fixed decoded width.
@@ -323,7 +324,8 @@ test("earned-stage gallery navigates only unlocked art and preserves live growth
   await expect(dialog.getByRole("button", { name: /Stage 4/ })).toHaveCount(0);
   await dialog.getByRole("button", { name: "이전 별자리" }).click();
   await expect(dialog.getByRole("heading", { name: "별이 모이는 밤" })).toBeVisible();
-  await expect(dialog.getByText("7 ~ 19점 · 지난 별자리")).toBeVisible();
+  await expect(dialog.getByText("지난 별자리", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("7 ~ 19점")).toHaveCount(0);
   await expect(dialog.getByText("20점", { exact: true })).toBeVisible();
   await expect(dialog.getByRole("progressbar", { name: /Stage 4/ })).toHaveAttribute("aria-valuenow", "20");
   await dialog.getByRole("button", { name: /별이 모이는 밤 원화 크게 보기/ }).click();

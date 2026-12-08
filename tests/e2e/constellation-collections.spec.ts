@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
-import { COLLECTION_PREFERENCE_KEY, CONSTELLATION_COLLECTIONS, DEFAULT_COLLECTION, collectionArt } from "../../lib/constellation/collections";
+import { COLLECTION_PREFERENCE_KEY, CONSTELLATION_COLLECTIONS, BASE_COLLECTIONS, DEFAULT_COLLECTION, collectionArt } from "../../lib/constellation/collections";
 import { seedConstellationPoints } from "./fixtures/constellation-points";
 
 test.use({ timezoneId: "Asia/Seoul", acceptDownloads: true });
@@ -35,22 +35,38 @@ for (const width of [320, 390, 430]) for (const theme of ["light", "dark"]) {
     await opener.click();
     const detail = page.getByRole("dialog", { name: "나의 별자리" });
     await expect(detail.locator(".constellation-growth-numbers strong")).toHaveText("50점");
-    const options = detail.getByRole("group", { name: "별빛 컬렉션 선택" });
-    if (CONSTELLATION_COLLECTIONS.length === 1) {
-      await expect(options).toHaveCount(0);
+    const entry = detail.getByRole("button", { name: /컬렉션 보기/ });
+    if (BASE_COLLECTIONS.length === 1) {
+      await expect(entry).toHaveCount(0);
       expect(await page.evaluate(key => localStorage.getItem(key), COLLECTION_PREFERENCE_KEY)).toBe("unavailable-collection");
       return;
     }
-    await expect(options.getByRole("button")).toHaveCount(CONSTELLATION_COLLECTIONS.length);
-    for (const collection of CONSTELLATION_COLLECTIONS.filter(c => c.id !== DEFAULT_COLLECTION.id)) {
-      const choice = options.getByRole("button", { name: collection.label });
+    const gallery = page.getByRole("dialog", { name: "별빛 컬렉션" });
+    const options = gallery.getByRole("group", { name: "별빛 컬렉션 선택" });
+    await expect(detail.getByRole("group", { name: "별빛 컬렉션 선택" })).toHaveCount(0);
+    for (const collection of BASE_COLLECTIONS.filter(c => c.id !== DEFAULT_COLLECTION.id)) {
+      await entry.click();
+      await expect(gallery).toBeVisible();
+      await expect(options.getByRole("button")).toHaveCount(BASE_COLLECTIONS.length);
+      await expect(gallery.getByText("앞으로 만날 컬렉션")).toHaveCount(0);
+      for (const item of BASE_COLLECTIONS) {
+        const thumbnail = options.getByRole("button", { name: item.label, exact: true }).locator("img");
+        await expect(thumbnail).toHaveAttribute("src", collectionArt(item, 4).homeSrc);
+        await expect(thumbnail).toHaveCSS("object-fit", "contain");
+        await expect.poll(() => thumbnail.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(1950);
+      }
+      const choice = options.getByRole("button", { name: collection.label, exact: true });
+      expect(await choice.evaluate(el => el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
+      const geometry = await gallery.evaluate(el => ({ client: el.clientWidth, scroll: el.scrollWidth }));
+      expect(geometry.scroll).toBeLessThanOrEqual(geometry.client);
       await choice.focus(); await page.keyboard.press("Enter");
-      await expect(choice).toHaveAttribute("aria-pressed", "true");
+      await expect(gallery).toHaveCount(0);
+      await expect(entry).toContainText(collection.label);
+      await expect(entry).toBeFocused();
       await expect(detail.locator(".constellation-growth-numbers strong")).toHaveText("50점");
       const art = detail.locator(".constellation-scene img");
       await expect(art).toHaveAttribute("src", new RegExp(encodeURIComponent(collectionArt(collection, 4).src)));
       await expect(detail.getByRole("button", { name: /Stage 5 / })).toHaveCount(0);
-      expect(await choice.evaluate(el => el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
       await detail.getByRole("button", { name: /원화 크게 보기/ }).click();
       const zoom = page.getByRole("dialog", { name: /원화 확대 감상/ });
@@ -74,7 +90,10 @@ for (const width of [320, 390, 430]) for (const theme of ["light", "dark"]) {
       await expect(opener.locator("img")).toHaveAttribute("src", collectionArt(collection, 4).homeSrc);
       expect(await entities(page)).toEqual(before);
       await opener.click();
-      await expect(options.getByRole("button", { name: collection.label })).toHaveAttribute("aria-pressed", "true");
+      await entry.click();
+      await expect(options.getByRole("button", { name: collection.label, exact: true })).toHaveAttribute("aria-pressed", "true");
+      await gallery.getByRole("button", { name: "별자리 성장으로 돌아가기" }).click();
+      await expect(entry).toBeFocused();
     }
   });
 }
@@ -115,11 +134,64 @@ test("approved worldtree V2 stages 1 through 6 display their matching home and p
     await hero.click();
     const detail = page.getByRole("dialog", { name: "나의 별자리" });
     await expect(detail.locator(".constellation-growth-numbers strong")).toHaveText(points + "점");
-    await expect(detail.getByRole("button", { name: "세계수" })).toHaveAttribute("aria-pressed", "true");
+    await expect(detail.getByRole("button", { name: "세계수, 컬렉션 보기" })).toBeVisible();
     const portrait = detail.locator(".constellation-scene img");
     await expect(portrait).toHaveAttribute("src", new RegExp(encodeURIComponent(artwork.src)));
     await expect.poll(() => portrait.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
     await page.keyboard.press("Escape");
     await expect(detail).toHaveCount(0);
   }
+});
+
+test("gallery back preserves past-stage browsing, changing the collection returns to live stage", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 780 });
+  await page.clock.setFixedTime(new Date("2026-11-19T20:00:00+09:00"));
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: /나의 별자리 STAGE 1/ })).toBeVisible();
+  await seedConstellationPoints(page, 50);
+  const opener = page.getByRole("button", { name: /나의 별자리 STAGE 4/ });
+  await opener.click();
+  const detail = page.getByRole("dialog", { name: "나의 별자리" });
+  await detail.getByRole("button", { name: "이전 별자리" }).click();
+  await expect(detail.getByText("지난 별자리", { exact: true })).toBeVisible();
+  const entry = detail.getByRole("button", { name: /컬렉션 보기/ });
+  const gallery = page.getByRole("dialog", { name: "별빛 컬렉션" });
+  await entry.click();
+  await expect(gallery.getByRole("button", { name: "별빛 사슴", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("Escape");
+  await expect(detail.getByRole("heading", { name: "별빛의 연결" })).toBeVisible();
+  await expect(entry).toBeFocused();
+  await entry.click();
+  await gallery.getByRole("button", { name: "은하 고래", exact: true }).click();
+  await expect(detail.getByRole("heading", { name: "나의 작은 별자리" })).toBeVisible();
+  await expect(detail.getByText("지난 별자리", { exact: true })).toHaveCount(0);
+  await expect(detail.locator(".constellation-growth-numbers strong")).toHaveText("50점");
+  await entry.click();
+  await gallery.getByRole("button", { name: "닫기", exact: true }).click();
+  await expect(gallery).toHaveCount(0);
+  await expect(opener).toBeFocused();
+  await opener.click();
+  await expect(detail.getByRole("button", { name: "은하 고래, 컬렉션 보기" })).toBeVisible();
+});
+
+test("a failed optional preference save preserves the session choice and warns without touching records", async ({ page }) => {
+  await page.goto("/");
+  const opener = page.getByRole("button", { name: /나의 별자리 STAGE 1/ });
+  await expect(opener).toBeVisible();
+  const before = await entities(page);
+  await page.evaluate(key => {
+    const original = Storage.prototype.setItem;
+    Storage.prototype.setItem = function(k, v) {
+      if (k === key) throw new Error("test preference storage unavailable");
+      return original.call(this, k, v);
+    };
+  }, COLLECTION_PREFERENCE_KEY);
+  await opener.click();
+  const detail = page.getByRole("dialog", { name: "나의 별자리" });
+  await detail.getByRole("button", { name: /컬렉션 보기/ }).click();
+  await page.getByRole("dialog", { name: "별빛 컬렉션" }).getByRole("button", { name: "세계수", exact: true }).click();
+  await expect(detail.getByRole("button", { name: "세계수, 컬렉션 보기" })).toBeVisible();
+  await expect(detail.getByRole("status")).toContainText("이번 실행에만 적용돼요");
+  await expect(detail.locator(".constellation-growth-numbers strong")).toHaveText("0점");
+  expect(await entities(page)).toEqual(before);
 });

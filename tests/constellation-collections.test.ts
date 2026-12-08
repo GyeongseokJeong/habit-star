@@ -4,11 +4,12 @@ import { describe, expect, it } from "vitest";
 import catalog from "@/lib/constellation/collection-assets.json";
 import { CONSTELLATION_ART, getConstellationStage } from "@/lib/constellation/art";
 import {
-  collectionArt, createCollectionRegistry, DEFAULT_COLLECTION, resolveCollection,
+  collectionArt, createCollectionRegistry, DEFAULT_COLLECTION, resolveCollection, BASE_COLLECTIONS, getBaseCollections,
   type CollectionAssetEntry,
 } from "@/lib/constellation/collections";
 import { StarlitHero } from "@/components/starlit-hero";
-import { ConstellationCollectionSelector } from "@/components/constellation-collection-selector";
+import { ConstellationCollectionGallery } from "@/components/constellation-collection-selector";
+import { ConstellationCollectionAcquisition } from "@/components/constellation-collection-acquisition";
 import { StarlightCardPreview } from "@/components/starlight-card-preview";
 
 const alternate: CollectionAssetEntry = {
@@ -71,6 +72,12 @@ describe("collection visual projection, independent of growth", () => {
     expect(() => resolveCollection(null, [])).toThrow();
   });
 
+  it("never treats approval of a future artwork as an ownership grant", () => {
+    expect(BASE_COLLECTIONS.map(item => item.id)).toEqual(["deer", "whale", "worldtree"]);
+    expect(getBaseCollections(registry).map(item => item.id)).toEqual(["deer"]);
+    expect(resolveCollection("fixture", getBaseCollections(registry)).id).toBe("deer");
+  });
+
   it("selects the same collection on the hero and unlocked card preview", () => {
     const selected = resolveCollection("fixture", registry);
     const hero = renderToStaticMarkup(createElement(StarlitHero, {
@@ -86,15 +93,49 @@ describe("collection visual projection, independent of growth", () => {
     expect(preview).not.toContain("/assets/constellation/stage-02");
   });
 
-  it("displays only released choices and indicates selection without color alone", () => {
-    const props = { collection: registry[1], onChoose() {}, storageUnavailable: true };
-    expect(renderToStaticMarkup(createElement(ConstellationCollectionSelector, {
-      ...props, collections: [registry[0]],
-    }))).toBe("");
-    const html = renderToStaticMarkup(createElement(ConstellationCollectionSelector, { ...props, collections: registry }));
+  it("renders only owned collections, current-stage wide images and selection status", () => {
+    const props = { collection: registry[1], onChoose() {}, storageUnavailable: true, stage: 4 as const, points: 50 };
+    const html = renderToStaticMarkup(createElement(ConstellationCollectionGallery, { ...props, collections: registry }));
     expect(html).toContain('aria-pressed="true"');
     expect(html).toContain('aria-pressed="false"');
     expect(html).toContain("검증용 컬렉션");
+    expect(html).toContain("2개 보유");
     expect(html).toContain("이번 실행에만 적용돼요");
+    expect(html).toContain("/assets/fixture/home-4.webp");
+    expect(html).not.toContain("/assets/fixture/portrait-4.webp");
+    expect(html).not.toContain("앞으로 만날 컬렉션");
+    expect(html).not.toContain("미획득");
+  });
+
+  it("shows future real locked entries inline without revealing artwork or treating them as selectable", () => {
+    const html = renderToStaticMarkup(createElement(ConstellationCollectionGallery, {
+      collection: registry[0], collections: [registry[0]], stage: 4, points: 50, onChoose() {},
+      lockedCollections: [
+        { id: "fixture", label: "검증용 컬렉션", requiredPoints: 200 },
+        { id: "deer", label: "이미 보유한 항목", requiredPoints: 200 },
+      ],
+    }));
+    expect(html).toContain("앞으로 만날 컬렉션");
+    expect(html).toContain("검증용 컬렉션");
+    expect(html).toContain("미획득");
+    expect(html).toContain("50 / 200점");
+    expect(html).toContain('aria-valuemax="200"');
+    expect(html).toContain('aria-valuenow="50"');
+    expect(html).not.toContain("이미 보유한 항목");
+    expect(html).not.toContain("/assets/fixture/");
+    expect(html.match(/<button /g)).toHaveLength(1);
+  });
+
+  it("acquisition is a first encounter with Stage 1 only and never exposes the final art or a stage label", () => {
+    const html = renderToStaticMarkup(createElement(ConstellationCollectionAcquisition, {
+      collection: registry[1], onUse() {}, onLater() {},
+    }));
+    expect(html).toContain("/assets/fixture/portrait-1.webp");
+    expect(html).not.toContain("/assets/fixture/portrait-6.webp");
+    expect(html).not.toContain("STAGE");
+    expect(html).not.toContain("점");
+    expect(html).toContain("획득 완료");
+    expect(html).toContain("새 컬렉션 사용하기");
+    expect(html).toContain("나중에");
   });
 });

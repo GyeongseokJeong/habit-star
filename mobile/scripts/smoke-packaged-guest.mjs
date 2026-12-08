@@ -129,7 +129,18 @@ try {
     const hero = page.getByRole("button", { name: /나의 별자리 STAGE 1/ });
     await hero.click();
     const growth = page.getByRole("dialog", { name: "나의 별자리" });
-    await growth.getByRole("button", { name: "세계수" }).click();
+    await growth.getByRole("button", { name: /컬렉션 보기/ }).click();
+    const gallery = page.getByRole("dialog", { name: "별빛 컬렉션" });
+    const treeChoice = gallery.getByRole("button", { name: "세계수", exact: true });
+    await treeChoice.waitFor({ state: "visible" });
+    await page.waitForFunction(() => {
+      const images = [...document.querySelectorAll(".constellation-collection-tile img")];
+      return images.length === 3 && images.every(img => img.complete && img.naturalWidth === 1950 && img.naturalHeight === 850);
+    });
+    assert.equal(new URL(await treeChoice.locator("img").getAttribute("src"), localOrigin).pathname,
+      "/assets/constellation-collections/worldtree/home/stage-01.webp");
+    await treeChoice.click();
+    await growth.waitFor({ state: "visible" });
     const treeArt = growth.locator("[data-constellation-stage='1'] img").first();
     await page.waitForFunction(() => {
       const img = document.querySelector("dialog [data-constellation-stage='1'] img");
@@ -149,9 +160,11 @@ try {
     assert.equal(new URL(await hero.locator("img").getAttribute("src"), localOrigin).pathname,
       "/assets/constellation-collections/worldtree/home/stage-01.webp");
     await hero.click();
-    await growth.getByRole("button", { name: "별빛 사슴" }).click();
+    await growth.getByRole("button", { name: /컬렉션 보기/ }).click();
+    assert.equal(await gallery.getByRole("button", { name: "세계수", exact: true }).getAttribute("aria-pressed"), "true");
+    await gallery.getByRole("button", { name: "별빛 사슴", exact: true }).click();
     await page.keyboard.press("Escape");
-    console.log("PASS: packaged worldtree loads matching local artwork and persists its selection");
+    console.log("PASS: packaged collection gallery uses local thumbnails, applies worldtree and persists its selection");
   } finally {
     await page.unroute("**/*", localOnly);
   }
