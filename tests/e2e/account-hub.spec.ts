@@ -144,12 +144,15 @@ test("approved compact usage guide stays within account navigation", async ({ pa
   await expect(dialog.locator(".account-help-group")).toHaveCount(3);
   await expect(dialog.getByRole("heading", { name: "습관 만들기" })).toHaveCount(0);
   await expect(dialog.getByRole("heading", { name: "Android 습관 알림" })).toHaveCount(0);
-  await expect(dialog.locator(".account-help-copy p > span")).toHaveCount(7);
+  await expect(dialog.locator(".account-help-copy p > span")).toHaveCount(9);
   await expect(dialog.getByText("습관을 실천한 날 별 1~5개로 기록해요.")).toBeHidden();
   await dialog.locator(".account-help-trigger").first().click();
   await expect(dialog.getByText("습관을 실천한 날 별 1~5개로 기록해요.")).toBeVisible();
   await dialog.locator(".account-help-trigger").first().click();
   await expect(dialog.getByText("습관을 실천한 날 별 1~5개로 기록해요.")).toBeHidden();
+  await dialog.getByRole("heading", { name: "별자리 성장", exact: true }).click();
+  await expect(dialog.getByText("예정 습관 완료율 50% 이상 또는 3개 이상 실천하면 2점, 70% 이상 또는 5개 이상 실천하면 3점이에요.")).toBeVisible();
+  await dialog.getByRole("heading", { name: "별자리 성장", exact: true }).click();
   await expect(dialog.getByRole("button", { name: "기록 저장에 문제가 있나요?" })).toBeVisible();
   await dialog.getByRole("button", { name: "기록 저장에 문제가 있나요?" }).click();
   await expect(page.getByRole("dialog", { name: "데이터 관리" })).toBeVisible();

@@ -1,9 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LocalRepository } from "../lib/habits/repository";
 import { entityKey, stats, type Habit } from "../lib/habits/domain";
 import { createWidgetPracticeCommand, widgetPracticeTargetRating } from "../lib/habits/widget-practice";
 import { calculateConstellationGrowth } from "../lib/constellation/growth";
 import { buildWidgetActionProjection } from "../lib/habits/widget-summary";
+
+beforeEach(() => vi.setSystemTime(new Date("2026-12-08T10:00:00Z")));
+afterEach(() => vi.useRealTimers());
 
 const sample = (): Habit => ({
   id: crypto.randomUUID(), title: "독서", icon: "📚", timeGroup: "night",
@@ -73,7 +76,7 @@ describe("widget practice transaction", () => {
       expect(stats(after.habits, after.day)).toMatchObject({ completed: 1, average: 5 });
       expect(after.state.entities[key]).toEqual(before.state.entities[key]);
       expect(after.state.outbox).toEqual([]);
-      expect(calculateConstellationGrowth(after).totalPoints).toBe(1);
+      expect(calculateConstellationGrowth(after).totalPoints).toBe(3);
       expect(await r.applyWidgetPractice(first)).toBe("stale");
       expect(await r.applyWidgetPractice(await command(r, habit.id))).toBe("saved");
       const cancelled = await r.load();
