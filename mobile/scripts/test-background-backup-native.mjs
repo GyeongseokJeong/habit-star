@@ -59,9 +59,9 @@ class BackgroundBackupVectors {
     public static void main(String[] args){
         String debugPackage="io.github.gyeongseokjeong.byeolharu.packagedgueststep9",releasePackage="app.byeolharu.android";
         for(int sdk:new int[]{24,27,28,36})for(String pkg:new String[]{debugPackage,releasePackage,"other"})
-          for(boolean debug:new boolean[]{false,true})for(boolean candidate:new boolean[]{false,true}){
-            boolean expected=sdk>=28&&((debug&&pkg.equals(debugPackage)&&!candidate)||(!debug&&pkg.equals(releasePackage)&&candidate));
-            check(enabledFor(sdk,pkg,debug,candidate)==expected,"build/package/SDK gate");
+          for(boolean debug:new boolean[]{false,true})for(boolean releaseEnabled:new boolean[]{false,true}){
+            boolean expected=sdk>=28&&((debug&&pkg.equals(debugPackage)&&!releaseEnabled)||(!debug&&pkg.equals(releasePackage)&&releaseEnabled));
+            check(enabledFor(sdk,pkg,debug,releaseEnabled)==expected,"build/package/SDK gate");
           }
         BackgroundBackupVectors worker=new BackgroundBackupVectors();
         check(!worker.onStartJob(new JobParameters(1)),"unexpected ID");

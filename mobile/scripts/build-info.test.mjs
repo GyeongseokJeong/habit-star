@@ -17,7 +17,7 @@ test("Android provenance records version, package and variant without affecting 
   assert.deepEqual(result, {
     schemaVersion: 5, app: "byeolharu", platform: "android-packaged-guest",
     version: "0.2.0", versionCode: 7, variant: "release",
-    applicationId: "app.byeolharu.android", sourceSha: sha, cloudEnabled: true, widgetPractice: "release-enabled", backgroundBackup: "disabled",
+    applicationId: "app.byeolharu.android", sourceSha: sha, cloudEnabled: true, widgetPractice: "release-enabled", backgroundBackup: "release-enabled",
   });
   assert.equal(Object.isFrozen(result), true);
   const debug = buildInfoFor(version, sha, false, "debug");
@@ -148,15 +148,25 @@ test("release practice manifest marker is application-only, idempotent, and migr
   assert.throws(() => patchWidgetPracticeManifest(base, "read-only"), /Invalid widget mode/);
 });
 
-test("background backup is default-disabled for Release and explicitly enabled for test APK only", () => {
+test("background backup is enabled in standard Release, with an explicit rollback build", () => {
+  assert.equal(backgroundBackupMode("release"), "release-enabled");
   assert.equal(backgroundBackupMode("release", "0"), "disabled");
-  assert.equal(backgroundBackupMode("release", "1"), "release-candidate");
+  assert.equal(backgroundBackupMode("release", "1"), "release-enabled");
   assert.equal(backgroundBackupMode("debug", "0"), "debug");
   assert.throws(() => backgroundBackupMode("debug", "1"), /requires Release/);
   for (const value of ["", "true", "false", "2"]) assert.throws(() => backgroundBackupMode("release", value), /Invalid/);
-  const candidate = buildInfoFor(version, sha, true, "release", "release-enabled", "release-candidate");
-  assert.equal(candidate.backgroundBackup, "release-candidate");
-  assert.equal(candidate.applicationId, "app.byeolharu.android");
-  assert.throws(() => buildInfoFor(version, sha, true, "debug", "debug", "release-candidate"), /Invalid background/);
+  const rollback = buildInfoFor(version, sha, true, "release", "release-enabled", "disabled");
+  assert.equal(rollback.backgroundBackup, "disabled");
+  assert.equal(rollback.applicationId, "app.byeolharu.android");
+  assert.throws(() => buildInfoFor(version, sha, true, "debug", "debug", "release-enabled"), /Invalid background/);
   assert.throws(() => buildInfoFor(version, sha, true, "release", "release-enabled", "debug"), /Invalid background/);
+  assert.throws(() => buildInfoFor(version, sha, true, "release", "release-enabled", "release-candidate"), /Invalid background/);
+  const old = process.env.BYEOLHARU_BACKGROUND_RELEASE_CANDIDATE;
+  try {
+    process.env.BYEOLHARU_BACKGROUND_RELEASE_CANDIDATE = "1";
+    assert.throws(() => backgroundBackupMode("release"), /Retired background candidate/);
+  } finally {
+    if (old === undefined) delete process.env.BYEOLHARU_BACKGROUND_RELEASE_CANDIDATE;
+    else process.env.BYEOLHARU_BACKGROUND_RELEASE_CANDIDATE = old;
+  }
 });

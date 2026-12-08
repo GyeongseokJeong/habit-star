@@ -32,7 +32,7 @@ import java.util.Scanner;
 import org.json.JSONTokener;
 import org.json.JSONObject;
 
-/** OF-04 Debug / explicitly enabled Release acceptance experiment. One pending-only job, constraints managed by OS.
+/** OF-04 Debug / Release background backup. One pending-only job, constraints managed by OS.
  * No token/data in native storage, extras, logs or bridges. The existing
  * foreground and offline widget/maintenance work always have priority. */
 public final class ByeolharuBackgroundSync extends JobService {
@@ -42,15 +42,15 @@ public final class ByeolharuBackgroundSync extends JobService {
     private static final String ORIGIN="https://localhost/", CLOUD="__CLOUD_ORIGIN__";
     private static final Handler MAIN=new Handler(Looper.getMainLooper());
     private static volatile Run active;
-    private static boolean enabledFor(int sdk,String packageName,boolean debug,boolean releaseCandidate) {
+    private static boolean enabledFor(int sdk,String packageName,boolean debug,boolean releaseEnabled) {
         if(sdk<28)return false;
         return debug
-            ? "io.github.gyeongseokjeong.byeolharu.packagedgueststep9".equals(packageName)&&!releaseCandidate
-            : "app.byeolharu.android".equals(packageName)&&releaseCandidate;
+            ? "io.github.gyeongseokjeong.byeolharu.packagedgueststep9".equals(packageName)&&!releaseEnabled
+            : "app.byeolharu.android".equals(packageName)&&releaseEnabled;
     }
     private static boolean enabled(Context c) {
         return enabledFor(Build.VERSION.SDK_INT,c.getPackageName(),
-            (c.getApplicationInfo().flags&ApplicationInfo.FLAG_DEBUGGABLE)!=0,__BACKGROUND_RELEASE_CANDIDATE__);
+            (c.getApplicationInfo().flags&ApplicationInfo.FLAG_DEBUGGABLE)!=0,__BACKGROUND_RELEASE_ENABLED__);
     }
     private static boolean unlocked(Context c) {
         UserManager u=c.getSystemService(UserManager.class);
@@ -227,7 +227,7 @@ public final class ByeolharuBackgroundSync extends JobService {
                 settings.setAllowFileAccess(false);
                 settings.setAllowContentAccess(false);
                 settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-                settings.setBlockNetworkLoads(false); // Only this Debug worker, pinned allowlist below.
+                settings.setBlockNetworkLoads(false); // Only this worker, pinned allowlist below.
                 settings.setSupportMultipleWindows(false);
                 settings.setJavaScriptCanOpenWindowsAutomatically(false);
                 view.addJavascriptInterface(new Gate(),"ByeolharuBackgroundGate");

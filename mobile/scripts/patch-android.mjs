@@ -96,14 +96,14 @@ for (const name of ["ByeolharuWidgetProvider", "ByeolharuWidgetCompletionDisplay
   writeFileSync(join(dirname(path), name + ".java"),
     readFileSync(join(widgetNative, name + ".java.template"), "utf8").replaceAll("__PACKAGE__", targetPackage));
 }
-// Only Debug or explicit non-debuggable Release acceptance APKs may run the job.
+// Debug and standard Release use the same bounded job; disabled is the rollback build.
 const backgroundMode = backgroundBackupMode(androidVariant());
 const cloudOrigin = JSON.parse(readFileSync(resolve(mobileRoot, "public-auth-config.json"), "utf8")).supabaseUrl;
 assert.match(cloudOrigin, /^https:\/\/[a-z0-9-]+\.supabase\.co$/);
 writeFileSync(join(dirname(path), "ByeolharuBackgroundSync.java"),
   readFileSync(join(widgetNative, "ByeolharuBackgroundSync.java.template"), "utf8")
     .replaceAll("__PACKAGE__", targetPackage).replaceAll("__CLOUD_ORIGIN__", cloudOrigin)
-    .replaceAll("__BACKGROUND_RELEASE_CANDIDATE__", String(backgroundMode === "release-candidate")));
+    .replaceAll("__BACKGROUND_RELEASE_ENABLED__", String(backgroundMode === "release-enabled")));
 mkdirSync(join(mainRoot, "assets"), { recursive: true });
 copyFileSync(join(widgetNative, "widget-runtime-probe.html"), join(mainRoot, "assets", "byeolharu-widget-runtime-probe.html"));
 for (const folder of ["layout", "xml", "drawable", "drawable-nodpi"]) {
@@ -176,7 +176,7 @@ if (!applicationTag[0].includes('android:name=".ByeolharuWidgetApplication"')) {
   returnManifest = returnManifest.replace(applicationTag[0], applicationTag[0].replace("<application", '<application android:name=".ByeolharuWidgetApplication"'));
 }
 // Reconcile registration on every generation, including when reusing a tree.
-// Only the system may bind the job. Standard Release continues to exclude it.
+// Only the system may bind the job. Exclude registration in rollback builds.
 returnManifest = returnManifest.replace(/<service\b[^>]*android:name="\.ByeolharuBackgroundSync"[^>]*\/>\s*/g, "");
 if (backgroundMode !== "disabled") {
   if (!returnManifest.includes("android.permission.ACCESS_NETWORK_STATE"))

@@ -203,7 +203,7 @@ P1 1건 / P2 2건 전체 수용. 기준 head에서 리뷰의 실패 경로를 �
 | OF-01 P0 | 로컬 기동/회원 오프라인 인증 정책, 동일 위젯 계정 경계 | #249 병합 완료 |
 | OF-02 P0 | 앱 미실행 자정/날짜·시간대 변경 및 재부팅 위젯 갱신, 알림 정합성 및 회귀 | #250 병합 완료; #189 연계 |
 | OF-03 P0 | 온라인 재연결/복귀/수동/주기/배치 변경 동기화, 오류/충돌/idle 비용 | #251 병합 완료; OF-01~02 |
-| OF-04 P1 | 앱 미실행 백그라운드 동기화 feasibility, 안전한 단일 worker/권한 경계 | OF-04A #252 병합 완료(Debug 전용); OF-04B 출시 전 실기기 인수 별도 |
+| OF-04 P1 | 앱 미실행 백그라운드 동기화 feasibility, 안전한 단일 worker/권한 경계 | OF-04A #252/OF-04B #265 #266 병합; OF-04B-3 표준 Release 소스 구현, 출시 전 실기기 인수 별도 |
 | OF-05 P0 | 회원 가치·데이터 관리 UX, 조용한 로컬 저장/동기화 상태 | #253 병합 완료 |
 | OF-06 P0 | 백업/복원, 웹/다기기 충돌·계정 전환 및 탈퇴 회귀 | #147, OF-01~05; 이번 구현, 실 DB/cloud 인수 필요 |
 | OF-07/08 P0 | 종합 단위/DB/cloud/Android CI + 비행기모드/장기 오프라인·실기기/업데이트·Release 후보 | #160 #200, 필수 인수 후 별도 승인 |
@@ -256,3 +256,19 @@ Route architecture + data + android + implementation 및 new-feature + data + an
 관점 검토 (route technical + data + android + qa + release, 동일 모델의 2회 구조화 검토; 독립 전문가/실기기 아님):
 1. Architect/Android/QA: 즉시 기본 Release 활성화 vs Debug 유지 vs 실제 Release acceptance APK. B01 사용자 확인만으로 미검증 B02~B06을 통과로 판단할 수 없고, Debug만 유지하면 non-debuggable WebView/ID 동작을 검증할 수 없다. 후보로 범위 축소. SDK/패키지/debug/candidate의 전 조합 Java vector, strict flag와 provenance를 적용.
 2. Data/보안/운영/풀스택: 후보를 정상 AAB 입력으로 잘못 선택하거나 stale 생성 트리에서 worker가 섞이는 위험. 단일 build mode/명시적 component 생성, staging bytes 비교, AAB 거절, 표준 artifacts 먼저 업로드하고 후보 파일을 별도 경로·이름으로 저장, 보호 서명 요청에서 후보 경로 제외 및 disabled stamp 검증. 로컬 고정 reason/count 로그는 후보 인수에만 유지. 기존 계정/원본·network/SDK/lock 제한과 CI 회귀를 유지. 후보 코드의 핵심 이견 해소; 정상 배포의 실제 B02~B06·전력/비용 게이트는 별도 미확인으로 유지.
+
+### OF-04B-3 — 표준 Release 자동 백업 구현 (2026-12-08)
+
+사용자 확정 로드맵 #187의 1번. 기준 main `bcbc9bf` (v0.1.8/9). 위 OF-04A/B-2의 Debug/후보 전용 계약은 이력이며 현재 **빌드 소스 계약**은 다음과 같다. 실제 기기 인수/배포 승인과 구분한다.
+
+- 기본 Android Release APK/AAB에 기존 worker를 포함한다. `backgroundBackup=release-enabled`, Debug는 `debug`, 명시적 빌드 롤백 `BYEOLHARU_BACKGROUND_RELEASE_ENABLED=0`은 `disabled` (manifest/job JS 제외). 이전 후보 전용 flag 및 provenance 값은 거절한다. 별도 후보 APK 재빌드는 폐기하여 표준 비디버그 테스트 서명 APK가 인수 대상이다.
+- API 28+, 정확한 variant/package의 단일 pending-only persisted JobScheduler job, validated default network, battery-not-low, 60초 최소 지연/15분 초기 backoff/40초 실행 한도/최대 10개 작업의 기존 정책 유지. Activity/위젯/maintenance가 우선이며 앱이 실제로 닫히지 않았거나 강제 중지, 절전, 토큰 만료, 구형 WebView에서는 즉시/정기 전송을 보장하지 않는다.
+- 토큰 복제/갱신, guest 전송, 데이터·RPC·RLS/DB schema, 기존 사용자 기록·별점·메모·컬렉션 계산, 일정/권한 신규 추가 없음. 동일 SDK bearer의 검증·scope·lease·Outbox ID/ACK 및 최종 pull 보호 유지. 폐쇄 값의 로컬 log만 유지(원격 계측 없음).
+- 실제 APK 및 AAB manifest의 단일 보호 JobService(BIND_JOB_SERVICE, exported, directBootAware=false, 동일 프로세스), capability에 따른 자산의 유무·staging bytes·embedded provenance를 검증한다. 표준 Release JS bundle을 별도 Chromium에서 합성 HTTP로 실행한다. Debug 및 rollback 계약도 회귀 검증한다.
+- 실제 B01은 앞선 사용자 보고(기능 동작)만 있으며 B02~B06/전력·요청수/지원 기기 및 동일 서명 업데이트는 미확인이다. **배포/Play 서명은 보류**, 기존 보호된 main 수동 서명 경로에 `background_device_acceptance` (기본 false) 명시 확인을 추가한다. 현재 제출된 v0.1.8의 versionCode/서명/배포에는 변경 없음. 동일 서명, 더 높은 versionCode의 rollback build로 worker를 제외해도 원본/Outbox 및 foreground 흐름은 보존된다. 실제 배포는 별도 승인.
+
+#### 구조화 검토 (동일 모델의 관점 검토, 2회)
+
+Route android-native + data + release + code-quality: architect, clean-code, fullstack, operations, QA, Android, security. Data/quality/release/feature 보호 스킬 적용.
+1. R1 아키텍트/Android/풀스택: 별도 후보 유지 vs 공유 worker의 정상 Release 연결. 사용자가 승인한 표준 Release 소스 경로를 채택하되 QA의 미인수 반례를 수용하여 서명 승인/기기 검증 분리. native gate의 SDK/package/debug, 원본·Outbox·권한/동시 실행 정책 변경 없이 단일 build mode와 rollback만 유지. 동일 기준에서 중복 후보 빌드/정책 분기 제거, 실제 기기 증거는 N/E.
+2. R2 QA/보안/운영/클린코드: AAB 자산만 포함하면 서비스 누락·권한 변경·stale provenance를 놓칠 수 있으며 표준 Release 서명 경로에서 이전 disabled 검증이 남으면 실패한다. 실제 AAB manifest 검사, APK/자산 byte 검사, Release bundle smoke, 폐기 flag 거절 및 서명 전 수동 인수 확인을 채택. 반론: 자동 테스트는 전력/OS 전달/실기기 Auth·계정 전환을 증명하지 못한다. 수용: 자동화 성공과 B01~B06 실기기/운영 배포를 분리. 소스 범위의 핵심 이견 해소; 실기기와 서명 게이트 미충족으로 출시 No-Go.

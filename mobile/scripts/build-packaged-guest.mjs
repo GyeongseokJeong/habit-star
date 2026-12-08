@@ -85,7 +85,7 @@ await build({
   tsconfig: resolve(root, "tsconfig.json"),
   platform: "browser", format: "iife", bundle: true, minify: true, target: "es2022",
 });
-// Only Debug and explicit Release acceptance APKs get this runtime.
+// Debug and standard Release get this runtime; rollback excludes it.
 if (provenance.backgroundBackup !== "disabled") {
   await build({
     absWorkingDir: root,
