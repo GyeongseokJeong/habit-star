@@ -87,6 +87,29 @@ export function publicArtworkMasters(value = catalog) {
     entry.stages.map(row => row.original.path).filter(path => path.startsWith("public/")).map(path => path.slice(7)));
 }
 
+// The approval map is kept separately from generated runtime metadata so a
+// mistaken Stage/path assignment cannot pass just by recomputing catalog hashes.
+function verifyApprovedSourceMap(repositoryRoot, entry, runtimeBytes) {
+  const path = `design/collections/${entry.id}/source-map.json`;
+  const map = JSON.parse(readFileSync(join(repositoryRoot, path), "utf8"));
+  assert.ok(typeof map.status === "string" && /^APPROVED(?:\s|$)/.test(map.status),
+    "Missing approved source-map status: " + path);
+  assert.ok(Array.isArray(map.sources), "Missing source-map stages: " + path);
+  assert.deepEqual(map.sources.map(row => row.stage), [1, 2, 3, 4, 5, 6],
+    "Exactly six ordered source-map stages required: " + path);
+  for (const row of entry.stages) {
+    const source = map.sources[row.stage - 1];
+    for (const [type, asset] of [["portrait", row.original], ["home", row.homeOriginal]]) {
+      const item = source[type];
+      const context = `${entry.id}/stage-${row.stage}/${type}`;
+      assert.ok(typeof item?.name === "string" && item.name.trim(), "Missing source name: " + context);
+      assert.equal(item.sourceSha256, asset.sha256, "Approved source-map checksum mismatch: " + context);
+      assert.equal(item.runtimeSha256, row[type].sha256, "Source-map runtime checksum mismatch: " + context);
+    }
+  }
+  assert.equal(map.runtimeBytes, runtimeBytes, "Source-map runtime byte count mismatch: " + path);
+}
+
 export function verifyCollectionAssets(repositoryRoot = root, value = catalog) {
   const entries = validateCollectionCatalog(value);
   for (const entry of entries) {
@@ -102,6 +125,7 @@ export function verifyCollectionAssets(repositoryRoot = root, value = catalog) {
         if (!archival) runtimeBytes += bytes.length;
       }
     }
+    if (entry.id !== "deer") verifyApprovedSourceMap(repositoryRoot, entry, runtimeBytes);
     console.log(`PASS collection ${entry.id}: ${entry.id === "deer" ? 6 : 12} archived PNGs, 12 runtime WebPs, ${runtimeBytes} bytes`);
     if (entry.id !== "deer" && runtimeBytes > 2_500_000) {
       // Size target is an art review decision, not automatic destructive re-encoding.

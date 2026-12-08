@@ -9,6 +9,7 @@
 - 선택 버튼은 성장 상세 상단에만 제공하고 승인 컬렉션이 하나뿐이면 숨긴다. 기록 변경/클라우드 요청/새 권한 요청 없음. 로컬 선택이 저장되지 않으면 이번 실행에만 적용됨을 알린다. 알 수 없는 저장 ID는 클래식으로 폴백하고 자동으로 덮어쓰지 않는다.
 - 홈은 현재 획득 Stage의 선택 컬렉션 티저, 상세/확대/카드는 선택한 획득 Stage의 같은 컬렉션 원화. 컬렉션 전환 시 진행 중 갤러리 전환 제거, 공유 캐시/컴포넌트 키에 컬렉션 ID 포함. 기존 확대·뒤로가기·파일 공유 이름 및 네이티브 계약 유지. 새로운 Stage나 잠금 해제 정책은 없다.
 - 새 컬렉션: `design/collections/<id>/originals/stage-XX.png` 및 `home-sources/stage-XX.png`에 원본 보존. `public/assets/constellation-collections/<id>/portraits/stage-XX.webp` (1024×1536), `home/stage-XX.webp` (1950×850)는 런타임 전용. 포맷과 실제 해시/치수 강제 검사, 2.5MB 목표 초과 시 검토된 예외 사유 필요. 미등록 파일은 public 게시 차단. 기존 사슴 원화의 경로/해시/Android 제외 규칙은 그대로다.
+- 사슴 외 컬렉션은 `design/collections/<id>/source-map.json`에 사용자 승인 근거(`status: APPROVED …`), 1~6단계 순서별 세로/홈 후보 원본 이름과 `sourceSha256`, 검토된 대응 WebP의 `runtimeSha256`, 실제 런타임 WebP 총 바이트(`runtimeBytes`)를 독립적으로 기록한다. 등록 카탈로그와 별도로 작성한 이 대조표를 공통 빌드에서 검증한다. 단순 해시 재생성으로 단계가 뒤바뀐 원본을 등록할 수 없으며, 대조표까지 임의 변경해 새로운 사용자 승인을 대체할 수 없다. 카탈로그 검증기/대조표만 수정하는 PR도 Android Shell PoC를 실행한다.
 - `pnpm build`와 Android staging은 카탈로그를 검증하며, 실제 APK/AAB에서도 카탈로그의 전체 WebP가 동일 바이트로 포함되어야 한다. 신규 원본은 Android public 밖에 보관한다. 앱은 오프라인 설치 자산을 사용한다. 웹 PWA의 기존 캐시 정책은 변경하지 않는다.
 
 ## 승인·인수 상황

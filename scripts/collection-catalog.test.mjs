@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { dirname, join, resolve } from "node:path";
 import { tmpdir } from "node:os";
@@ -57,7 +57,51 @@ test("source gate checks hashes, dimensions, archives and prevents unregistered 
         }
       }
     }
+    const sourceMapPath = join(root, "design/collections/fixture/source-map.json");
+    const sourceMap = {
+      status: "APPROVED — synthetic test fixture only",
+      sources: another.stages.map(row => ({
+        stage: row.stage,
+        portrait: { name: `portrait-${row.stage}.png`, sourceSha256: row.original.sha256, runtimeSha256: row.portrait.sha256 },
+        home: { name: `home-${row.stage}.png`, sourceSha256: row.homeOriginal.sha256, runtimeSha256: row.home.sha256 },
+      })),
+      runtimeBytes: another.stages.reduce((sum, row) => sum + statSync(join(root, "public", row.portrait.path)).size
+        + statSync(join(root, "public", row.home.path)).size, 0),
+    };
+    const writeSourceMap = (map) => writeFileSync(sourceMapPath, JSON.stringify(map));
+    assert.throws(() => verifyCollectionAssets(root, expanded), /source-map\.json/);
+    writeSourceMap(sourceMap);
     verifyCollectionAssets(root, expanded);
+    writeSourceMap({ ...sourceMap, status: "DRAFT" });
+    assert.throws(() => verifyCollectionAssets(root, expanded), /Missing approved source-map status/);
+    writeSourceMap({ ...sourceMap, sources: [...sourceMap.sources].reverse() });
+    assert.throws(() => verifyCollectionAssets(root, expanded), /ordered source-map stages/);
+    const swapped = structuredClone(sourceMap);
+    [swapped.sources[3].portrait, swapped.sources[4].portrait] = [swapped.sources[4].portrait, swapped.sources[3].portrait];
+    writeSourceMap(swapped);
+    assert.throws(() => verifyCollectionAssets(root, expanded), /Approved source-map checksum mismatch: fixture\/stage-4\/portrait/);
+    const swappedRuntime = structuredClone(sourceMap);
+    [swappedRuntime.sources[3].home.runtimeSha256, swappedRuntime.sources[4].home.runtimeSha256] =
+      [swappedRuntime.sources[4].home.runtimeSha256, swappedRuntime.sources[3].home.runtimeSha256];
+    writeSourceMap(swappedRuntime);
+    assert.throws(() => verifyCollectionAssets(root, expanded), /Source-map runtime checksum mismatch: fixture\/stage-4\/home/);
+    writeSourceMap({ ...sourceMap, runtimeBytes: sourceMap.runtimeBytes + 1 });
+    assert.throws(() => verifyCollectionAssets(root, expanded), /runtime byte count mismatch/);
+    writeSourceMap(sourceMap);
+    // Simulate an accidental Stage 4/5 runtime swap followed by regeneration of
+    // both catalog hashes: byte integrity alone would accept it, approval map must not.
+    const rehashed = structuredClone(expanded);
+    const rows = rehashed.collections[1].stages;
+    const home4 = join(root, "public", rows[3].home.path);
+    const home5 = join(root, "public", rows[4].home.path);
+    const classicHome4 = join(repo, "public", classic.stages[3].home.path);
+    const classicHome5 = join(repo, "public", classic.stages[4].home.path);
+    copyFileSync(classicHome5, home4);
+    copyFileSync(classicHome4, home5);
+    [rows[3].home.sha256, rows[4].home.sha256] = [rows[4].home.sha256, rows[3].home.sha256];
+    assert.throws(() => verifyCollectionAssets(root, rehashed), /Source-map runtime checksum mismatch: fixture\/stage-4\/home/);
+    copyFileSync(classicHome4, home4);
+    copyFileSync(classicHome5, home5);
     const file = join(root, "public", another.stages[3].home.path);
     writeFileSync(file, "altered bytes");
     assert.throws(() => verifyCollectionAssets(root, expanded), /checksum mismatch/);

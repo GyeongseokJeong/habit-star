@@ -7,13 +7,15 @@
         "name": "첫 별빛, 청록 성운의 흐름.png",
         "candidate": 27,
         "utc": "02:08",
-        "sourceSha256": "c6610ab8d3997f8231ec476e71207e53edb0f69bb7bb7dea996ef4b82b01902d"
+        "sourceSha256": "c6610ab8d3997f8231ec476e71207e53edb0f69bb7bb7dea996ef4b82b01902d",
+        "runtimeSha256": "816aaa290f605c42657390bb7de565505984431c21faa88e8ee2d0a1f2f2ab35"
       },
       "home": {
         "name": "고요한 우주 속 황금 길잡이 별.png",
         "candidate": 9,
         "utc": "03:00",
-        "sourceSha256": "485e61b886f5f34713f91068b0703f5bff35412768da84f34657aa4964109098"
+        "sourceSha256": "485e61b886f5f34713f91068b0703f5bff35412768da84f34657aa4964109098",
+        "runtimeSha256": "b811deff4c0aff404c88698b333c478d0615304be4880efc488bf252b8eee12d"
       }
     },
     {
@@ -22,13 +24,15 @@
         "name": "금빛 별자리의 우아한 파도.png",
         "candidate": 26,
         "utc": "02:19",
-        "sourceSha256": "f011c287372cd75b35adf29d04062a0642905ff5536ccbc94b689bc9f841b5e8"
+        "sourceSha256": "f011c287372cd75b35adf29d04062a0642905ff5536ccbc94b689bc9f841b5e8",
+        "runtimeSha256": "21724aed5d63bfaef5a5f7eae194ac0efb86824b775f262135e46e11943fb0a5"
       },
       "home": {
         "name": "고래의 황금빛 상승 궤적.png",
         "candidate": 8,
         "utc": "03:00",
-        "sourceSha256": "5a3ad00cb24c3da81c6e848eb4aa7dd6958560617416bdaac5854f2af14e98fd"
+        "sourceSha256": "5a3ad00cb24c3da81c6e848eb4aa7dd6958560617416bdaac5854f2af14e98fd",
+        "runtimeSha256": "f1876e7ac5d818d3a442f6ce6c4af756bf9311904df254050fa722cb16d99c5e"
       }
     },
     {
@@ -37,13 +41,15 @@
         "name": "별빛에서 태어난 어린 고래.png",
         "candidate": 25,
         "utc": "02:20",
-        "sourceSha256": "7c2db706dc88da1015b394083965327e37c9aeb4db53d7cd5b68bb0946ac0eda"
+        "sourceSha256": "7c2db706dc88da1015b394083965327e37c9aeb4db53d7cd5b68bb0946ac0eda",
+        "runtimeSha256": "8802891f1d735d79956c92901700d2b13f21a32f6e5542737aca931946249d6f"
       },
       "home": {
         "name": "오로라 속 은하 고래.png",
         "candidate": 11,
         "utc": "02:48",
-        "sourceSha256": "daa782583ab216758f784d25a7c06c5586ba907fe0508493ce2389d79073998b"
+        "sourceSha256": "daa782583ab216758f784d25a7c06c5586ba907fe0508493ce2389d79073998b",
+        "runtimeSha256": "af9f4cee3ccb6ca98a7af1924a2e3e2e3c9cccb65660650599f7fc2418716c72"
       }
     },
     {
@@ -52,13 +58,15 @@
         "name": "황금 별빛을 따라가는 푸른 고래.png",
         "candidate": 19,
         "utc": "02:34",
-        "sourceSha256": "eaef2282db937f056c2517dad7276be889a9e256c18fd9e11fed4ec61ce274c7"
+        "sourceSha256": "eaef2282db937f056c2517dad7276be889a9e256c18fd9e11fed4ec61ce274c7",
+        "runtimeSha256": "36592c6a1ba65c59541f2cef922fad33693f74b19893284cdeb1d9f948f4b396"
       },
       "home": {
         "name": "스테이지 4의 완성된 별빛 고래.png",
         "candidate": 7,
         "utc": "03:06",
-        "sourceSha256": "2ca7a9deed2ee3b67b1e0843b196dd03f9279b7f713ae579875188c01f0fb2d6"
+        "sourceSha256": "2ca7a9deed2ee3b67b1e0843b196dd03f9279b7f713ae579875188c01f0fb2d6",
+        "runtimeSha256": "40a7f4d148e453e41fc4de0d13e9db4feb1269a78703a61ec845260dc496f159"
       }
     },
     {
@@ -67,13 +75,15 @@
         "name": "별빛을 품은 은빛 고래.png",
         "candidate": 18,
         "utc": "02:34",
-        "sourceSha256": "a1aa3563b9379d840b97775ddbf1bf2ec8b82564e4772d4045de5471275953a0"
+        "sourceSha256": "a1aa3563b9379d840b97775ddbf1bf2ec8b82564e4772d4045de5471275953a0",
+        "runtimeSha256": "aeabd75aad00b1d413d10c866db216e54b67407023933077390fc7dafb7b3b6a"
       },
       "home": {
         "name": "오로라 아래 금빛 별자리 고래.png",
         "candidate": 0,
         "utc": "03:28",
-        "sourceSha256": "b19266e8f793d13a0e76cabf049983da3a1fbcc460ed6248e61321fb7e867113"
+        "sourceSha256": "b19266e8f793d13a0e76cabf049983da3a1fbcc460ed6248e61321fb7e867113",
+        "runtimeSha256": "3a55459cdf18a1bac9c6a9f4c012ca6bb5340196326e6bb1445e6500a1f78d06"
       }
     },
     {
@@ -82,13 +92,15 @@
         "name": "은하를 품은 우주 수호 고래.png",
         "candidate": 22,
         "utc": "02:27",
-        "sourceSha256": "72a10d81bb484daa96026389940ff1c802f208eecb38fbd95d40ddb792c4f397"
+        "sourceSha256": "72a10d81bb484daa96026389940ff1c802f208eecb38fbd95d40ddb792c4f397",
+        "runtimeSha256": "9abced258e90b3034ecce698624adfd4e9f20b32e856309c412fb05c11556cf9"
       },
       "home": {
         "name": "오로라 속 은하 고래 수호자.png",
         "candidate": 5,
         "utc": "03:13",
-        "sourceSha256": "08566d350c5f684240ae7394939e364e3f8a6b49dbe7809aa97778ad006cc3f9"
+        "sourceSha256": "08566d350c5f684240ae7394939e364e3f8a6b49dbe7809aa97778ad006cc3f9",
+        "runtimeSha256": "605516b079e73c6c1d3b3fe83b395a9b20bf6b03de0bd1506698677ef108b671"
       }
     }
   ],
