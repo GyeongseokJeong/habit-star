@@ -94,7 +94,8 @@ describe("widget practice transaction", () => {
       expect(results.sort()).toEqual(["saved", "stale"]);
       const after = await r.state();
       expect(after.outbox).toHaveLength(before.outbox.length + 1);
-      expect(after.outbox.at(-1)?.changes).toHaveLength(1);
+      expect(after.outbox.at(-1)?.changes).toHaveLength(2);
+      expect(after.outbox.at(-1)?.changes[1]).toMatchObject({ kind: "days", day: c.day, data: { constellationOwner: "deer" } });
       expect(after.outbox.at(-1)?.changes[0]).toMatchObject({
         kind: "habit_entries", id: habit.id, day: c.day, data: { completed: true, rating: 5 },
       });

@@ -13,7 +13,7 @@ import { CONSTELLATION_CAPTIONS, describeConstellationGrowth } from "@/lib/const
 
 /**
  * Read-only gallery. Unlocked artwork follows the current, record-derived Stage;
- * gallery selection never modifies habit history, scoring or cloud state.
+ * gallery selection writes only scoped collection metadata, never habit history.
  */
 export function ConstellationGrowthView({
   points,
@@ -29,6 +29,10 @@ export function ConstellationGrowthView({
   onOpenCollectionGallery,
   collectionPreferenceLoaded = true,
   collectionStorageUnavailable = false,
+  pointsByCollection = {},
+  totalPoints = points,
+  savedMilestone = 0,
+  lockedTodayOwner = "",
 }: {
   points: number;
   completedHabits: number;
@@ -38,11 +42,15 @@ export function ConstellationGrowthView({
   nativeShare?: (png: Blob, filename: string) => Promise<void>;
   nativeSave?: NativeStarlightSave;
   collection?: ConstellationCollection;
-  onChooseCollection?: (id: string) => void;
+  onChooseCollection?: (id: string) => Promise<void>;
   collectionGalleryOpen?: boolean;
   onOpenCollectionGallery?: () => void;
   collectionPreferenceLoaded?: boolean;
   collectionStorageUnavailable?: boolean;
+  pointsByCollection?: Readonly<Record<string, number>>;
+  totalPoints?: number;
+  savedMilestone?: number;
+  lockedTodayOwner?: string;
 }) {
   const { art, next, progressPercent, remainingPoints, extraGlow } =
     describeConstellationGrowth(points);
@@ -57,7 +65,10 @@ export function ConstellationGrowthView({
   const touchStart = useRef<{ x: number; y: number } | null>(null);
   const lastSwipeAt = useRef(0);
   const transitionId = useRef(0);
-  const galleryStage = Math.min(selectedStage, currentStage) as ConstellationStageNumber;
+  const previousCollection = useRef(collection.id);
+  const collectionChanged = previousCollection.current !== collection.id;
+  const galleryStage = (collectionChanged ? currentStage : Math.min(selectedStage, currentStage)) as ConstellationStageNumber;
+  const otherOwner = lockedTodayOwner && lockedTodayOwner !== collection.id ? BASE_COLLECTIONS.find(item => item.id === lockedTodayOwner) : undefined;
   const selectedArt = collectionArt(collection, galleryStage);
   // Keep up to three 44px touch targets without overflowing 320px mobile screens.
   const windowStart = Math.max(1, Math.min(galleryStage - 1, currentStage - 2));
@@ -91,6 +102,15 @@ export function ConstellationGrowthView({
     const id = window.setTimeout(() => setDeparture((previous) => previous?.id === departure.id ? null : previous), 340);
     return () => window.clearTimeout(id);
   }, [departure]);
+
+  useEffect(() => {
+    if (previousCollection.current === collection.id) return;
+    previousCollection.current = collection.id;
+    setSelectedStage(currentStage);
+    setDeparture(null);
+    setZoomOpen(false);
+    touchStart.current = null;
+  }, [collection.id, currentStage]);
 
   // In case records were undone while the gallery is open, never show a locked Stage.
   useEffect(() => {
@@ -144,20 +164,18 @@ export function ConstellationGrowthView({
       <ConstellationCollectionGallery
         collections={BASE_COLLECTIONS}
         collection={collection}
-        stage={currentStage}
-        points={points}
+        pointsByCollection={pointsByCollection}
+        totalPoints={totalPoints}
+        savedMilestone={savedMilestone}
+        todayOwner={lockedTodayOwner}
         disabled={!collectionPreferenceLoaded}
         storageUnavailable={collectionStorageUnavailable}
-        onChoose={(id) => {
-          if (!collectionPreferenceLoaded) return;
+        onChoose={async (id) => {
+          if (!collectionPreferenceLoaded) throw Error("storage_unavailable");
+          await onChooseCollection(id);
           setDeparture(null);
           setZoomOpen(false);
           touchStart.current = null;
-          if (id !== collection.id) {
-            // A new visual theme continues at the live, shared growth stage.
-            setSelectedStage(currentStage);
-          }
-          onChooseCollection(id);
         }}
       />
     );
@@ -173,7 +191,7 @@ export function ConstellationGrowthView({
             <strong>{collection.label}</strong>
             <span>컬렉션 보기 <ChevronRight size={19} aria-hidden="true" /></span>
           </button>
-          {collectionStorageUnavailable && <p role="status" className="constellation-collection-note">이 기기에 선택을 저장하지 못했어요. 이번 실행에만 적용돼요.</p>}
+          {collectionStorageUnavailable && <p role="status" className="constellation-collection-note">컬렉션을 변경하지 못했어요. 다시 시도해 주세요.</p>}
         </>
       )}
       <div className="constellation-card" style={style}>
@@ -245,8 +263,9 @@ export function ConstellationGrowthView({
       </div>
 
       <div className="constellation-growth-summary">
+        {otherOwner && <p className="constellation-day-owner">오늘의 별빛은 {otherOwner.label}에 쌓여요.</p>}
         <div className="constellation-growth-numbers">
-          <span>지금까지 모은 별빛</span>
+          <span>{collection.label}에서 모은 별빛</span>
           <strong aria-live="polite">{points}점</strong>
         </div>
         {next ? (

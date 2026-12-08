@@ -1,3 +1,4 @@
+import { openHome } from "./fixtures/open-home";
 import { expect, test, type Page } from "@playwright/test";
 
 const rgb = (value: string) =>
@@ -120,7 +121,7 @@ async function checkControls(page: Page, theme: "light" | "dark") {
 
 test("hidden reminder affordances do not distract from keyboard-accessible editor controls in forced colors", async ({ page }) => {
   await page.emulateMedia({ forcedColors: "active" });
-  await page.goto("/");
+  await openHome(page);
   await expect(page.getByRole("button", { name: "알림 메뉴" })).toHaveCount(0);
   await page.getByRole("button", { name: "새 습관 추가", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "나를 위한 새로운 습관" });
@@ -137,7 +138,7 @@ for (const width of [320, 390, 430]) {
     page,
   }) => {
     await page.setViewportSize({ width, height: 820 });
-    await page.goto("/");
+    await openHome(page);
     await expect(
       page.getByRole("button", { name: "새 습관 추가", exact: true }),
     ).toBeEnabled();
@@ -214,7 +215,7 @@ for (const width of [320, 390, 430]) {
 // editing a habit must not erase its previously saved alarmEnabled setting.
 test("deferred reminder data survives editing and reload on a narrow dark screen", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 549 });
-  await page.goto("/");
+  await openHome(page);
   await page.getByRole("button", { name: "다크 모드로 전환" }).click();
   await page.getByRole("tab", { name: "전체", exact: true }).click();
 

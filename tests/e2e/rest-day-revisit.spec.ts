@@ -1,3 +1,4 @@
+import { openHome } from "./fixtures/open-home";
 import { expect, test } from "@playwright/test";
 
 test.use({ timezoneId: "Asia/Seoul" });
@@ -13,7 +14,7 @@ async function seedSaturdayHabit(page: import("@playwright/test").Page, compact:
     }]));
     if (compact) localStorage.setItem("byeolharu_compact_view_v1", "1");
   }, { compact });
-  await page.goto("/");
+  await openHome(page);
   await page.getByRole("tab", { name: "전체", exact: true }).click();
 }
 
@@ -65,7 +66,7 @@ test("a time-group-only empty state offers the existing All tab, not a first hab
       repeatDays: [6], alarmEnabled: false, completed: false, rating: 0, memo: "",
     }]));
   });
-  await page.goto("/");
+  await openHome(page);
   await page.getByRole("tab", { name: "아침", exact: true }).click();
   await expect(page.getByRole("heading", { name: "이 시간대에 예정된 습관이 없어요" })).toBeVisible();
   await expect(page.getByRole("button", { name: "첫 습관 추가하기" })).toHaveCount(0);

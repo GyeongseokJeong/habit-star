@@ -1,8 +1,9 @@
+import { openHome } from "./fixtures/open-home";
 import { expect, test } from "@playwright/test";
 
 test("guest account hub keeps the primary actions compact and separates settings", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/");
+  await openHome(page);
   await page.getByRole("button", { name: "계정 및 데이터 관리" }).click();
   await expect(page.getByText("비회원으로 사용 중")).toBeVisible();
   await expect(page.getByRole("button", { name: "데이터 관리", exact: true })).toBeVisible();
@@ -21,7 +22,7 @@ test("guest account hub keeps the primary actions compact and separates settings
 });
 
 test("guest record backup and restore remain nested under a compact records page", async ({ page }) => {
-  await page.goto("/");
+  await openHome(page);
   await page.getByRole("button", { name: "계정 및 데이터 관리" }).click();
   await page.getByRole("button", { name: "데이터 관리", exact: true }).click();
   await expect(page.getByRole("button", { name: "기록 백업 내려받기" })).toBeVisible();
@@ -32,7 +33,7 @@ test("guest record backup and restore remain nested under a compact records page
 });
 
 test("Escape from account details returns to hub before closing the sheet", async ({ page }) => {
-  await page.goto("/");
+  await openHome(page);
   await page.getByRole("button", { name: "계정 및 데이터 관리" }).click();
   await page.getByRole("button", { name: "데이터 관리", exact: true }).click();
   await page.keyboard.press("Escape");
@@ -44,7 +45,7 @@ test("Escape from account details returns to hub before closing the sheet", asyn
 
 test("data management has one heading and a non-interactive status in the hub", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/");
+  await openHome(page);
   await page.getByRole("button", { name: "계정 및 데이터 관리" }).click();
   await expect(page.getByRole("button", { name: "데이터 관리", exact: true })).toHaveCount(1);
   await expect(page.locator(".account-status-line")).toBeVisible();
@@ -60,7 +61,7 @@ test("data management has one heading and a non-interactive status in the hub", 
 
 test("mobile account and every detail use a fixed full-height viewport without a sheet handle", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/");
+  await openHome(page);
   await page.getByRole("button", { name: "계정 및 데이터 관리" }).click();
   const dialog = page.getByRole("dialog", { name: "내 계정" });
   const getGeometry = async () => page.locator("dialog.account-screen").evaluate((element) => {
@@ -99,7 +100,7 @@ test("mobile account and every detail use a fixed full-height viewport without a
 
 test("mobile account header stays visible while only its content scrolls", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 640 });
-  await page.goto("/");
+  await openHome(page);
   await page.getByRole("button", { name: "계정 및 데이터 관리" }).click();
   await page.getByRole("button", { name: "데이터 관리", exact: true }).click();
   const scroll = page.locator(".account-screen-body");
@@ -119,7 +120,7 @@ test("mobile account header stays visible while only its content scrolls", async
 
 test("desktop account dialog remains centered rather than taking over the viewport", async ({ page }) => {
   await page.setViewportSize({ width: 1365, height: 900 });
-  await page.goto("/");
+  await openHome(page);
   await page.getByRole("button", { name: "계정 및 데이터 관리" }).click();
   const geometry = await page.locator("dialog.account-screen").evaluate((element) => {
     const rect = element.getBoundingClientRect();
@@ -132,7 +133,7 @@ test("desktop account dialog remains centered rather than taking over the viewpo
 
 test("approved compact usage guide stays within account navigation", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/");
+  await openHome(page);
   await page.getByRole("button", { name: "계정 및 데이터 관리" }).click();
   await page.getByRole("button", { name: "사용 안내", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "사용 안내" });
@@ -166,7 +167,7 @@ test("approved compact usage guide stays within account navigation", async ({ pa
 
 test("account controls show touch feedback and preserve accessible focus", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/");
+  await openHome(page);
   await page.getByRole("button", { name: "계정 및 데이터 관리" }).click();
   const menu = page.getByRole("button", { name: "앱 설정", exact: true });
   await expect(menu).toHaveCSS("touch-action", "manipulation");
@@ -182,7 +183,7 @@ test("account controls show touch feedback and preserve accessible focus", async
 
 test("guest records keep guarded restore and have no always-visible import receipt", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/");
+  await openHome(page);
   await page.getByRole("button", { name: "계정 및 데이터 관리" }).click();
   await page.getByRole("button", { name: "데이터 관리", exact: true }).click();
   await expect(page.locator(".account-action-group")).toBeVisible();
@@ -193,7 +194,7 @@ test("guest records keep guarded restore and have no always-visible import recei
 
 test("settings whole-row switch is accessible and preserves its state between screens", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/");
+  await openHome(page);
   await page.getByRole("button", { name: "계정 및 데이터 관리" }).click();
   await page.getByRole("button", { name: "앱 설정", exact: true }).click();
   const control = page.getByRole("switch", { name: "간편 보기" });
@@ -209,7 +210,7 @@ test("settings whole-row switch is accessible and preserves its state between sc
 
 test("three account detail views reuse common card design without navigation regression", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 780 });
-  await page.goto("/");
+  await openHome(page);
   await page.getByRole("button", { name: "계정 및 데이터 관리" }).click();
   await page.getByRole("button", { name: "앱 설정", exact: true }).click();
   await expect(page.locator(".account-settings-final .account-ui-section-title").first()).toBeVisible();
@@ -234,7 +235,7 @@ test("three account detail views reuse common card design without navigation reg
 
 test("guest data management distinguishes local records and optional cloud backup", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 780 });
-  await page.goto("/");
+  await openHome(page);
   await page.getByRole("button", { name: "계정 및 데이터 관리" }).click();
   await expect(page.getByText("회원가입은 선택이에요.")).toBeVisible();
   await expect(page.getByRole("button", { name: "회원가입", exact: true })).toBeVisible();

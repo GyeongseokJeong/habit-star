@@ -1,3 +1,4 @@
+import { openHome } from "./fixtures/open-home";
 import { expect, test, type Locator } from "@playwright/test";
 import { ACCOUNT_DELETION_MAILTO, SUPPORT_EMAIL } from "../../lib/privacy-contact";
 
@@ -74,7 +75,7 @@ test("public policy and deletion request are discoverable without sign-in", asyn
 
 test("guest policy footer stays at the bottom, scrolls on short screens, and opens read-only guidance", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/");
+  await openHome(page);
   await page.getByRole("button", { name: "계정 및 데이터 관리" }).click();
   for (const [label, theme] of [["라이트", "light"], ["다크", "dark"]] as const) {
     await page.getByRole("button", { name: "앱 설정", exact: true }).click();

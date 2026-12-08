@@ -1,3 +1,4 @@
+import { openHome } from "./fixtures/open-home";
 import { expect, test } from "@playwright/test";
 
 async function openThemeSettings(page: import("@playwright/test").Page) {
@@ -8,7 +9,7 @@ async function openThemeSettings(page: import("@playwright/test").Page) {
 
 test("fresh installation follows OS dark mode before hydration and reacts to OS changes", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "dark" });
-  await page.goto("/");
+  await openHome(page);
   await expect(page.locator("html")).toHaveAttribute("data-byeolharu-theme", "dark");
   await expect(page.locator(".byeolharu")).toHaveClass(/dark/);
   const settings = await openThemeSettings(page);
@@ -23,7 +24,7 @@ test("fresh installation follows OS dark mode before hydration and reacts to OS 
 
 test("explicit selection persists and ignores later OS changes until system is selected", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "dark" });
-  await page.goto("/");
+  await openHome(page);
   const settings = await openThemeSettings(page);
   await settings.getByRole("button", { name: "라이트" }).click();
   await expect(settings.getByRole("button", { name: "라이트" })).toHaveAttribute("aria-pressed", "true");
@@ -47,7 +48,7 @@ test("legacy dark selection is preserved and old implicit light becomes system",
     sessionStorage.setItem("seededLegacy", "1");
     localStorage.setItem("byeolharu_v2_theme", "dark");
   });
-  await page.goto("/");
+  await openHome(page);
   await expect(page.locator(".byeolharu")).toHaveClass(/dark/);
   await expect((await openThemeSettings(page)).getByRole("button", { name: "다크" })).toHaveAttribute("aria-pressed", "true");
 
@@ -63,7 +64,7 @@ test("legacy dark selection is preserved and old implicit light becomes system",
 
 test("header shortcut makes a user-selected override without changing habit records", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "dark" });
-  await page.goto("/");
+  await openHome(page);
   await page.getByRole("button", { name: "라이트 모드로 전환" }).click();
   await expect(page.locator(".byeolharu")).toHaveClass(/light/);
   await expect.poll(() => page.evaluate(() => localStorage.getItem("byeolharu_v3_theme_mode"))).toBe("light");

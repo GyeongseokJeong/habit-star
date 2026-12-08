@@ -1,3 +1,4 @@
+import { openHome } from "./fixtures/open-home";
 import { readFile } from "node:fs/promises";
 import { test, expect } from "@playwright/test";
 test("legacy data survives migration, edits, reload, record-day snapshot and backup", async ({
@@ -29,7 +30,7 @@ test("legacy data survives migration, edits, reload, record-day snapshot and bac
     },
     { raw },
   );
-  await page.goto("/");
+  await openHome(page);
   await page.getByRole("tab", { name: /전체/ }).click();
   await expect(
     page.getByRole("heading", { name: "기존 습관", exact: true }),
@@ -88,7 +89,7 @@ test("legacy data survives migration, edits, reload, record-day snapshot and bac
 test("repeat presets and weekdays update today's list and rate without losing edits", async ({
   page,
 }) => {
-  await page.goto("/");
+  await openHome(page);
   await expect(
     page.getByRole("button", { name: "새 습관 추가", exact: true }),
   ).toBeEnabled();
@@ -156,7 +157,7 @@ test("malformed legacy data is preserved and recovery is visible", async ({
     localStorage.setItem("byeolharu_v1_habits", "{broken");
     localStorage.setItem("byeolharu_v1_day", "2026-01-01");
   });
-  await page.goto("/");
+  await openHome(page);
   await page.getByRole("button", { name: "계정 및 데이터 관리" }).click();
   await page.getByRole("button", { name: "데이터 관리", exact: true }).click();
   await expect(page.getByText("원본 복구 확인 필요")).toBeVisible();
@@ -165,7 +166,7 @@ test("malformed legacy data is preserved and recovery is visible", async ({
   ).toBe("{broken");
 });
 test("two tabs preserve independent edits", async ({ page, context }) => {
-  await page.goto("/");
+  await openHome(page);
   await page.getByRole("button", { name: "새 습관 추가", exact: true }).click();
   await page.getByPlaceholder("예: 하루 10분 책 읽기").fill("탭 테스트");
   await page
@@ -175,7 +176,7 @@ test("two tabs preserve independent edits", async ({ page, context }) => {
     page.getByRole("heading", { name: "탭 테스트", exact: true }),
   ).toBeVisible();
   const second = await context.newPage();
-  await second.goto("/");
+  await openHome(second);
   await second.getByRole("tab", { name: /전체/ }).click();
   await expect(
     second.getByRole("heading", { name: "탭 테스트", exact: true }),
@@ -193,7 +194,7 @@ test("backup restores into a new guest browser without overwriting another datas
   page,
   browser,
 }) => {
-  await page.goto("/");
+  await openHome(page);
   await page.getByRole("button", { name: "새 습관 추가", exact: true }).click();
   await page.getByPlaceholder("예: 하루 10분 책 읽기").fill("복원할 습관");
   await page
@@ -210,7 +211,7 @@ test("backup restores into a new guest browser without overwriting another datas
   const next = await browser.newContext();
   try {
     const target = await next.newPage();
-    await target.goto("/");
+    await openHome(target);
     await target.getByRole("button", { name: "계정 및 데이터 관리" }).click();
     await target.getByRole("button", { name: "데이터 관리", exact: true }).click();
     await target.getByText("백업 파일 복원", { exact: true }).click();
@@ -234,7 +235,7 @@ test("backup restores into a new guest browser without overwriting another datas
 test("editing, star cancellation, plain completion, deferred reminders, theme and deletion survive reload", async ({
   page,
 }) => {
-  await page.goto("/");
+  await openHome(page);
   await page.getByRole("button", { name: "새 습관 추가", exact: true }).click();
   await page.getByPlaceholder("예: 하루 10분 책 읽기").fill("기능 회귀 습관");
   await page
@@ -400,7 +401,7 @@ test.describe("05:00 record-day boundary", () => {
       localStorage.setItem("byeolharu_v1_habits",JSON.stringify([habit]));
     },habit);
     await page.clock.setFixedTime(new Date("2026-11-30T23:59:00+09:00"));
-    await page.goto("/");
+    await openHome(page);
     const date = page.locator(".page-intro .eyebrow");
     await expect(date).toContainText("11월 30일");
     await expect(page.getByRole("heading",{name:"늦은 독서",exact:true})).toBeVisible();

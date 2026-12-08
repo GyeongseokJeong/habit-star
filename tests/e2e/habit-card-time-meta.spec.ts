@@ -1,9 +1,10 @@
+import { openHome } from "./fixtures/open-home";
 import { expect, test } from "@playwright/test";
 
 for (const theme of ["light", "dark"] as const) {
   test(`optional schedule time stays clear and contextual in ${theme}`, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto("/");
+    await openHome(page);
     await expect(page.getByRole("button", { name: "새 습관 추가", exact: true })).toBeEnabled();
     if (theme === "dark") {
       const dark = page.getByRole("button", { name: "다크 모드로 전환" });

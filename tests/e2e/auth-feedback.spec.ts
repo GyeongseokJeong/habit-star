@@ -1,3 +1,4 @@
+import { openHome } from "./fixtures/open-home";
 import { expect, test } from "@playwright/test";
 
 test.beforeEach(async ({ page }) => {
@@ -21,7 +22,7 @@ test("resend rate limits are visible and never reported as success", async ({
       }),
     }),
   );
-  await page.goto("/");
+  await openHome(page);
   await page.getByRole("button", { name: "계정 및 데이터 관리" }).click();
   await page.getByRole("button", { name: "로그인", exact: true }).click();
   await page
@@ -59,7 +60,7 @@ test("an unconfirmed email receives actionable login feedback", async ({
       }),
     }),
   );
-  await page.goto("/");
+  await openHome(page);
   await page.getByRole("button", { name: "계정 및 데이터 관리" }).click();
   await page.getByRole("button", { name: "로그인", exact: true }).click();
   await page

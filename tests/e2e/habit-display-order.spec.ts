@@ -1,3 +1,4 @@
+import { openHome } from "./fixtures/open-home";
 import { expect, test } from "@playwright/test";
 
 test.use({ timezoneId: "Asia/Seoul" });
@@ -33,7 +34,7 @@ for (const theme of ["light", "dark"] as const) {
       localStorage.setItem("byeolharu_v1_day", "2026-11-20");
       localStorage.setItem("byeolharu_v1_habits", JSON.stringify(habits));
     });
-    await page.goto("/");
+    await openHome(page);
     await expect(page.getByRole("tab", { name: "전체", exact: true })).toBeVisible();
     if (theme === "dark") {
       const toggle = page.getByRole("button", { name: "다크 모드로 전환" });

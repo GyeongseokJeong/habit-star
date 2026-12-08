@@ -1,3 +1,4 @@
+import { openHome } from "./fixtures/open-home";
 import { test, expect } from "@playwright/test";
 
 test("switch comparison is unavailable in production", async ({ request }) => {
@@ -9,7 +10,7 @@ test("cloud-disabled mode keeps guest records available and callbacks fail close
   page,
   request,
 }) => {
-  await page.goto("/");
+  await openHome(page);
   await page.getByRole("button", { name: "계정 및 데이터 관리" }).click();
   await expect(
     page.getByText("클라우드 연결이 아직 설정되지 않았습니다."),
@@ -41,7 +42,7 @@ test("production fonts are self-hosted and the cached shell preserves offline ed
     if (u.pathname.endsWith(".woff2")) localFonts.push(u.hostname);
   });
   page.on("pageerror", (e) => errors.push(e.message));
-  await page.goto("/");
+  await openHome(page);
   await page.getByRole("button", { name: "새 습관 추가", exact: true }).click();
   await page
     .getByPlaceholder("예: 하루 10분 책 읽기")

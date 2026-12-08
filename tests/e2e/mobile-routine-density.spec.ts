@@ -1,10 +1,11 @@
+import { openHome } from "./fixtures/open-home";
 import { expect, test } from "@playwright/test";
 
 for (const width of [320, 390, 430]) {
   for (const theme of ["light", "dark"] as const) {
     test(`B4.4 normal mobile spacing ${width}px / ${theme}`, async ({ page }) => {
       await page.setViewportSize({ width, height: 844 });
-      await page.goto("/");
+      await openHome(page);
       await expect(page.getByRole("button", { name: "새 습관 추가", exact: true })).toBeEnabled();
       if (theme === "dark") {
         const toggle = page.getByRole("button", { name: "다크 모드로 전환" });
@@ -40,7 +41,7 @@ for (const width of [320, 390, 430]) {
 test("B4.4 leaves the existing compact view density untouched", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.addInitScript(() => localStorage.setItem("byeolharu_compact_view_v1", "1"));
-  await page.goto("/");
+  await openHome(page);
   await expect(page.locator(".compact-habit-list")).toBeVisible();
   await expect(page.locator(".byeolharu")).toHaveClass(/compact-view/);
   await expect(page.locator(".dashboard-layout")).toHaveCSS("margin-top", "13px");
@@ -53,7 +54,7 @@ test("B4.4 leaves the existing compact view density untouched", async ({ page })
 
 test("B4.4 changes no desktop spacing", async ({ page }) => {
   await page.setViewportSize({ width: 1365, height: 900 });
-  await page.goto("/");
+  await openHome(page);
   await expect(page.getByRole("button", { name: "새 습관 추가", exact: true })).toBeEnabled();
   // Explicitly select the ordinary list: auto-selected completed time tabs use an intentional 8px gap.
   await page.getByRole("tab", { name: "전체", exact: true }).click();

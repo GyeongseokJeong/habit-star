@@ -1,9 +1,10 @@
+import { openHome } from "./fixtures/open-home";
 import { expect, test } from "@playwright/test";
 
 for (const width of [320, 390, 430]) {
   test(`weekly reflection opens from calendar and returns without overflow at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
-    await page.goto("/");
+    await openHome(page);
     await expect(page.getByRole("button", { name: "새 습관 추가", exact: true })).toBeEnabled();
     await page.getByRole("tab", { name: "달력", exact: true }).click();
     await expect(page.getByRole("button", { name: "최근 7일 돌아보기" })).toBeVisible();
@@ -18,7 +19,7 @@ for (const width of [320, 390, 430]) {
 }
 
 test("reflection respects light and dark theme and does not change guest history", async ({ page }) => {
-  await page.goto("/");
+  await openHome(page);
   await expect(page.getByRole("button", { name: "새 습관 추가", exact: true })).toBeEnabled();
   await page.getByRole("tab", { name: "달력", exact: true }).click();
   await page.getByRole("button", { name: "최근 7일 돌아보기" }).click();
@@ -33,7 +34,7 @@ test("reflection respects light and dark theme and does not change guest history
 
 test("desktop main navigation exits the weekly reflection and shows the selected section", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
-  await page.goto("/");
+  await openHome(page);
   await expect(page.getByRole("button", { name: "새 습관 추가", exact: true })).toBeEnabled();
   await page.getByRole("button", { name: "나의 별 기록", exact: true }).click();
   await expect(page.getByRole("tab", { name: "달력", exact: true })).toHaveAttribute("aria-selected", "true");

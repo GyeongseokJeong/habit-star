@@ -17,6 +17,9 @@ import {
 } from "./domain";
 import { captureLegacy, migrateLegacy, type Migration } from "./migration";
 import { parseRestorableState } from "./restore-backup";
+import { COLLECTION_OWNER, COLLECTION_SELECTION, COLLECTION_PEAK, committedCollectionMilestone, storedCollectionPeak, dayGrowth, lockedCollectionId, selectedCollectionId } from "../constellation/collection-growth";
+import { isBaseCollectionId } from "../constellation/collections";
+import { isFreshGuestDemo } from "../constellation/growth";
 export type State = {
   entities: Record<string, Entity>;
   outbox: Operation[];
@@ -31,6 +34,8 @@ export type State = {
   importLock?: { owner: string; until: number };
   imported?: string;
   hasUserEdits?: boolean;
+  /** Set only when a genuinely new guest repository is initialized. */
+  constellationFirstChoicePending?: boolean;
   /** Explicitly confirmed completions of freshly seeded guest demonstration records. */
   demoConfirmedDailyEntryKeys?: string[];
   recoveryAcknowledged?: boolean;
@@ -135,6 +140,7 @@ export class LocalRepository implements HabitRepository {
         recordDayKey(new Date()),
         this.samples(),
       );
+      if (isFreshGuestDemo(state)) state.constellationFirstChoicePending = true;
       state.entities = Object.fromEntries(
         state.migration.entities.map((e) => [e.key, e]),
       );
@@ -190,7 +196,11 @@ export class LocalRepository implements HabitRepository {
     if (!changes.length) return;
     if (!this.member && s.importLock && s.importLock.until > Date.now())
       throw Error("기록 이전 중에는 비회원 기록을 잠시 편집할 수 없어요.");
-    if (changes.some((c) => !c.seed)) s.hasUserEdits = true;
+    if (changes.some((c) => !c.seed && c.kind !== "days")) s.hasUserEdits = true;
+    const affectedDays = [...new Set(changes.filter(c => c.kind === "habit_entries" && !c.seed).map(c => c.day))];
+    const priorMilestone = affectedDays.length && !conflictId ? committedCollectionMilestone(s) : 0;
+    const beforeOwners = new Map(affectedDays.filter(day => !lockedCollectionId(s, day))
+      .map(day => [day, { id: selectedCollectionId(s, day), points: dayGrowth(s, day) }]));
     // The fresh guest introduction includes three pre-completed example habits.
     // Explicit changes to daily completion/rating must count as real actions,
     // even if the user later returns the entry to its seeded visual values.
@@ -230,6 +240,35 @@ export class LocalRepository implements HabitRepository {
         deleted: c.deleted,
         version: c.base?.version ?? 0,
       };
+    // Freeze the first real practice's owner as part of the *same* durable
+    // record operation, including warm/cold widget writes and reversals.
+    // Existing legacy real practice also locks before its first edit.
+    if (!conflictId) for (const [day, before] of beforeOwners) {
+      if (before.points === 0 && dayGrowth(s, day) === 0) continue;
+      const key = entityKey("days", day, day);
+      const base = s.entities[key];
+      if (!base || base.deleted || lockedCollectionId(s, day)) continue;
+      const data = { ...base.data, [COLLECTION_OWNER]: before.id };
+      const index = changes.findIndex(c => c.key === key);
+      if (index >= 0) changes[index] = { ...changes[index], data };
+      else changes.push({ key, kind: "days", id: day, day, base: structuredClone(base), data, deleted: false });
+      s.entities[key] = { ...base, data };
+    }
+    if (affectedDays.length && !conflictId) {
+      const milestone = Math.max(priorMilestone, committedCollectionMilestone(s));
+      if (milestone > storedCollectionPeak(s)) {
+        const day = recordDayKey(new Date(), this.member ? s.timezone : undefined);
+        const key = entityKey("days", day, day);
+        const base = s.entities[key];
+        if (base && !base.deleted) {
+          const data = { ...base.data, [COLLECTION_PEAK]: milestone };
+          const index = changes.findIndex(c => c.key === key);
+          if (index >= 0) changes[index] = { ...changes[index], data };
+          else changes.push({ key, kind: "days", id: day, day, base: structuredClone(base), data, deleted: false });
+          s.entities[key] = { ...base, data };
+        }
+      }
+    }
     if (this.member)
       s.outbox.push({
         id: crypto.randomUUID(),
@@ -275,6 +314,37 @@ export class LocalRepository implements HabitRepository {
         });
       }
       this.apply(s, changes);
+    });
+  }
+  async chooseCollection(id: string, stillAllowed = () => true, expectedDay?: string) {
+    if (!isBaseCollectionId(id)) throw Error("invalid_collection");
+    await this.mutate(s => {
+      if (!stillAllowed()) throw Error("account_changed");
+      if (this.member && !s.hydrated) throw Error("storage_unavailable");
+      const day = recordDayKey(new Date(), this.member ? s.timezone : undefined);
+      if (expectedDay !== undefined && day !== expectedDay) throw Error("day_changed");
+      const key = entityKey("days", day, day);
+      const base = s.entities[key];
+      if (!base || base.deleted) throw Error("storage_unavailable");
+      const previous = selectedCollectionId(s, day);
+      const locked = lockedCollectionId(s, day) ?? (dayGrowth(s, day) > 0 ? previous : undefined);
+      const data = { ...base.data, [COLLECTION_SELECTION]: id, ...(locked ? { [COLLECTION_OWNER]: locked } : {}) };
+      if (!same(base.data, data)) this.apply(s, [{ key, kind: "days", id: day, day, base: structuredClone(base), data, deleted: false }]);
+      s.constellationFirstChoicePending = false;
+    });
+  }
+  async observeCollectionMilestone(stillAllowed = () => true, expectedDay?: string) {
+    await this.mutate(s => {
+      if (!stillAllowed() || (this.member && !s.hydrated)) throw Error("account_changed");
+      const day = recordDayKey(new Date(), this.member ? s.timezone : undefined);
+      if (expectedDay !== undefined && day !== expectedDay) throw Error("day_changed");
+      const peak = committedCollectionMilestone(s);
+      if (peak <= storedCollectionPeak(s)) return;
+      const key = entityKey("days", day, day);
+      const base = s.entities[key];
+      if (!base || base.deleted) throw Error("storage_unavailable");
+      this.apply(s, [{ key, kind: "days", id: day, day, base: structuredClone(base),
+        data: { ...base.data, [COLLECTION_PEAK]: peak }, deleted: false }]);
     });
   }
   async create(h: Habit) {

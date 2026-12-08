@@ -1,9 +1,10 @@
+import { openHome } from "./fixtures/open-home";
 import { expect, test } from "@playwright/test";
 
 for (const width of [320, 390, 430]) {
   test("balanced editor keeps the schedule accessible at " + width + "px", async ({ page }) => {
     await page.setViewportSize({ width, height: 740 });
-    await page.goto("/");
+    await openHome(page);
     await page.getByRole("button", { name: "새 습관 추가", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "나를 위한 새로운 습관" });
     await expect(dialog.getByRole("button", { name: /템플릿$/ })).toHaveCount(3);
@@ -36,7 +37,7 @@ test("expanded templates and icons fill only the requested fields", async ({ pag
   // A weekday-only habit is shown as a card only on an active weekday.
   // Fix the clock so this regression is independent of the runner's date.
   await page.clock.install({ time: new Date("2026-11-19T12:00:00Z") });
-  await page.goto("/");
+  await openHome(page);
   await page.getByRole("button", { name: "새 습관 추가", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "나를 위한 새로운 습관" });
   await dialog.getByRole("button", { name: "더 많은 템플릿 보기" }).click();
@@ -74,7 +75,7 @@ test("expanded templates and icons fill only the requested fields", async ({ pag
 
 test("B2 creation keeps a manually edited name when another template is chosen", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 740 });
-  await page.goto("/");
+  await openHome(page);
   await page.getByRole("button", { name: "새 습관 추가", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "나를 위한 새로운 습관" });
   const title = dialog.getByPlaceholder("예: 하루 10분 책 읽기");
@@ -105,7 +106,7 @@ test("B2 creation keeps a manually edited name when another template is chosen",
 
 test("B2 creation uses compact quick options while existing habit editing is unchanged", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 740 });
-  await page.goto("/");
+  await openHome(page);
   await page.getByRole("button", { name: "새 습관 추가", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "나를 위한 새로운 습관" });
   const templates = dialog.locator(".template-picker button");
@@ -122,7 +123,7 @@ test("B2 creation uses compact quick options while existing habit editing is unc
 test("creation and editing share readable labels while scheduled time remains optional", async ({ page }) => {
   await page.clock.install({ time: new Date("2026-11-19T12:00:00Z") });
   await page.setViewportSize({ width: 390, height: 740 });
-  await page.goto("/");
+  await openHome(page);
   await page.getByRole("button", { name: "새 습관 추가", exact: true }).click();
   const create = page.getByRole("dialog", { name: "나를 위한 새로운 습관" });
   const labels = create.locator(".habit-editor-name, .habit-editor-time-field, .habit-editor-time-group legend, .habit-editor-repeat legend");

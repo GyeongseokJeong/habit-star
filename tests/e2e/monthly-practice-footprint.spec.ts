@@ -1,3 +1,4 @@
+import { openHome } from "./fixtures/open-home";
 import { expect, test } from "@playwright/test";
 
 test.use({ timezoneId: "Asia/Seoul" });
@@ -24,7 +25,7 @@ async function seedMonth(page: import("@playwright/test").Page) {
       "2026-11-29": [reading, water, walk, stretch],
     }));
   }, longTitle);
-  await page.goto("/");
+  await openHome(page);
   await expect(page.getByRole("button", { name: "새 습관 추가", exact: true })).toBeEnabled();
 }
 
