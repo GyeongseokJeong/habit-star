@@ -67,8 +67,11 @@ export function createCollectionRegistry(entries: readonly CollectionAssetEntry[
  * available without making future catalog entries automatically selectable. */
 export const CONSTELLATION_COLLECTIONS = createCollectionRegistry(catalog.collections);
 const BASE_COLLECTION_IDS = new Set(["deer", "whale", "worldtree"]);
+export function isBaseCollectionId(id: string): boolean {
+  return BASE_COLLECTION_IDS.has(id);
+}
 export function getBaseCollections(collections: readonly ConstellationCollection[] = CONSTELLATION_COLLECTIONS): ConstellationCollection[] {
-  return collections.filter(collection => BASE_COLLECTION_IDS.has(collection.id));
+  return collections.filter(collection => isBaseCollectionId(collection.id));
 }
 export const BASE_COLLECTIONS = getBaseCollections();
 
