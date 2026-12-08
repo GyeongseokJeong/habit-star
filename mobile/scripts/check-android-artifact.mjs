@@ -7,12 +7,13 @@ import { fileURLToPath } from "node:url";
 import { validateBackgroundBackupMode } from "./background-backup-mode.mjs";
 import { sourceBuildInfo } from "./build-info.mjs";
 import { WIDGET_RELEASE_META, WIDGET_LEGACY_CANDIDATE_META } from "./widget-practice-mode.mjs";
+import { CONSTELLATION_MASTER_ASSETS, CONSTELLATION_RUNTIME_ASSETS } from "./constellation-assets.mjs";
 
 const root = resolve(fileURLToPath(new URL("../../", import.meta.url)));
 const run = (command, args) => execFileSync(command, args, { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 });
 const readArchive = (filename, path) => execFileSync("unzip", ["-p", filename, path], { maxBuffer: 16 * 1024 * 1024 });
 const notificationIcon = "ic_stat_byeolharu";
-const requiredAssets = ["app.js", "app.css", "index.html", "build-info.json", "widget-cold-runtime.js", "offline-maintenance-runtime.js"];
+const requiredAssets = ["app.js", "app.css", "index.html", "build-info.json", "widget-cold-runtime.js", "offline-maintenance-runtime.js", ...CONSTELLATION_RUNTIME_ASSETS];
 const backgroundAsset = "background-backup-runtime.js";
 const backgroundService = "ByeolharuBackgroundSync";
 const assetPrefix = kind => kind === "aab" ? "base/assets/public/" : "assets/public/";
@@ -106,6 +107,9 @@ export function verifyArtifactMetadata({ metadata, embedded, assets, expected, k
   const prefix = assetPrefix(kind);
   for (const file of requiredAssets) {
     assert.equal(assets.filter(name => name === prefix + file).length, 1, "Missing or duplicate asset: " + file);
+  }
+  for (const file of CONSTELLATION_MASTER_ASSETS) {
+    assert.ok(!assets.includes(prefix + file), "Unexpected packaged artwork master: " + file);
   }
 
   assert.equal(assets.filter(name => name === prefix + backgroundAsset).length, expected.backgroundBackup === "disabled" ? 0 : 1, "Missing or duplicate background asset, or Release leak");

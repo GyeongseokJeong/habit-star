@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import { sourceBuildInfo } from "./build-info.mjs";
-import { cpSync, copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import postcss from "postcss";
 import tailwind from "@tailwindcss/postcss";
+import { copyAndroidPublicAssets, verifyStagedConstellationAssets } from "./constellation-assets.mjs";
 
 assert.equal(process.env.BYEOLHARU_POC_PACKAGED_GUEST, "1", "STEP 9 packaging must be explicitly enabled");
 assert.notEqual(process.env.BYEOLHARU_POC_REMOTE_DEBUG, "1", "Packaged Android may not use remote WebView");
@@ -23,8 +24,10 @@ assert.match(publicAuth.siteOrigin, /^https:\/\/[a-z0-9.-]+$/);
 assert.ok(!publicAuth.siteOrigin.includes("localhost"));
 rmSync(out, {recursive:true,force:true});
 mkdirSync(out, {recursive:true});
-// First-party static resources (artwork, PWA icons, emoji, etc.).
-cpSync(resolve(root, "public"), out, {recursive:true});
+// First-party runtime resources (artwork, PWA icons, emoji, etc.), not the
+// archival PNG masters; cards display/share the approved WebP derivatives.
+copyAndroidPublicAssets(resolve(root, "public"), out);
+verifyStagedConstellationAssets(resolve(root, "public"), out);
 copyFileSync(resolve(mobile, "packaged-guest/index.html"), resolve(out, "index.html"));
 copyFileSync(resolve(mobile, "packaged-guest/safe-area.css"), resolve(out, "safe-area.css"));
 writeFileSync(resolve(out, "build-info.json"), JSON.stringify(provenance, null, 2) + "\n");
