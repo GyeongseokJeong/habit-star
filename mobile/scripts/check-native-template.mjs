@@ -758,9 +758,9 @@ console.log("Offline maintenance manifest, exclusive lease, bounded offline runt
 const background=readFileSync(resolve(root,"native/widgets/ByeolharuBackgroundSync.java.template"),"utf8");
 assert.match(background,/extends JobService/);
 assert.match(background,/if\(sdk<28\)return false;/);
-assert.match(background,/__BACKGROUND_RELEASE_CANDIDATE__/);
-assert.match(patcher,/\.replaceAll\("__BACKGROUND_RELEASE_CANDIDATE__", String\(backgroundMode === "release-candidate"\)\)/);
-assert.match(background,/"app\.byeolharu\.android"\.equals\(packageName\)&&releaseCandidate/);
+assert.match(background,/__BACKGROUND_RELEASE_ENABLED__/);
+assert.match(patcher,/\.replaceAll\("__BACKGROUND_RELEASE_ENABLED__", String\(backgroundMode === "release-enabled"\)\)/);
+assert.match(background,/"app\.byeolharu\.android"\.equals\(packageName\)&&releaseEnabled/);
 assert.match(background,/FLAG_DEBUGGABLE/);
 assert.match(background,/setPersisted\(true\)/);
 assert.match(background,/setRequiredNetworkType\(JobInfo.NETWORK_TYPE_ANY\)/);

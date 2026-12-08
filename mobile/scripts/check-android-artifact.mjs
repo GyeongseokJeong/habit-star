@@ -98,7 +98,6 @@ export function verifyArtifactMetadata({ metadata, embedded, assets, expected, k
   assert.equal(metadata.debuggable, expected.variant === "debug", "Artifact debuggable mismatch");
   assert.ok(kind !== "aab" || expected.variant === "release", "AAB must use release variant");
   validateBackgroundBackupMode(expected.variant, expected.backgroundBackup);
-  assert.ok(kind !== "aab" || expected.backgroundBackup === "disabled", "Acceptance candidate cannot be an AAB");
   assert.equal(metadata.widgetReleaseDirectPractice, expected.widgetPractice === "release-enabled", "Artifact widget practice metadata mismatch");
   if (kind === "apk") {
     assert.equal(metadata.label, expected.variant === "release" ? "별하루" : "별하루 비회원 STEP 9", "APK label mismatch");
@@ -134,7 +133,7 @@ export function verifyPackagedAssetBytes({ kind, widgetPractice, backgroundBacku
 }
 
 export function validateBackgroundManifest(tree, mode) {
-  assert.ok(["debug", "disabled", "release-candidate"].includes(mode), "Invalid background manifest mode");
+  assert.ok(["debug", "disabled", "release-enabled"].includes(mode), "Invalid background manifest mode");
   const services = tree.split(/\n(?=\s*E: )/).filter(section => /^\s*E: service\b/.test(section) &&
     section.includes(backgroundService));
   assert.equal(services.length, mode === "disabled" ? 0 : 1, "Background service registration must match build capability");
@@ -147,6 +146,23 @@ export function validateBackgroundManifest(tree, mode) {
     assert.ok(tree.includes("android.permission.ACCESS_NETWORK_STATE"), "Missing network state permission");
   }
 }
+// bundletool emits decoded XML, rather than aapt's line-oriented tree.
+export function validateBackgroundBundleManifest(xml, mode) {
+  validateBackgroundBackupMode("release", mode);
+  const services = [...xml.matchAll(/<service\b[^>]*>/g)]
+    .map(([tag]) => tag)
+    .filter(tag => /\bandroid:name\s*=\s*"[^"]*\bByeolharuBackgroundSync"/.test(tag));
+  assert.equal(services.length, mode === "disabled" ? 0 : 1, "Background AAB service registration must match build capability");
+  if (mode === "disabled") return;
+  const service = services[0];
+  assert.match(service, /\bandroid:name\s*=\s*"(?:\.|app\.byeolharu\.android\.)ByeolharuBackgroundSync"/);
+  assert.match(service, /\bandroid:permission\s*=\s*"android\.permission\.BIND_JOB_SERVICE"/);
+  assert.match(service, /\bandroid:exported\s*=\s*"true"/);
+  assert.match(service, /\bandroid:directBootAware\s*=\s*"false"/);
+  assert.doesNotMatch(service, /\bandroid:(?:process|isolatedProcess)\s*=/);
+  assert.match(xml, /<uses-permission\b[^>]*\bandroid:name\s*=\s*"android\.permission\.ACCESS_NETWORK_STATE"/);
+}
+
 // Verify the *compiled resource table*, not the filename: aapt can rename
 // packaged files while Android still resolves their drawable resource names.
 export function verifyNotificationIcon({ kind, config, resourceTable, applicationId }) {
@@ -174,12 +190,11 @@ function verifyArtifact(kind, filename, tool) {
       widgetReleaseDirectPractice: parseApkWidgetPractice(tree) };
   } else {
     assert.equal(expected.variant, "release", "AAB must use release variant");
-    assert.equal(expected.backgroundBackup, "disabled", "Acceptance candidate cannot be an AAB");
     assert.equal(expected.widgetPractice, "release-enabled", "AAB must include direct practice");
     run("java", ["-jar", tool, "validate", "--bundle=" + filename]);
     const dump = path => run("java", ["-jar", tool, "dump", "manifest", "--bundle=" + filename, "--xpath=" + path]).trim();
     const xml = run("java", ["-jar", tool, "dump", "manifest", "--bundle=" + filename]);
-    assert.ok(!xml.includes(backgroundService), "Release AAB background service leak");
+    validateBackgroundBundleManifest(xml, expected.backgroundBackup);
     metadata = {
       applicationId: dump("/manifest/@package"),
       versionCode: dump("/manifest/@android:versionCode"),

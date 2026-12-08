@@ -4,11 +4,11 @@ import { LocalRepository } from "../../lib/habits/repository";
 import { SyncEngine, SupabaseTransport } from "../../lib/habits/sync";
 import { isRetryableBackgroundSyncError, wantsBackgroundBackup } from "../../lib/habits/sync-queue";
 
-/** Debug feasibility only. The OS job has a separate bounded lifetime, no
+/** Bounded Debug and Release backup. The OS job has a separate bounded lifetime, no
  * UI, no session refresh, no second credential store and no native record IO.
  * No data, identifiers, exception text or tokens are returned to Java. */
 export type BackgroundBackupResult = "done" | "retry" | "deferred" | "auth-denied" | "blocked";
-/** Debug-only, local acceptance evidence. The attempted fetch count excludes
+/** Local-only, bounded diagnostic evidence. The attempted fetch count excludes
  * browser-managed CORS preflights. Never report an exception, URL or ID. */
 export type BackgroundBackupReason =
   | "runtime-unavailable" | "native-gate" | "offline" | "not-member" | "token-window"

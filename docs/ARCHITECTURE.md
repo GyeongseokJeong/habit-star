@@ -15,7 +15,7 @@ Habit Configuration은 `title`, `icon`, `timeGroup`, `repeatDays`, `scheduledTim
 
 ### Android Offline-First — 기반 확립
 
-Android packaged UI의 최초 로컬 실행은 `lib/supabase/android-local-identity.ts`로 SDK의 기존 세션과 서버 검증 marker가 일치하는지 확인한다. 비회원은 양쪽이 모두 없는 상태이고, 회원은 동일 ID의 기존 **hydrated** scope만 열 수 있다. 토큰 만료는 로컬 기록 권한을 만료시키지 않지만, 서버 getUser/RPC 인증은 그대로 적용한다. 새 계정, 부분/손상된 캐시, 명시적 서버 거부·로그아웃은 회원 접근을 허용하지 않으며 원본·Outbox는 자동 삭제하지 않는다. 원격 거부를 아직 알 수 없는 오프라인에서는 이전에 검증한 계정의 로컬 접근만 가능하다. warm/cold 위젯 동일 판정 및 기존 명령·날짜·동의·revision guard 유지. 기록일 경계(현지 오전 5시)의 독립 로컬 갱신은 OF-02의 유지보수 경로를 재사용. 자정에는 기록이 바뀌지 않는다. OF-03은 활성 회원 scope별 `AndroidSyncCoordinator`로 durable 변경 15초 배치, 재연결·복귀·수동 및 15분 idle 서버 확인을 관리한다. known offline/hidden에서는 신규 데이터 RPC를 시작하지 않으며 scope·Auth 및 Outbox guard를 유지한다. 앱 미실행 클라우드 동기화는 별도 OF-04 과제. [상세 정책 및 검증](ANDROID_OFFLINE_FIRST.md).
+Android packaged UI의 최초 로컬 실행은 `lib/supabase/android-local-identity.ts`로 SDK의 기존 세션과 서버 검증 marker가 일치하는지 확인한다. 비회원은 양쪽이 모두 없는 상태이고, 회원은 동일 ID의 기존 **hydrated** scope만 열 수 있다. 토큰 만료는 로컬 기록 권한을 만료시키지 않지만, 서버 getUser/RPC 인증은 그대로 적용한다. 새 계정, 부분/손상된 캐시, 명시적 서버 거부·로그아웃은 회원 접근을 허용하지 않으며 원본·Outbox는 자동 삭제하지 않는다. 원격 거부를 아직 알 수 없는 오프라인에서는 이전에 검증한 계정의 로컬 접근만 가능하다. warm/cold 위젯 동일 판정 및 기존 명령·날짜·동의·revision guard 유지. 기록일 경계(현지 오전 5시)의 독립 로컬 갱신은 OF-02의 유지보수 경로를 재사용. 자정에는 기록이 바뀌지 않는다. OF-03은 활성 회원 scope별 `AndroidSyncCoordinator`로 durable 변경 15초 배치, 재연결·복귀·수동 및 15분 idle 서버 확인을 관리한다. known offline/hidden에서는 신규 데이터 RPC를 시작하지 않으며 scope·Auth 및 Outbox guard를 유지한다. OF-04B-3는 API 28+의 앱 미실행 상태에서 유효 회원의 미전송 Outbox가 있을 때만, 동일 저장소와 RPC를 사용하는 제한된 JobScheduler worker를 표준 Release 빌드에 포함한다. 실제 기기 인수/Play 서명은 별도 게이트이며 강제 중지·절전·토큰 만료 시 즉시 전송을 보장하지 않는다. [상세 정책 및 검증](ANDROID_OFFLINE_FIRST.md).
 
 ## 검증·배포 경계
 

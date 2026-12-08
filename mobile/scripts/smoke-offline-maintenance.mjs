@@ -2,6 +2,8 @@
  * WebView, using synthetic state. Android receiver/OS delivery is separate. */
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { resolve } from "node:path";
 const origin="https://localhost";
 const memberId="8fd494cf-00e6-47a3-8c2b-a87a96000001";
 const habitId="8fd494cf-00e6-47a3-8c2b-a87a96000002";
@@ -99,6 +101,8 @@ export async function assertOfflineMaintenance(browser) {
     // The same durable operations from the two detached offline paths must
     // reach the real packaged backup SDK unchanged. All HTTP is synthetic.
     const backup=new URL("../www-packaged-guest/background-backup-runtime.js",import.meta.url);
+    const {backgroundBackup} = JSON.parse(readFileSync(new URL("../www-packaged-guest/build-info.json",import.meta.url),"utf8"));
+    assert.equal(existsSync(backup), backgroundBackup !== "disabled", "Packaged backup runtime must match declared capability");
     if(existsSync(backup)){
       const {supabaseUrl}=JSON.parse(readFileSync(new URL("../public-auth-config.json",import.meta.url),"utf8"));
       const calls=[],ids=[];
@@ -162,8 +166,17 @@ export async function assertOfflineMaintenance(browser) {
       assert.equal(backedUp.entities["habit_entries:2026-11-29:"+habitId].data.memo,"이전 날짜 기록");
       assert.deepEqual(external,[]);
       assert.deepEqual(errors,[]);
-      console.log("PASS: actual Debug backup bundle recovers lost final pull in a new renderer without replay; retains original cutoff/widget IDs, history and session");
+      console.log("PASS: actual packaged backup bundle recovers lost final pull in a new renderer without replay; retains original cutoff/widget IDs, history and session");
     }
 
   } finally { await page.close(); }
+}
+
+
+// Standalone Release smoke, also reused by the full Debug browser smoke.
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const { chromium } = await import("@playwright/test");
+  const browser = await chromium.launch({ headless: true });
+  try { await assertOfflineMaintenance(browser); }
+  finally { await browser.close(); }
 }

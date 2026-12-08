@@ -112,3 +112,9 @@ Route qa + data + android. 아키텍트/풀스택/QA/Android/보안.
 - Android CI artifact: `byeolharu-background-release-candidate-apk-test-signed`. `build-info.json`: schema 5, variant=release, widgetPractice=release-enabled, backgroundBackup=release-candidate. 정상 Release/AAB의 backgroundBackup=disabled. APK의 compiled manifest는 보호된 JobService 및 실제 JS asset/동일 staging byte를 검증한다. 후보의 AAB 검증을 거부하고 Play 입력은 disabled stamp만 허용.
 - 후보 B01 재검증: 앱을 실제로 다시 열지 않고 독립 웹 상태를 확인. B02~B06, 특히 계정 전환/만료 및 절전·재부팅/전력·요청수·동일 서명 보존 검증은 위 인수표대로 수행한다. B06의 “Release APK/AAB에서 worker 제외”는 **표준** Release APK/AAB에 해당하며 별도 후보는 실제 worker 포함/실행을 확인한다. API 28 미만은 백그라운드 백업 대신 기존 로컬/foreground 경로를 유지한다.
 - 실제 운영 공개/Play용 Release 기본 활성화는 B01~B06 근거 및 별도 최종 검토 후 결정. 실패 시 후보 사용을 중단하고 기존 foreground 동기화로 복귀(동일 서명 업데이트로 표준 Release, 원본 삭제 금지). 운영 DB·RLS·Auth·스키마·버전/서명 정책 변경 없음.
+
+## 2026-12-08 — OF-04B-3 표준 Release 소스 활성화
+
+현재 승인 범위는 표준 Release의 구현 및 PR 검증이다. 위 #266 후보 전용 APK/Release 제외 설명은 당시 이력이며, 현재 테스트 산출물은 `byeolharu-android-release-apk-test-signed`(non-debuggable), `byeolharu-android-release-unsigned` AAB이다. 둘 모두 `backgroundBackup=release-enabled`가 기대값이다. TEST ONLY 서명이며 기존 Play 설치를 삭제하거나 대체하지 않는다. B06의 이전 '제외' 조건은 명시 rollback build(`disabled`)에만 적용한다. B01~B06는 기존 표의 실제 단말 검증을 그대로 적용; 현재 B01 사용자 보고 외 신규 단말/전력/요청수 측정은 **NOT RUN**. 특히 B03의 토큰 만료/로그아웃/전환에서 기존 기록 및 타 scope 격리, B05의 ACK 유실/final pull, B06의 API 28 미만 fallback을 확인한다. 표준 Release packaged smoke/CI는 실제 OS 전달 또는 Play 업데이트 증거가 아니다.
+
+서명 요청 전 대상 build SHA로 인수 증거를 기록하고 보호된 main workflow의 `background_device_acceptance`를 명시적으로 확인해야 한다. 입력의 기본값은 false; 실제 인수 확인 없이 true로 설정하지 않는다. 실제 배포/운영 데이터 변경은 별도 승인, 현 v0.1.8 제출본 변경 없음.
