@@ -1,7 +1,9 @@
 import { isBaseCollectionId } from "./collections";
 
-/** Earn one permanent choice every 200 committed starlight points. This is
+/** Earn the first permanent choice at 600 committed starlight points,
+ * then one more every 200 points. This is
  * collection access, not a spendable balance and not the current growth Stage. */
+export const COLLECTION_FIRST_CHOICE_POINTS = 600;
 export const COLLECTION_CHOICE_INTERVAL = 200;
 
 /** Scope-specific logical state. Persistence, account authorization, release
@@ -43,10 +45,11 @@ export function observeCommittedCollectionPoints(state: CollectionChoiceState, p
 
 export function collectionChoiceStatus(state: CollectionChoiceState) {
   const highest = validPoints(state.highestCommittedPoints);
-  const earnedChoices = Math.floor(highest / COLLECTION_CHOICE_INTERVAL);
+  const earnedChoices = highest < COLLECTION_FIRST_CHOICE_POINTS ? 0
+    : 1 + Math.floor((highest - COLLECTION_FIRST_CHOICE_POINTS) / COLLECTION_CHOICE_INTERVAL);
   const usedChoices = earnedIds(state.ownedEarnedIds).length;
   const availableChoices = Math.max(0, earnedChoices - usedChoices);
-  const next = (Math.max(earnedChoices, usedChoices) + 1) * COLLECTION_CHOICE_INTERVAL;
+  const next = COLLECTION_FIRST_CHOICE_POINTS + Math.max(earnedChoices, usedChoices) * COLLECTION_CHOICE_INTERVAL;
   return {
     earnedChoices, usedChoices, availableChoices,
     nextChoiceAt: Number.isSafeInteger(next) ? next : null,
