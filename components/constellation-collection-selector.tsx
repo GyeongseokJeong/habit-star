@@ -1,7 +1,8 @@
 "use client";
 
 import { Check, Lock, Sparkles } from "lucide-react";
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { collectionArt, type ConstellationCollection } from "@/lib/constellation/collections";
 import type { ConstellationStageNumber } from "@/lib/constellation/art";
 
@@ -47,6 +48,15 @@ export function ConstellationCollectionGallery({
   storageUnavailable?: boolean;
   lockedCollections?: readonly LockedCollection[];
 }) {
+  const [pendingId, setPendingId] = useState<string | null>(null);
+  // Derive the pending artwork from the live stage and the owned catalog, not
+  // the stage of a past gallery view or a cached preview of a future stage.
+  const candidate = disabled || pendingId === collection.id
+    ? undefined : collections.find(item => item.id === pendingId);
+  const candidateArt = candidate ? collectionArt(candidate, stage) : undefined;
+  useEffect(() => {
+    if (pendingId && !candidate) setPendingId(null);
+  }, [pendingId, candidate]);
   // A released collection must not appear in both sections.
   const locked = lockedCollections.filter(item =>
     !collections.some(owned => owned.id === item.id) &&
@@ -64,8 +74,8 @@ export function ConstellationCollectionGallery({
           const selected = item.id === collection.id;
           return (
             <button key={item.id} type="button" className="constellation-collection-tile"
-              aria-label={item.label} aria-pressed={selected} disabled={disabled}
-              onClick={() => onChoose(item.id)}>
+              aria-label={item.label} aria-pressed={selected} aria-haspopup={selected ? undefined : "dialog"} disabled={disabled}
+              onClick={() => { if (!selected && !disabled) setPendingId(item.id); }}>
               <img src={art.homeSrc} width={art.homeWidth} height={art.homeHeight} alt="" loading="lazy" />
               <span className="constellation-collection-tile-label">
                 <span className="constellation-collection-name"><CollectionSymbol id={item.id} />{item.label}</span>
@@ -75,6 +85,32 @@ export function ConstellationCollectionGallery({
           );
         })}
       </div>
+      {candidate && candidateArt && (
+        <ConfirmDialog
+          title="컬렉션을 변경할까요?"
+          icon="none"
+          layout="side-by-side"
+          primaryAction="confirm"
+          confirmTone="neutral"
+          initialFocus="heading"
+          preview={
+            <div className="constellation-change-art">
+              <img src={candidateArt.homeSrc} width={candidateArt.homeWidth} height={candidateArt.homeHeight} alt="" />
+            </div>
+          }
+          description={<>
+            <span className="constellation-change-path">{collection.label} <span>→</span> <strong>{candidate.label}</strong></span>
+            <span className="constellation-change-copy">지금까지 모은 별빛과 성장 단계는 그대로 유지돼요.</span>
+          </>}
+          cancelLabel="취소"
+          confirmLabel="변경하기"
+          onCancel={() => setPendingId(null)}
+          onConfirm={() => {
+            setPendingId(null);
+            onChoose(candidate.id);
+          }}
+        />
+      )}
       {storageUnavailable && <p role="status" className="constellation-collection-note">이 기기에 선택을 저장하지 못했어요. 이번 실행에만 적용돼요.</p>}
       {locked.length > 0 && (
         <section className="constellation-collection-upcoming" aria-label="앞으로 만날 컬렉션">

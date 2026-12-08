@@ -140,6 +140,12 @@ try {
     assert.equal(new URL(await treeChoice.locator("img").getAttribute("src"), localOrigin).pathname,
       "/assets/constellation-collections/worldtree/home/stage-01.webp");
     await treeChoice.click();
+    const confirm = page.getByRole("dialog", { name: "컬렉션을 변경할까요?" });
+    assert.equal(await confirm.locator("img").getAttribute("src"), "/assets/constellation-collections/worldtree/home/stage-01.webp");
+    await confirm.getByRole("button", { name: "취소", exact: true }).click();
+    await treeChoice.waitFor({ state: "visible" });
+    await treeChoice.click();
+    await confirm.getByRole("button", { name: "변경하기", exact: true }).click();
     await growth.waitFor({ state: "visible" });
     const treeArt = growth.locator("[data-constellation-stage='1'] img").first();
     await page.waitForFunction(() => {
@@ -163,6 +169,7 @@ try {
     await growth.getByRole("button", { name: /컬렉션 보기/ }).click();
     assert.equal(await gallery.getByRole("button", { name: "세계수", exact: true }).getAttribute("aria-pressed"), "true");
     await gallery.getByRole("button", { name: "별빛 사슴", exact: true }).click();
+    await confirm.getByRole("button", { name: "변경하기", exact: true }).click();
     await page.keyboard.press("Escape");
     console.log("PASS: packaged collection gallery uses local thumbnails, applies worldtree and persists its selection");
   } finally {

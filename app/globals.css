@@ -5612,6 +5612,28 @@ html[data-byeolharu-theme="dark"] .byeolharu.light .closing-copy p { color: #e1d
 .constellation-collection-tile:focus-visible,
 .constellation-acquisition-use:focus-visible,
 .constellation-acquisition-later:focus-visible { outline: 2px solid var(--selection-bg); outline-offset: 2px; }
+/* Collection change: explicit, non-destructive choice in the shared dialog. */
+.byeolharu-confirm-dialog.is-side-by-side {
+  width: min(324px, calc(100% - 56px));
+  border-radius: 21px;
+}
+.byeolharu-confirm-dialog.is-side-by-side::backdrop {
+  background: rgb(8 12 23 / 63%);
+  backdrop-filter: blur(1px);
+}
+.byeolharu-confirm-dialog.is-side-by-side .byeolharu-confirm-dialog-content { padding: 21px 19px 18px; text-align: center; }
+.byeolharu-confirm-dialog.is-side-by-side .byeolharu-confirm-dialog-heading { justify-content: center; }
+.byeolharu-confirm-dialog.is-side-by-side .byeolharu-confirm-dialog-heading h2 { font-size: 19px; letter-spacing: -.65px; }
+.byeolharu-confirm-dialog.is-side-by-side .byeolharu-confirm-dialog-content > p { margin: 14px 0 19px; line-height: 1.65; word-break: keep-all; }
+.byeolharu-confirm-dialog.is-side-by-side .byeolharu-confirm-dialog-actions { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 8px; }
+.byeolharu-confirm-dialog.is-side-by-side .byeolharu-confirm-dialog-actions > button { min-height: 48px; border-radius: 11px; }
+.byeolharu-confirm-dialog.is-side-by-side .byeolharu-confirm-action.is-neutral { border: 1px solid var(--control-border); color: var(--body); }
+.constellation-change-art { aspect-ratio: 39 / 17; overflow: hidden; margin-top: 14px; border: 1px solid #b89a6577; border-radius: 12px; background: #0c1126; }
+.constellation-change-art img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.constellation-change-path { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 7px; font-size: 14px; margin-bottom: 9px; }
+.constellation-change-path > span { color: var(--muted); }
+.constellation-change-path strong { color: var(--ink); font-weight: 700; }
+.constellation-change-copy { display: block; text-wrap: balance; }
 .constellation-collection-note { margin: 5px 0 9px; font-size: 12px; color: var(--muted); }
 .constellation-collection-gallery { color: var(--ink); padding: 0 0 7px; }
 .constellation-collection-intro { margin: 2px 0 18px; color: var(--body); font-size: 13px; line-height: 1.5; }
