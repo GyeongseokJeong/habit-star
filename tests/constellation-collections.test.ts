@@ -1,0 +1,87 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import catalog from "@/lib/constellation/collection-assets.json";
+import { CONSTELLATION_ART, getConstellationStage } from "@/lib/constellation/art";
+import {
+  collectionArt, createCollectionRegistry, DEFAULT_COLLECTION, resolveCollection,
+  type CollectionAssetEntry,
+} from "@/lib/constellation/collections";
+import { StarlitHero } from "@/components/starlit-hero";
+import { ConstellationCollectionSelector } from "@/components/constellation-collection-selector";
+import { StarlightCardPreview } from "@/components/starlight-card-preview";
+
+const alternate: CollectionAssetEntry = {
+  ...catalog.collections[0],
+  id: "fixture",
+  label: "검증용 컬렉션",
+  approval: "synthetic test fixture",
+  stages: catalog.collections[0].stages.map(row => ({
+    ...row,
+    portrait: { ...row.portrait, path: `assets/fixture/portrait-${row.stage}.webp` },
+    home: { ...row.home, path: `assets/fixture/home-${row.stage}.webp` },
+  })),
+};
+const registry = createCollectionRegistry([catalog.collections[0], alternate]);
+
+describe("collection visual projection, independent of growth", () => {
+  it("preserves every legacy stage, portrait and home path", () => {
+    for (const stage of CONSTELLATION_ART) {
+      const image = collectionArt(DEFAULT_COLLECTION, stage.stage);
+      expect(image).toMatchObject({ stage: stage.stage, title: stage.title, min: stage.min,
+        max: stage.max, width: stage.width, height: stage.height, src: stage.src });
+      expect(image.homeSrc).toBe(`/assets/home-constellation/stage-0${stage.stage}.webp`);
+      expect(DEFAULT_COLLECTION.id).toBe("deer");
+    }
+  });
+
+  it.each([0, 6, 7, 19, 20, 49, 50, 99, 100, 199, 200, 400])(
+    "uses identical stage thresholds for every visual collection at %i points", points => {
+      const stage = getConstellationStage(points);
+      for (const collection of registry) {
+        expect(collectionArt(collection, stage.stage)).toMatchObject({
+          stage: stage.stage, title: stage.title, min: stage.min, max: stage.max,
+        });
+      }
+    },
+  );
+
+  it("ignores unknown or unavailable preferences and rejects incomplete/duplicate collections", () => {
+    expect(resolveCollection(null, registry).id).toBe("deer");
+    expect(resolveCollection("whale", registry).id).toBe("deer");
+    expect(resolveCollection("__proto__", registry).id).toBe("deer");
+    expect(resolveCollection("fixture", registry).id).toBe("fixture");
+    expect(() => createCollectionRegistry([alternate, alternate])).toThrow();
+    expect(() => createCollectionRegistry([{ ...alternate, stages: alternate.stages.slice(1) }])).toThrow();
+    expect(() => createCollectionRegistry([{ ...alternate, approval: "" }])).toThrow();
+    expect(() => createCollectionRegistry([{ ...alternate, approved: false }])).toThrow();
+    expect(() => resolveCollection(null, [])).toThrow();
+  });
+
+  it("selects the same collection on the hero and unlocked card preview", () => {
+    const selected = resolveCollection("fixture", registry);
+    const hero = renderToStaticMarkup(createElement(StarlitHero, {
+      points: 50, collection: selected, onViewConstellation() {},
+    }));
+    expect(hero).toContain("/assets/fixture/home-4.webp");
+    expect(hero).not.toContain("/assets/home-constellation/");
+    const preview = renderToStaticMarkup(createElement(StarlightCardPreview, {
+      points: 50, selectedStage: 2, collection: selected, completedHabits: 50, streak: 2,
+    }));
+    expect(preview).toContain("portrait-2.webp");
+    expect(preview).not.toContain("portrait-4.webp");
+    expect(preview).not.toContain("/assets/constellation/stage-02");
+  });
+
+  it("displays only released choices and indicates selection without color alone", () => {
+    const props = { collection: registry[1], onChoose() {}, storageUnavailable: true };
+    expect(renderToStaticMarkup(createElement(ConstellationCollectionSelector, {
+      ...props, collections: [registry[0]],
+    }))).toBe("");
+    const html = renderToStaticMarkup(createElement(ConstellationCollectionSelector, { ...props, collections: registry }));
+    expect(html).toContain('aria-pressed="true"');
+    expect(html).toContain('aria-pressed="false"');
+    expect(html).toContain("검증용 컬렉션");
+    expect(html).toContain("이번 실행에만 적용돼요");
+  });
+});

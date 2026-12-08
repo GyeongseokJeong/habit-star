@@ -80,3 +80,7 @@ The **exact two** files from `byeolharu-v3.2-stage-06-final-2x3.zip` are already
 - `public/assets/constellation/stage-06.webp` — 525,838 bytes, SHA-256 `e6b1b060e6c917a9d0a32bf2613db9090a3361262f2d9d682e21ec6c92a1c6ef`
 
 The corresponding `lib/constellation/art.ts`, `scripts/verify-constellation-assets.mjs`, tests, and both image files have since been merged together. Stages 1–5 remain unchanged. A screenshot or regenerated deer is not an acceptable replacement.
+
+## Multi-collection publication contract
+
+The shared catalog is `lib/constellation/collection-assets.json`. See [collection implementation and approval gate](CONSTELLATION_COLLECTIONS.md). Only collections with a complete, explicitly approved Stage 1–6 source map are released. The web build and Android staging verify actual formats, dimensions and SHA-256; Android archive checks derive required paths from the same catalog. New portrait/home PNG source files belong in `design/collections/<id>/`, never in public runtime assets.

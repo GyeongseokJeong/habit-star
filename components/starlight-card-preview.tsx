@@ -5,7 +5,8 @@ import { Download, Share2 } from "lucide-react";
 import { Flame, Star } from "lucide-react";
 import { downloadStarlightPng, renderStarlightPng, starlightPngFilename, type NativeStarlightSave } from "@/lib/constellation/starlight-png";
 import { ConstellationArtwork } from "@/components/constellation-artwork";
-import { getConstellationArtByStage, type ConstellationStageNumber } from "@/lib/constellation/art";
+import { type ConstellationStageNumber } from "@/lib/constellation/art";
+import { collectionArt, DEFAULT_COLLECTION, type ConstellationCollection } from "@/lib/constellation/collections";
 
 /**
  * V5 share-card design contract:
@@ -25,6 +26,7 @@ export function StarlightCardPreview({
   streak,
   nativeShare,
   nativeSave,
+  collection = DEFAULT_COLLECTION,
 }: {
   selectedStage: ConstellationStageNumber;
   points: number;
@@ -32,8 +34,9 @@ export function StarlightCardPreview({
   streak: number;
   nativeShare?: (png: Blob, filename: string) => Promise<void>;
   nativeSave?: NativeStarlightSave;
+  collection?: ConstellationCollection;
 }) {
-  const stage = getConstellationArtByStage(selectedStage);
+  const stage = collectionArt(collection, selectedStage);
   const cardRef = useRef<HTMLElement>(null);
   const pngPromiseRef = useRef<Promise<Blob> | null>(null);
   const captureKeyRef = useRef("");
@@ -43,7 +46,7 @@ export function StarlightCardPreview({
   const [sharing, setSharing] = useState(false);
   const [shareState, setShareState] = useState<"checking" | "preparing" | "ready" | "unsupported" | "failed">("checking");
   const [feedback, setFeedback] = useState<{ kind: "success" | "error"; text: string } | null>(null);
-  const cacheKey = `${points}:${completedHabits}:${streak}:${stage.stage}`;
+  const cacheKey = `${collection.id}:${points}:${completedHabits}:${streak}:${stage.stage}`;
 
   function getPng(): Promise<Blob> {
     if (!cardRef.current) return Promise.reject(new Error("별빛 카드 영역을 찾을 수 없습니다."));
@@ -198,7 +201,7 @@ export function StarlightCardPreview({
           </div>
         </header>
         <div className="starlight-share-sky">
-          <ConstellationArtwork points={points} stage={stage.stage} className="starlight-share-artwork" />
+          <ConstellationArtwork collection={collection} points={points} stage={stage.stage} className="starlight-share-artwork" />
           <p className="starlight-share-message">작은 실천이 모여 빛나는 습관이 되었어요</p>
         </div>
         <footer className="starlight-share-footer">

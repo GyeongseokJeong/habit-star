@@ -7,6 +7,7 @@
 import { readFileSync, existsSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { join } from "node:path";
+import { verifyCollectionAssets } from "./collection-catalog.mjs";
 
 const filesRoot = join(process.cwd(), "public/assets/constellation");
 const expected = [
@@ -61,3 +62,5 @@ if (failures) {
   console.error(`FAIL: ${failures} missing, incorrect or mismatched assets`);
   process.exitCode = 1;
 } else console.log("PASS: all 6 true PNG + 6 genuine WebP artwork files verified");
+
+if (!failures) verifyCollectionAssets();

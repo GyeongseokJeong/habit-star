@@ -1,16 +1,19 @@
 import { ArrowRight } from "lucide-react";
 import { getConstellationStage } from "@/lib/constellation/art";
+import { collectionArt, DEFAULT_COLLECTION, type ConstellationCollection } from "@/lib/constellation/collections";
 
 export function StarlitHero({
   points,
   onViewConstellation,
   celebratedStage,
+  collection = DEFAULT_COLLECTION,
 }: {
   points?: number;
   onViewConstellation?: () => void;
   celebratedStage?: number | null;
+  collection?: ConstellationCollection;
 }) {
-  const art = points === undefined ? null : getConstellationStage(points);
+  const art = points === undefined ? null : collectionArt(collection, getConstellationStage(points).stage);
 
   return (
     <section className="starlit-hero" aria-label="나의 별자리 미리보기">
@@ -18,15 +21,15 @@ export function StarlitHero({
         <button
           type="button"
           className={`starlit-card${celebratedStage ? " starlit-card-celebrating" : ""}`}
-          aria-label={`나의 별자리 STAGE ${art.stage} ${art.title} 열기`}
+          aria-label={`나의 별자리 STAGE ${art.stage} ${art.title} 열기${collection.id !== DEFAULT_COLLECTION.id ? ` · ${collection.label}` : ""}`}
           onClick={onViewConstellation}
         >
           <img
             className="starlit-art"
-            src={`/assets/home-constellation/stage-${String(art.stage).padStart(2, "0")}.webp`}
+            src={art.homeSrc}
             alt=""
-            width={1950}
-            height={850}
+            width={art.homeWidth}
+            height={art.homeHeight}
             fetchPriority="high"
           />
           <span className="starlit-copy" aria-hidden="true">

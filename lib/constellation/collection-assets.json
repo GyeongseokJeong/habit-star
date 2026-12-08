@@ -1,0 +1,138 @@
+{
+  "collections": [
+    {
+      "id": "deer",
+      "label": "별빛 사슴",
+      "approval": "V3.2/V3.3 (2026-11-18~19)",
+      "stages": [
+        {
+          "stage": 1,
+          "portrait": {
+            "path": "assets/constellation/stage-01.webp",
+            "sha256": "e317a35bf725b3a14d90dff308013c1eebed3c87b0b690cc72824e5173ed0694",
+            "width": 1024,
+            "height": 1536
+          },
+          "home": {
+            "path": "assets/home-constellation/stage-01.webp",
+            "sha256": "3ff7edad3bf2024050db50d72ab45c29c2c2c44773b4bafb1c4de5f2c543319f",
+            "width": 1950,
+            "height": 850
+          },
+          "original": {
+            "path": "public/assets/constellation/originals/stage-01.png",
+            "sha256": "654cc20d0d42bb2a9731e03278d0726cfe6eae0c70c9d8e7b769e43aa8a920d4",
+            "width": 1024,
+            "height": 1536
+          }
+        },
+        {
+          "stage": 2,
+          "portrait": {
+            "path": "assets/constellation/stage-02.webp",
+            "sha256": "d2758106781a8686404b2b2e8e39b722475e99b7401e51d641cb8b726b8a9066",
+            "width": 1024,
+            "height": 1536
+          },
+          "home": {
+            "path": "assets/home-constellation/stage-02.webp",
+            "sha256": "b42838fa057def69e301f04667c0f880fd26a4053f167c8179e116865a7c70a6",
+            "width": 1950,
+            "height": 850
+          },
+          "original": {
+            "path": "public/assets/constellation/originals/stage-02.png",
+            "sha256": "5eaf44c4ee62497deadfb94142506eae42eb933212da4b28e1164900753618aa",
+            "width": 1024,
+            "height": 1536
+          }
+        },
+        {
+          "stage": 3,
+          "portrait": {
+            "path": "assets/constellation/stage-03.webp",
+            "sha256": "875573bd2f44dac715d9779b48490b5f70dd567e0df20fc66ca6216526f8d1a5",
+            "width": 1024,
+            "height": 1536
+          },
+          "home": {
+            "path": "assets/home-constellation/stage-03.webp",
+            "sha256": "234dad3248d10902b538bdae26f74e08d0948985544cbeb78537d9a4576af3af",
+            "width": 1950,
+            "height": 850
+          },
+          "original": {
+            "path": "public/assets/constellation/originals/stage-03.png",
+            "sha256": "3fcb7360b2148bbb6006547ff902ac4a8ea7d90763c2f44eddac486ccf8d98c6",
+            "width": 1024,
+            "height": 1536
+          }
+        },
+        {
+          "stage": 4,
+          "portrait": {
+            "path": "assets/constellation/stage-04.webp",
+            "sha256": "3559aa0e934e3ef8363d5577d527c9c2d1ff6a86fb03fbd042521c3bd5663420",
+            "width": 1024,
+            "height": 1536
+          },
+          "home": {
+            "path": "assets/home-constellation/stage-04.webp",
+            "sha256": "d588aaf4a544a1a0de1073c040cf96b49657befec6d5715c86b9a8963053cf1b",
+            "width": 1950,
+            "height": 850
+          },
+          "original": {
+            "path": "public/assets/constellation/originals/stage-04.png",
+            "sha256": "9c3e4a702520755eb8356c666a38068d17af37af884c585c8880ef03ad16c419",
+            "width": 1024,
+            "height": 1536
+          }
+        },
+        {
+          "stage": 5,
+          "portrait": {
+            "path": "assets/constellation/stage-05.webp",
+            "sha256": "47d5983ef1c93c46743a374927290dbb02771164989ce444a2d2402966317429",
+            "width": 1024,
+            "height": 1536
+          },
+          "home": {
+            "path": "assets/home-constellation/stage-05.webp",
+            "sha256": "6fbe4d64637ba0b849ba299ca7f5bde1fe0ff282e0341f489d8b30a8f3e508a2",
+            "width": 1950,
+            "height": 850
+          },
+          "original": {
+            "path": "public/assets/constellation/originals/stage-05.png",
+            "sha256": "0e13d38fab74bf530a9f22f6c57c0f116d58033101eae6d2743a5b374af9ad54",
+            "width": 1024,
+            "height": 1536
+          }
+        },
+        {
+          "stage": 6,
+          "portrait": {
+            "path": "assets/constellation/stage-06.webp",
+            "sha256": "e6b1b060e6c917a9d0a32bf2613db9090a3361262f2d9d682e21ec6c92a1c6ef",
+            "width": 1024,
+            "height": 1536
+          },
+          "home": {
+            "path": "assets/home-constellation/stage-06.webp",
+            "sha256": "2a81139f9ac1b4a9b9f356ca71cd7a052c6ec6d7876771326fbec3f5a7a8d236",
+            "width": 1950,
+            "height": 850
+          },
+          "original": {
+            "path": "public/assets/constellation/originals/stage-06.png",
+            "sha256": "72c91f59cbe695b10b2fd28376d21c9ac2eeff09318f6e9b5a45f0b0ea95a80e",
+            "width": 1024,
+            "height": 1536
+          }
+        }
+      ],
+      "approved": true
+    }
+  ]
+}

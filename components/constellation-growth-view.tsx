@@ -6,7 +6,9 @@ import { useEffect, useRef, useState, type CSSProperties, type TouchEvent } from
 import { ChevronLeft, ChevronRight, Image as ImageIcon, Maximize2, X } from "lucide-react";
 import { ConstellationArtwork } from "@/components/constellation-artwork";
 import { StarlightCardPreview } from "@/components/starlight-card-preview";
-import { CONSTELLATION_ART, type ConstellationStageNumber } from "@/lib/constellation/art";
+import { type ConstellationStageNumber } from "@/lib/constellation/art";
+import { ConstellationCollectionSelector } from "@/components/constellation-collection-selector";
+import { collectionArt, CONSTELLATION_COLLECTIONS, DEFAULT_COLLECTION, type ConstellationCollection } from "@/lib/constellation/collections";
 import { CONSTELLATION_CAPTIONS, describeConstellationGrowth } from "@/lib/constellation/presentation";
 
 /**
@@ -21,6 +23,10 @@ export function ConstellationGrowthView({
   onCreatePreview,
   nativeShare,
   nativeSave,
+  collection = DEFAULT_COLLECTION,
+  onChooseCollection,
+  collectionPreferenceLoaded = true,
+  collectionStorageUnavailable = false,
 }: {
   points: number;
   completedHabits: number;
@@ -29,6 +35,10 @@ export function ConstellationGrowthView({
   onCreatePreview: () => void;
   nativeShare?: (png: Blob, filename: string) => Promise<void>;
   nativeSave?: NativeStarlightSave;
+  collection?: ConstellationCollection;
+  onChooseCollection?: (id: string) => void;
+  collectionPreferenceLoaded?: boolean;
+  collectionStorageUnavailable?: boolean;
 }) {
   const { art, next, progressPercent, remainingPoints, extraGlow } =
     describeConstellationGrowth(points);
@@ -42,10 +52,10 @@ export function ConstellationGrowthView({
   const lastSwipeAt = useRef(0);
   const transitionId = useRef(0);
   const galleryStage = Math.min(selectedStage, currentStage) as ConstellationStageNumber;
-  const selectedArt = CONSTELLATION_ART[galleryStage - 1];
+  const selectedArt = collectionArt(collection, galleryStage);
   // Keep up to three 44px touch targets without overflowing 320px mobile screens.
   const windowStart = Math.max(1, Math.min(galleryStage - 1, currentStage - 2));
-  const visibleStages = CONSTELLATION_ART.filter(
+  const visibleStages = collection.stages.filter(
     (item) => item.stage <= currentStage && item.stage >= windowStart && item.stage < windowStart + 3,
   );
   const caption = CONSTELLATION_CAPTIONS[selectedArt.stage];
@@ -105,7 +115,8 @@ export function ConstellationGrowthView({
   if (previewOpen) {
     return (
       <StarlightCardPreview
-        key={galleryStage}
+        key={`${collection.id}:${galleryStage}`}
+        collection={collection}
         selectedStage={galleryStage}
         points={points}
         completedHabits={completedHabits}
@@ -118,6 +129,18 @@ export function ConstellationGrowthView({
 
   return (
     <section className="constellation-growth-view" aria-label="별자리 성장 현황">
+      {onChooseCollection && (
+        <ConstellationCollectionSelector
+          collections={CONSTELLATION_COLLECTIONS} collection={collection}
+          disabled={!collectionPreferenceLoaded} storageUnavailable={collectionStorageUnavailable}
+          onChoose={(id) => {
+            setDeparture(null);
+            setZoomOpen(false);
+            touchStart.current = null;
+            onChooseCollection(id);
+          }}
+        />
+      )}
       <div className="constellation-card" style={style}>
         <div className="constellation-card-heading" aria-live="polite" aria-atomic="true">
           <span className="constellation-stage-mark">STAGE {selectedArt.stage}</span>
@@ -140,11 +163,11 @@ export function ConstellationGrowthView({
           }}
         >
           <div key={`current-${galleryStage}-${transitionId.current}`} className={departure ? `constellation-gallery-enter ${departure.direction > 0 ? "forward" : "backward"}` : ""}>
-            <ConstellationArtwork points={points} stage={selectedArt.stage} className="constellation-scene" />
+            <ConstellationArtwork collection={collection} points={points} stage={selectedArt.stage} className="constellation-scene" />
           </div>
           {departure && departure.stage <= currentStage && (
             <div key={`previous-${departure.id}`} className={`constellation-gallery-exit ${departure.direction > 0 ? "forward" : "backward"}`} aria-hidden="true">
-              <ConstellationArtwork points={points} stage={departure.stage} className="constellation-scene" />
+              <ConstellationArtwork collection={collection} points={points} stage={departure.stage} className="constellation-scene" />
             </div>
           )}
           {departure && <span key={`glimmer-${departure.id}`} className="constellation-gallery-glimmer" aria-hidden="true" />}
@@ -224,6 +247,7 @@ export function ConstellationGrowthView({
       </button>
       {zoomOpen && (
         <ConstellationZoom
+          collection={collection}
           points={points}
           stage={selectedArt.stage}
           title={selectedArt.title}
@@ -235,11 +259,13 @@ export function ConstellationGrowthView({
 }
 
 function ConstellationZoom({
+  collection,
   points,
   stage,
   title,
   onClose,
 }: {
+  collection: ConstellationCollection;
   points: number;
   stage: ConstellationStageNumber;
   title: string;
@@ -280,7 +306,7 @@ function ConstellationZoom({
             <X size={20} aria-hidden="true" />
           </button>
         </div>
-        <ConstellationArtwork points={points} stage={stage} className="constellation-zoom-art" />
+        <ConstellationArtwork collection={collection} points={points} stage={stage} className="constellation-zoom-art" />
       </div>
     </dialog>
   );

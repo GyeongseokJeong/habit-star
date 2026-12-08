@@ -2,16 +2,11 @@ import assert from "node:assert/strict";
 import { cpSync, existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-const stages = Array.from({ length: 6 }, (_, i) => `stage-0${i + 1}`);
+import { publicArtworkMasters, runtimeArtworkPaths } from "../../scripts/collection-catalog.mjs";
 
-// Keep the approved masters in public for the existing web/artwork handoff.
-// Only these source PNGs are excluded from the Android package.
-export const CONSTELLATION_MASTER_ASSETS = stages.map(stage =>
-  `assets/constellation/originals/${stage}.png`);
-export const CONSTELLATION_RUNTIME_ASSETS = stages.flatMap(stage => [
-  `assets/constellation/${stage}.webp`,
-  `assets/home-constellation/${stage}.webp`,
-]);
+// The artwork catalog drives both the UI and the Android artifact contract.
+export const CONSTELLATION_MASTER_ASSETS = publicArtworkMasters();
+export const CONSTELLATION_RUNTIME_ASSETS = runtimeArtworkPaths();
 
 export function copyAndroidPublicAssets(publicRoot, out) {
   const source = resolve(publicRoot);

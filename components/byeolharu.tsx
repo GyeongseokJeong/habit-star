@@ -63,6 +63,7 @@ import { AccountPanel, type AccountPage } from "@/components/account/account-pan
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { ReminderPermissionDialog, useReminderPermissionGuide } from "@/components/reminder-permission-dialog";
 import { THEME_PREFERENCE_KEY, parseThemePreference, resolveTheme, type ThemePreference } from "@/lib/theme-preference";
+import { useCollectionPreference } from "@/lib/constellation/use-collection-preference";
 import { StarlitHero } from "@/components/starlit-hero";
 import { calendarDayKey, recordDayKey, zonedParts } from "@/lib/habits/record-day.js";
 import { countEarlierPendingHabits, countOtherPendingHabits, currentTimeGroup, initialRoutineTab, startupDataReady } from "@/lib/habits/time-tab";
@@ -1311,6 +1312,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
   useEffect(() => {
     if (!app.user && (accountPage === "security" || accountPage === "withdraw")) setAccountPage("home");
   }, [app.user, accountPage]);
+  const collectionPreference = useCollectionPreference();
   const [constellationOpen, setConstellationOpen] = useState(false);
   const [starlightPreviewOpen, setStarlightPreviewOpen] = useState(false);
   const [reflectionOpen, setReflectionOpen] = useState(false);
@@ -2238,6 +2240,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
           </div>
         </div>
         <StarlitHero
+          collection={collectionPreference.collection}
           points={ready ? growthPoints : undefined}
           onViewConstellation={ready ? () => setConstellationOpen(true) : undefined}
           celebratedStage={celebration?.scope === scope && celebration.day === today ? celebration.stage : null}
@@ -2718,6 +2721,10 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
           }}
         >
           <ConstellationGrowthView
+            collection={collectionPreference.collection}
+            onChooseCollection={collectionPreference.chooseCollection}
+            collectionPreferenceLoaded={collectionPreference.loaded}
+            collectionStorageUnavailable={collectionPreference.storageUnavailable}
             points={growthPoints}
             completedHabits={growth.totalCompletedHabits}
             streak={streak}
