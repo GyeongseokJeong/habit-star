@@ -27,6 +27,8 @@ on:
       - "tsconfig.json"
       - "app/globals.css"
       - "public/**"
+      - "scripts/collection-catalog.mjs"
+      - "design/collections/**/source-map.json"
 
 jobs:
   android-packaged-guest-step9:
