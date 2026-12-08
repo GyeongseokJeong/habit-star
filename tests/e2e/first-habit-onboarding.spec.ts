@@ -1,3 +1,4 @@
+import { openHome } from "./fixtures/open-home";
 import { expect, test } from "@playwright/test";
 test.use({ timezoneId: "Asia/Seoul" });
 
@@ -6,7 +7,7 @@ for (const width of [320, 390, 430]) {
     test("first-use at " + width + "px " + (dark ? "dark" : "light"), async ({ page }) => {
       await page.clock.setFixedTime(new Date("2026-11-20T09:00:00+09:00"));
       await page.setViewportSize({ width, height: 844 });
-      await page.goto("/");
+      await openHome(page);
       await expect(page.getByRole("button", { name: "새 습관 추가", exact: true })).toBeEnabled();
       if (dark) await page.getByRole("button", { name: "다크 모드로 전환" }).click();
       await page.getByRole("tab", { name: "전체", exact: true }).click();
@@ -41,7 +42,7 @@ for (const width of [320, 390, 430]) {
   }
 }
 test("rating a seeded example is not a first real practice", async ({ page }) => {
-  await page.goto("/");
+  await openHome(page);
   await expect(page.getByRole("button", { name: "새 습관 추가", exact: true })).toBeEnabled();
   await page.getByRole("tab", { name: "전체", exact: true }).click();
   const sample = page.locator(".habit-card").filter({
@@ -54,7 +55,7 @@ test("rating a seeded example is not a first real practice", async ({ page }) =>
 
 test("detail-first completion never strands keyboard focus when its card folds", async ({ page }) => {
   await page.clock.setFixedTime(new Date("2026-11-20T09:00:00+09:00"));
-  await page.goto("/");
+  await openHome(page);
   await expect(page.getByRole("button", { name: "새 습관 추가", exact: true })).toBeEnabled();
   await page.getByRole("tab", { name: "전체", exact: true }).click();
   await page.getByRole("button", { name: "새 습관 추가", exact: true }).click();
@@ -85,7 +86,7 @@ test("detail-first completion never strands keyboard focus when its card folds",
 
 test("compact example label is announced to assistive technology", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("byeolharu_compact_view_v1", "1"));
-  await page.goto("/");
+  await openHome(page);
   await expect(page.locator(".compact-habit-list")).toBeVisible();
   await page.getByRole("tab", { name: "전체", exact: true }).click();
   const row = page.locator(".compact-habit-row").filter({ hasText: "독서 30분 & TOP 50 책장" });
@@ -96,7 +97,7 @@ test("compact example label is announced to assistive technology", async ({ page
 test("first-use hint can be dismissed without changing habits, even after reload", async ({ page }) => {
   // Avoid asserting counts while the initial automatic time-of-day tab resolves.
   await page.clock.setFixedTime(new Date("2026-11-20T09:00:00+09:00"));
-  await page.goto("/");
+  await openHome(page);
   await expect(page.getByRole("button", { name: "새 습관 추가", exact: true })).toBeEnabled();
   await page.getByRole("tab", { name: "전체", exact: true }).click();
   await expect(page.locator(".first-habit-hint")).toBeVisible();
@@ -109,7 +110,7 @@ test("first-use hint can be dismissed without changing habits, even after reload
 });
 
 test("a seeded example interaction does not suppress the first real habit invitation", async ({ page }) => {
-  await page.goto("/");
+  await openHome(page);
   await page.getByRole("tab", { name: "전체", exact: true }).click();
   await expect(page.locator(".first-habit-hint")).toBeVisible();
   const sample = page.locator(".habit-card").filter({
@@ -121,7 +122,7 @@ test("a seeded example interaction does not suppress the first real habit invita
 
 test("first actual completion stays visible before fold and never celebrates again after undo", async ({ page }) => {
   await page.clock.setFixedTime(new Date("2026-11-20T09:00:00+09:00"));
-  await page.goto("/");
+  await openHome(page);
   await page.getByRole("tab", { name: "전체", exact: true }).click();
   await page.getByRole("button", { name: "새 습관 추가", exact: true }).click();
   const editor = page.getByRole("dialog", { name: "나를 위한 새로운 습관" });
@@ -154,7 +155,7 @@ test("first actual completion stays visible before fold and never celebrates aga
 test("first practice also works in compact mode and preserves the collapsed group", async ({ page }) => {
   await page.clock.setFixedTime(new Date("2026-11-20T09:00:00+09:00"));
   await page.addInitScript(() => localStorage.setItem("byeolharu_compact_view_v1", "1"));
-  await page.goto("/");
+  await openHome(page);
   await page.getByRole("tab", { name: "전체", exact: true }).click();
   await page.getByRole("button", { name: "새 습관 추가", exact: true }).click();
   const editor = page.getByRole("dialog", { name: "나를 위한 새로운 습관" });
@@ -172,7 +173,7 @@ test("first practice also works in compact mode and preserves the collapsed grou
 
 test("a habit scheduled for another weekday explains why it is absent today", async ({ page }) => {
   await page.clock.setFixedTime(new Date("2026-11-20T09:00:00+09:00"));
-  await page.goto("/");
+  await openHome(page);
   await page.getByRole("button", { name: "새 습관 추가", exact: true }).click();
   const editor = page.getByRole("dialog", { name: "나를 위한 새로운 습관" });
   await editor.getByPlaceholder("예: 하루 10분 책 읽기").fill("내일만 실행");

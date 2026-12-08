@@ -1,10 +1,11 @@
+import { openHome } from "./fixtures/open-home";
 import { expect, test } from "@playwright/test";
 
 test.use({ timezoneId: "Asia/Seoul" });
 
 test("new guest begins with only two demos and can clear them without touching the UI data model", async ({ page }) => {
   await page.clock.setFixedTime(new Date("2026-11-20T09:00:00+09:00"));
-  await page.goto("/");
+  await openHome(page);
   await expect(page.getByRole("button", { name: "새 습관 추가", exact: true })).toBeEnabled();
   await page.getByRole("tab", { name: "전체", exact: true }).click();
   await expect(page.locator(".sample-cleanup-strip")).toContainText("예시 습관 2개");
@@ -37,7 +38,7 @@ test("new guest begins with only two demos and can clear them without touching t
 
 test("one-action cleanup deletes demos only, preserving a user-created routine after reload", async ({ page }) => {
   await page.clock.setFixedTime(new Date("2026-11-20T09:00:00+09:00"));
-  await page.goto("/");
+  await openHome(page);
   await page.getByRole("tab", { name: "전체", exact: true }).click();
   await page.getByRole("button", { name: "새 습관 추가", exact: true }).click();
   const create = page.getByRole("dialog", { name: "나를 위한 새로운 습관" });
@@ -57,7 +58,7 @@ test("one-action cleanup deletes demos only, preserving a user-created routine a
 test("compact view can clear demos without leaving a phantom completion group", async ({ page }) => {
   await page.clock.setFixedTime(new Date("2026-11-20T09:00:00+09:00"));
   await page.addInitScript(() => localStorage.setItem("byeolharu_compact_view_v1", "1"));
-  await page.goto("/");
+  await openHome(page);
   await expect(page.locator(".compact-habit-list")).toBeVisible();
   await page.getByRole("tab", { name: "전체", exact: true }).click();
   await expect(page.locator(".sample-cleanup-strip")).toContainText("예시 습관 2개");

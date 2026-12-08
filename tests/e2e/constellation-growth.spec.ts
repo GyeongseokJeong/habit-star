@@ -1,3 +1,4 @@
+import { openHome } from "./fixtures/open-home";
 import { expect, test } from "@playwright/test";
 import { seedConstellationPoints } from "./fixtures/constellation-points";
 
@@ -12,7 +13,7 @@ test.beforeEach(async ({ page }) => {
 for (const width of [320, 390, 430]) {
   test(`V3.2 constellation viewer preserves image geometry and keyboard access at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 820 });
-    await page.goto("/");
+    await openHome(page);
     const button = page.getByRole("button", { name: /나의 별자리 STAGE 1/ });
     await expect(button).toBeEnabled();
     await button.focus();
@@ -56,7 +57,7 @@ for (const width of [320, 390, 430, 1280]) {
   for (const theme of ["light", "dark"] as const) {
     test(`Stage 6 preserves its approved portrait 2:3 artwork at ${width}px in ${theme} theme`, async ({ page }) => {
       await page.setViewportSize({ width, height: 820 });
-      await page.goto("/");
+      await openHome(page);
       await expect(page.getByRole("button", { name: /나의 별자리 STAGE 1/ })).toBeVisible();
       await seedConstellationPoints(page, 200);
       if (theme === "dark") await page.getByRole("button", { name: "다크 모드로 전환" }).click();
@@ -91,7 +92,7 @@ for (const { width, height } of [
   for (const theme of ["light", "dark"] as const) {
     test(`growth layout, artwork and zoom at ${width}×${height} in ${theme}`, async ({ page }) => {
       await page.setViewportSize({ width, height });
-      await page.goto("/");
+      await openHome(page);
       await expect(page.getByRole("button", { name: /나의 별자리 STAGE 1/ })).toBeVisible();
       if (theme === "dark") await page.getByRole("button", { name: "다크 모드로 전환" }).click();
 
@@ -162,7 +163,7 @@ for (const { width, height } of [
 }
 
 test("earned Stage 2 appears once, then undo and reload do not celebrate", async ({ page }) => {
-  await page.goto("/");
+  await openHome(page);
   await expect(page.getByRole("button", { name: /나의 별자리 STAGE 1/ })).toBeVisible();
   await seedConstellationPoints(page, 6);
   await expect(page.locator(".constellation-stage-celebration")).toHaveCount(0);
@@ -187,7 +188,7 @@ test("earned Stage 2 appears once, then undo and reload do not celebrate", async
 
 test("Stage 6 afterglow grows deterministically without changing the approved image", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/");
+  await openHome(page);
   await expect(page.getByRole("button", { name: /나의 별자리 STAGE 1/ })).toBeVisible();
   await seedConstellationPoints(page, 200);
   await page.getByRole("button", { name: /나의 별자리 STAGE 6/ }).click();
@@ -208,14 +209,14 @@ test("Stage 6 afterglow grows deterministically without changing the approved im
 
 test("artwork failure retains an accessible stage label", async ({ page }) => {
   await page.route(/(?:\/_next\/image|stage-01\.webp)/, (route) => route.abort());
-  await page.goto("/");
+  await openHome(page);
   await page.getByRole("button", { name: /나의 별자리 STAGE 1/ }).click();
   await expect(page.getByRole("img", { name: /첫 번째 별빛 별자리 아트를 불러올 수 없습니다/ })).toBeVisible();
 });
 
 test("reduced motion keeps the artwork and removes panel animation", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/");
+  await openHome(page);
   await page.getByRole("button", { name: /나의 별자리 STAGE 1/ }).click();
   const dialog = page.getByRole("dialog", { name: "나의 별자리" });
   await expect(dialog.locator("img")).toBeVisible();
@@ -223,7 +224,7 @@ test("reduced motion keeps the artwork and removes panel animation", async ({ pa
 });
 
 test("growth derives from real check-only completion and survives reload without counting demo", async ({ page }) => {
-  await page.goto("/");
+  await openHome(page);
   await page.getByRole("button", { name: /나의 별자리 STAGE 1/ }).click();
   const dialog = page.getByRole("dialog", { name: "나의 별자리" });
   await expect(dialog.getByText("0점", { exact: true })).toBeVisible();
@@ -242,7 +243,7 @@ test("growth derives from real check-only completion and survives reload without
 
 test("constellation stays readable in dark theme with actual-only home metrics", async ({ page }) => {
   await page.setViewportSize({ width: 395, height: 844 });
-  await page.goto("/");
+  await openHome(page);
   const hero = page.getByRole("region", { name: "나의 별자리 미리보기" });
   const completion = page.locator(".completion-metric .metric-value");
   await expect(hero).toContainText("첫 번째 별빛");
@@ -262,7 +263,7 @@ for (const width of [320, 360, 390, 430]) {
   for (const theme of ["light", "dark"] as const) {
     test(`approved home teaser preserves all six stages at ${width}px in ${theme}`, async ({ page }) => {
       await page.setViewportSize({ width, height: 720 });
-      await page.goto("/");
+      await openHome(page);
       if (theme === "dark") await page.getByRole("button", { name: "다크 모드로 전환" }).click();
       for (const { stage, points, title } of [
         { stage: 1, points: 0, title: "첫 번째 별빛" },
@@ -303,7 +304,7 @@ for (const width of [320, 360, 390, 430]) {
 
 test("home teaser remains readable without artwork and opens by keyboard", async ({ page }) => {
   await page.route("**/assets/home-constellation/stage-01.webp", (route) => route.abort());
-  await page.goto("/");
+  await openHome(page);
   const card = page.getByRole("button", { name: "나의 별자리 STAGE 1 첫 번째 별빛 열기" });
   await expect(card).toContainText("첫 번째 별빛");
   await card.focus();
@@ -314,7 +315,7 @@ test("home teaser remains readable without artwork and opens by keyboard", async
 
 test("earned-stage gallery navigates only unlocked art and preserves live growth", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/");
+  await openHome(page);
   await expect(page.getByRole("button", { name: /나의 별자리 STAGE 1/ })).toBeVisible();
   await seedConstellationPoints(page, 20);
   await page.getByRole("button", { name: /나의 별자리 STAGE 3/ }).click();
@@ -360,7 +361,7 @@ test("earned-stage gallery navigates only unlocked art and preserves live growth
 
 test("gallery supports horizontal touch swipes and keeps vertical gestures available", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/");
+  await openHome(page);
   await expect(page.getByRole("button", { name: /나의 별자리 STAGE 1/ })).toBeVisible();
   await seedConstellationPoints(page, 20);
   await page.getByRole("button", { name: /나의 별자리 STAGE 3/ }).click();
@@ -386,7 +387,7 @@ test("gallery supports horizontal touch swipes and keeps vertical gestures avail
 
 test("stage gallery dot selectors have 44px touch targets without overflow at 320px", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 700 });
-  await page.goto("/");
+  await openHome(page);
   await expect(page.getByRole("button", { name: /나의 별자리 STAGE 1/ })).toBeVisible();
   await seedConstellationPoints(page, 200);
   await page.getByRole("button", { name: /나의 별자리 STAGE 6/ }).click();
@@ -436,7 +437,7 @@ test("stage gallery dot selectors have 44px touch targets without overflow at 32
 test("constellation modal keeps four rounded corners on mobile and honors reduced motion", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.goto("/");
+  await openHome(page);
   await expect(page.getByRole("button", { name: /나의 별자리 STAGE 1/ })).toBeVisible();
   await seedConstellationPoints(page, 7);
   await page.getByRole("button", { name: /나의 별자리 STAGE 2/ }).click();
@@ -458,7 +459,7 @@ test("constellation modal keeps four rounded corners on mobile and honors reduce
 
 test("hybrid scoring uses the dated plan, crosses the Stage on five actual completions, and persists undo", async ({ page }) => {
   await page.clock.setFixedTime(new Date("2026-12-08T20:00:00+09:00"));
-  await page.goto("/");
+  await openHome(page);
   await expect(page.getByRole("button", { name: /나의 별자리 STAGE 1/ })).toBeVisible();
   await seedConstellationPoints(page, 4); // Four legacy days retain four points.
   await page.evaluate(async () => {

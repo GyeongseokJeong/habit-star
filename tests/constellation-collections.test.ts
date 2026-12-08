@@ -94,13 +94,13 @@ describe("collection visual projection, independent of growth", () => {
   });
 
   it("renders only owned collections, current-stage wide images and selection status", () => {
-    const props = { collection: registry[1], onChoose() {}, storageUnavailable: true, stage: 4 as const, points: 50 };
+    const props = { collection: registry[1], async onChoose() {}, storageUnavailable: true, pointsByCollection: { fixture: 50, deer: 0 }, totalPoints: 50, todayOwner: "" };
     const html = renderToStaticMarkup(createElement(ConstellationCollectionGallery, { ...props, collections: registry }));
     expect(html).toContain('aria-pressed="true"');
     expect(html).toContain('aria-pressed="false"');
     expect(html).toContain("검증용 컬렉션");
     expect(html).toContain("2개 보유");
-    expect(html).toContain("이번 실행에만 적용돼요");
+    expect(html).toContain("다시 시도해 주세요");
     expect(html).toContain("/assets/fixture/home-4.webp");
     expect(html).not.toContain("/assets/fixture/portrait-4.webp");
     expect(html).not.toContain("앞으로 만날 컬렉션");
@@ -109,7 +109,7 @@ describe("collection visual projection, independent of growth", () => {
 
   it("shows future real locked entries inline without revealing artwork or treating them as selectable", () => {
     const html = renderToStaticMarkup(createElement(ConstellationCollectionGallery, {
-      collection: registry[0], collections: [registry[0]], stage: 4, points: 50, onChoose() {},
+      collection: registry[0], collections: [registry[0]], pointsByCollection: { deer: 50 }, totalPoints: 50, todayOwner: "", async onChoose() {},
       lockedCollections: [
         { id: "fixture", label: "검증용 컬렉션", requiredPoints: 200 },
         { id: "deer", label: "이미 보유한 항목", requiredPoints: 200 },

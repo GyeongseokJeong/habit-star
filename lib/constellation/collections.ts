@@ -1,7 +1,7 @@
 import catalog from "./collection-assets.json";
 import { CONSTELLATION_ART, type ConstellationStageNumber } from "./art";
 
-/** Visual choices are device preferences, not earned points or account records. */
+/** Legacy unscoped preference key; V4.4 never uses it as growth or account ownership evidence. */
 export const COLLECTION_PREFERENCE_KEY = "byeolharu_constellation_collection_v1";
 export const DEFAULT_COLLECTION_ID = "deer";
 

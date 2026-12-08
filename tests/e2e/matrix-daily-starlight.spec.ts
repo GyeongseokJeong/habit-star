@@ -1,3 +1,4 @@
+import { openHome } from "./fixtures/open-home";
 import { expect, test } from "@playwright/test";
 
 test.use({ timezoneId: "Asia/Seoul" });
@@ -20,7 +21,7 @@ test("calendar intensity reflects scheduled habits, not only recorded ratings", 
       "2026-11-29": records(8, 8),
     }));
   });
-  await page.goto("/");
+  await openHome(page);
   await page.getByRole("tab", { name: "달력", exact: true }).click();
   const today = page.getByRole("button", { name: /11월 28일 오늘, 1\/8 실천, 평균 5\.0점, 하루 별빛 12\.5%/ });
   await expect(today).toHaveClass(/tier-1/);
@@ -42,7 +43,7 @@ test("calendar intensity reflects scheduled habits, not only recorded ratings", 
 
 test("actual home, streak and calendar exclude prefilled demo completion without deleting it", async ({ page }) => {
   await page.clock.setFixedTime(new Date("2026-12-08T09:00:00+09:00"));
-  await page.goto("/");
+  await openHome(page);
   await page.getByRole("tab", { name: "전체", exact: true }).click();
   const metrics = page.getByRole("region", { name: "오늘의 통계" });
   const completion = metrics.locator(".completion-metric .metric-value");

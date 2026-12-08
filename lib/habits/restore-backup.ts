@@ -18,7 +18,10 @@ function validEntity(value: unknown): value is Entity {
       typeof e.id !== "string" || typeof e.day !== "string" ||
       e.key !== entityKey(e.kind, e.id, e.day) || !record(e.data) ||
       typeof e.deleted !== "boolean" || !nonnegative(e.version)) return false;
-  if (e.kind === "days") return validDay(e.day) && e.id === e.day;
+  if (e.kind === "days") return validDay(e.day) && e.id === e.day &&
+    ["constellationSelection", "constellationOwner"].every(key => optional(e.data[key], v =>
+      typeof v === "string" && /^[a-z][a-z0-9-]{0,63}$/.test(v))) &&
+    optional(e.data.constellationPeak, v => nonnegative(v) && (v as number) >= 600 && (v as number) % 200 === 0);
   if (!uuid(e.id) || (e.kind === "habits" ? e.day !== "" : !validDay(e.day)) ||
       !nonnegative(e.data.position ?? 0) || (e.data.id !== undefined && e.data.id !== e.id)) return false;
   return isHabit({
@@ -77,6 +80,7 @@ export function parseRestorableState(content: string, expectedScope: string): St
   catch { throw Error("잘못된 백업 시간대입니다."); }
   const boolean = (v: unknown) => typeof v === "boolean";
   if (!optional(s.hydrated, boolean) || !optional(s.hasUserEdits, boolean) ||
+      !optional(s.constellationFirstChoicePending, boolean) ||
       !optional(s.recoveryAcknowledged, boolean) || !optional(s.localRevision, nonnegative) ||
       !optional(s.localSavedAt, time) || !optional(s.imported, string) ||
       !optional(s.demoConfirmedDailyEntryKeys, v => Array.isArray(v) && v.every(string)) ||

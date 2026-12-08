@@ -1,3 +1,4 @@
+import { openHome } from "./fixtures/open-home";
 import { expect, test } from "@playwright/test";
 
 const templates = [
@@ -17,7 +18,7 @@ for (const width of [320, 361, 390, 430]) {
     // the new habit is scheduled and visible regardless of the runner date.
     await page.clock.install({ time: new Date("2026-11-19T12:00:00Z") });
     await page.setViewportSize({ width, height: 740 });
-    await page.goto("/");
+    await openHome(page);
     await expect(
       page.getByRole("button", { name: "새 습관 추가", exact: true }),
     ).toBeEnabled();
@@ -105,7 +106,7 @@ for (const width of [320, 361, 390, 430]) {
 
 test("templates are keyboard accessible in dark mode", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 740 });
-  await page.goto("/");
+  await openHome(page);
   // The mode stored on the device is restored asynchronously. Do not click
   // before hydration finishes, or a late restore can revert the dark toggle.
   await expect(page.locator("html")).toHaveAttribute("data-byeolharu-theme", /^(light|dark)$/);
@@ -134,7 +135,7 @@ test("settings and reflection preserve each other's fields offline", async ({
   // of weekends, holidays, and the machine's wall-clock date.
   await page.clock.install({ time: new Date("2026-11-19T12:00:00Z") });
   await page.setViewportSize({ width: 320, height: 740 });
-  await page.goto("/");
+  await openHome(page);
   await expect(
     page.getByRole("button", { name: "새 습관 추가", exact: true }),
   ).toBeEnabled();
@@ -239,7 +240,7 @@ test("settings and reflection preserve each other's fields offline", async ({
 test("direct entry remains available without selecting a template", async ({
   page,
 }) => {
-  await page.goto("/");
+  await openHome(page);
   await page.getByRole("button", { name: "새 습관 추가" }).click();
   await page.getByPlaceholder("예: 하루 10분 책 읽기").fill("직접 만든 습관");
   await page.getByRole("button", { name: "새 습관 추가하기" }).click();
@@ -252,7 +253,7 @@ test("rapid stars update immediately, keep the card steady, and persist the last
   page,
   context,
 }) => {
-  await page.goto("/");
+  await openHome(page);
   await expect(
     page.getByRole("button", { name: "새 습관 추가", exact: true }),
   ).toBeEnabled();
@@ -325,7 +326,7 @@ test.describe("mobile touch stars", () => {
   });
 
   test("touching an already rated star clears its fill and completion state", async ({ page }) => {
-    await page.goto("/");
+    await openHome(page);
     await page.getByRole("tab", { name: "전체", exact: true }).click();
     await page.locator(".normal-done-toggle").click();
     const card = page.locator(".habit-card").filter({
@@ -347,7 +348,7 @@ test.describe("mobile touch stars", () => {
 });
 
 test("keyboard star focus stays accessible without a filled background tile", async ({ page }) => {
-  await page.goto("/");
+  await openHome(page);
   // Wait for the hydrated guest snapshot and initial time-based tab selection.
   // Otherwise startup effects can move the completed card out of the active tab
   // after focus, making subsequent accessibility assertions lose their target.
@@ -371,7 +372,7 @@ test("keyboard star focus stays accessible without a filled background tile", as
 
 
 test("guest storage failure clears after a successful retry without losing the record", async ({ page }) => {
-  await page.goto("/");
+  await openHome(page);
   // Resolve the initial guest snapshot and time-based tab before manual navigation.
   // Otherwise an async startup tab selection can hide the target card mid-test.
   // An entirely completed time-period hides cards behind the completed-group toggle.
@@ -460,7 +461,7 @@ test("guest storage failure clears after a successful retry without losing the r
 
 test("the scheduled time stays aligned with the selected routine period", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 740 });
-  await page.goto("/");
+  await openHome(page);
   await page.getByRole("button", { name: "새 습관 추가", exact: true }).click();
   const editor=page.getByRole("dialog", { name: "나를 위한 새로운 습관" });
   const time=editor.getByLabel("예정 시간");
@@ -487,7 +488,7 @@ test("the scheduled time stays aligned with the selected routine period", async 
 test("habit deletion uses a separate confirmation that preserves the editor on cancel", async ({ page }) => {
   await page.clock.install({ time: new Date("2026-11-19T12:00:00Z") });
   await page.setViewportSize({ width: 390, height: 740 });
-  await page.goto("/");
+  await openHome(page);
   await page.getByRole("button", { name: "새 습관 추가", exact: true }).click();
   const editor = page.getByRole("dialog", { name: "나를 위한 새로운 습관" });
   await editor.getByPlaceholder("예: 하루 10분 책 읽기").fill("삭제 테스트 습관");
@@ -523,7 +524,7 @@ test("habit deletion uses a separate confirmation that preserves the editor on c
 test("editing keeps uncommon icon visible without expanding the entire icon palette", async ({ page }) => {
   await page.clock.install({ time: new Date("2026-11-19T12:00:00Z") });
   await page.setViewportSize({ width: 390, height: 740 });
-  await page.goto("/");
+  await openHome(page);
   await page.getByRole("button", { name: "새 습관 추가", exact: true }).click();
   const create = page.getByRole("dialog", { name: "나를 위한 새로운 습관" });
   await create.getByPlaceholder("예: 하루 10분 책 읽기").fill("나의 명상");
@@ -544,7 +545,7 @@ test("editing keeps uncommon icon visible without expanding the entire icon pale
 
 test("manually selected time clears a template selection indicator", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 740 });
-  await page.goto("/");
+  await openHome(page);
   await page.getByRole("button", { name: "새 습관 추가", exact: true }).click();
   const create = page.getByRole("dialog", { name: "나를 위한 새로운 습관" });
   const template = create.getByRole("button", { name: "독서 20분 템플릿" });

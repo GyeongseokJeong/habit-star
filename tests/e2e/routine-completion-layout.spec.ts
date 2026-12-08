@@ -1,3 +1,4 @@
+import { openHome } from "./fixtures/open-home";
 import { expect, test } from "@playwright/test";
 import { seedLegacyFiveHabits } from "./fixtures/legacy-five-habits";
 
@@ -12,7 +13,7 @@ async function setCompact(page: import("@playwright/test").Page) {
 
 test("all time tabs and calendar keep each view’s approved content gap", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/");
+  await openHome(page);
   await expect(page.getByRole("button", { name: "새 습관 추가", exact: true })).toBeEnabled();
 
   for (const mode of ["normal", "compact"]) {
@@ -34,7 +35,7 @@ test("all time tabs and calendar keep each view’s approved content gap", async
 
 test("empty and completed time tabs share the normal card height", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/");
+  await openHome(page);
   await page.getByRole("tab", { name: "낮", exact: true }).click();
   const empty = page.locator(".empty-time-routine");
   await expect(empty).toBeVisible();
@@ -48,7 +49,7 @@ test("empty and completed time tabs share the normal card height", async ({ page
 
 test("morning and day completion copy does not claim the whole day is finished", async ({ page }) => {
   await seedLegacyFiveHabits(page);
-  await page.goto("/");
+  await openHome(page);
   await expect(page.getByRole("button", { name: "새 습관 추가", exact: true })).toBeEnabled();
   await page.getByRole("tab", { name: "아침", exact: true }).click();
   await expect(page.locator(".routine-completion-card")).toContainText("아침 루틴을 모두 마쳤어요");
@@ -82,7 +83,7 @@ test("morning and day completion copy does not claim the whole day is finished",
 
 test("other-period cards stay hidden while their records remain in day and all folds", async ({ page }) => {
   await seedLegacyFiveHabits(page);
-  await page.goto("/");
+  await openHome(page);
   await expect(page.getByRole("button", { name: "새 습관 추가", exact: true })).toBeEnabled();
   await page.getByRole("tab", { name: "낮", exact: true }).click();
   await page.locator(".normal-done-toggle").click();
@@ -112,7 +113,7 @@ test("other-period cards stay hidden while their records remain in day and all f
 test("compact view uses scoped completion copy and keeps completed items folded", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await seedLegacyFiveHabits(page);
-  await page.goto("/");
+  await openHome(page);
   await expect(page.getByRole("button", { name: "새 습관 추가", exact: true })).toBeEnabled();
   await setCompact(page);
   await page.getByRole("tab", { name: "아침", exact: true }).click();
@@ -131,7 +132,7 @@ test("completed day tab links to All when later night habits remain", async ({ p
   await page.clock.setFixedTime(new Date("2026-11-19T14:00:00+09:00"));
   await page.setViewportSize({ width: 390, height: 844 });
   await seedLegacyFiveHabits(page);
-  await page.goto("/");
+  await openHome(page);
   await expect(page.getByRole("button", { name: "새 습관 추가", exact: true })).toBeEnabled();
   await page.getByRole("tab", { name: "낮", exact: true }).click();
 
@@ -156,7 +157,7 @@ test("completed day tab links to All when later night habits remain", async ({ p
 test("compact completed time tab shows the same link and preserves 88px minimum", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 844 });
   await seedLegacyFiveHabits(page);
-  await page.goto("/");
+  await openHome(page);
   await expect(page.getByRole("button", { name: "새 습관 추가", exact: true })).toBeEnabled();
   await setCompact(page);
   await page.getByRole("tab", { name: "낮", exact: true }).click();

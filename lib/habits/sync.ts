@@ -5,7 +5,18 @@ export { nextSendableOperation } from "./sync-queue";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { canUseOfflineVerifiedSession } from "../supabase/offline-auth";
 import { LocalRepository, type State } from "./repository";
-import { type Entity, type Operation, type Conflict, same } from "./domain";
+import { type Entity, type Operation, type Conflict, same, type Payload } from "./domain";
+import { COLLECTION_OWNER, COLLECTION_PEAK } from "../constellation/collection-attribution";
+
+/** Immutable first server-committed owner and earned milestone win over a
+ * stale local operation. Other day fields use the existing overlay rules. */
+function preserveCommittedDayMetadata(data: Payload, remote?: Entity): Payload {
+  if (!remote || remote.kind !== "days" || remote.deleted || remote.version <= 0) return data;
+  if (typeof remote.data[COLLECTION_OWNER] === "string") data[COLLECTION_OWNER] = remote.data[COLLECTION_OWNER];
+  const remotePeak = remote.data[COLLECTION_PEAK], localPeak = data[COLLECTION_PEAK];
+  if (typeof remotePeak === "number") data[COLLECTION_PEAK] = Math.max(remotePeak, typeof localPeak === "number" ? localPeak : 0);
+  return data;
+}
 export type SyncResult =
   | { status: "applied"; entities: Entity[]; revision: number }
   | { status: "conflict"; conflict: Conflict };
@@ -103,6 +114,7 @@ export function reconcileConflicts(state: State, incoming: Conflict[]) {
   state.conflicts = [...all.values()];
 }
 export function overlay(state: State, rows: Entity[]) {
+  const committedRows = new Map(rows.map(row => [row.key, row]));
   for (const row of rows) {
     const prior = state.entities[row.key];
     if (!prior || row.version >= prior.version) state.entities[row.key] = row;
@@ -121,7 +133,7 @@ export function overlay(state: State, rows: Entity[]) {
         kind: c.kind,
         id: c.id,
         day: c.day,
-        data,
+        data: preserveCommittedDayMetadata(data, committedRows.get(c.key)),
         version: remote?.version ?? 0,
         deleted: c.deleted,
       };
@@ -135,7 +147,7 @@ export function overlay(state: State, rows: Entity[]) {
         kind: c.kind,
         id: c.id,
         day: c.day,
-        data: c.data,
+        data: preserveCommittedDayMetadata({ ...c.data }, committedRows.get(c.key)),
         deleted: c.deleted,
         version: c.base?.version ?? 0,
       };
@@ -162,8 +174,8 @@ export function acknowledge(state: State, op: Operation, result: SyncResult) {
       for (const k of Object.keys(c.data))
         if (!c.base || !same(c.base.data[k], c.data[k])) data[k] = c.data[k];
       c.base = structuredClone(row);
-      c.data = data;
-      current.set(c.key, { ...row, data, deleted: c.deleted });
+      c.data = preserveCommittedDayMetadata(data, row);
+      current.set(c.key, { ...row, data: c.data, deleted: c.deleted });
     }
   overlay(state, result.entities);
 }

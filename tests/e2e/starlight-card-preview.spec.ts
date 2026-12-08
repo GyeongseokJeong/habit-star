@@ -1,3 +1,4 @@
+import { openHome } from "./fixtures/open-home";
 import { expect, test } from "@playwright/test";
 import { seedConstellationPoints } from "./fixtures/constellation-points";
 
@@ -10,7 +11,7 @@ for (const width of [320, 375, 390, 430]) {
   for (const theme of ["light", "dark"] as const) {
     test(`V5 STEP 1 preview is read-only, 4:5 and navigable at ${width}px in ${theme}`, async ({ page }) => {
       await page.setViewportSize({ width, height: 820 });
-      await page.goto("/");
+      await openHome(page);
       const opener = page.getByRole("button", { name: /나의 별자리 STAGE 1/ });
       await expect(opener).toBeVisible();
       if (theme === "dark") {
@@ -74,7 +75,7 @@ for (const width of [320, 375, 390, 430]) {
 
 test("V5 returning from preview reveals the restored focus on a short viewport", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
-  await page.goto("/");
+  await openHome(page);
   await expect(page.getByRole("button", { name: /나의 별자리 STAGE 1/ })).toBeVisible();
   await page.getByRole("button", { name: /나의 별자리 STAGE 1/ }).click();
   const dialog = page.getByRole("dialog", { name: "나의 별자리" });
@@ -91,7 +92,7 @@ test("V5 returning from preview reveals the restored focus on a short viewport",
 
 test("V5.4 preview uses each selected unlocked stage and preserves live metrics and gallery selection", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/");
+  await openHome(page);
   await expect(page.getByRole("button", { name: /나의 별자리 STAGE 1/ })).toBeVisible();
   await seedConstellationPoints(page, 20);
   const opener = page.getByRole("button", { name: /나의 별자리 STAGE 3/ });
@@ -120,7 +121,7 @@ test("V5.4 preview uses each selected unlocked stage and preserves live metrics 
 
 test("V5 approved artwork stays intact at Stage 6 with a single current Stage label", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/");
+  await openHome(page);
   await expect(page.getByRole("button", { name: /나의 별자리 STAGE 1/ })).toBeVisible();
   await seedConstellationPoints(page, 200);
   await page.getByRole("button", { name: /나의 별자리 STAGE 6/ }).click();
@@ -146,7 +147,7 @@ test("V5 approved artwork stays intact at Stage 6 with a single current Stage la
 for (const size of [{ width: 320, height: 640 }, { width: 390, height: 844 }]) {
   test(`V5 minimal preview starts at the card top after switching from a scrolled growth detail at ${size.width}x${size.height}`, async ({ page }) => {
     await page.setViewportSize(size);
-    await page.goto("/");
+    await openHome(page);
     await expect(page.getByRole("button", { name: /나의 별자리 STAGE 1/ })).toBeVisible();
     await page.getByRole("button", { name: /나의 별자리 STAGE 1/ }).click();
     const growth = page.getByRole("dialog", { name: "나의 별자리" });

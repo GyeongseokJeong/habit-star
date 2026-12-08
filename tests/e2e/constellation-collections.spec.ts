@@ -1,3 +1,4 @@
+import { openHome } from "./fixtures/open-home";
 import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 import { COLLECTION_PREFERENCE_KEY, CONSTELLATION_COLLECTIONS, BASE_COLLECTIONS, DEFAULT_COLLECTION, collectionArt } from "../../lib/constellation/collections";
@@ -19,17 +20,30 @@ async function entities(page: Page) {
   });
 }
 
+function practiceEntities(value: unknown) {
+  return Object.fromEntries(Object.entries(value as Record<string, { kind: string }>).filter(([, row]) => row.kind !== "days"));
+}
+
+async function selectCollection(page: Page, label: string) {
+  await page.locator("button.starlit-card").click();
+  await page.getByRole("button", { name: /컬렉션 보기/ }).click();
+  await page.getByRole("button", { name: label, exact: true }).click();
+  await page.getByRole("dialog", { name: /로 변경할까요\?$/ }).getByRole("button", { name: "변경하기" }).click();
+  await expect(page.getByRole("button", { name: label + ", 컬렉션 보기" })).toBeVisible();
+  await page.keyboard.press("Escape");
+}
+
 for (const width of [320, 390, 430]) for (const theme of ["light", "dark"]) {
   test(`collection selection is compatible with the released catalog at ${width}px in ${theme}`, async ({ page }) => {
     test.setTimeout(120_000);
     await page.setViewportSize({ width, height: 840 });
     await page.clock.setFixedTime(new Date("2026-11-19T20:00:00+09:00"));
-    await page.goto("/");
+    await openHome(page);
     await expect(page.getByRole("button", { name: /나의 별자리 STAGE 1/ })).toBeVisible();
     await page.evaluate(key => localStorage.setItem(key, "unavailable-collection"), COLLECTION_PREFERENCE_KEY);
     await seedConstellationPoints(page, 50);
     if (theme === "dark") await page.getByRole("button", { name: "다크 모드로 전환" }).click();
-    const opener = page.getByRole("button", { name: /나의 별자리 STAGE 4/ });
+    const opener = page.locator("button.starlit-card");
     await expect(opener.locator("img")).toHaveAttribute("src", collectionArt(DEFAULT_COLLECTION, 4).homeSrc);
     const before = await entities(page);
     await opener.click();
@@ -51,7 +65,7 @@ for (const width of [320, 390, 430]) for (const theme of ["light", "dark"]) {
       await expect(gallery.getByText("앞으로 만날 컬렉션")).toHaveCount(0);
       for (const item of BASE_COLLECTIONS) {
         const thumbnail = options.getByRole("button", { name: item.label, exact: true }).locator("img");
-        await expect(thumbnail).toHaveAttribute("src", collectionArt(item, 4).homeSrc);
+        await expect(thumbnail).toHaveAttribute("src", collectionArt(item, item.id === DEFAULT_COLLECTION.id ? 4 : 1).homeSrc);
         await expect(thumbnail).toHaveCSS("object-fit", "contain");
         await expect.poll(() => thumbnail.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(1950);
       }
@@ -61,13 +75,13 @@ for (const width of [320, 390, 430]) for (const theme of ["light", "dark"]) {
       expect(geometry.scroll).toBeLessThanOrEqual(geometry.client);
       const savedBefore = await page.evaluate(key => localStorage.getItem(key), COLLECTION_PREFERENCE_KEY);
       await choice.focus(); await page.keyboard.press("Enter");
-      const confirm = page.getByRole("dialog", { name: "컬렉션을 변경할까요?" });
+      const confirm = page.getByRole("dialog", { name: /로 변경할까요\?$/ });
       await expect(confirm).toBeVisible();
-      await expect(confirm.locator("img")).toHaveAttribute("src", collectionArt(collection, 4).homeSrc);
+      await expect(confirm.locator("img")).toHaveAttribute("src", collectionArt(collection, 1).homeSrc);
       await expect(confirm.locator("img")).toHaveCSS("object-fit", "contain");
-      await expect(confirm).toContainText("지금까지 모은 별빛과 성장 단계는 그대로 유지돼요.");
+      await expect(confirm).toContainText("성장 기록은");
       expect(await page.evaluate(key => localStorage.getItem(key), COLLECTION_PREFERENCE_KEY)).toBe(savedBefore);
-      expect(await entities(page)).toEqual(before);
+      expect(practiceEntities(await entities(page))).toEqual(practiceEntities(before));
       for (const button of await confirm.getByRole("button").all()) {
         const box = await button.boundingBox();
         expect(box!.width).toBeGreaterThanOrEqual(44);
@@ -85,18 +99,18 @@ for (const width of [320, 390, 430]) for (const theme of ["light", "dark"]) {
       await expect(gallery).toHaveCount(0);
       await expect(entry).toContainText(collection.label);
       await expect(entry).toBeFocused();
-      await expect(detail.locator(".constellation-growth-numbers strong")).toHaveText("50점");
+      await expect(detail.locator(".constellation-growth-numbers strong")).toHaveText("0점");
       const art = detail.locator(".constellation-scene img");
-      await expect(art).toHaveAttribute("src", new RegExp(encodeURIComponent(collectionArt(collection, 4).src)));
+      await expect(art).toHaveAttribute("src", new RegExp(encodeURIComponent(collectionArt(collection, 1).src)));
       await expect(detail.getByRole("button", { name: /Stage 5 / })).toHaveCount(0);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
       await detail.getByRole("button", { name: /원화 크게 보기/ }).click();
       const zoom = page.getByRole("dialog", { name: /원화 확대 감상/ });
-      await expect(zoom.locator("img")).toHaveAttribute("src", new RegExp(encodeURIComponent(collectionArt(collection, 4).src)));
+      await expect(zoom.locator("img")).toHaveAttribute("src", new RegExp(encodeURIComponent(collectionArt(collection, 1).src)));
       await zoom.getByRole("button", { name: "확대 감상 닫기" }).click();
       await detail.getByRole("button", { name: "별빛 카드 만들기" }).click();
       const preview = page.getByRole("dialog", { name: "별빛 카드" });
-      await expect(preview.locator("img")).toHaveAttribute("src", new RegExp(encodeURIComponent(collectionArt(collection, 4).src)));
+      await expect(preview.locator("img")).toHaveAttribute("src", new RegExp(encodeURIComponent(collectionArt(collection, 1).src)));
       if (width === 390 && theme === "dark") {
         const result = page.waitForEvent("download", { timeout: 90_000 });
         await preview.getByRole("button", { name: "이미지 저장" }).click();
@@ -107,10 +121,10 @@ for (const width of [320, 390, 430]) for (const theme of ["light", "dark"]) {
       }
       await page.keyboard.press("Escape");
       await page.keyboard.press("Escape");
-      await expect(opener.locator("img")).toHaveAttribute("src", collectionArt(collection, 4).homeSrc);
+      await expect(opener.locator("img")).toHaveAttribute("src", collectionArt(collection, 1).homeSrc);
       await page.reload();
-      await expect(opener.locator("img")).toHaveAttribute("src", collectionArt(collection, 4).homeSrc);
-      expect(await entities(page)).toEqual(before);
+      await expect(opener.locator("img")).toHaveAttribute("src", collectionArt(collection, 1).homeSrc);
+      expect(practiceEntities(await entities(page))).toEqual(practiceEntities(before));
       await opener.click();
       await entry.click();
       await expect(options.getByRole("button", { name: collection.label, exact: true })).toHaveAttribute("aria-pressed", "true");
@@ -124,11 +138,11 @@ test("approved whale home stages 4 and 5 load the distinct, user-confirmed asset
   const whale = CONSTELLATION_COLLECTIONS.find(collection => collection.id === "whale")!;
   expect(whale).toBeDefined();
   await page.clock.setFixedTime(new Date("2026-11-19T20:00:00+09:00"));
-  await page.goto("/");
+  await openHome(page);
   await expect(page.getByRole("button", { name: /나의 별자리 STAGE 1/ })).toBeVisible();
-  await page.evaluate(key => localStorage.setItem(key, "whale"), COLLECTION_PREFERENCE_KEY);
+  await selectCollection(page, "은하 고래");
   for (const [points, stage] of [[50, 4], [100, 5]] as const) {
-    await seedConstellationPoints(page, points);
+    await seedConstellationPoints(page, points, "whale");
     const hero = page.getByRole("button", { name: new RegExp("나의 별자리 STAGE " + stage) });
     const art = hero.locator("img");
     await expect(art).toHaveAttribute("src", collectionArt(whale, stage).homeSrc);
@@ -143,11 +157,11 @@ test("approved worldtree V2 stages 1 through 6 display their matching home and p
   const tree = CONSTELLATION_COLLECTIONS.find(collection => collection.id === "worldtree")!;
   expect(tree).toBeDefined();
   await page.clock.setFixedTime(new Date("2026-11-19T20:00:00+09:00"));
-  await page.goto("/");
+  await openHome(page);
   await expect(page.getByRole("button", { name: /나의 별자리 STAGE 1/ })).toBeVisible();
-  await page.evaluate(key => localStorage.setItem(key, "worldtree"), COLLECTION_PREFERENCE_KEY);
+  await selectCollection(page, "세계수");
   for (const [points, stage] of [[0, 1], [7, 2], [20, 3], [50, 4], [100, 5], [200, 6]] as const) {
-    await seedConstellationPoints(page, points);
+    await seedConstellationPoints(page, points, "worldtree");
     const hero = page.getByRole("button", { name: new RegExp("나의 별자리 STAGE " + stage) });
     const artwork = collectionArt(tree, stage);
     const home = hero.locator("img");
@@ -168,10 +182,10 @@ test("approved worldtree V2 stages 1 through 6 display their matching home and p
 test("gallery back preserves past-stage browsing, changing the collection returns to live stage", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 780 });
   await page.clock.setFixedTime(new Date("2026-11-19T20:00:00+09:00"));
-  await page.goto("/");
+  await openHome(page);
   await expect(page.getByRole("button", { name: /나의 별자리 STAGE 1/ })).toBeVisible();
   await seedConstellationPoints(page, 50);
-  const opener = page.getByRole("button", { name: /나의 별자리 STAGE 4/ });
+  const opener = page.locator("button.starlit-card");
   await opener.click();
   const detail = page.getByRole("dialog", { name: "나의 별자리" });
   await detail.getByRole("button", { name: "이전 별자리" }).click();
@@ -187,11 +201,11 @@ test("gallery back preserves past-stage browsing, changing the collection return
   const whale = gallery.getByRole("button", { name: "은하 고래", exact: true });
   const current = gallery.getByRole("button", { name: "별빛 사슴", exact: true });
   await current.click();
-  const confirm = page.getByRole("dialog", { name: "컬렉션을 변경할까요?" });
+  const confirm = page.getByRole("dialog", { name: /로 변경할까요\?$/ });
   await expect(confirm).toHaveCount(0);
   await expect(gallery).toBeVisible();
   await whale.click();
-  await expect(confirm.locator("img")).toHaveAttribute("src", collectionArt(BASE_COLLECTIONS.find(item => item.id === "whale")!, 4).homeSrc);
+  await expect(confirm.locator("img")).toHaveAttribute("src", collectionArt(BASE_COLLECTIONS.find(item => item.id === "whale")!, 1).homeSrc);
   await page.keyboard.press("Escape");
   await expect(confirm).toHaveCount(0);
   await expect(gallery).toBeVisible();
@@ -201,9 +215,9 @@ test("gallery back preserves past-stage browsing, changing the collection return
   await entry.click();
   await whale.click();
   await confirm.getByRole("button", { name: "변경하기", exact: true }).click();
-  await expect(detail.getByRole("heading", { name: "나의 작은 별자리" })).toBeVisible();
+  await expect(detail.getByRole("heading", { name: "첫 번째 별빛" })).toBeVisible();
   await expect(detail.getByText("지난 별자리", { exact: true })).toHaveCount(0);
-  await expect(detail.locator(".constellation-growth-numbers strong")).toHaveText("50점");
+  await expect(detail.locator(".constellation-growth-numbers strong")).toHaveText("0점");
   await entry.click();
   await gallery.getByRole("button", { name: "닫기", exact: true }).click();
   await expect(gallery).toHaveCount(0);
@@ -212,35 +226,32 @@ test("gallery back preserves past-stage browsing, changing the collection return
   await expect(detail.getByRole("button", { name: "은하 고래, 컬렉션 보기" })).toBeVisible();
 });
 
-test("a failed optional preference save preserves the session choice and warns without touching records", async ({ page }) => {
-  await page.goto("/");
-  const opener = page.getByRole("button", { name: /나의 별자리 STAGE 1/ });
-  await expect(opener).toBeVisible();
+test("a failed durable collection save leaves the existing selection and records unchanged", async ({ page }) => {
+  await openHome(page);
   const before = await entities(page);
-  await page.evaluate(key => {
-    const original = Storage.prototype.setItem;
-    Storage.prototype.setItem = function(k, v) {
-      if (k === key) throw new Error("test preference storage unavailable");
-      return original.call(this, k, v);
+  await page.locator("button.starlit-card").click();
+  await page.getByRole("button", { name: /컬렉션 보기/ }).click();
+  await page.getByRole("button", { name: "세계수", exact: true }).click();
+  await page.evaluate(() => {
+    const original = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function(...args) {
+      if (this.name === "scopes") throw new Error("test storage failure");
+      return original.apply(this, args);
     };
-  }, COLLECTION_PREFERENCE_KEY);
-  await opener.click();
-  const detail = page.getByRole("dialog", { name: "나의 별자리" });
-  await detail.getByRole("button", { name: /컬렉션 보기/ }).click();
-  await page.getByRole("dialog", { name: "별빛 컬렉션" }).getByRole("button", { name: "세계수", exact: true }).click();
-  await page.getByRole("dialog", { name: "컬렉션을 변경할까요?" }).getByRole("button", { name: "변경하기", exact: true }).click();
-  await expect(detail.getByRole("button", { name: "세계수, 컬렉션 보기" })).toBeVisible();
-  await expect(detail.getByRole("status")).toContainText("이번 실행에만 적용돼요");
-  await expect(detail.locator(".constellation-growth-numbers strong")).toHaveText("0점");
+  });
+  const confirm = page.getByRole("dialog", { name: "세계수로 변경할까요?" });
+  await confirm.getByRole("button", { name: "변경하기", exact: true }).click();
+  await expect(confirm.getByRole("alert")).toContainText("저장하지 못했어요");
+  await confirm.getByRole("button", { name: "취소", exact: true }).click();
+  await expect(page.getByRole("button", { name: "별빛 사슴", exact: true })).toHaveAttribute("aria-pressed", "true");
   expect(await entities(page)).toEqual(before);
 });
-
 
 test("collection confirmation shows only the current stage of every target and never previews a locked stage", async ({ page }) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 320, height: 640 });
   await page.clock.setFixedTime(new Date("2026-11-19T20:00:00+09:00"));
-  await page.goto("/");
+  await openHome(page);
   await expect(page.getByRole("button", { name: /나의 별자리 STAGE 1/ })).toBeVisible();
   await page.evaluate(({ key, id }) => localStorage.setItem(key, id), { key: COLLECTION_PREFERENCE_KEY, id: DEFAULT_COLLECTION.id });
   for (const [points, stage] of [[0, 1], [7, 2], [20, 3], [50, 4], [100, 5], [200, 6]] as const) {
@@ -253,10 +264,10 @@ test("collection confirmation shows only the current stage of every target and n
     for (const collection of BASE_COLLECTIONS.filter(item => item.id !== DEFAULT_COLLECTION.id)) {
       const choice = gallery.getByRole("button", { name: collection.label, exact: true });
       await choice.click();
-      const confirm = page.getByRole("dialog", { name: "컬렉션을 변경할까요?" });
+      const confirm = page.getByRole("dialog", { name: /로 변경할까요\?$/ });
       const image = confirm.locator("img");
       await expect(image).toHaveCount(1);
-      await expect(image).toHaveAttribute("src", collectionArt(collection, stage).homeSrc);
+      await expect(image).toHaveAttribute("src", collectionArt(collection, 1).homeSrc);
       await expect.poll(() => image.evaluate((img: HTMLImageElement) => [img.naturalWidth, img.naturalHeight])).toEqual([1950, 850]);
       await expect(confirm.getByRole("button", { name: "변경하기" })).toBeInViewport();
       if (stage === 1) {
@@ -277,4 +288,80 @@ test("collection confirmation shows only the current stage of every target and n
     await expect(detail.locator(".constellation-growth-numbers strong")).toHaveText(points + "점");
     await page.keyboard.press("Escape");
   }
+});
+
+for (const width of [320, 390, 430]) for (const theme of ["light", "dark"] as const) {
+  test(`new user previews Stage 4 but starts at Stage 1 at ${width}px in ${theme}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 680 });
+    await page.emulateMedia({ colorScheme: theme });
+    await page.addInitScript(mode => localStorage.setItem("byeolharu_v3_theme_mode", mode), theme);
+    await page.goto("/");
+    const first = page.getByRole("dialog", { name: "나만의 별자리를 선택해요" });
+    await expect(first).toBeVisible();
+    await expect(page.locator("html")).toHaveAttribute("data-byeolharu-theme", theme);
+    await expect(first).toHaveAccessibleDescription(/이미지는 성장한 모습의 예시예요.*처음에는 작은 별빛부터 시작해요/);
+    await expect(first.getByText(/STAGE\s*[1-6]|\d+점/)).toHaveCount(0);
+    await expect(first.getByRole("button", { name: "선택한 별자리로 시작하기" })).toBeDisabled();
+    for (const item of BASE_COLLECTIONS) {
+      const button = first.getByRole("button", { name: item.label, exact: true });
+      await expect(button).toHaveAttribute("aria-pressed", "false");
+      await expect(button.locator("img")).toHaveAttribute("src", collectionArt(item, 4).homeSrc);
+      await expect(button.locator("img")).toHaveCSS("object-fit", "contain");
+      await expect.poll(() => button.locator("img").evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(1950);
+      expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    }
+    expect(await first.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await expect.poll(async () => {
+      const box = await first.boundingBox();
+      return Math.round(Math.abs(box!.y + box!.height / 2 - 340));
+    }).toBeLessThanOrEqual(2);
+    await page.keyboard.press("Escape");
+    await expect(first).toBeVisible();
+    const id = width === 320 ? "deer" : width === 390 ? "whale" : "worldtree";
+    const chosen = BASE_COLLECTIONS.find(c => c.id === id)!;
+    const option = first.getByRole("button", { name: chosen.label, exact: true });
+    await option.focus();
+    await page.keyboard.press("Enter");
+    await expect(option).toHaveAttribute("aria-pressed", "true");
+    await first.getByRole("button", { name: /로 시작하기$/ }).click();
+    await expect(first).toHaveCount(0);
+    const hero = page.locator("button.starlit-card");
+    await expect(hero.locator("img")).toHaveAttribute("src", collectionArt(chosen, 1).homeSrc);
+    await expect(hero.locator(".starlit-kicker")).toHaveText("STAGE 1");
+    await hero.click();
+    const detail = page.getByRole("dialog", { name: "나의 별자리" });
+    await expect(detail.locator(".constellation-growth-numbers strong")).toHaveText("0점");
+    await page.keyboard.press("Escape");
+    await page.reload();
+    await expect(hero.locator("img")).toHaveAttribute("src", collectionArt(chosen, 1).homeSrc);
+    await expect(first).toHaveCount(0);
+  });
+}
+
+test("first actual practice freezes today's attribution while switching artwork immediately", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-12-08T20:00:00+09:00"));
+  await openHome(page);
+  await page.getByRole("button", { name: "새 습관 추가", exact: true }).click();
+  await page.getByPlaceholder("예: 하루 10분 책 읽기").fill("독립 성장 확인");
+  await page.getByRole("button", { name: "새 습관 추가하기" }).click();
+  await page.getByRole("button", { name: "독립 성장 확인 5점", exact: true }).click();
+  const hero = page.locator("button.starlit-card");
+  await hero.click();
+  const detail = page.getByRole("dialog", { name: "나의 별자리" });
+  await expect(detail.locator(".constellation-growth-numbers strong")).not.toHaveText("0점");
+  await detail.getByRole("button", { name: /컬렉션 보기/ }).click();
+  const gallery = page.getByRole("dialog", { name: "별빛 컬렉션" });
+  await gallery.getByRole("button", { name: "은하 고래", exact: true }).click();
+  const confirm = page.getByRole("dialog", { name: "은하 고래로 변경할까요?" });
+  await expect(confirm).toContainText("오늘의 별빛은 별빛 사슴에 쌓여요.");
+  await confirm.getByRole("button", { name: "변경하기" }).click();
+  await expect(detail.locator(".constellation-growth-numbers strong")).toHaveText("0점");
+  await expect(detail.locator(".constellation-day-owner")).toContainText("별빛 사슴");
+  await page.keyboard.press("Escape");
+  await page.clock.setFixedTime(new Date("2026-12-09T05:00:00+09:00"));
+  await page.reload();
+  await expect(hero).toBeVisible();
+  await hero.click();
+  await expect(detail.locator(".constellation-day-owner")).toHaveCount(0);
+  await expect(detail.locator(".constellation-growth-numbers strong")).toHaveText("0점");
 });

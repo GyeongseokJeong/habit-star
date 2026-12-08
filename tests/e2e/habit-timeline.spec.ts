@@ -1,3 +1,4 @@
+import { openHome } from "./fixtures/open-home";
 import { expect, test, type Page } from "@playwright/test";
 
 test.use({ timezoneId: "Asia/Seoul" });
@@ -31,7 +32,7 @@ async function seed(page: Page, theme = "light") {
     localStorage.setItem("byeolharu_v1_history", JSON.stringify(history));
     localStorage.setItem("byeolharu_v3_theme_mode", theme);
   }, { title: readingTitle, theme });
-  await page.goto("/");
+  await openHome(page);
   await expect(page.getByRole("button", { name: "새 습관 추가", exact: true })).toBeEnabled();
   await expect(page.locator(".byeolharu")).toHaveClass(new RegExp(`(?:^| )${theme}(?: |$)`));
   await page.getByRole("tab", { name: "달력", exact: true }).click();
@@ -130,7 +131,7 @@ test("older calendar anchors the history, picker switches to archived or distinc
 });
 
 test("untouched demo has no timeline entry", async ({ page }) => {
-  await page.goto("/");
+  await openHome(page);
   await expect(page.getByRole("button", { name: "새 습관 추가", exact: true })).toBeEnabled();
   await page.getByRole("tab", { name: "달력", exact: true }).click();
   await expect(page.locator(".monthly-footprint")).toContainText("총 0회 실천");

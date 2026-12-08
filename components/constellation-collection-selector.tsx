@@ -1,10 +1,11 @@
 "use client";
 
 import { Check, Lock, Sparkles } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { collectionArt, type ConstellationCollection } from "@/lib/constellation/collections";
-import type { ConstellationStageNumber } from "@/lib/constellation/art";
+import { getConstellationStage } from "@/lib/constellation/art";
+import { collectionChoiceStatus, initialCollectionChoiceState, observeCommittedCollectionPoints, COLLECTION_FIRST_CHOICE_POINTS, COLLECTION_CHOICE_INTERVAL } from "@/lib/constellation/collection-choice-policy";
 
 /**
  * Availability is supplied by the ownership policy, not inferred from a
@@ -17,7 +18,7 @@ export type LockedCollection = {
   requiredPoints: number;
 };
 
-function CollectionSymbol({ id }: { id: string }) {
+function CollectionSymbol({ id, size = 17 }: { id: string; size?: number }) {
   let paths: ReactNode;
   switch (id) {
     case "deer":
@@ -32,28 +33,38 @@ function CollectionSymbol({ id }: { id: string }) {
     default:
       return <Sparkles size={17} strokeWidth={1.5} aria-hidden="true" />;
   }
-  return <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths}</svg>;
+  return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths}</svg>;
 }
 
 export function ConstellationCollectionGallery({
-  collections, collection, stage, points, onChoose, disabled, storageUnavailable,
+  collections, collection, pointsByCollection, totalPoints, savedMilestone = 0, todayOwner, onChoose, disabled, storageUnavailable,
   lockedCollections = [],
 }: {
   collections: readonly ConstellationCollection[];
   collection: ConstellationCollection;
-  stage: ConstellationStageNumber;
-  points: number;
-  onChoose: (id: string) => void;
+  pointsByCollection: Readonly<Record<string, number>>;
+  totalPoints: number;
+  savedMilestone?: number;
+  todayOwner: string;
+  onChoose: (id: string) => Promise<void>;
   disabled?: boolean;
   storageUnavailable?: boolean;
   lockedCollections?: readonly LockedCollection[];
 }) {
   const [pendingId, setPendingId] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
+  const [error, setError] = useState(false);
+  const choice = collectionChoiceStatus(observeCommittedCollectionPoints(initialCollectionChoiceState(), Math.max(totalPoints, savedMilestone)));
+  const next = choice.nextChoiceAt ?? COLLECTION_FIRST_CHOICE_POINTS;
+  const previous = next === COLLECTION_FIRST_CHOICE_POINTS ? 0 : next - COLLECTION_CHOICE_INTERVAL;
+  const progress = Math.max(0, Math.min(100, (totalPoints - previous) / (next - previous) * 100));
+  const ownerLabel = collections.find(item => item.id === todayOwner)?.label;
   // Derive the pending artwork from the live stage and the owned catalog, not
   // the stage of a past gallery view or a cached preview of a future stage.
   const candidate = disabled || pendingId === collection.id
     ? undefined : collections.find(item => item.id === pendingId);
-  const candidateArt = candidate ? collectionArt(candidate, stage) : undefined;
+  const candidateArt = candidate ? collectionArt(candidate, getConstellationStage(pointsByCollection[candidate.id] ?? 0).stage) : undefined;
   useEffect(() => {
     if (pendingId && !candidate) setPendingId(null);
   }, [pendingId, candidate]);
@@ -64,30 +75,41 @@ export function ConstellationCollectionGallery({
   );
   return (
     <section className="constellation-growth-view constellation-collection-gallery" aria-label="별빛 컬렉션 갤러리">
-      <p className="constellation-collection-intro">모은 별빛은 모든 컬렉션에서 이어져요.</p>
+      <p className="constellation-collection-intro">컬렉션마다 별빛을 모아 성장해요.</p>
+      <div className="constellation-total">
+        <div className="constellation-total-line"><span><Sparkles size={16} aria-hidden="true" /> 전체 누적 별빛</span><strong>{totalPoints}점</strong></div>
+        <div className="constellation-growth-track" role="progressbar" aria-label="다음 컬렉션 획득까지의 별빛"
+          aria-valuemin={previous} aria-valuemax={next} aria-valuenow={Math.max(previous, Math.min(next, totalPoints))}>
+          <span style={{ width: progress + "%" }} />
+        </div>
+        <div className="constellation-total-caption"><span>{choice.availableChoices > 0 ? "다음 획득 기회까지" : "다음 컬렉션 획득까지"}</span><strong>{Math.max(0, next - totalPoints)}점</strong></div>
+        {choice.availableChoices > 0 && <p className="constellation-collection-note">획득 조건을 {choice.availableChoices}회 충족했어요. 새 컬렉션이 출시되면 만날 수 있어요.</p>}
+      </div>
       <h3 className="constellation-collection-heading">
         나의 컬렉션 <span>{collections.length}개 보유</span>
       </h3>
       <div className="constellation-collection-grid" role="group" aria-label="별빛 컬렉션 선택">
         {collections.map(item => {
-          const art = collectionArt(item, stage);
+          const points = pointsByCollection[item.id] ?? 0;
+          const art = collectionArt(item, getConstellationStage(points).stage);
           const selected = item.id === collection.id;
           return (
             <button key={item.id} type="button" className="constellation-collection-tile"
-              aria-label={item.label} aria-pressed={selected} aria-haspopup={selected ? undefined : "dialog"} disabled={disabled}
-              onClick={() => { if (!selected && !disabled) setPendingId(item.id); }}>
+              aria-label={item.label} aria-pressed={selected} aria-haspopup={selected ? undefined : "dialog"} disabled={disabled || busy}
+              onClick={() => { if (!selected && !disabled && !busy) { setError(false); setPendingId(item.id); } }}>
               <img src={art.homeSrc} width={art.homeWidth} height={art.homeHeight} alt="" loading="lazy" />
               <span className="constellation-collection-tile-label">
                 <span className="constellation-collection-name"><CollectionSymbol id={item.id} />{item.label}</span>
-                {selected && <span className="constellation-collection-selected"><Check size={13} aria-hidden="true" />사용 중</span>}
+                {selected && <span className="constellation-collection-selected"><Check size={13} aria-hidden="true" />성장 중</span>}
               </span>
+              <span className="constellation-tile-stage"><span>STAGE {art.stage}</span><strong>{points}점</strong></span>
             </button>
           );
         })}
       </div>
       {candidate && candidateArt && (
         <ConfirmDialog
-          title="컬렉션을 변경할까요?"
+          title={`${candidate.label}${candidate.id === "deer" ? "으로" : "로"} 변경할까요?`}
           icon="none"
           layout="side-by-side"
           primaryAction="confirm"
@@ -99,24 +121,35 @@ export function ConstellationCollectionGallery({
             </div>
           }
           description={<>
-            <span className="constellation-change-path">{collection.label} <span>→</span> <strong>{candidate.label}</strong></span>
-            <span className="constellation-change-copy">지금까지 모은 별빛과 성장 단계는 그대로 유지돼요.</span>
+            <span className="constellation-change-stage">STAGE {candidateArt.stage}</span>
+            <span className="constellation-change-copy">{collection.label}의 성장 기록은<br />그대로 남아요.</span>
+            {todayOwner !== candidate.id && ownerLabel && todayOwner !== "" && (
+              <span className="constellation-change-timing">오늘의 별빛은 {ownerLabel}에 쌓여요.<br /><strong>다음 오전 5시부터</strong> {candidate.label}에 쌓여요.</span>
+            )}
+            {error && <span className="constellation-collection-error" role="alert">저장하지 못했어요. 다시 시도해 주세요.</span>}
           </>}
           cancelLabel="취소"
           confirmLabel="변경하기"
+          busy={busy}
           onCancel={() => setPendingId(null)}
           onConfirm={() => {
-            setPendingId(null);
-            onChoose(candidate.id);
+            if (busyRef.current) return;
+            busyRef.current = true;
+            setBusy(true);
+            setError(false);
+            void onChoose(candidate.id).then(() => setPendingId(null)).catch(() => setError(true)).finally(() => {
+              busyRef.current = false;
+              setBusy(false);
+            });
           }}
         />
       )}
-      {storageUnavailable && <p role="status" className="constellation-collection-note">이 기기에 선택을 저장하지 못했어요. 이번 실행에만 적용돼요.</p>}
+      {storageUnavailable && <p role="status" className="constellation-collection-note">컬렉션을 변경하지 못했어요. 다시 시도해 주세요.</p>}
       {locked.length > 0 && (
         <section className="constellation-collection-upcoming" aria-label="앞으로 만날 컬렉션">
           <h3 className="constellation-collection-heading">앞으로 만날 컬렉션</h3>
           {locked.map(item => {
-            const progress = Math.max(0, Math.min(points, item.requiredPoints));
+            const progress = Math.max(0, Math.min(totalPoints, item.requiredPoints));
             return (
               <div key={item.id} className="constellation-collection-locked">
                 <span className="constellation-collection-mystery" aria-hidden="true"><Sparkles size={25} strokeWidth={1.4} /></span>
@@ -133,5 +166,83 @@ export function ConstellationCollectionGallery({
         </section>
       )}
     </section>
+  );
+}
+
+// Preview only; initial selection never grants points or unlocks this stage.
+const FIRST_CHOICE_PREVIEW_STAGE = 4;
+const FIRST_CHOICE_DESCRIPTIONS: Record<string, string> = {
+  deer: "고요한 별빛을 따라 한 걸음씩",
+  whale: "드넓은 은하를 자유롭게 여행하며",
+  worldtree: "작은 별빛에서 시작되는 큰 성장",
+};
+
+/** One explicit choice for a genuinely new guest; existing native back
+ * handling leaves the required selection open instead of silently choosing. */
+export function FirstCollectionDialog({ collections, onChoose, onRestore }: {
+  collections: readonly ConstellationCollection[];
+  onChoose: (id: string) => Promise<void>;
+  onRestore: () => void;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const titleId = useId();
+  const captionId = useId();
+  const [selected, setSelected] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
+  const [error, setError] = useState(false);
+  const choice = collections.find(item => item.id === selected);
+
+  useEffect(() => {
+    const dialog = ref.current;
+    dialog?.showModal();
+    titleRef.current?.focus({ preventScroll: true });
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      dialog?.close();
+      document.body.style.overflow = overflow;
+    };
+  }, []);
+
+  return (
+    <dialog className="modal constellation-first-choice" ref={ref} aria-labelledby={titleId} aria-describedby={captionId}
+      aria-busy={busy} onCancel={event => { event.preventDefault(); event.stopPropagation(); }}>
+      <p className="constellation-first-eyebrow">✦ 첫 번째 별빛</p>
+      <h2 id={titleId} ref={titleRef} tabIndex={-1}>나만의 별자리를 선택해요</h2>
+      <p className="constellation-first-intro">매일의 작은 실천으로<br />나만의 별자리를 키워보세요.</p>
+      <div className="constellation-first-options" role="group" aria-label="첫 별자리 선택">
+        {collections.map(item => {
+          const art = collectionArt(item, FIRST_CHOICE_PREVIEW_STAGE);
+          const pressed = selected === item.id;
+          return (
+            <button key={item.id} type="button" aria-label={item.label} aria-pressed={pressed} disabled={busy}
+              className="constellation-first-option" onClick={() => { setSelected(item.id); setError(false); }}>
+              <img src={art.homeSrc} width={art.homeWidth} height={art.homeHeight} alt="" />
+              <span className="constellation-first-copy">
+                <span className="constellation-first-name"><CollectionSymbol id={item.id} size={24} />{item.label}</span>
+                <span>{FIRST_CHOICE_DESCRIPTIONS[item.id]}</span>
+              </span>
+              <span className="constellation-first-radio" aria-hidden="true">{pressed && <Check size={13} />}</span>
+            </button>
+          );
+        })}
+      </div>
+      <p id={captionId} className="constellation-first-caption">이미지는 성장한 모습의 예시예요.<br />처음에는 작은 별빛부터 시작해요.<br />모두 무료이며, 나중에 변경할 수 있어요.</p>
+      {error && <p role="alert" className="constellation-collection-error">저장하지 못했어요. 다시 시도해 주세요.</p>}
+      <button type="button" className="primary full constellation-first-start" disabled={!choice || busy}
+        onClick={() => {
+          if (!choice || busyRef.current) return;
+          busyRef.current = true;
+          setBusy(true);
+          setError(false);
+          void onChoose(choice.id).catch(() => setError(true)).finally(() => {
+            busyRef.current = false;
+            setBusy(false);
+          });
+        }}>{busy ? "저장 중…" : choice ? `${choice.label}${choice.id === "deer" ? "으로" : "로"} 시작하기` : "선택한 별자리로 시작하기"}</button>
+      <button type="button" className="constellation-first-restore" disabled={busy} onClick={onRestore}>기존 기록 불러오기</button>
+    </dialog>
   );
 }

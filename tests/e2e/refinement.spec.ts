@@ -1,3 +1,4 @@
+import { openHome } from "./fixtures/open-home";
 import { expect, test } from "@playwright/test";
 import { seedLegacyFiveHabits } from "./fixtures/legacy-five-habits";
 
@@ -10,7 +11,7 @@ for (const viewport of [
   }) => {
     await page.setViewportSize(viewport);
     await seedLegacyFiveHabits(page);
-  await page.goto("/");
+  await openHome(page);
     await page.getByRole("tab", { name: "전체", exact: true }).click();
     await page.locator(".normal-done-toggle").click();
     await expect(
@@ -79,7 +80,7 @@ for (const viewport of [
 test("normal view groups completed habits below pending and preserves their order and undo", async ({ page }) => {
   await page.setViewportSize({ width: 395, height: 595 });
   await seedLegacyFiveHabits(page);
-  await page.goto("/");
+  await openHome(page);
   const pendingTitles = () =>
     page.locator(".normal-pending-list .habit-card h3").allTextContents();
   const completedTitles = () =>
@@ -122,7 +123,7 @@ test("normal view groups completed habits below pending and preserves their orde
 test("the three home metrics reflect rating, completion and undo without changing the stage teaser", async ({ page }) => {
   await page.setViewportSize({ width: 395, height: 595 });
   await seedLegacyFiveHabits(page);
-  await page.goto("/");
+  await openHome(page);
   await page.getByRole("tab", { name: "전체", exact: true }).click();
   const hero = page.getByRole("region", { name: "나의 별자리 미리보기" });
   const metrics = page.getByRole("region", { name: "오늘의 통계" });
@@ -152,7 +153,7 @@ for (const width of [320, 395]) {
   }) => {
     await page.setViewportSize({ width, height: 549 });
     await seedLegacyFiveHabits(page);
-  await page.goto("/");
+  await openHome(page);
     await page.getByRole("tab", { name: "전체", exact: true }).click();
     await page.locator(".normal-done-toggle").click();
     await expect(
@@ -207,7 +208,7 @@ test("time-of-day tabs update their heading and visible habit count", async ({
 }) => {
   await page.setViewportSize({ width: 395, height: 549 });
   await seedLegacyFiveHabits(page);
-  await page.goto("/");
+  await openHome(page);
   await page.getByRole("tab", { name: "전체", exact: true }).click();
   await page.locator(".normal-done-toggle").click();
   await expect(
@@ -248,7 +249,7 @@ test("legacy custom emoji remains selected without changing the original", async
     localStorage.setItem("byeolharu_v1_habits", raw);
     localStorage.setItem("byeolharu_v1_day", "2026-01-01");
   }, raw);
-  await page.goto("/");
+  await openHome(page);
   await page
     .getByRole("button", { name: "나만의 이모지 수정", exact: true })
     .click();
@@ -265,7 +266,7 @@ test("legacy custom emoji remains selected without changing the original", async
 test("install action is only in settings when a real prompt is available", async ({
   page,
 }) => {
-  await page.goto("/");
+  await openHome(page);
   await page.getByRole("tab", { name: "전체", exact: true }).click();
   await page.locator(".normal-done-toggle").click();
   await expect(
@@ -314,7 +315,7 @@ test("auth tabs, password visibility, resend cooldown and reset preserve existin
   await page.route("**/auth/v1/recover**", (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: "{}" }),
   );
-  await page.goto("/");
+  await openHome(page);
   await page.getByRole("button", { name: "계정 및 데이터 관리" }).click();
   await page.getByRole("button", { name: "회원가입", exact: true }).click();
   await expect(page.getByRole("heading", { name: "별하루에 오신 걸 환영해요" })).toBeVisible();

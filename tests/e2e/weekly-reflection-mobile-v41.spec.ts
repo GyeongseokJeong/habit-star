@@ -1,3 +1,4 @@
+import { openHome } from "./fixtures/open-home";
 import { expect, test } from "@playwright/test";
 
 test.use({ timezoneId: "Asia/Seoul" });
@@ -83,7 +84,7 @@ for (const width of [320, 390, 430]) {
       await page.clock.setFixedTime(new Date("2026-11-20T12:00:00+09:00"));
       await page.setViewportSize({ width, height: 844 });
       await page.addInitScript(mode => localStorage.setItem("byeolharu_v3_theme_mode", mode), theme);
-      await page.goto("/");
+      await openHome(page);
       await expect(page.getByRole("button", { name: "새 습관 추가", exact: true })).toBeEnabled();
       await seedMissedHabit(page);
       await expect(page.locator(".byeolharu")).toHaveClass(new RegExp(`\\b${theme}\\b`));
@@ -137,7 +138,7 @@ for (const width of [320, 390, 430]) {
       await page.clock.setFixedTime(new Date("2026-11-20T12:00:00+09:00"));
       await page.setViewportSize({ width, height: 900 });
       await page.addInitScript(mode => localStorage.setItem("byeolharu_v3_theme_mode", mode), theme);
-      await page.goto("/");
+      await openHome(page);
       await expect(page.getByRole("button", { name: "새 습관 추가", exact: true })).toBeEnabled();
       await expect(page.locator(".byeolharu")).toHaveClass(new RegExp(`\\b${theme}\\b`));
       await page.getByRole("tab", { name: "달력", exact: true }).click();
@@ -166,7 +167,7 @@ for (const width of [320, 390, 430]) {
 test("V4.2 small viewport scrolls to footer after the habit card without overlap", async ({ page }) => {
   await page.clock.setFixedTime(new Date("2026-11-20T12:00:00+09:00"));
   await page.setViewportSize({ width: 320, height: 420 });
-  await page.goto("/");
+  await openHome(page);
   await expect(page.getByRole("button", { name: "새 습관 추가", exact: true })).toBeEnabled();
   await seedMissedHabit(page);
   await page.getByRole("tab", { name: "달력", exact: true }).click();
@@ -197,7 +198,7 @@ for (const width of [320, 390, 430]) {
       await page.clock.setFixedTime(new Date("2026-11-20T12:00:00+09:00"));
       await page.setViewportSize({ width, height: 900 });
       await page.addInitScript(mode => localStorage.setItem("byeolharu_v3_theme_mode", mode), theme);
-      await page.goto("/");
+      await openHome(page);
       await expect(page.getByRole("button", { name: "새 습관 추가", exact: true })).toBeEnabled();
       await expect(page.locator(".byeolharu")).toHaveClass(new RegExp(`\\b${theme}\\b`));
       await page.getByRole("tab", { name: "전체", exact: true }).click();
@@ -245,7 +246,7 @@ for (const width of [320, 390, 430]) {
 test("V4.5 returning after recording a habit acknowledges recovery without rewriting historical counts", async ({ page }) => {
   await page.clock.setFixedTime(new Date("2026-11-20T12:00:00+09:00"));
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/");
+  await openHome(page);
   await expect(page.getByRole("button", { name: "새 습관 추가", exact: true })).toBeEnabled();
   await seedMissedHabit(page);
   await page.getByRole("tab", { name: "달력", exact: true }).click();
@@ -278,7 +279,7 @@ test("V4.5 returning after recording a habit acknowledges recovery without rewri
 test("reflection edits current schedule in place and preserves every past entry", async ({ page, context }) => {
   await page.clock.setFixedTime(new Date("2026-11-20T12:00:00+09:00"));
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/");
+  await openHome(page);
   await expect(page.getByRole("button", { name: "새 습관 추가", exact: true })).toBeEnabled();
   await seedMissedHabit(page);
   const readPast = () => page.evaluate(async () => {

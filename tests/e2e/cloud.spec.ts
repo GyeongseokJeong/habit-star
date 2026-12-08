@@ -1,3 +1,4 @@
+import { openHome } from "./fixtures/open-home";
 import { execFileSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { createClient, type Session, type SupabaseClient } from "@supabase/supabase-js";
@@ -93,7 +94,7 @@ async function logout(page: Page) {
 }
 
 async function login(page: Page, email: string, password: string) {
-  await page.goto("/");
+  await openHome(page);
   await page.getByRole("button", { name: "계정 및 데이터 관리" }).click();
   await page.getByRole("button", { name: "로그인", exact: true }).click();
   await page.getByLabel("이메일", { exact: true }).fill(email);
@@ -111,7 +112,7 @@ test("email confirmation, two-device offline sync, conflict resolution, import a
 }) => {
   const email = `cloud-${crypto.randomUUID()}@example.test`,
     password = `Test-${crypto.randomUUID()}`;
-  await page.goto("/");
+  await openHome(page);
   await page.getByRole("button", { name: "새 습관 추가", exact: true }).click();
   await page.getByPlaceholder("예: 하루 10분 책 읽기").fill("이전할 로컬 기록");
   await page
@@ -336,7 +337,7 @@ test("email password recovery issues a usable new password", async ({
   const email = `reset-${crypto.randomUUID()}@example.test`,
     password = `Test-${crypto.randomUUID()}`,
     nextPassword = `Changed-${crypto.randomUUID()}`;
-  await page.goto("/");
+  await openHome(page);
   await page.getByRole("button", { name: "계정 및 데이터 관리" }).click();
   await page.getByRole("button", { name: "회원가입", exact: true }).click();
   await page.getByLabel("이메일", { exact: true }).fill(email);
@@ -393,7 +394,7 @@ test("email password recovery issues a usable new password", async ({
 async function register(page: Page, request: APIRequestContext) {
   const email = `review-${crypto.randomUUID()}@example.test`,
     password = `Review-${crypto.randomUUID()}`;
-  await page.goto("/");
+  await openHome(page);
   await page.getByRole("button", { name: "계정 및 데이터 관리" }).click();
   await page.getByRole("button", { name: "회원가입", exact: true }).click();
   await page.getByLabel("이메일", { exact: true }).fill(email);
@@ -737,7 +738,7 @@ test("fresh member resolves startup tab only after cloud hydration, unless manua
           }]));
           localStorage.setItem("byeolharu_v1_day", "2026-01-01");
         }, oppositePeriod);
-        await second.goto("/");
+        await openHome(second);
         await expect(second.getByRole("tab", { name: "전체", exact: true }))
           .toHaveAttribute("aria-selected", "true");
         if (manuallyNavigate) {
@@ -963,7 +964,8 @@ test("member cold widget completion and undo reach actual cloud and independent 
     });
     expect(pending.state.outbox).toHaveLength(1);
     const op = pending.state.outbox[0];
-    expect(op.changes).toHaveLength(1);
+    expect(op.changes).toHaveLength(2);
+    expect(op.changes[1]).toMatchObject({ kind: "days", day, data: { constellationOwner: "deer" } });
     expect(op.changes[0]).toMatchObject({
       kind: "habit_entries", id: habit.id, day, base: { version: baseline.version },
     });

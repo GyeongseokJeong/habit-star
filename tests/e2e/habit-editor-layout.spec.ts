@@ -1,9 +1,10 @@
+import { openHome } from "./fixtures/open-home";
 import { expect, test } from "@playwright/test";
 
 for (const width of [320, 390, 430]) {
   test(`weekday picker stays on one row with stable icon positions at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 760 });
-    await page.goto("/");
+    await openHome(page);
     await page.getByRole("button", { name: "새 습관 추가", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "나를 위한 새로운 습관" });
     const days = dialog.getByRole("group", { name: "반복할 요일" });
@@ -60,7 +61,7 @@ for (const width of [320, 390, 430]) {
 
 test("choosing an extra-icon template reveals it in its fixed position", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 760 });
-  await page.goto("/");
+  await openHome(page);
   await page.getByRole("button", { name: "새 습관 추가", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "나를 위한 새로운 습관" });
   await dialog.getByRole("button", { name: "더 많은 템플릿 보기" }).click();

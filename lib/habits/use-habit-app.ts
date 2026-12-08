@@ -660,6 +660,27 @@ export function useHabitApp(samples: () => Habit[], nativeBackupExport?: (conten
     return local.kind === "member" ? target.scope === "member:" + local.user.id :
       local.kind === "guest" && target.scope === "guest";
   };
+  const chooseCollection = async (id: string) => {
+    const target = repo.current, token = epoch.current;
+    if (!target || !snapshot || !isBackupScopeCurrent(target, token)) throw Error("account_changed");
+    const allowed = () => !deletionInFlight.current && !widgetLogoutPending.current && isBackupScopeCurrent(target, token);
+    await target.ensureDay(allowed);
+    await target.chooseCollection(id, allowed, snapshot.day);
+    if (!allowed()) throw Error("account_changed");
+    await refresh(target);
+    if (!androidPackaged) void sync(false);
+  };
+  const observeCollectionMilestone = async () => {
+    const target = repo.current, token = epoch.current;
+    if (!target || !snapshot || !isBackupScopeCurrent(target, token)) return;
+    const allowed = () => !deletionInFlight.current && !widgetLogoutPending.current && isBackupScopeCurrent(target, token);
+    await target.ensureDay(allowed);
+    await target.observeCollectionMilestone(allowed, snapshot.day);
+    if (allowed()) {
+      await refresh(target);
+      if (!androidPackaged) void sync(false);
+    }
+  };
   const backup = async () => {
     const target = repo.current, token = epoch.current;
     if (!target || !isBackupScopeCurrent(target, token)) throw Error("기록이 준비된 뒤 백업해주세요.");
@@ -941,6 +962,8 @@ export function useHabitApp(samples: () => Habit[], nativeBackupExport?: (conten
     storageEpoch: backupEpoch,
     deleteAccount,
     setHabits,
+    chooseCollection,
+    observeCollectionMilestone,
     applyWidgetPractice,
     ensureDay,
     backup,

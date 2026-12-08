@@ -74,6 +74,30 @@ try {
   assert.ok(header.brandTop>=0,"Logo must remain inside the safe WebView viewport");
   assert.ok(header.bottomPadding>=16,"Scroll content needs footer breathing room");
 
+  // The first-run preview is the sole exception to the unlocked-art rule.
+  // Verify all three local Stage 4 thumbnails before choosing, then ensure
+  // the actual saved collection starts at Stage 1, not the preview stage.
+  const first = page.getByRole("dialog", { name: "나만의 별자리를 선택해요" });
+  await first.waitFor({ state: "visible" });
+  assert.ok((await first.innerText()).includes("이미지는 성장한 모습의 예시예요."));
+  assert.equal(await first.getByRole("button", {name:"선택한 별자리로 시작하기"}).isDisabled(), true);
+  for (const [label, path] of [
+    ["별빛 사슴", "/assets/home-constellation/stage-04.webp"],
+    ["은하 고래", "/assets/constellation-collections/whale/home/stage-04.webp"],
+    ["세계수", "/assets/constellation-collections/worldtree/home/stage-04.webp"],
+  ]) {
+    const option = first.getByRole("button", { name: label, exact: true });
+    const img = option.locator("img");
+    assert.equal(new URL(await img.getAttribute("src"), page.url()).pathname, path);
+    await img.evaluate(el => el.decode());
+    assert.equal(await img.evaluate(el => el.naturalWidth), 1950);
+    assert.equal(await option.getAttribute("aria-pressed"), "false");
+  }
+  await first.getByRole("button", {name:"별빛 사슴", exact:true}).click();
+  await first.getByRole("button", {name:"별빛 사슴으로 시작하기", exact:true}).click();
+  await first.waitFor({state:"hidden"});
+  console.log("PASS: first choice previews Stage 4 and starts at the actual Stage 1");
+
   // Unlike the Next.js website, this APK has no /_next/image server. Ensure
   // the exact local stage artwork loads in the bundled Android WebView.
   await page.getByRole("button",{name:/나의 별자리 STAGE 1/}).click();
@@ -140,7 +164,7 @@ try {
     assert.equal(new URL(await treeChoice.locator("img").getAttribute("src"), localOrigin).pathname,
       "/assets/constellation-collections/worldtree/home/stage-01.webp");
     await treeChoice.click();
-    const confirm = page.getByRole("dialog", { name: "컬렉션을 변경할까요?" });
+    const confirm = page.getByRole("dialog", { name: /로 변경할까요\?$/ });
     assert.equal(await confirm.locator("img").getAttribute("src"), "/assets/constellation-collections/worldtree/home/stage-01.webp");
     await confirm.getByRole("button", { name: "취소", exact: true }).click();
     await treeChoice.waitFor({ state: "visible" });
@@ -170,7 +194,10 @@ try {
     assert.equal(await gallery.getByRole("button", { name: "세계수", exact: true }).getAttribute("aria-pressed"), "true");
     await gallery.getByRole("button", { name: "별빛 사슴", exact: true }).click();
     await confirm.getByRole("button", { name: "변경하기", exact: true }).click();
+    await confirm.waitFor({ state: "hidden" });
+    await growth.getByRole("button", { name: "별빛 사슴, 컬렉션 보기" }).waitFor({ state: "visible" });
     await page.keyboard.press("Escape");
+    await growth.waitFor({ state: "hidden" });
     console.log("PASS: packaged collection gallery uses local thumbnails, applies worldtree and persists its selection");
   } finally {
     await page.unroute("**/*", localOnly);

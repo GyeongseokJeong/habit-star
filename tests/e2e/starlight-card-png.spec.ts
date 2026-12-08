@@ -1,3 +1,4 @@
+import { openHome } from "./fixtures/open-home";
 import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 import { seedConstellationPoints } from "./fixtures/constellation-points";
@@ -18,7 +19,7 @@ for (const size of [320, 390] as const) {
     test.setTimeout(120_000);
     await page.setViewportSize({ width: size, height: 820 });
     await page.clock.setFixedTime(new Date("2026-11-20T20:00:00+09:00"));
-    await page.goto("/");
+    await openHome(page);
     await page.getByRole("button", { name: /나의 별자리 STAGE 1/ }).click();
     await page.getByRole("dialog", { name: "나의 별자리" })
       .getByRole("button", { name: "별빛 카드 만들기" }).click();
@@ -66,7 +67,7 @@ test("V5 STEP 2 exports earned Stage 6 art and works in dark mode", async ({ pag
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.clock.setFixedTime(new Date("2026-11-20T20:00:00+09:00"));
-  await page.goto("/");
+  await openHome(page);
   // The IndexedDB scopes store is created during initial app hydration.
   await expect(page.getByRole("button", { name: /나의 별자리 STAGE 1/ })).toBeVisible();
   await seedConstellationPoints(page, 200);
@@ -89,7 +90,7 @@ test("V5.4 saves distinct PNGs for previously unlocked Stages without stale cach
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.clock.setFixedTime(new Date("2026-11-20T20:00:00+09:00"));
-  await page.goto("/");
+  await openHome(page);
   await expect(page.getByRole("button", { name: /나의 별자리 STAGE 1/ })).toBeVisible();
   await seedConstellationPoints(page, 20);
   await page.getByRole("button", { name: /나의 별자리 STAGE 3/ }).click();

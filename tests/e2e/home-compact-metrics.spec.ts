@@ -1,10 +1,11 @@
+import { openHome } from "./fixtures/open-home";
 import { expect, test } from "@playwright/test";
 
 for (const width of [320, 390, 430]) {
   for (const theme of ["light", "dark"] as const) {
     test(`home summary and calendar remain compact at ${width}px in ${theme} theme`, async ({ page }) => {
       await page.setViewportSize({ width, height: 780 });
-      await page.goto("/");
+      await openHome(page);
       await expect(page.getByRole("button", { name: "새 습관 추가", exact: true })).toBeEnabled();
       if (theme === "dark") {
         const toggle = page.getByRole("button", { name: "다크 모드로 전환" });

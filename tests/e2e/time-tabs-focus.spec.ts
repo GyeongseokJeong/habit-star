@@ -1,3 +1,4 @@
+import { openHome } from "./fixtures/open-home";
 import { expect, test } from "@playwright/test";
 
 // Keep local day and time-group boundaries stable on CI.
@@ -7,7 +8,7 @@ for (const width of [320, 390]) {
   test(`prior-only reminder and no next-preview at ${width}px`, async ({ page }) => {
     await page.clock.install({ time: new Date("2026-11-19T15:00:00+09:00") });
     await page.setViewportSize({ width, height: 800 });
-    await page.goto("/");
+    await openHome(page);
     await expect(page.getByRole("button", { name: "새 습관 추가", exact: true })).toBeEnabled();
     await page.getByRole("button", { name: "새 습관 추가", exact: true }).click();
     const editor = page.getByRole("dialog", { name: "나를 위한 새로운 습관" });
@@ -43,7 +44,7 @@ for (const width of [320, 390]) {
 test("compact view reuses the same shortcut without duplicating cards", async ({ page }) => {
   await page.clock.install({ time: new Date("2026-11-19T15:00:00+09:00") });
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/");
+  await openHome(page);
   await expect(page.getByRole("button", { name: "새 습관 추가", exact: true })).toBeEnabled();
   await page.getByRole("button", { name: "새 습관 추가", exact: true }).click();
   const editor = page.getByRole("dialog", { name: "나를 위한 새로운 습관" });

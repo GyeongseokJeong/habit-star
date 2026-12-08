@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 
-export async function seedConstellationPoints(page: Page, points: number) {
-  await page.evaluate(async (targetPoints) => {
+export async function seedConstellationPoints(page: Page, points: number, owner?: string) {
+  await page.evaluate(async ({ targetPoints, owner }) => {
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
       const request = indexedDB.open("byeolharu-v2");
       request.onsuccess = () => resolve(request.result);
@@ -23,7 +23,7 @@ export async function seedConstellationPoints(page: Page, points: number) {
         const id = `growth-fixture-${index}`;
         state.entities[`days:${day}:${day}`] = {
           key: `days:${day}:${day}`, kind: "days", id: day, day,
-          data: { timezone: "UTC" }, version: 1, deleted: false,
+          data: { timezone: "UTC", ...(owner ? { constellationOwner: owner } : {}) }, version: 1, deleted: false,
         };
         state.entities[`habit_entries:${day}:${id}`] = {
           key: `habit_entries:${day}:${id}`, kind: "habit_entries", id, day,
@@ -40,6 +40,6 @@ export async function seedConstellationPoints(page: Page, points: number) {
     } finally {
       db.close();
     }
-  }, points);
+  }, { targetPoints: points, owner });
   await page.reload();
 }

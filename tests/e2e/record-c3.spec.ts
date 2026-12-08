@@ -1,9 +1,10 @@
+import { openHome } from "./fixtures/open-home";
 import { expect, test } from "@playwright/test";
 
 test.use({ timezoneId: "Asia/Seoul" });
 
 async function createHabit(page: import("@playwright/test").Page, title: string) {
-  await page.goto("/");
+  await openHome(page);
   await expect(page.getByRole("button", { name: "새 습관 추가", exact: true })).toBeEnabled();
   await page.getByRole("button", { name: "새 습관 추가", exact: true }).click();
   const modal = page.getByRole("dialog", { name: "나를 위한 새로운 습관" });
@@ -45,7 +46,7 @@ test("C3 detail keeps its original layout and avoids duplicate memo keywords", a
 
 test("C3 reflection entry for insufficient history returns directly to today's all tab", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/");
+  await openHome(page);
   await expect(page.getByRole("button", { name: "새 습관 추가", exact: true })).toBeEnabled();
   await page.getByRole("tab", { name: "달력", exact: true }).click();
   await page.getByRole("button", { name: "최근 7일 돌아보기" }).click();

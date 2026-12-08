@@ -63,7 +63,10 @@ import { AccountPanel, type AccountPage } from "@/components/account/account-pan
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { ReminderPermissionDialog, useReminderPermissionGuide } from "@/components/reminder-permission-dialog";
 import { THEME_PREFERENCE_KEY, parseThemePreference, resolveTheme, type ThemePreference } from "@/lib/theme-preference";
-import { useCollectionPreference } from "@/lib/constellation/use-collection-preference";
+import { allocateCollectionGrowth, lockedCollectionId, needsFirstCollectionChoice, storedCollectionPeak } from "@/lib/constellation/collection-growth";
+import { COLLECTION_FIRST_CHOICE_POINTS, COLLECTION_CHOICE_INTERVAL } from "@/lib/constellation/collection-choice-policy";
+import { BASE_COLLECTIONS, DEFAULT_COLLECTION, resolveCollection } from "@/lib/constellation/collections";
+import { FirstCollectionDialog } from "@/components/constellation-collection-selector";
 import { StarlitHero } from "@/components/starlit-hero";
 import { calendarDayKey, recordDayKey, zonedParts } from "@/lib/habits/record-day.js";
 import { countEarlierPendingHabits, countOtherPendingHabits, currentTimeGroup, initialRoutineTab, startupDataReady } from "@/lib/habits/time-tab";
@@ -1312,7 +1315,6 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
   useEffect(() => {
     if (!app.user && (accountPage === "security" || accountPage === "withdraw")) setAccountPage("home");
   }, [app.user, accountPage]);
-  const collectionPreference = useCollectionPreference();
   const [constellationPage, setConstellationPage] = useState<"growth" | "collections" | "share" | null>(null);
   const constellationOpen = constellationPage !== null;
   const [reflectionOpen, setReflectionOpen] = useState(false);
@@ -1321,7 +1323,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
     habitId: string | null; pickerOpen: boolean;
   } | null>(null);
   const timelineReturn = useRef<{ control: string; scroll: number } | null>(null);
-  const [celebration, setCelebration] = useState<{ stage: number; scope: string; day: string } | null>(null);
+  const [celebration, setCelebration] = useState<{ stage: number; scope: string; day: string; collectionId: string } | null>(null);
   const [firstPractice, setFirstPractice] = useState<{ id: string; scope: string; day: string } | null>(null);
   const firstPracticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const firstPracticeSeen = useRef(new Set<string>());
@@ -1526,9 +1528,9 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
     }
   }, [ready, now, app.user, app.snapshot?.day, app.snapshot?.state.timezone]);
 
-  const showStageCelebration = (stage: number, actionScope: string, actionDay: string) => {
+  const showStageCelebration = (stage: number, actionScope: string, actionDay: string, collectionId: string) => {
     if (activeScope.current !== actionScope) return;
-    setCelebration({ stage, scope: actionScope, day: actionDay });
+    setCelebration({ stage, scope: actionScope, day: actionDay, collectionId });
     if (celebrationTimer.current) clearTimeout(celebrationTimer.current);
     celebrationTimer.current = setTimeout(() => setCelebration(null), 3600);
   };
@@ -1611,7 +1613,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
           ),
         );
         if (earnedStage && ratingOverridesRef.current.get(id) === override) {
-          showStageCelebration(earnedStage, scope, day);
+          showStageCelebration(earnedStage, scope, day, collection.id);
         }
         if (firstCompletion && ratingOverridesRef.current.get(id) === override) {
           celebrateFirstPractice(id, scope, day);
@@ -1818,10 +1820,37 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
     ? actualToday.filter((habit) => isScheduled(habit, today)).length
     : 0;
   const growth = useMemo(() => app.snapshot
-    ? calculateConstellationGrowth({ ...app.snapshot, habits: visibleHabits })
+    ? calculateConstellationGrowth(app.snapshot)
     : { totalPoints: 0, totalCompletedHabits: 0, days: [] },
-    [app.snapshot, visibleHabits]);
-  const growthPoints = growth.totalPoints;
+    [app.snapshot]);
+  const collectionGrowth = useMemo(() => app.snapshot
+    ? allocateCollectionGrowth(app.snapshot, growth)
+    : { selectedId: DEFAULT_COLLECTION.id, todayOwner: DEFAULT_COLLECTION.id, pointsByCollection: {} as Record<string, number>, totalPoints: 0 },
+    [app.snapshot, growth]);
+  const collection = resolveCollection(collectionGrowth.selectedId);
+  const growthPoints = collectionGrowth.pointsByCollection[collection.id] ?? 0;
+  // Collection acquisition progress uses only committed practice, not an
+  // optimistic rating that may fail to save.
+  const committedTotalPoints = growth.totalPoints;
+  const savedMilestone = useMemo(() => app.snapshot ? storedCollectionPeak(app.snapshot.state) : 0, [app.snapshot]);
+  const pendingMilestone = committedTotalPoints < COLLECTION_FIRST_CHOICE_POINTS ? 0 :
+    COLLECTION_FIRST_CHOICE_POINTS + Math.floor((committedTotalPoints - COLLECTION_FIRST_CHOICE_POINTS) / COLLECTION_CHOICE_INTERVAL) * COLLECTION_CHOICE_INTERVAL;
+  // Only observe committed data, including a newly hydrated multi-device
+  // snapshot. A failed write does not promise a permanent acquisition.
+  const observedMilestone = useRef("");
+  useEffect(() => {
+    if (!routineReady || pendingMilestone <= savedMilestone) { observedMilestone.current = ""; return; }
+    const key = `${scope}:${today}:${pendingMilestone}`;
+    if (observedMilestone.current === key) return;
+    observedMilestone.current = key;
+    void app.observeCollectionMilestone().catch(() => { observedMilestone.current = ""; });
+  }, [routineReady, pendingMilestone, savedMilestone, scope, today, app.observeCollectionMilestone]);
+  const lockedTodayOwner = app.snapshot ? lockedCollectionId(app.snapshot.state, app.snapshot.day) ??
+    (growth.days.find(day => day.day === app.snapshot?.day && day.points > 0) ? collectionGrowth.todayOwner : "") : "";
+  const firstCollectionPending = useMemo(() => !!app.snapshot && needsFirstCollectionChoice(app.snapshot, !!app.user), [app.snapshot, app.user]);
+  const firstCollectionOpen = routineReady && firstCollectionPending && !accountOpen && !constellationOpen &&
+    !editing && !detailId && !reflectionOpen && !pastDate && !sampleCleanupOpen;
+
   const weeklyReflection = useMemo(() => {
     if (!app.snapshot || (app.user && !app.snapshot.state.hydrated)) return null;
     return calculateWeeklyReflection({ ...app.snapshot, habits: visibleHabits });
@@ -1900,7 +1929,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
   // an editor, an active record action, or a pending native navigation tap.
   const startupPermissionContext = Boolean(
     app.snapshot && startupDataReady(!!app.user, app.snapshot) &&
-    !editing && !detailId && !accountOpen && !constellationOpen && !reflectionOpen &&
+    !editing && !detailId && !accountOpen && !constellationOpen && !firstCollectionOpen && !reflectionOpen &&
     !pastDate && !sampleCleanupOpen && !celebration && !firstPractice &&
     !ratingOverrides.size && activeTab !== "matrix" &&
     (!nativeAuthReturn || nativeAuthReturn <= handledAuthReturn.current) &&
@@ -2240,10 +2269,10 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
           </div>
         </div>
         <StarlitHero
-          collection={collectionPreference.collection}
+          collection={collection}
           points={ready ? growthPoints : undefined}
           onViewConstellation={ready ? () => setConstellationPage("growth") : undefined}
-          celebratedStage={celebration?.scope === scope && celebration.day === today ? celebration.stage : null}
+          celebratedStage={celebration?.scope === scope && celebration.day === today && celebration.collectionId === collection.id ? celebration.stage : null}
         />
         {compactView ? (
           <section className="compact-metrics" aria-label="오늘의 통계">
@@ -2571,6 +2600,11 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
           <HabitTimelinePicker habits={timelineHabits} selectedId={timeline.habitId} onSelect={selectTimelineHabit} />
         </Modal>
       )}
+      {firstCollectionOpen && (
+        <FirstCollectionDialog key={scope} collections={BASE_COLLECTIONS}
+          onChoose={app.chooseCollection}
+          onRestore={() => { setAccountPage("home"); setAccountOpen(true); }} />
+      )}
       {startupPermissionOpen && nativeReminders?.startupPermissionOffer && (
         <ReminderPermissionDialog
           permissionState={nativeReminders.permissionState}
@@ -2696,7 +2730,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
                   h.id === detail.id ? applyDailyRecord(h, data) : h,
                 ),
               );
-              if (earnedStage) showStageCelebration(earnedStage, actionScope, actionDay);
+              if (earnedStage) showStageCelebration(earnedStage, actionScope, actionDay, collection.id);
               if (firstCompletion) celebrateFirstPractice(detail.id, actionScope, actionDay);
               setDetailId(null);
               setNativeDetailOrigin(null);
@@ -2715,15 +2749,19 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
           onClose={() => setConstellationPage(null)}
         >
           <ConstellationGrowthView
-            collection={collectionPreference.collection}
-            onChooseCollection={(id) => {
-              collectionPreference.chooseCollection(id);
-              setConstellationPage("growth");
+            collection={collection}
+            onChooseCollection={async (id) => {
+              const actionScope = scope;
+              await app.chooseCollection(id);
+              if (activeScope.current === actionScope) setConstellationPage("growth");
             }}
             collectionGalleryOpen={constellationPage === "collections"}
             onOpenCollectionGallery={() => setConstellationPage("collections")}
-            collectionPreferenceLoaded={collectionPreference.loaded}
-            collectionStorageUnavailable={collectionPreference.storageUnavailable}
+            collectionPreferenceLoaded={routineReady}
+            pointsByCollection={collectionGrowth.pointsByCollection}
+            totalPoints={committedTotalPoints}
+            savedMilestone={savedMilestone}
+            lockedTodayOwner={lockedTodayOwner}
             points={growthPoints}
             completedHabits={growth.totalCompletedHabits}
             streak={streak}

@@ -1,3 +1,4 @@
+import { openHome } from "./fixtures/open-home";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
@@ -6,7 +7,7 @@ import { seedConstellationPoints } from "./fixtures/constellation-points";
 test.use({ timezoneId: "Asia/Seoul", acceptDownloads: true });
 
 async function openPreview(page: import("@playwright/test").Page) {
-  await page.goto("/");
+  await openHome(page);
   await expect(page.getByRole("button", { name: /나의 별자리 STAGE 1/ })).toBeVisible();
   await page.getByRole("button", { name: /나의 별자리 STAGE 1/ }).click();
   await page.getByRole("dialog", { name: "나의 별자리" })
@@ -48,7 +49,7 @@ test("V5 STEP 3 offers a real PNG File through Web Share, without losing transie
       },
     });
   });
-  await page.goto("/");
+  await openHome(page);
   await expect(page.getByRole("button", { name: /나의 별자리 STAGE 1/ })).toBeVisible();
   await seedConstellationPoints(page, 20);
   await page.getByRole("button", { name: /나의 별자리 STAGE 3/ }).click();

@@ -1,6 +1,7 @@
 import { isScheduled, validDay, type Habit } from "../habits/domain";
 import { getConstellationStage } from "./art";
 import type { Snapshot, State } from "../habits/repository";
+import { allocateCollectionGrowth } from "./collection-attribution";
 
 /** Apply the approved hybrid policy from this record day, not the device's
  * wall clock or app installation time. Finished earlier days keep V3.2
@@ -114,11 +115,15 @@ export function earnedStageFromCompletion(
 ): number | null {
   const current = visibleHabits.find((habit) => habit.id === updatedHabit.id);
   if (!current || current.completed || !updatedHabit.completed) return null;
-  const before = calculateConstellationGrowth({ ...snapshot, habits: visibleHabits }).totalPoints;
-  const after = calculateConstellationGrowth({
-    ...snapshot,
-    habits: visibleHabits.map((habit) => habit.id === updatedHabit.id ? updatedHabit : habit),
-  }).totalPoints;
+  const beforeSnapshot = { ...snapshot, habits: visibleHabits };
+  const afterSnapshot = { ...snapshot, habits: visibleHabits.map(habit => habit.id === updatedHabit.id ? updatedHabit : habit) };
+  const beforeGrowth = allocateCollectionGrowth(snapshot, calculateConstellationGrowth(beforeSnapshot));
+  const afterGrowth = allocateCollectionGrowth(snapshot, calculateConstellationGrowth(afterSnapshot));
+  // A switch after practice must not celebrate a stage for the displayed
+  // collection when its growth belongs to a different, frozen owner.
+  if (beforeGrowth.todayOwner !== beforeGrowth.selectedId) return null;
+  const before = beforeGrowth.pointsByCollection[beforeGrowth.selectedId] ?? 0;
+  const after = afterGrowth.pointsByCollection[beforeGrowth.selectedId] ?? 0;
   const stage = getConstellationStage(after).stage;
   return stage > getConstellationStage(before).stage ? stage : null;
 }

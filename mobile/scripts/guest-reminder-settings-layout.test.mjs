@@ -128,7 +128,7 @@ test("Android restored and deliberate alarm actions use the shared confirmation,
  assert.match(guide,/pending\.current\?\.dismiss\?\.\(\)/);
  assert.match(app,/const startupPermissionOpen = Boolean\(nativeReminders\?\.startupPermissionOffer/);
  assert.match(app,/startupDataReady\(!!app.user, app.snapshot\)/);
- assert.match(app,/!editing && !detailId && !accountOpen && !constellationOpen && !reflectionOpen/);
+ assert.match(app,/!editing && !detailId && !accountOpen && !constellationOpen && !firstCollectionOpen && !reflectionOpen/);
  assert.match(app,/onDismissStartupPermissionOffer\(\)/);
  assert.match(app,/onRequestStartupPermission\(\(\) => scope === activeScope.current/);
  assert.match(app,/onCheckNativePermissions=\{nativeReminders\?\.onCheckPermissions\}/);
