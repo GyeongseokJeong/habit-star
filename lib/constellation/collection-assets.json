@@ -303,6 +303,176 @@
         }
       ],
       "approved": true
+    },
+    {
+      "id": "worldtree",
+      "label": "세계수",
+      "approval": "V2 (2026-12-08, Asia/Seoul), final 12 source artworks approved",
+      "approved": true,
+      "stages": [
+        {
+          "stage": 1,
+          "original": {
+            "path": "design/collections/worldtree/originals/stage-01.png",
+            "sha256": "120a47e8a2bb13aa57603fdc18941fd53f38e9eca237acef89888a986cf04a9a",
+            "width": 1024,
+            "height": 1536
+          },
+          "portrait": {
+            "path": "assets/constellation-collections/worldtree/portraits/stage-01.webp",
+            "sha256": "9f243afebdb16a2ecade6e0c0b5a9334994560dbf2d3d6641de4d861edc691c7",
+            "width": 1024,
+            "height": 1536
+          },
+          "homeOriginal": {
+            "path": "design/collections/worldtree/home-sources/stage-01.png",
+            "sha256": "363ccadbaf23322d1bcac818ea98484e246b0aa6b17b2b20e3545eeb2153833f",
+            "width": 1899,
+            "height": 828
+          },
+          "home": {
+            "path": "assets/constellation-collections/worldtree/home/stage-01.webp",
+            "sha256": "d823616cb557493f7d856b16a51135b8703dcfab7f57355bb9bc3ee272c07afb",
+            "width": 1950,
+            "height": 850
+          }
+        },
+        {
+          "stage": 2,
+          "original": {
+            "path": "design/collections/worldtree/originals/stage-02.png",
+            "sha256": "e086ba6aa7da945524f96eb72bc5917c1485b63ba1eb7906b2bbc82d08e73cc8",
+            "width": 1024,
+            "height": 1536
+          },
+          "portrait": {
+            "path": "assets/constellation-collections/worldtree/portraits/stage-02.webp",
+            "sha256": "247d50db32a9582b7605049ccb486b4acd7bd8028ef51fb1c4f7e9ad7ccff98e",
+            "width": 1024,
+            "height": 1536
+          },
+          "homeOriginal": {
+            "path": "design/collections/worldtree/home-sources/stage-02.png",
+            "sha256": "997bd3877fc1f26de783b21a1d39e594d093b902c1dfa8367c9bb04c31e81a9b",
+            "width": 1899,
+            "height": 828
+          },
+          "home": {
+            "path": "assets/constellation-collections/worldtree/home/stage-02.webp",
+            "sha256": "e59e616e380dbd1cfcdfda0b9ce56f9a533e07f2f94c06c0f61e3af238facf04",
+            "width": 1950,
+            "height": 850
+          }
+        },
+        {
+          "stage": 3,
+          "original": {
+            "path": "design/collections/worldtree/originals/stage-03.png",
+            "sha256": "f469be4b9a949c57d8c7e5fabfe96e2dcbb7ba4eb721ebcaf33c3d52ef5ce4fa",
+            "width": 1024,
+            "height": 1536
+          },
+          "portrait": {
+            "path": "assets/constellation-collections/worldtree/portraits/stage-03.webp",
+            "sha256": "7cb1124c53b58ee821bf558427ba7138668e6623ccd13e6f13120f2304b4e909",
+            "width": 1024,
+            "height": 1536
+          },
+          "homeOriginal": {
+            "path": "design/collections/worldtree/home-sources/stage-03.png",
+            "sha256": "21f01ec942753503d8626ebdb9b7e0d95daac453cc2352d1e8a9a1b6e1e31491",
+            "width": 1899,
+            "height": 828
+          },
+          "home": {
+            "path": "assets/constellation-collections/worldtree/home/stage-03.webp",
+            "sha256": "b3983bb17c5a1d01e2600cf1e63cabe08d09113de7cb04bb779c8d0a3d6e49db",
+            "width": 1950,
+            "height": 850
+          }
+        },
+        {
+          "stage": 4,
+          "original": {
+            "path": "design/collections/worldtree/originals/stage-04.png",
+            "sha256": "e27d0410bca370501c1e3bfd4a907f650028aa5b1a659f5f050d2ee525428cb3",
+            "width": 1024,
+            "height": 1536
+          },
+          "portrait": {
+            "path": "assets/constellation-collections/worldtree/portraits/stage-04.webp",
+            "sha256": "da06cd90686bc015bef2e8f9e47804ff21ed3e7f903ce360a244472f8c397f8d",
+            "width": 1024,
+            "height": 1536
+          },
+          "homeOriginal": {
+            "path": "design/collections/worldtree/home-sources/stage-04.png",
+            "sha256": "cadf7957d6cbee2ce13d51d5ecc78610bcf295830f1b83fd61697a4991d5e55e",
+            "width": 1899,
+            "height": 828
+          },
+          "home": {
+            "path": "assets/constellation-collections/worldtree/home/stage-04.webp",
+            "sha256": "f3ddaef36cf9cb93425d1e4b247b5d5d87b83a26a61bd43f5a84f2cda2720f43",
+            "width": 1950,
+            "height": 850
+          }
+        },
+        {
+          "stage": 5,
+          "original": {
+            "path": "design/collections/worldtree/originals/stage-05.png",
+            "sha256": "a49381e5b9efccff164ca014a8bcd60130242cf0a283dfa6d89f89ddc70373c9",
+            "width": 1024,
+            "height": 1536
+          },
+          "portrait": {
+            "path": "assets/constellation-collections/worldtree/portraits/stage-05.webp",
+            "sha256": "e13601ab6a404911a5a674a4e40c637293696f818aa34c5d0e329ab28a1b3f0a",
+            "width": 1024,
+            "height": 1536
+          },
+          "homeOriginal": {
+            "path": "design/collections/worldtree/home-sources/stage-05.png",
+            "sha256": "689d3c8d2cafef2ead41cc28702589642750fac3afd70176142aa0557af6ed62",
+            "width": 1899,
+            "height": 828
+          },
+          "home": {
+            "path": "assets/constellation-collections/worldtree/home/stage-05.webp",
+            "sha256": "10abb2b22ac43a8f4c22e38436c29a2c2041c3d8a97da8ff53e11a61f7c9f4f1",
+            "width": 1950,
+            "height": 850
+          }
+        },
+        {
+          "stage": 6,
+          "original": {
+            "path": "design/collections/worldtree/originals/stage-06.png",
+            "sha256": "c0ba42cd100e6e6e3656c3767fd7438a1e26ef4d356c6ba309869836ad750d53",
+            "width": 1024,
+            "height": 1536
+          },
+          "portrait": {
+            "path": "assets/constellation-collections/worldtree/portraits/stage-06.webp",
+            "sha256": "564517d124be1eaa29ff817dda9edb8fed374c7a4b27d13bf9241e35b34e55be",
+            "width": 1024,
+            "height": 1536
+          },
+          "homeOriginal": {
+            "path": "design/collections/worldtree/home-sources/stage-06.png",
+            "sha256": "d54cdc8e08e8e40d29343e8dc1715337e8391cc77ea30725d66854481d3995c8",
+            "width": 1899,
+            "height": 828
+          },
+          "home": {
+            "path": "assets/constellation-collections/worldtree/home/stage-06.webp",
+            "sha256": "4d17994d8ebff47ccf3b4394ca980b9356c4df997fbfdece8231ae4d1a76674d",
+            "width": 1950,
+            "height": 850
+          }
+        }
+      ]
     }
   ]
 }

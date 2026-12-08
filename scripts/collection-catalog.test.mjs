@@ -124,3 +124,22 @@ test("the user-approved whale home stages 4 (A) and 5 (Y) retain their exact sou
   assert.equal(whale.stages[4].home.sha256, "3a55459cdf18a1bac9c6a9f4c012ca6bb5340196326e6bb1445e6500a1f78d06");
   verifyCollectionAssets(repo, catalog);
 });
+
+test("all twelve exact user-approved worldtree V2 originals stay in stage order", () => {
+  // Independently pinned from the approved V2 source package (not generated catalog data).
+  const approvedPairs = [
+    ["120a47e8a2bb13aa57603fdc18941fd53f38e9eca237acef89888a986cf04a9a", "363ccadbaf23322d1bcac818ea98484e246b0aa6b17b2b20e3545eeb2153833f"],
+    ["e086ba6aa7da945524f96eb72bc5917c1485b63ba1eb7906b2bbc82d08e73cc8", "997bd3877fc1f26de783b21a1d39e594d093b902c1dfa8367c9bb04c31e81a9b"],
+    ["f469be4b9a949c57d8c7e5fabfe96e2dcbb7ba4eb721ebcaf33c3d52ef5ce4fa", "21f01ec942753503d8626ebdb9b7e0d95daac453cc2352d1e8a9a1b6e1e31491"],
+    ["e27d0410bca370501c1e3bfd4a907f650028aa5b1a659f5f050d2ee525428cb3", "cadf7957d6cbee2ce13d51d5ecc78610bcf295830f1b83fd61697a4991d5e55e"],
+    ["a49381e5b9efccff164ca014a8bcd60130242cf0a283dfa6d89f89ddc70373c9", "689d3c8d2cafef2ead41cc28702589642750fac3afd70176142aa0557af6ed62"],
+    ["c0ba42cd100e6e6e3656c3767fd7438a1e26ef4d356c6ba309869836ad750d53", "d54cdc8e08e8e40d29343e8dc1715337e8391cc77ea30725d66854481d3995c8"],
+  ];
+  const tree = catalog.collections.find(entry => entry.id === "worldtree");
+  assert.equal(tree?.approved, true);
+  assert.equal(tree.label, "세계수");
+  assert.deepEqual(tree.stages.map(row => [row.original.sha256, row.homeOriginal.sha256]), approvedPairs);
+  assert.equal(new Set(tree.stages.flatMap(row => [row.portrait.sha256, row.home.sha256])).size, 12);
+  assert.equal(runtimeArtworkPaths().filter(path => path.startsWith("assets/constellation-collections/worldtree/")).length, 12);
+  verifyCollectionAssets(repo, catalog);
+});

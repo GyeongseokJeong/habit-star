@@ -122,6 +122,40 @@ try {
   await page.keyboard.press("Escape");
   await page.getByRole("dialog",{name:"별빛 카드"}).waitFor({state:"hidden",timeout:5000});
 
+  // Verify the third, approved collection is usable from the local bundle,
+  // not just listed by the catalog. Restore the classic selection afterward.
+  await page.route("**/*", localOnly);
+  try {
+    const hero = page.getByRole("button", { name: /나의 별자리 STAGE 1/ });
+    await hero.click();
+    const growth = page.getByRole("dialog", { name: "나의 별자리" });
+    await growth.getByRole("button", { name: "세계수" }).click();
+    const treeArt = growth.locator("[data-constellation-stage='1'] img").first();
+    await page.waitForFunction(() => {
+      const img = document.querySelector("dialog [data-constellation-stage='1'] img");
+      return img instanceof HTMLImageElement && img.complete && img.naturalWidth === 1024
+        && img.src.includes("/worldtree/portraits/stage-01.webp");
+    });
+    assert.equal(new URL(await treeArt.getAttribute("src")).pathname,
+      "/assets/constellation-collections/worldtree/portraits/stage-01.webp");
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() => {
+      const img = document.querySelector(".starlit-hero img");
+      return img instanceof HTMLImageElement && img.complete && img.naturalWidth === 1950
+        && img.src.includes("/worldtree/home/stage-01.webp");
+    });
+    await page.reload();
+    await hero.waitFor({ state: "visible" });
+    assert.equal(new URL(await hero.locator("img").getAttribute("src"), localOrigin).pathname,
+      "/assets/constellation-collections/worldtree/home/stage-01.webp");
+    await hero.click();
+    await growth.getByRole("button", { name: "별빛 사슴" }).click();
+    await page.keyboard.press("Escape");
+    console.log("PASS: packaged worldtree loads matching local artwork and persists its selection");
+  } finally {
+    await page.unroute("**/*", localOnly);
+  }
+
   // Exercise Android login/signup entry points without submitting credentials.
   await page.getByRole("button",{name:"계정 및 데이터 관리"}).click();
   await page.getByRole("dialog",{name:"내 계정"}).getByRole("button",{name:"로그인",exact:true}).click();
