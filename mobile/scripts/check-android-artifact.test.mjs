@@ -6,6 +6,7 @@ import { validateWidgetManifest } from "./check-guest-boot-manifest.mjs";
 import { parseApkBadging, parseBundleDebuggable, parseApkWidgetPractice, parseBundleWidgetPractice, verifyArtifactMetadata, verifyPackagedAssetBytes, validateBackgroundManifest, verifyNotificationIcon } from "./check-android-artifact.mjs";
 
 import { WIDGET_RELEASE_META, WIDGET_LEGACY_CANDIDATE_META } from "./widget-practice-mode.mjs";
+import { CONSTELLATION_MASTER_ASSETS, CONSTELLATION_RUNTIME_ASSETS } from "./constellation-assets.mjs";
 
 function fixture(variant, kind, mode = variant === "debug" ? "debug" : "release-enabled", background = variant === "debug" ? "debug" : "disabled") {
   const expected = buildInfoFor({ code: 7, name: "0.2.0" }, "a".repeat(40), true, variant, mode, background);
@@ -13,7 +14,7 @@ function fixture(variant, kind, mode = variant === "debug" ? "debug" : "release-
   return {
     expected, embedded: { ...expected }, kind,
     metadata: { applicationId: expected.applicationId, versionCode: "7", versionName: "0.2.0", minSdk: "24", targetSdk: "36", debuggable: variant === "debug", widgetReleaseDirectPractice: mode === "release-enabled", label: variant === "debug" ? "별하루 비회원 STEP 9" : "별하루" },
-    assets: ["app.js", "app.css", "index.html", "build-info.json", "widget-cold-runtime.js", "offline-maintenance-runtime.js", ...(background !== "disabled" ? ["background-backup-runtime.js"] : [])].map(name => prefix + name),
+    assets: ["app.js", "app.css", "index.html", "build-info.json", "widget-cold-runtime.js", "offline-maintenance-runtime.js", ...CONSTELLATION_RUNTIME_ASSETS, ...(background !== "disabled" ? ["background-backup-runtime.js"] : [])].map(name => prefix + name),
   };
 }
 
@@ -67,6 +68,24 @@ test("missing or duplicate runtime and other required assets fail closed", () =>
   assert.throws(() => verifyArtifactMetadata(duplicate), /Missing or duplicate/);
 });
 
+test("all twelve offline artworks are required and no archived PNG is allowed in any Android variant", () => {
+  assert.equal(CONSTELLATION_RUNTIME_ASSETS.length, 12);
+  assert.equal(CONSTELLATION_MASTER_ASSETS.length, 6);
+  for (const [variant, kind, mode, background] of [["debug", "apk"], ["release", "apk"], ["release", "aab"], ["release", "apk", "release-enabled", "release-candidate"]]) {
+    const prefix = kind === "aab" ? "base/assets/public/" : "assets/public/";
+    const args = fixture(variant, kind, mode, background);
+    verifyArtifactMetadata(args);
+    for (const file of CONSTELLATION_RUNTIME_ASSETS) {
+      const path = prefix + file;
+      assert.throws(() => verifyArtifactMetadata({ ...args, assets: args.assets.filter(asset => asset !== path) }), /Missing or duplicate asset/);
+      assert.throws(() => verifyArtifactMetadata({ ...args, assets: [...args.assets, path] }), /Missing or duplicate asset/);
+    }
+    for (const file of CONSTELLATION_MASTER_ASSETS) {
+      assert.throws(() => verifyArtifactMetadata({ ...args, assets: [...args.assets, prefix + file] }), /Unexpected packaged artwork master/);
+    }
+  }
+});
+
 test("final manifest must enforce the variant's native widget debug guard", () => {
   for (const [variant, kind] of [["debug", "apk"], ["release", "apk"], ["release", "aab"]]) {
     const args = fixture(variant, kind);
@@ -86,7 +105,8 @@ test("final manifest must enforce the variant's native widget debug guard", () =
 test("same-job generated assets must match actual archive bytes in both variants", () => {
   for (const [variant, kind, mode, background] of [["debug", "apk"], ["release", "apk"], ["release", "aab"], ["release","apk","release-enabled","release-candidate"]]) {
     const args = fixture(variant, kind, mode, background);
-    const files = new Map(args.assets.map(path => [path, Buffer.from("expected:" + path.split("/").at(-1))]));
+    const prefix = kind === "aab" ? "base/assets/public/" : "assets/public/";
+    const files = new Map(args.assets.map(path => [path, Buffer.from("expected:" + path.slice(prefix.length))]));
     const staged = file => Buffer.from("expected:" + file);
     const check = () => verifyPackagedAssetBytes({ kind, widgetPractice: args.expected.widgetPractice, backgroundBackup: args.expected.backgroundBackup, readEmbedded: path => files.get(path), readStaged: staged });
     check();

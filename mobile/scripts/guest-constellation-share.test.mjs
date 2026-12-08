@@ -1,7 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { existsSync, readFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { resolve, dirname } from "node:path";
+import { tmpdir } from "node:os";
+import { CONSTELLATION_MASTER_ASSETS, CONSTELLATION_RUNTIME_ASSETS, copyAndroidPublicAssets, verifyStagedConstellationAssets } from "./constellation-assets.mjs";
 
 const root = resolve(import.meta.dirname,"../..");
 const read = file => readFileSync(resolve(root,file),"utf8");
@@ -15,7 +17,54 @@ test("the packaged Android bundle renders raw stage images without a Next optimi
     const s=String(stage).padStart(2,"0");
     assert.ok(existsSync(resolve(root,"public/assets/constellation/stage-"+s+".webp")),"Missing Stage "+stage+" bundled artwork");
   }
-  assert.match(packager,/cpSync\(resolve\(root, "public"\), out/);
+  assert.match(packager,/copyAndroidPublicAssets\(resolve\(root, "public"\), out\)/);
+});
+
+test("Android stages the actual approved WebP assets unchanged but leaves PNG masters in the source", () => {
+  const source = resolve(root, "public");
+  const out = mkdtempSync(resolve(tmpdir(), "byeolharu-art-"));
+  try {
+    copyAndroidPublicAssets(source, out);
+    verifyStagedConstellationAssets(source, out);
+    for (const file of CONSTELLATION_MASTER_ASSETS) assert.ok(existsSync(resolve(source, file)), file);
+    for (const file of ["icon-192.png", "icon-512.png", "starlit-night.png", "noto-color-emoji-colr.woff2"]) {
+      assert.deepEqual(readFileSync(resolve(out, file)), readFileSync(resolve(source, file)));
+    }
+  } finally {
+    rmSync(out, { recursive: true, force: true });
+  }
+});
+
+test("the filter excludes only the six exact masters and the staging verifier rejects regressions", () => {
+  const temp = mkdtempSync(resolve(tmpdir(), "byeolharu-art-fixture-"));
+  const source = resolve(temp, "public"), out = resolve(temp, "staged");
+  const otherAssets = ["icon-512.png", "assets/constellation/stage-01.png", "assets/constellation/originals/README.md", "assets/other/originals/stage-01.png"];
+  try {
+    for (const file of [...CONSTELLATION_MASTER_ASSETS, ...CONSTELLATION_RUNTIME_ASSETS, ...otherAssets]) {
+      const path = resolve(source, file);
+      mkdirSync(dirname(path), { recursive: true });
+      writeFileSync(path, file);
+    }
+    copyAndroidPublicAssets(source, out);
+    verifyStagedConstellationAssets(source, out);
+    for (const file of otherAssets) assert.equal(readFileSync(resolve(out, file), "utf8"), file);
+    for (const file of CONSTELLATION_MASTER_ASSETS) {
+      const path = resolve(out, file);
+      writeFileSync(path, "accidental master");
+      assert.throws(() => verifyStagedConstellationAssets(source, out), /Unexpected packaged artwork master/);
+      rmSync(path);
+    }
+    for (const file of CONSTELLATION_RUNTIME_ASSETS) {
+      const path = resolve(out, file);
+      writeFileSync(path, "corrupted");
+      assert.throws(() => verifyStagedConstellationAssets(source, out), /altered staged artwork/);
+      rmSync(path);
+      assert.throws(() => verifyStagedConstellationAssets(source, out), /ENOENT/);
+      writeFileSync(path, file);
+    }
+  } finally {
+    rmSync(temp, { recursive: true, force: true });
+  }
 });
 
 test("Android share uses Capacitor's FileProvider and native share sheet, not browser share",()=>{

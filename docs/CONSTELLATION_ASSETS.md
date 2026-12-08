@@ -44,6 +44,13 @@ The correct original PNG SHA-256 digests (including re-encoded Stage 5) are in `
 
 The **WEBP images are derived previews** of these originals, not independently approved replacements. Confirm at mobile width that the compression does not noticeably change hue, tiny gold stars or antler detail. 
 
+## Runtime packaging and future collection asset budget
+
+- Preserve the six existing PNG masters and WebP derivatives, their hashes and existing web paths. Android builds exclude only the six archival PNG masters under `public/assets/constellation/originals/`, not other PNGs or artwork. The six portrait WebPs and six home landscape WebPs must all be present, byte-identical to source, in Debug APK, Release APK/AAB and acceptance APK. Card preview, zoom, PNG export and share use the local portrait WebP; no extra network access is required.
+- New collections retain approved 1024×1536 portrait PNG masters in the artwork source/archive, separate from runtime files. Export portrait WebP at the same resolution (start around quality 90–92, tune per image), plus separately composed optimized home landscape WebP. Check fine star points, gradients, color, mobile and expanded preview, and saved/shared cards; do not mechanically reduce quality to meet a byte target.
+- Aim for at most 2.5 MB of combined runtime portrait and home images per collection; record actual bytes and review exceptions for detailed later stages. Include all released runtime assets locally for offline-first access; do not package master PNGs or reference boards. Extend the Android artwork checks when new collections are integrated.
+- Verify both the staging directory and actual APK/AAB, measure build-to-build artifact size, and confirm the real-device offline and sharing flows before claiming release acceptance. Existing web paths and source integrity checks remain unchanged.
+
 ## Code boundary
 
 - `lib/constellation/art.ts`: deterministic score → art mapping only; **not the Growth Engine**. User-wide total growth score is derived from actual persisted daily habit completion records separately per the product policy.

@@ -3,6 +3,7 @@ import { readFileSync, existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { sourceBuildInfo } from "./build-info.mjs";
+import { verifyStagedConstellationAssets } from "./constellation-assets.mjs";
 
 const root = resolve(fileURLToPath(new URL("../../", import.meta.url)));
 const out = resolve(root, "mobile/www-packaged-guest");
@@ -15,6 +16,7 @@ assert.equal(existsSync(resolve(out, "background-backup-runtime.js")), expected.
 for (const file of ["app.js", "app.css", "index.html", "offline-maintenance-runtime.js"]) {
   assert.ok(existsSync(resolve(out, file)), "Missing Android bundled asset " + file);
 }
+verifyStagedConstellationAssets(resolve(root, "public"), out);
 if (process.env.CI === "true") {
   assert.notEqual(sourceBuildInfo(root, true).sourceSha, "unknown", "CI must stamp the checked-out Git SHA");
 }
