@@ -95,3 +95,31 @@ test("approved whale home stages 4 and 5 load the distinct, user-confirmed asset
   }
   expect(collectionArt(whale, 4).homeSrc).not.toBe(collectionArt(whale, 5).homeSrc);
 });
+
+test("approved worldtree V2 stages 1 through 6 display their matching home and portrait assets", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const tree = CONSTELLATION_COLLECTIONS.find(collection => collection.id === "worldtree")!;
+  expect(tree).toBeDefined();
+  await page.clock.setFixedTime(new Date("2026-11-19T20:00:00+09:00"));
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: /나의 별자리 STAGE 1/ })).toBeVisible();
+  await page.evaluate(key => localStorage.setItem(key, "worldtree"), COLLECTION_PREFERENCE_KEY);
+  for (const [points, stage] of [[0, 1], [7, 2], [20, 3], [50, 4], [100, 5], [200, 6]] as const) {
+    await seedConstellationPoints(page, points);
+    const hero = page.getByRole("button", { name: new RegExp("나의 별자리 STAGE " + stage) });
+    const artwork = collectionArt(tree, stage);
+    const home = hero.locator("img");
+    await expect(home).toHaveAttribute("src", artwork.homeSrc);
+    await expect.poll(() => home.evaluate((image: HTMLImageElement) => [image.naturalWidth, image.naturalHeight])).toEqual([1950, 850]);
+    await hero.click();
+    const detail = page.getByRole("dialog", { name: "나의 별자리" });
+    await expect(detail.locator(".constellation-growth-numbers strong")).toHaveText(points + "점");
+    await expect(detail.getByRole("button", { name: "세계수" })).toHaveAttribute("aria-pressed", "true");
+    const portrait = detail.locator(".constellation-scene img");
+    await expect(portrait).toHaveAttribute("src", new RegExp(encodeURIComponent(artwork.src)));
+    await expect.poll(() => portrait.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+    await page.keyboard.press("Escape");
+    await expect(detail).toHaveCount(0);
+  }
+});

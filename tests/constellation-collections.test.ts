@@ -38,13 +38,26 @@ describe("collection visual projection, independent of growth", () => {
   it.each([0, 6, 7, 19, 20, 49, 50, 99, 100, 199, 200, 400])(
     "uses identical stage thresholds for every visual collection at %i points", points => {
       const stage = getConstellationStage(points);
-      for (const collection of registry) {
+      for (const collection of [...registry, resolveCollection("worldtree")]) {
         expect(collectionArt(collection, stage.stage)).toMatchObject({
           stage: stage.stage, title: stage.title, min: stage.min, max: stage.max,
         });
       }
     },
   );
+
+  it("resolves the approved worldtree collection with six distinct home and portrait paths", () => {
+    const tree = resolveCollection("worldtree");
+    expect(tree.id).toBe("worldtree");
+    expect(tree.label).toBe("세계수");
+    expect(tree.stages).toHaveLength(6);
+    for (const stage of tree.stages) {
+      const name = `stage-0${stage.stage}.webp`;
+      expect(stage.src).toBe(`/assets/constellation-collections/worldtree/portraits/${name}`);
+      expect(stage.homeSrc).toBe(`/assets/constellation-collections/worldtree/home/${name}`);
+    }
+    expect(resolveCollection(null).id).toBe("deer");
+  });
 
   it("ignores unknown or unavailable preferences and rejects incomplete/duplicate collections", () => {
     expect(resolveCollection(null, registry).id).toBe("deer");

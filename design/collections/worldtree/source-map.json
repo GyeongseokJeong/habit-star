@@ -1,0 +1,187 @@
+{
+  "status": "APPROVED — 2026-12-08 (Asia/Seoul), final explicit approval: 확정하자!",
+  "collection": "세계수",
+  "version": "2.0",
+  "supersedes": "byeolharu-worldtree-approved-art-v1.zip",
+  "approvalScope": "12 selected source artworks only; no release, registry, runtime asset or app change.",
+  "sources": [
+    {
+      "stage": 1,
+      "name": "별빛 씨앗",
+      "portrait": {
+        "name": "exec-07dfc1cb-4eea-4ebf-8111-c2011a8a11a7.png",
+        "path": "originals/stage-01.png",
+        "width": 1024,
+        "height": 1536,
+        "sourceSha256": "120a47e8a2bb13aa57603fdc18941fd53f38e9eca237acef89888a986cf04a9a",
+        "bytes": 1826745,
+        "selection": "최종 구도 보정안",
+        "runtimeSha256": "9f243afebdb16a2ecade6e0c0b5a9334994560dbf2d3d6641de4d861edc691c7",
+        "runtimePath": "assets/constellation-collections/worldtree/portraits/stage-01.webp"
+      },
+      "home": {
+        "name": "exec-21dd937a-7d09-48cc-b84d-4f7a02b3f09d.png",
+        "path": "home-sources/stage-01.png",
+        "width": 1899,
+        "height": 828,
+        "sourceSha256": "363ccadbaf23322d1bcac818ea98484e246b0aa6b17b2b20e3545eeb2153833f",
+        "bytes": 1480143,
+        "selection": "B안 (별 위치 보정)",
+        "runtimeSha256": "d823616cb557493f7d856b16a51135b8703dcfab7f57355bb9bc3ee272c07afb",
+        "runtimePath": "assets/constellation-collections/worldtree/home/stage-01.webp"
+      }
+    },
+    {
+      "stage": 2,
+      "name": "별자리의 발아",
+      "portrait": {
+        "name": "exec-5e11f877-6f8a-41f7-8323-882a7c903dea.png",
+        "path": "originals/stage-02.png",
+        "width": 1024,
+        "height": 1536,
+        "sourceSha256": "e086ba6aa7da945524f96eb72bc5917c1485b63ba1eb7906b2bbc82d08e73cc8",
+        "bytes": 1802256,
+        "selection": "최종 분기선 개선안",
+        "runtimeSha256": "247d50db32a9582b7605049ccb486b4acd7bd8028ef51fb1c4f7e9ad7ccff98e",
+        "runtimePath": "assets/constellation-collections/worldtree/portraits/stage-02.webp"
+      },
+      "home": {
+        "name": "exec-15c81cf5-249c-4d17-928d-d28d3c9f1829.png",
+        "path": "home-sources/stage-02.png",
+        "width": 1899,
+        "height": 828,
+        "sourceSha256": "997bd3877fc1f26de783b21a1d39e594d093b902c1dfa8367c9bb04c31e81a9b",
+        "bytes": 1431978,
+        "selection": "최종 분기선 시안",
+        "runtimeSha256": "e59e616e380dbd1cfcdfda0b9ce56f9a533e07f2f94c06c0f61e3af238facf04",
+        "runtimePath": "assets/constellation-collections/worldtree/home/stage-02.webp"
+      }
+    },
+    {
+      "stage": 3,
+      "name": "뿌리내리는 새싹",
+      "portrait": {
+        "name": "exec-cf1fb7b6-923f-4ff0-8a90-9f9a01b5845a.png",
+        "path": "originals/stage-03.png",
+        "width": 1024,
+        "height": 1536,
+        "sourceSha256": "f469be4b9a949c57d8c7e5fabfe96e2dcbb7ba4eb721ebcaf33c3d52ef5ce4fa",
+        "bytes": 1915824,
+        "selection": "최종 뿌리내리는 새싹",
+        "runtimeSha256": "7cb1124c53b58ee821bf558427ba7138668e6623ccd13e6f13120f2304b4e909",
+        "runtimePath": "assets/constellation-collections/worldtree/portraits/stage-03.webp"
+      },
+      "home": {
+        "name": "exec-35a0b3fc-251e-4caa-90d9-1b02b6559f0e.png",
+        "path": "home-sources/stage-03.png",
+        "width": 1899,
+        "height": 828,
+        "sourceSha256": "21f01ec942753503d8626ebdb9b7e0d95daac453cc2352d1e8a9a1b6e1e31491",
+        "bytes": 1444644,
+        "selection": "B안 (홈 배경 통일 보정)",
+        "runtimeSha256": "b3983bb17c5a1d01e2600cf1e63cabe08d09113de7cb04bb779c8d0a3d6e49db",
+        "runtimePath": "assets/constellation-collections/worldtree/home/stage-03.webp"
+      }
+    },
+    {
+      "stage": 4,
+      "name": "어린 세계수",
+      "portrait": {
+        "name": "exec-e7aa9eec-ce67-42c1-862c-b5aa2bb8a47a.png",
+        "path": "originals/stage-04.png",
+        "width": 1024,
+        "height": 1536,
+        "sourceSha256": "e27d0410bca370501c1e3bfd4a907f650028aa5b1a659f5f050d2ee525428cb3",
+        "bytes": 2138718,
+        "selection": "기존 확정본",
+        "runtimeSha256": "da06cd90686bc015bef2e8f9e47804ff21ed3e7f903ce360a244472f8c397f8d",
+        "runtimePath": "assets/constellation-collections/worldtree/portraits/stage-04.webp"
+      },
+      "home": {
+        "name": "exec-ff496e9c-a566-49f1-be8b-1124f2f69c34.png",
+        "path": "home-sources/stage-04.png",
+        "width": 1899,
+        "height": 828,
+        "sourceSha256": "cadf7957d6cbee2ce13d51d5ecc78610bcf295830f1b83fd61697a4991d5e55e",
+        "bytes": 1492719,
+        "selection": "기존 확정본",
+        "runtimeSha256": "f3ddaef36cf9cb93425d1e4b247b5d5d87b83a26a61bd43f5a84f2cda2720f43",
+        "runtimePath": "assets/constellation-collections/worldtree/home/stage-04.webp"
+      }
+    },
+    {
+      "stage": 5,
+      "name": "성장한 세계수",
+      "portrait": {
+        "name": "exec-01ac9299-6499-41ee-9983-c8792e1753b3.png",
+        "path": "originals/stage-05.png",
+        "width": 1024,
+        "height": 1536,
+        "sourceSha256": "a49381e5b9efccff164ca014a8bcd60130242cf0a283dfa6d89f89ddc70373c9",
+        "bytes": 2150808,
+        "selection": "기존 확정본",
+        "runtimeSha256": "e13601ab6a404911a5a674a4e40c637293696f818aa34c5d0e329ab28a1b3f0a",
+        "runtimePath": "assets/constellation-collections/worldtree/portraits/stage-05.webp"
+      },
+      "home": {
+        "name": "exec-bd79c72d-e209-493a-8643-e2c3a4bd2525.png",
+        "path": "home-sources/stage-05.png",
+        "width": 1899,
+        "height": 828,
+        "sourceSha256": "689d3c8d2cafef2ead41cc28702589642750fac3afd70176142aa0557af6ed62",
+        "bytes": 1572063,
+        "selection": "기존 확정본",
+        "runtimeSha256": "10abb2b22ac43a8f4c22e38436c29a2c2041c3d8a97da8ff53e11a61f7c9f4f1",
+        "runtimePath": "assets/constellation-collections/worldtree/home/stage-05.webp"
+      }
+    },
+    {
+      "stage": 6,
+      "name": "완성된 세계수",
+      "portrait": {
+        "name": "exec-4d40e796-bee8-41d4-89d6-e3a6271cdcd4.png",
+        "path": "originals/stage-06.png",
+        "width": 1024,
+        "height": 1536,
+        "sourceSha256": "c0ba42cd100e6e6e3656c3767fd7438a1e26ef4d356c6ba309869836ad750d53",
+        "bytes": 2429830,
+        "selection": "기존 확정본",
+        "runtimeSha256": "564517d124be1eaa29ff817dda9edb8fed374c7a4b27d13bf9241e35b34e55be",
+        "runtimePath": "assets/constellation-collections/worldtree/portraits/stage-06.webp"
+      },
+      "home": {
+        "name": "exec-50a3a8ac-786f-4453-89cb-55a6320147fb.png",
+        "path": "home-sources/stage-06.png",
+        "width": 1899,
+        "height": 828,
+        "sourceSha256": "d54cdc8e08e8e40d29343e8dc1715337e8391cc77ea30725d66854481d3995c8",
+        "bytes": 1626977,
+        "selection": "기존 확정본",
+        "runtimeSha256": "4d17994d8ebff47ccf3b4394ca980b9356c4df997fbfdece8231ae4d1a76674d",
+        "runtimePath": "assets/constellation-collections/worldtree/home/stage-06.webp"
+      }
+    }
+  ],
+  "runtimeRequirements": {
+    "portrait": [
+      1024,
+      1536
+    ],
+    "home": [
+      1950,
+      850
+    ],
+    "format": "WebP",
+    "note": "Generate runtime derivatives from these exact PNGs during implementation. Do not crop or distort. Verify against source mapping before activation."
+  },
+  "runtimeBytes": 1586866,
+  "runtimeEncoding": {
+    "format": "WebP",
+    "quality": 90,
+    "method": 6,
+    "homeResize": "1899×828 → 1950×850, Lanczos, no crop or art edits",
+    "sourcePackage": "byeolharu-worldtree-approved-art-v2.zip",
+    "sourcePackageSha256": "2bf2d7c12eea9e22bd99ccfd2c5ffaaac8e2c7a6b7a79a4c71f309c4a9479102"
+  },
+  "implementationAuthorization": "2026-12-08 (Asia/Seoul): 응 개발 진행해!"
+}
