@@ -82,13 +82,11 @@ for (const width of [320, 390, 430]) {
     test(`V4.1 reflection has compact readable cards and reachable 44px CTA at ${width}px in ${theme}`, async ({ page }) => {
       await page.clock.setFixedTime(new Date("2026-11-20T12:00:00+09:00"));
       await page.setViewportSize({ width, height: 844 });
+      await page.addInitScript(mode => localStorage.setItem("byeolharu_v3_theme_mode", mode), theme);
       await page.goto("/");
       await expect(page.getByRole("button", { name: "새 습관 추가", exact: true })).toBeEnabled();
       await seedMissedHabit(page);
-      if (theme === "dark") {
-        const toggle = page.getByRole("button", { name: "다크 모드로 전환" });
-        if (await toggle.isVisible()) await toggle.click();
-      }
+      await expect(page.locator(".byeolharu")).toHaveClass(new RegExp(`\\b${theme}\\b`));
       await page.getByRole("tab", { name: "달력", exact: true }).click();
       await page.getByRole("button", { name: "최근 7일 돌아보기" }).click();
 
@@ -99,10 +97,16 @@ for (const width of [320, 390, 430]) {
 
       const card = page.locator(".weekly-reflection-card").filter({ hasText: "V4.1 물 마시기" });
       await expect(card).toBeVisible();
-      await expect(card).toContainText("지난 7일 · 확인된 예정일 6일 중 완료 0일");
+      await expect(card).toContainText("확인된 예정일 6일 중 0일 실천");
       await expect(card).toContainText("오늘 예정");
       await expect(card).not.toContainText("오늘 예정된 습관");
 
+      await expect(card).toContainText("매일 · 아침 루틴");
+      const edit = card.getByRole("button", { name: "V4.1 물 마시기 습관 수정" });
+      await expect(edit).toBeVisible();
+      const editBounds = await edit.boundingBox();
+      expect(editBounds!.height).toBeGreaterThanOrEqual(44);
+      expect(editBounds!.width).toBeGreaterThanOrEqual(44);
       const cta = card.getByRole("button", { name: "오늘 기록하기" });
       await expect(cta).toBeVisible();
       const sizes = await Promise.all([
@@ -110,7 +114,8 @@ for (const width of [320, 390, 430]) {
         card.evaluate(el => el.getBoundingClientRect().height),
       ]);
       expect(sizes[0]).toBeGreaterThanOrEqual(44);
-      expect(sizes[1]).toBeLessThan(180);
+      // V2.1 adds one 44px schedule/edit row to the existing compact card.
+      expect(sizes[1]).toBeLessThan(224);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
       await expect(page.locator("footer.closing-footer--reflection .closing-sky-sparks")).toHaveCount(1);
@@ -131,9 +136,10 @@ for (const width of [320, 390, 430]) {
     test(`V4.2 reflection footer reaches viewport bottom at ${width}px in ${theme}`, async ({ page }) => {
       await page.clock.setFixedTime(new Date("2026-11-20T12:00:00+09:00"));
       await page.setViewportSize({ width, height: 900 });
+      await page.addInitScript(mode => localStorage.setItem("byeolharu_v3_theme_mode", mode), theme);
       await page.goto("/");
       await expect(page.getByRole("button", { name: "새 습관 추가", exact: true })).toBeEnabled();
-      if (theme === "dark") await page.getByRole("button", { name: "다크 모드로 전환" }).click();
+      await expect(page.locator(".byeolharu")).toHaveClass(new RegExp(`\\b${theme}\\b`));
       await page.getByRole("tab", { name: "달력", exact: true }).click();
       await page.getByRole("button", { name: "최근 7일 돌아보기" }).click();
       const footer = page.locator("footer.closing-footer--reflection");
@@ -190,9 +196,10 @@ for (const width of [320, 390, 430]) {
     test(`V4.4 reflection shares home sunset and stays 122px at ${width}px in ${theme}`, async ({ page }) => {
       await page.clock.setFixedTime(new Date("2026-11-20T12:00:00+09:00"));
       await page.setViewportSize({ width, height: 900 });
+      await page.addInitScript(mode => localStorage.setItem("byeolharu_v3_theme_mode", mode), theme);
       await page.goto("/");
       await expect(page.getByRole("button", { name: "새 습관 추가", exact: true })).toBeEnabled();
-      if (theme === "dark") await page.getByRole("button", { name: "다크 모드로 전환" }).click();
+      await expect(page.locator(".byeolharu")).toHaveClass(new RegExp(`\\b${theme}\\b`));
       await page.getByRole("tab", { name: "전체", exact: true }).click();
       const home = page.locator("footer.closing-footer:not(.closing-footer--reflection)");
       await expect(home).toBeVisible();
@@ -245,7 +252,7 @@ test("V4.5 returning after recording a habit acknowledges recovery without rewri
   await page.getByRole("button", { name: "최근 7일 돌아보기" }).click();
   const card = page.locator(".weekly-reflection-card").filter({ hasText: "V4.1 물 마시기" });
   await expect(page.getByRole("heading", { name: "다시 이어갈 습관" })).toBeVisible();
-  await expect(card).toContainText("지난 7일 · 확인된 예정일 6일 중 완료 0일");
+  await expect(card).toContainText("확인된 예정일 6일 중 0일 실천");
   await card.getByRole("button", { name: "오늘 기록하기" }).click();
   const modal = page.getByRole("dialog", { name: "오늘의 실천 기록" });
   await expect(modal).toContainText("V4.1 물 마시기");
@@ -255,12 +262,79 @@ test("V4.5 returning after recording a habit acknowledges recovery without rewri
   await expect(card).toContainText("오늘 실천 완료");
   await expect(card.locator(".weekly-reflection-completed svg")).toHaveCount(1);
   await expect(page.getByText("놓쳤던 습관 1개를 오늘 실천했어요.")).toBeVisible();
-  await expect(card).toContainText("지난 7일 · 확인된 예정일 6일 중 완료 0일");
+  await expect(card).toContainText("확인된 예정일 6일 중 0일 실천");
   await expect(card.getByRole("button", { name: "오늘 기록하기" })).toHaveCount(0);
+  await expect(card.getByRole("button", { name: "V4.1 물 마시기 습관 수정" })).toHaveCount(0);
   await page.reload();
   await expect(page.getByRole("button", { name: "새 습관 추가", exact: true })).toBeEnabled();
   await page.getByRole("tab", { name: "달력", exact: true }).click();
   await page.getByRole("button", { name: "최근 7일 돌아보기" }).click();
   await expect(page.getByRole("heading", { name: "오늘도 다시 이어갔어요" })).toBeVisible();
   await expect(card).toContainText("오늘 실천 완료");
+});
+
+
+/** V2.1: only the existing editor writes settings, including while offline. */
+test("reflection edits current schedule in place and preserves every past entry", async ({ page, context }) => {
+  await page.clock.setFixedTime(new Date("2026-11-20T12:00:00+09:00"));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: "새 습관 추가", exact: true })).toBeEnabled();
+  await seedMissedHabit(page);
+  const readPast = () => page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open("byeolharu-v2");
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    try {
+      const request = db.transaction("scopes", "readonly").objectStore("scopes").get("guest");
+      const state = await new Promise<{ entities: Record<string, { day: string }> }>((resolve, reject) => {
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      return Object.entries(state.entities).filter(([key, entity]) =>
+        key.startsWith("habit_entries:") && entity.day < "2026-11-20" && key.endsWith(":v41-fixture-missed-habit"));
+    } finally { db.close(); }
+  });
+  const original = await readPast();
+  expect(original).toHaveLength(6);
+  await page.getByRole("tab", { name: "달력", exact: true }).click();
+  await page.getByRole("button", { name: "최근 7일 돌아보기" }).click();
+  const card = page.locator(".weekly-reflection-card").filter({ hasText: "V4.1 물 마시기" });
+  const edit = card.getByRole("button", { name: "V4.1 물 마시기 습관 수정" });
+  await edit.focus();
+  await edit.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "습관 수정하기" });
+  await expect(dialog.getByLabel("습관 이름")).toHaveValue("V4.1 물 마시기");
+  await dialog.getByRole("button", { name: "주말", exact: true }).click();
+  await dialog.getByRole("button", { name: "취소", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(edit).toBeFocused();
+  await expect(card).toContainText("매일 · 아침 루틴");
+  await expect(card).toContainText("오늘 예정");
+  await edit.click();
+  await dialog.getByRole("button", { name: "주말", exact: true }).click();
+  await dialog.getByLabel("예정 시간").fill("22:30");
+  await context.setOffline(true);
+  await dialog.getByRole("button", { name: "수정 완료" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "최근 7일 돌아보기" })).toBeVisible();
+  await expect(card).toContainText("주말 · 밤 10:30");
+  await expect(card).toContainText("다음 예정일 · 11월 21일(토)");
+  await expect(card).toContainText("확인된 예정일 6일 중 0일 실천");
+  await expect(card.getByRole("button", { name: "오늘 기록하기" })).toHaveCount(0);
+  await expect(edit).toBeFocused();
+  expect(await readPast()).toEqual(original);
+  await context.setOffline(false);
+  await page.reload();
+  await expect(page.getByRole("button", { name: "새 습관 추가", exact: true })).toBeEnabled();
+  await page.getByRole("tab", { name: "달력", exact: true }).click();
+  await page.getByRole("button", { name: "최근 7일 돌아보기" }).click();
+  await expect(card).toContainText("주말 · 밤 10:30");
+  await expect(card).toContainText("확인된 예정일 6일 중 0일 실천");
+  await edit.click();
+  await expect(dialog.getByRole("button", { name: "주말", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(dialog.getByLabel("예정 시간")).toHaveValue("22:30");
+  await dialog.getByRole("button", { name: "취소", exact: true }).click();
 });

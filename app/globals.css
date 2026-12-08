@@ -3965,7 +3965,7 @@ html[data-byeolharu-theme="dark"] .byeolharu.light .closing-copy p { color: #e1d
 }
 .weekly-reflection-card-top {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 10px;
   min-width: 0;
 }
@@ -3993,6 +3993,39 @@ html[data-byeolharu-theme="dark"] .byeolharu.light .closing-copy p { color: #e1d
   color: var(--muted);
   overflow-wrap: anywhere;
 }
+.weekly-reflection-schedule {
+  display: flex;
+  align-items: center;
+  gap: 4px 8px;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--body);
+}
+.weekly-reflection-schedule-label {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+.weekly-reflection-schedule-label svg { flex: none; color: var(--muted); }
+.weekly-reflection-edit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  gap: 5px;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 6px 4px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--body);
+  font-size: 12px;
+}
+.weekly-reflection-edit:hover { color: var(--ink); background: var(--soft); }
 .weekly-reflection-card-bottom {
   display: flex;
   align-items: center;

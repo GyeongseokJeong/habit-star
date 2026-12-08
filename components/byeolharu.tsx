@@ -362,6 +362,7 @@ function HabitEditor({
   onRequestPermission,
   onDismissPermission,
   guardUnsaved = false,
+  fallbackFocusId,
 }: {
   habit?: Habit;
   defaultGroup: TimeGroup;
@@ -377,6 +378,7 @@ function HabitEditor({
   onRequestPermission?: NativeReminderControls["onRequestPermission"];
   onDismissPermission?: () => void;
   guardUnsaved?: boolean;
+  fallbackFocusId?: string;
 }) {
   const editorMounted = useRef(false);
   useEffect(() => { editorMounted.current = true; return () => { editorMounted.current = false; }; }, []);
@@ -486,6 +488,7 @@ function HabitEditor({
     <Modal
       title={habit ? "습관 수정하기" : "나를 위한 새로운 습관"}
       onClose={requestClose}
+      fallbackFocusId={fallbackFocusId}
     >
       {discardPrompt && <UnsavedChangesPrompt onContinue={() => setDiscardPrompt(false)} onDiscard={onClose} />}
       {permissionGuide.dialog}
@@ -2119,6 +2122,10 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
               if (habit && today && isScheduled(habit, today) && !habit.completed)
                 openDetail(habitId);
             }}
+            onEdit={(habitId) => {
+              const habit = habits.find((item) => item.id === habitId);
+              if (habit) setEditing(habit);
+            }}
           />
         ) : (
         <>
@@ -2525,6 +2532,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
               : undefined
           }
           onClose={() => setEditing(null)}
+          fallbackFocusId={reflectionOpen ? "weekly-reflection-back" : undefined}
           guardUnsaved={Boolean(nativeReminders)}
           nativeAlarmEditor={Boolean(nativeReminders)}
           nativeAlarmActive={nativeReminders?.active}
