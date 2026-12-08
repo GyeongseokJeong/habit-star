@@ -7,8 +7,8 @@ import { ChevronLeft, ChevronRight, Image as ImageIcon, Maximize2, X } from "luc
 import { ConstellationArtwork } from "@/components/constellation-artwork";
 import { StarlightCardPreview } from "@/components/starlight-card-preview";
 import { type ConstellationStageNumber } from "@/lib/constellation/art";
-import { ConstellationCollectionSelector } from "@/components/constellation-collection-selector";
-import { collectionArt, CONSTELLATION_COLLECTIONS, DEFAULT_COLLECTION, type ConstellationCollection } from "@/lib/constellation/collections";
+import { ConstellationCollectionGallery } from "@/components/constellation-collection-selector";
+import { collectionArt, BASE_COLLECTIONS, DEFAULT_COLLECTION, type ConstellationCollection } from "@/lib/constellation/collections";
 import { CONSTELLATION_CAPTIONS, describeConstellationGrowth } from "@/lib/constellation/presentation";
 
 /**
@@ -25,6 +25,8 @@ export function ConstellationGrowthView({
   nativeSave,
   collection = DEFAULT_COLLECTION,
   onChooseCollection,
+  collectionGalleryOpen = false,
+  onOpenCollectionGallery,
   collectionPreferenceLoaded = true,
   collectionStorageUnavailable = false,
 }: {
@@ -37,6 +39,8 @@ export function ConstellationGrowthView({
   nativeSave?: NativeStarlightSave;
   collection?: ConstellationCollection;
   onChooseCollection?: (id: string) => void;
+  collectionGalleryOpen?: boolean;
+  onOpenCollectionGallery?: () => void;
   collectionPreferenceLoaded?: boolean;
   collectionStorageUnavailable?: boolean;
 }) {
@@ -48,6 +52,8 @@ export function ConstellationGrowthView({
   const [zoomOpen, setZoomOpen] = useState(false);
   const createCardButton = useRef<HTMLButtonElement>(null);
   const wasPreviewOpen = useRef(false);
+  const collectionEntryButton = useRef<HTMLButtonElement>(null);
+  const wasCollectionGalleryOpen = useRef(false);
   const touchStart = useRef<{ x: number; y: number } | null>(null);
   const lastSwipeAt = useRef(0);
   const transitionId = useRef(0);
@@ -59,7 +65,6 @@ export function ConstellationGrowthView({
     (item) => item.stage <= currentStage && item.stage >= windowStart && item.stage < windowStart + 3,
   );
   const caption = CONSTELLATION_CAPTIONS[selectedArt.stage];
-  const range = selectedArt.max === null ? `${selectedArt.min}점 이상` : `${selectedArt.min} ~ ${selectedArt.max}점`;
   const style = {
     "--constellation-extra-glow": galleryStage === 6 ? extraGlow : 0,
   } as CSSProperties;
@@ -73,6 +78,13 @@ export function ConstellationGrowthView({
     }
     wasPreviewOpen.current = previewOpen;
   }, [previewOpen]);
+
+  useEffect(() => {
+    if (!collectionGalleryOpen && wasCollectionGalleryOpen.current) {
+      collectionEntryButton.current?.focus({ preventScroll: true });
+    }
+    wasCollectionGalleryOpen.current = collectionGalleryOpen;
+  }, [collectionGalleryOpen]);
 
   useEffect(() => {
     if (!departure) return;
@@ -127,25 +139,49 @@ export function ConstellationGrowthView({
     );
   }
 
+  if (collectionGalleryOpen && onChooseCollection) {
+    return (
+      <ConstellationCollectionGallery
+        collections={BASE_COLLECTIONS}
+        collection={collection}
+        stage={currentStage}
+        points={points}
+        disabled={!collectionPreferenceLoaded}
+        storageUnavailable={collectionStorageUnavailable}
+        onChoose={(id) => {
+          if (!collectionPreferenceLoaded) return;
+          setDeparture(null);
+          setZoomOpen(false);
+          touchStart.current = null;
+          if (id !== collection.id) {
+            // A new visual theme continues at the live, shared growth stage.
+            setSelectedStage(currentStage);
+          }
+          onChooseCollection(id);
+        }}
+      />
+    );
+  }
+
   return (
-    <section className="constellation-growth-view" aria-label="별자리 성장 현황">
-      {onChooseCollection && (
-        <ConstellationCollectionSelector
-          collections={CONSTELLATION_COLLECTIONS} collection={collection}
-          disabled={!collectionPreferenceLoaded} storageUnavailable={collectionStorageUnavailable}
-          onChoose={(id) => {
-            setDeparture(null);
-            setZoomOpen(false);
-            touchStart.current = null;
-            onChooseCollection(id);
-          }}
-        />
+    <section className="constellation-growth-view constellation-growth-detail" aria-label="별자리 성장 현황">
+      {onOpenCollectionGallery && BASE_COLLECTIONS.length > 1 && (
+        <>
+          <button ref={collectionEntryButton} type="button" className="constellation-collection-entry"
+            aria-label={`${collection.label}, 컬렉션 보기`}
+            disabled={!collectionPreferenceLoaded} onClick={onOpenCollectionGallery}>
+            <strong>{collection.label}</strong>
+            <span>컬렉션 보기 <ChevronRight size={19} aria-hidden="true" /></span>
+          </button>
+          {collectionStorageUnavailable && <p role="status" className="constellation-collection-note">이 기기에 선택을 저장하지 못했어요. 이번 실행에만 적용돼요.</p>}
+        </>
       )}
       <div className="constellation-card" style={style}>
         <div className="constellation-card-heading" aria-live="polite" aria-atomic="true">
-          <span className="constellation-stage-mark">STAGE {selectedArt.stage}</span>
+          <span className="constellation-stage-mark">STAGE {selectedArt.stage}
+            {galleryStage !== currentStage && <span className="constellation-stage-context">지난 별자리</span>}
+          </span>
           <h3 className="constellation-card-title">{selectedArt.title}</h3>
-          <p className="constellation-score-range">{range}{galleryStage !== currentStage ? " · 지난 별자리" : ""}</p>
         </div>
 
         <button
@@ -226,7 +262,7 @@ export function ConstellationGrowthView({
               <span style={{ width: `${progressPercent}%` }} />
             </div>
             <p className="constellation-growth-next">
-              다음 별자리까지 <strong>{remainingPoints}점</strong>
+              다음 단계까지 <strong>{remainingPoints}점</strong>
             </p>
           </>
         ) : (

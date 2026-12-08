@@ -1313,8 +1313,8 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
     if (!app.user && (accountPage === "security" || accountPage === "withdraw")) setAccountPage("home");
   }, [app.user, accountPage]);
   const collectionPreference = useCollectionPreference();
-  const [constellationOpen, setConstellationOpen] = useState(false);
-  const [starlightPreviewOpen, setStarlightPreviewOpen] = useState(false);
+  const [constellationPage, setConstellationPage] = useState<"growth" | "collections" | "share" | null>(null);
+  const constellationOpen = constellationPage !== null;
   const [reflectionOpen, setReflectionOpen] = useState(false);
   const [timelineNav, setTimelineNav] = useState<{
     scope: string; originMonth: string; originControl: string; originScroll: number;
@@ -1357,7 +1357,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
     tabChosenManually.current = true;
     setActiveTab(nativeReminderNavigation.tab);
     setAccountOpen(false);
-    setConstellationOpen(false);
+    setConstellationPage(null);
     setReflectionOpen(false);
     setTimelineNav(null);
   }, [ready, nativeReminderNavigation]);
@@ -2025,7 +2025,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
   }
   // Do not let a preview cross a date/account boundary.
   useEffect(() => {
-    setStarlightPreviewOpen(false);
+    setConstellationPage(page => page === null ? null : "growth");
   }, [today, scope]);
 
   const renderCard = (habit: Habit) => (
@@ -2242,7 +2242,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
         <StarlitHero
           collection={collectionPreference.collection}
           points={ready ? growthPoints : undefined}
-          onViewConstellation={ready ? () => setConstellationOpen(true) : undefined}
+          onViewConstellation={ready ? () => setConstellationPage("growth") : undefined}
           celebratedStage={celebration?.scope === scope && celebration.day === today ? celebration.stage : null}
         />
         {compactView ? (
@@ -2706,30 +2706,29 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
       )}
       {constellationOpen && (
         <Modal
-          title={starlightPreviewOpen ? "별빛 카드" : "나의 별자리"}
+          title={constellationPage === "share" ? "별빛 카드" : constellationPage === "collections" ? "별빛 컬렉션" : "나의 별자리"}
           wide
-          scrollKey={starlightPreviewOpen ? "starlight-preview" : "constellation-growth"}
-          onBack={starlightPreviewOpen ? () => setStarlightPreviewOpen(false) : undefined}
+          scrollKey={constellationPage ?? undefined}
+          onBack={constellationPage !== "growth" ? () => setConstellationPage("growth") : undefined}
           backLabel="별자리 성장으로 돌아가기"
-          onEscape={() => {
-            if (starlightPreviewOpen) setStarlightPreviewOpen(false);
-            else setConstellationOpen(false);
-          }}
-          onClose={() => {
-            setStarlightPreviewOpen(false);
-            setConstellationOpen(false);
-          }}
+          onEscape={() => setConstellationPage(constellationPage === "growth" ? null : "growth")}
+          onClose={() => setConstellationPage(null)}
         >
           <ConstellationGrowthView
             collection={collectionPreference.collection}
-            onChooseCollection={collectionPreference.chooseCollection}
+            onChooseCollection={(id) => {
+              collectionPreference.chooseCollection(id);
+              setConstellationPage("growth");
+            }}
+            collectionGalleryOpen={constellationPage === "collections"}
+            onOpenCollectionGallery={() => setConstellationPage("collections")}
             collectionPreferenceLoaded={collectionPreference.loaded}
             collectionStorageUnavailable={collectionPreference.storageUnavailable}
             points={growthPoints}
             completedHabits={growth.totalCompletedHabits}
             streak={streak}
-            previewOpen={starlightPreviewOpen}
-            onCreatePreview={() => setStarlightPreviewOpen(true)}
+            previewOpen={constellationPage === "share"}
+            onCreatePreview={() => setConstellationPage("share")}
             nativeShare={nativeShare}
             nativeSave={nativeSave}
           />

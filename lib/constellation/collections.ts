@@ -63,9 +63,16 @@ export function createCollectionRegistry(entries: readonly CollectionAssetEntry[
   });
 }
 
+/** Art approval is not an ownership grant. Keep today's three free collections
+ * available without making future catalog entries automatically selectable. */
 export const CONSTELLATION_COLLECTIONS = createCollectionRegistry(catalog.collections);
+const BASE_COLLECTION_IDS = new Set(["deer", "whale", "worldtree"]);
+export function getBaseCollections(collections: readonly ConstellationCollection[] = CONSTELLATION_COLLECTIONS): ConstellationCollection[] {
+  return collections.filter(collection => BASE_COLLECTION_IDS.has(collection.id));
+}
+export const BASE_COLLECTIONS = getBaseCollections();
 
-export function resolveCollection(saved: string | null, collections = CONSTELLATION_COLLECTIONS): ConstellationCollection {
+export function resolveCollection(saved: string | null, collections: readonly ConstellationCollection[] = BASE_COLLECTIONS): ConstellationCollection {
   const collection = collections.find(({ id }) => id === saved)
     ?? collections.find(({ id }) => id === DEFAULT_COLLECTION_ID);
   if (!collection) throw new Error("Missing default constellation collection");

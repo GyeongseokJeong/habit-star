@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { COLLECTION_PREFERENCE_KEY, CONSTELLATION_COLLECTIONS, DEFAULT_COLLECTION, resolveCollection } from "./collections";
+import { COLLECTION_PREFERENCE_KEY, BASE_COLLECTIONS, DEFAULT_COLLECTION, resolveCollection } from "./collections";
 
 /** No account identifiers, record writes, Outbox, network or migration. */
 export function useCollectionPreference() {
@@ -20,7 +20,7 @@ export function useCollectionPreference() {
 
   function chooseCollection(id: string) {
     if (!loaded) return;
-    const next = CONSTELLATION_COLLECTIONS.find((entry) => entry.id === id);
+    const next = BASE_COLLECTIONS.find((entry) => entry.id === id);
     if (!next || next.id === collection.id) return;
     setCollection(next);
     try {
