@@ -1,4 +1,4 @@
-import { isBaseCollectionId } from "./collections";
+import { isBaseCollectionId, isEarnedCollectionId } from "./collections";
 
 /** Earn the first permanent choice at 600 committed starlight points,
  * then one more every 200 points. This is
@@ -28,7 +28,7 @@ function earnedIds(ids: readonly string[]): string[] {
   // temporary artwork unavailability must not free an additional choice.
   const distinct = new Set<string>();
   for (const id of ids) {
-    if (typeof id !== "string" || !/^[a-z][a-z0-9-]*$/.test(id)) throw new Error("Invalid collection ID");
+    if (typeof id !== "string" || !/^[a-z][a-z0-9-]{0,63}$/.test(id)) throw new Error("Invalid collection ID");
     if (!isBaseCollectionId(id)) distinct.add(id);
   }
   return [...distinct];
@@ -74,7 +74,14 @@ export function claimReleasedCollection(
   const status = collectionChoiceStatus(state);
   const owned = earnedIds(state.ownedEarnedIds);
   if (isBaseCollectionId(id) || owned.includes(id)) return { status: "already-owned", state };
-  if (!/^[a-z][a-z0-9-]*$/.test(id) || !releasedIds.includes(id)) return { status: "not-released", state };
+  if (!isEarnedCollectionId(id) || !releasedIds.includes(id)) return { status: "not-released", state };
   if (status.availableChoices === 0) return { status: "no-choice", state };
   return { status: "claimed", state: { highestCommittedPoints: state.highestCommittedPoints, ownedEarnedIds: [...owned, id] } };
+}
+
+
+/** Only a persisted, valid server response may extend member ownership. */
+export function mergeOwnedCollectionIds(previous: readonly string[] = [], incoming: unknown): string[] {
+  if (!Array.isArray(incoming) || !incoming.every(isEarnedCollectionId)) throw Error("invalid_collection_ownership");
+  return [...new Set([...previous, ...incoming])].sort();
 }

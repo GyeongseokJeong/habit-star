@@ -365,3 +365,20 @@ test("first actual practice freezes today's attribution while switching artwork 
   await expect(detail.locator(".constellation-day-owner")).toHaveCount(0);
   await expect(detail.locator(".constellation-growth-numbers strong")).toHaveText("0점");
 });
+
+test("earned but unreleased collections stay hidden while shared next-choice progress remains", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 320, height: 840 });
+  await page.clock.setFixedTime(new Date("2026-12-08T20:00:00+09:00"));
+  await openHome(page);
+  await seedConstellationPoints(page, 640);
+  await page.locator("button.starlit-card").click();
+  await page.getByRole("button", { name: /컬렉션 보기/ }).click();
+  const gallery = page.getByRole("dialog", { name: "별빛 컬렉션" });
+  await expect(gallery.locator(".constellation-total-line strong")).toHaveText("640점");
+  await expect(gallery.getByText("160점", { exact: true })).toBeVisible();
+  await expect(gallery.getByRole("progressbar", { name: "다음 컬렉션 획득까지의 별빛" })).toHaveAttribute("aria-valuemax", "800");
+  await expect(gallery.getByRole("button", { name: /새 컬렉션 획득하기/ })).toHaveCount(0);
+  await expect(gallery.getByText("앞으로 만날 컬렉션")).toHaveCount(0);
+  await expect(gallery.getByRole("group", { name: "별빛 컬렉션 선택" }).getByRole("button")).toHaveCount(BASE_COLLECTIONS.length);
+});

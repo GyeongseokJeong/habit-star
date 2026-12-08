@@ -1,22 +1,13 @@
 "use client";
 
-import { Check, Lock, Sparkles } from "lucide-react";
+import { Check, ChevronRight, Sparkles } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { ConstellationAcquisitionDialog } from "@/components/constellation-acquisition-dialog";
+import { ConstellationCollectionAcquisition } from "@/components/constellation-collection-acquisition";
 import { collectionArt, type ConstellationCollection } from "@/lib/constellation/collections";
 import { getConstellationStage } from "@/lib/constellation/art";
-import { collectionChoiceStatus, initialCollectionChoiceState, observeCommittedCollectionPoints, COLLECTION_FIRST_CHOICE_POINTS, COLLECTION_CHOICE_INTERVAL } from "@/lib/constellation/collection-choice-policy";
-
-/**
- * Availability is supplied by the ownership policy, not inferred from a
- * artwork manifest or the currently selected device preference.
- * Today all three approved collections are freely available.
- */
-export type LockedCollection = {
-  id: string;
-  label: string;
-  requiredPoints: number;
-};
+import { collectionChoiceStatus, COLLECTION_FIRST_CHOICE_POINTS, COLLECTION_CHOICE_INTERVAL, type CollectionClaimResult } from "@/lib/constellation/collection-choice-policy";
 
 function CollectionSymbol({ id, size = 17 }: { id: string; size?: number }) {
   let paths: ReactNode;
@@ -38,7 +29,7 @@ function CollectionSymbol({ id, size = 17 }: { id: string; size?: number }) {
 
 export function ConstellationCollectionGallery({
   collections, collection, pointsByCollection, totalPoints, savedMilestone = 0, todayOwner, onChoose, disabled, storageUnavailable,
-  lockedCollections = [],
+  availableCollections = [], ownedEarnedIds = [], onClaim, claimEnabled = true, selectedCollectionId = collection.id,
 }: {
   collections: readonly ConstellationCollection[];
   collection: ConstellationCollection;
@@ -49,30 +40,46 @@ export function ConstellationCollectionGallery({
   onChoose: (id: string) => Promise<void>;
   disabled?: boolean;
   storageUnavailable?: boolean;
-  lockedCollections?: readonly LockedCollection[];
+  availableCollections?: readonly ConstellationCollection[];
+  ownedEarnedIds?: readonly string[];
+  onClaim?: (id: string) => Promise<CollectionClaimResult["status"]>;
+  claimEnabled?: boolean;
+  selectedCollectionId?: string;
 }) {
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
   const [error, setError] = useState(false);
-  const choice = collectionChoiceStatus(observeCommittedCollectionPoints(initialCollectionChoiceState(), Math.max(totalPoints, savedMilestone)));
+  const [acquisitionOpen, setAcquisitionOpen] = useState(false);
+  const [acquiredId, setAcquiredId] = useState<string | null>(null);
+  const [acquisitionNote, setAcquisitionNote] = useState("");
+  const acquired = collections.find(item => item.id === acquiredId);
+  const choice = collectionChoiceStatus({ highestCommittedPoints: Math.max(totalPoints, savedMilestone), ownedEarnedIds });
+  const candidates = availableCollections.filter(item => !collections.some(owned => owned.id === item.id));
+  const canAcquire = !disabled && claimEnabled && !!onClaim && choice.availableChoices > 0 && candidates.length > 0;
+  const headingRef = useRef<HTMLHeadingElement>(null);
   const next = choice.nextChoiceAt ?? COLLECTION_FIRST_CHOICE_POINTS;
   const previous = next === COLLECTION_FIRST_CHOICE_POINTS ? 0 : next - COLLECTION_CHOICE_INTERVAL;
   const progress = Math.max(0, Math.min(100, (totalPoints - previous) / (next - previous) * 100));
   const ownerLabel = collections.find(item => item.id === todayOwner)?.label;
   // Derive the pending artwork from the live stage and the owned catalog, not
   // the stage of a past gallery view or a cached preview of a future stage.
-  const candidate = disabled || pendingId === collection.id
+  const candidate = disabled || pendingId === selectedCollectionId
     ? undefined : collections.find(item => item.id === pendingId);
   const candidateArt = candidate ? collectionArt(candidate, getConstellationStage(pointsByCollection[candidate.id] ?? 0).stage) : undefined;
   useEffect(() => {
     if (pendingId && !candidate) setPendingId(null);
   }, [pendingId, candidate]);
-  // A released collection must not appear in both sections.
-  const locked = lockedCollections.filter(item =>
-    !collections.some(owned => owned.id === item.id) &&
-    Number.isFinite(item.requiredPoints) && item.requiredPoints > 0,
-  );
+  if (acquired) return <ConstellationCollectionAcquisition collection={acquired}
+    busy={busy} error={error}
+    onUse={() => {
+      if (busyRef.current) return;
+      busyRef.current = true; setBusy(true); setError(false);
+      void onChoose(acquired.id).then(() => setAcquiredId(null)).catch(() => setError(true)).finally(() => {
+        busyRef.current = false; setBusy(false);
+      });
+    }}
+    onLater={() => { setAcquiredId(null); setError(false); requestAnimationFrame(() => headingRef.current?.focus({ preventScroll: true })); }} />;
   return (
     <section className="constellation-growth-view constellation-collection-gallery" aria-label="별빛 컬렉션 갤러리">
       <p className="constellation-collection-intro">컬렉션마다 별빛을 모아 성장해요.</p>
@@ -83,16 +90,25 @@ export function ConstellationCollectionGallery({
           <span style={{ width: progress + "%" }} />
         </div>
         <div className="constellation-total-caption"><span>{choice.availableChoices > 0 ? "다음 획득 기회까지" : "다음 컬렉션 획득까지"}</span><strong>{Math.max(0, next - totalPoints)}점</strong></div>
-        {choice.availableChoices > 0 && <p className="constellation-collection-note">획득 조건을 {choice.availableChoices}회 충족했어요. 새 컬렉션이 출시되면 만날 수 있어요.</p>}
       </div>
-      <h3 className="constellation-collection-heading">
+      {canAcquire && <button type="button" className="constellation-collection-entry constellation-claim-entry"
+        aria-haspopup="dialog" onClick={() => { setAcquisitionNote(""); setAcquisitionOpen(true); }}>
+        <Sparkles size={22} aria-hidden="true" />
+        <span className="constellation-claim-entry-copy"><strong>새 컬렉션 획득하기</strong>
+          <small>획득 기회 {choice.availableChoices}회 · 선택 가능 {candidates.length}개</small></span>
+        <ChevronRight size={20} aria-hidden="true" />
+      </button>}
+      {acquisitionNote && <p role="status" className="constellation-collection-note">{acquisitionNote}</p>}
+      {!collections.some(item => item.id === selectedCollectionId) &&
+        <p role="status" className="constellation-collection-note">선택한 컬렉션을 보려면 최신 버전이 필요해요. 다른 소장 컬렉션은 사용할 수 있어요.</p>}
+      <h3 ref={headingRef} tabIndex={-1} className="constellation-collection-heading">
         나의 컬렉션 <span>{collections.length}개 보유</span>
       </h3>
       <div className="constellation-collection-grid" role="group" aria-label="별빛 컬렉션 선택">
         {collections.map(item => {
           const points = pointsByCollection[item.id] ?? 0;
           const art = collectionArt(item, getConstellationStage(points).stage);
-          const selected = item.id === collection.id;
+          const selected = item.id === selectedCollectionId;
           return (
             <button key={item.id} type="button" className="constellation-collection-tile"
               aria-label={item.label} aria-pressed={selected} aria-haspopup={selected ? undefined : "dialog"} disabled={disabled || busy}
@@ -145,26 +161,20 @@ export function ConstellationCollectionGallery({
         />
       )}
       {storageUnavailable && <p role="status" className="constellation-collection-note">컬렉션을 변경하지 못했어요. 다시 시도해 주세요.</p>}
-      {locked.length > 0 && (
-        <section className="constellation-collection-upcoming" aria-label="앞으로 만날 컬렉션">
-          <h3 className="constellation-collection-heading">앞으로 만날 컬렉션</h3>
-          {locked.map(item => {
-            const progress = Math.max(0, Math.min(totalPoints, item.requiredPoints));
-            return (
-              <div key={item.id} className="constellation-collection-locked">
-                <span className="constellation-collection-mystery" aria-hidden="true"><Sparkles size={25} strokeWidth={1.4} /></span>
-                <div className="constellation-collection-locked-copy">
-                  <div className="constellation-collection-locked-title"><strong>{item.label}</strong><span><Lock size={14} aria-hidden="true" />미획득</span></div>
-                  <div className="constellation-collection-locked-score"><span>누적 별빛</span><span>{progress} / {item.requiredPoints}점</span></div>
-                  <div className="constellation-growth-track" role="progressbar" aria-label={item.label + " 획득까지의 별빛"} aria-valuemin={0} aria-valuemax={item.requiredPoints} aria-valuenow={progress}>
-                    <span style={{ width: progress / item.requiredPoints * 100 + "%" }} />
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </section>
-      )}
+      {acquisitionOpen && onClaim && <ConstellationAcquisitionDialog
+        candidates={candidates}
+        availableChoices={choice.availableChoices}
+        onClaim={onClaim}
+        onCancel={() => setAcquisitionOpen(false)}
+        onResult={(status, id) => {
+          setAcquisitionOpen(false);
+          if (status === "claimed") { setAcquiredId(id); setError(false); }
+          else {
+            setAcquisitionNote(status === "already-owned" ? "이미 소장한 컬렉션이에요." :
+              status === "no-choice" ? "획득 기회를 모두 사용했어요." : "현재 출시된 컬렉션이 아니에요.");
+            requestAnimationFrame(() => headingRef.current?.focus({ preventScroll: true }));
+          }
+        }} />}
     </section>
   );
 }

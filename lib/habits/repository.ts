@@ -17,8 +17,9 @@ import {
 } from "./domain";
 import { captureLegacy, migrateLegacy, type Migration } from "./migration";
 import { parseRestorableState } from "./restore-backup";
-import { COLLECTION_OWNER, COLLECTION_SELECTION, COLLECTION_PEAK, committedCollectionMilestone, storedCollectionPeak, dayGrowth, lockedCollectionId, selectedCollectionId } from "../constellation/collection-growth";
-import { isBaseCollectionId } from "../constellation/collections";
+import { COLLECTION_OWNER, COLLECTION_SELECTION, COLLECTION_PEAK, COLLECTION_OWNED, committedCollectionMilestone, storedCollectionPeak, dayGrowth, lockedCollectionId, selectedCollectionId } from "../constellation/collection-growth";
+import { isOwnedCollectionId, RELEASED_EARNED_COLLECTION_IDS } from "../constellation/collections";
+import { claimReleasedCollection, mergeOwnedCollectionIds } from "../constellation/collection-choice-policy";
 import { isFreshGuestDemo } from "../constellation/growth";
 export type State = {
   entities: Record<string, Entity>;
@@ -34,6 +35,8 @@ export type State = {
   importLock?: { owner: string; until: number };
   imported?: string;
   hasUserEdits?: boolean;
+  /** Permanent earned IDs; members only extend this cache from authenticated RPCs. */
+  collectionOwnedIds?: string[];
   /** Set only when a genuinely new guest repository is initialized. */
   constellationFirstChoicePending?: boolean;
   /** Explicitly confirmed completions of freshly seeded guest demonstration records. */
@@ -317,8 +320,8 @@ export class LocalRepository implements HabitRepository {
     });
   }
   async chooseCollection(id: string, stillAllowed = () => true, expectedDay?: string) {
-    if (!isBaseCollectionId(id)) throw Error("invalid_collection");
     await this.mutate(s => {
+      if (!isOwnedCollectionId(id, s.collectionOwnedIds)) throw Error("invalid_collection");
       if (!stillAllowed()) throw Error("account_changed");
       if (this.member && !s.hydrated) throw Error("storage_unavailable");
       const day = recordDayKey(new Date(), this.member ? s.timezone : undefined);
@@ -331,6 +334,38 @@ export class LocalRepository implements HabitRepository {
       const data = { ...base.data, [COLLECTION_SELECTION]: id, ...(locked ? { [COLLECTION_OWNER]: locked } : {}) };
       if (!same(base.data, data)) this.apply(s, [{ key, kind: "days", id: day, day, base: structuredClone(base), data, deleted: false }]);
       s.constellationFirstChoicePending = false;
+    });
+  }
+  /** Guest acquisition is atomic with the permanent milestone and frozen
+   * import proof. Never queue an optimistic member claim. */
+  async claimGuestCollection(id: string, stillAllowed = () => true, expectedDay?: string,
+    releasedIds: readonly string[] = RELEASED_EARNED_COLLECTION_IDS) {
+    if (this.member) throw Error("member_collection_requires_server");
+    let status: ReturnType<typeof claimReleasedCollection>["status"] = "no-choice";
+    await this.mutate(s => {
+      if (!stillAllowed()) throw Error("account_changed");
+      if (s.importLock && s.importLock.until > Date.now()) throw Error("import_in_progress");
+      const day = recordDayKey(new Date());
+      if (expectedDay !== undefined && day !== expectedDay) throw Error("day_changed");
+      const key = entityKey("days", day, day);
+      const base = s.entities[key];
+      if (!base || base.deleted) throw Error("storage_unavailable");
+      const peak = Math.max(storedCollectionPeak(s), committedCollectionMilestone(s));
+      const result = claimReleasedCollection({ highestCommittedPoints: peak, ownedEarnedIds: s.collectionOwnedIds ?? [] }, id, releasedIds);
+      status = result.status;
+      if (result.status !== "claimed") return;
+      s.collectionOwnedIds = [...result.state.ownedEarnedIds];
+      this.apply(s, [{ key, kind: "days", id: day, day, base: structuredClone(base),
+        data: { ...base.data, [COLLECTION_PEAK]: peak, [COLLECTION_OWNED]: s.collectionOwnedIds }, deleted: false }]);
+      s.hasUserEdits = true;
+    });
+    return status;
+  }
+  async acceptMemberCollectionOwnership(ids: unknown, stillAllowed = () => true) {
+    if (!this.member) throw Error("invalid_scope");
+    await this.mutate(s => {
+      if (!stillAllowed() || !s.hydrated) throw Error("account_changed");
+      s.collectionOwnedIds = mergeOwnedCollectionIds(s.collectionOwnedIds, ids);
     });
   }
   async observeCollectionMilestone(stillAllowed = () => true, expectedDay?: string) {

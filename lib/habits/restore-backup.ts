@@ -1,5 +1,8 @@
 import { entityKey, isHabit, validDay, legacyKeys, type Entity, type Operation } from "./domain";
 import type { State } from "./repository";
+import { isEarnedCollectionId } from "../constellation/collections";
+import { COLLECTION_OWNED } from "../constellation/collection-attribution";
+const validOwnedIds = (v: unknown) => Array.isArray(v) && v.every(isEarnedCollectionId) && new Set(v).size === v.length;
 
 const record = (value: unknown): value is Record<string, unknown> =>
   !!value && typeof value === "object" && !Array.isArray(value);
@@ -21,6 +24,7 @@ function validEntity(value: unknown): value is Entity {
   if (e.kind === "days") return validDay(e.day) && e.id === e.day &&
     ["constellationSelection", "constellationOwner"].every(key => optional(e.data[key], v =>
       typeof v === "string" && /^[a-z][a-z0-9-]{0,63}$/.test(v))) &&
+    optional(e.data[COLLECTION_OWNED], validOwnedIds) &&
     optional(e.data.constellationPeak, v => nonnegative(v) && (v as number) >= 600 && (v as number) % 200 === 0);
   if (!uuid(e.id) || (e.kind === "habits" ? e.day !== "" : !validDay(e.day)) ||
       !nonnegative(e.data.position ?? 0) || (e.data.id !== undefined && e.data.id !== e.id)) return false;
@@ -81,6 +85,7 @@ export function parseRestorableState(content: string, expectedScope: string): St
   const boolean = (v: unknown) => typeof v === "boolean";
   if (!optional(s.hydrated, boolean) || !optional(s.hasUserEdits, boolean) ||
       !optional(s.constellationFirstChoicePending, boolean) ||
+      !optional(s.collectionOwnedIds, validOwnedIds) ||
       !optional(s.recoveryAcknowledged, boolean) || !optional(s.localRevision, nonnegative) ||
       !optional(s.localSavedAt, time) || !optional(s.imported, string) ||
       !optional(s.demoConfirmedDailyEntryKeys, v => Array.isArray(v) && v.every(string)) ||
@@ -106,6 +111,15 @@ export function parseRestorableState(content: string, expectedScope: string): St
     if (incoming[key] !== undefined) Object.assign(restored, { [key]: incoming[key] });
   }
   // A user-selected restore is no longer an untouched demonstration cache.
-  if (!expectedScope.startsWith("member:")) restored.hasUserEdits = true;
+  if (!expectedScope.startsWith("member:")) {
+    // A guest carries its durable ownership and frozen import proof together.
+    const proof = new Set(Object.values(incoming.entities).filter(e => e.kind === "days" && !e.deleted)
+      .flatMap(e => (e.data[COLLECTION_OWNED] as string[] | undefined) ?? []));
+    const owned = incoming.collectionOwnedIds ?? [];
+    if (owned.length !== proof.size || owned.some(id => !proof.has(id))) throw Error("잘못된 컬렉션 소장 정보입니다.");
+    if (owned.length) restored.collectionOwnedIds = owned;
+    restored.hasUserEdits = true;
+  }
+  // Member backup files are not authorization; fresh server pull restores rights.
   return restored;
 }

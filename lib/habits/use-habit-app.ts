@@ -22,6 +22,8 @@ import {
   type Snapshot,
 } from "./repository";
 import { SyncEngine, SupabaseTransport, importGuest, ImportWorkflowError, nextSendableOperation } from "./sync";
+import { collectionAccess } from "../constellation/collections";
+import type { CollectionClaimResult } from "../constellation/collection-choice-policy";
 import { AndroidSyncCoordinator, type SyncAttempt } from "./android-sync-coordinator";
 export function downloadBackup(content: string, prefix = "byeolharu-backup") {
   const url = URL.createObjectURL(
@@ -670,6 +672,42 @@ export function useHabitApp(samples: () => Habit[], nativeBackupExport?: (conten
     await refresh(target);
     if (!androidPackaged) void sync(false);
   };
+  const claimCollection = async (id: string): Promise<CollectionClaimResult["status"]> => {
+    const target = repo.current, token = epoch.current, transport = cloud.current;
+    if (!target || !snapshot || !isBackupScopeCurrent(target, token)) throw Error("account_changed");
+    const allowed = () => !deletionInFlight.current && !widgetLogoutPending.current && isBackupScopeCurrent(target, token);
+    const latest = await target.state();
+    if (!allowed()) throw Error("account_changed");
+    if (!collectionAccess(latest.collectionOwnedIds ?? []).available.some(item => item.id === id)) {
+      if (latest.collectionOwnedIds?.includes(id)) return "already-owned";
+      return "not-released";
+    }
+    await target.ensureDay(allowed);
+    if (!target.member) {
+      const result = await target.claimGuestCollection(id, allowed, snapshot.day);
+      if (!allowed()) throw Error("account_changed");
+      await refresh(target);
+      return result;
+    }
+    if (!transport || navigator.onLine === false) throw Error("network_unavailable");
+    if (latest.collectionOwnedIds === undefined) throw Error("collection_sync_required");
+    // Send persisted earned milestones first; the server serializes all
+    // account claims even when separate clients are using different devices.
+    await target.observeCollectionMilestone(allowed, snapshot.day);
+    const syncResult = await runSync(true);
+    if (!allowed()) throw Error("account_changed");
+    if (syncResult.status !== "completed" || syncResult.pending)
+      throw Error("collection_sync_required");
+    const result = await transport.rpc<{status: CollectionClaimResult["status"]; ownedIds: string[]}>("claim_collection", { p_id: id });
+    if (!allowed()) throw Error("account_changed");
+    if (!["claimed", "already-owned", "not-released", "no-choice"].includes(result.status) ||
+        ((result.status === "claimed" || result.status === "already-owned") && !result.ownedIds.includes(id)))
+      throw Error("invalid_collection_ownership");
+    await target.acceptMemberCollectionOwnership(result.ownedIds, allowed);
+    if (!allowed()) throw Error("account_changed");
+    await refresh(target);
+    return result.status;
+  };
   const observeCollectionMilestone = async () => {
     const target = repo.current, token = epoch.current;
     if (!target || !snapshot || !isBackupScopeCurrent(target, token)) return;
@@ -963,6 +1001,7 @@ export function useHabitApp(samples: () => Habit[], nativeBackupExport?: (conten
     deleteAccount,
     setHabits,
     chooseCollection,
+    claimCollection,
     observeCollectionMilestone,
     applyWidgetPractice,
     ensureDay,

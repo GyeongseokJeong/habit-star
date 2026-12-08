@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import catalog from "@/lib/constellation/collection-assets.json";
 import { CONSTELLATION_ART, getConstellationStage } from "@/lib/constellation/art";
 import {
-  collectionArt, createCollectionRegistry, DEFAULT_COLLECTION, resolveCollection, BASE_COLLECTIONS, getBaseCollections,
+  collectionArt, createCollectionRegistry, DEFAULT_COLLECTION, resolveCollection, BASE_COLLECTIONS, getBaseCollections, collectionAccess, RELEASED_EARNED_COLLECTION_IDS,
   type CollectionAssetEntry,
 } from "@/lib/constellation/collections";
 import { StarlitHero } from "@/components/starlit-hero";
@@ -107,23 +107,32 @@ describe("collection visual projection, independent of growth", () => {
     expect(html).not.toContain("미획득");
   });
 
-  it("shows future real locked entries inline without revealing artwork or treating them as selectable", () => {
+  it("hides all acquisition UI until both a choice and a released unowned candidate exist, keeping shared progress", () => {
+    const base = { collection: registry[0], collections: [registry[0]], pointsByCollection: { deer: 50 }, todayOwner: "", async onChoose() {}, async onClaim() { return "claimed" as const; } };
+    for (const props of [
+      { totalPoints: 599, availableCollections: [registry[1]] },
+      { totalPoints: 600, availableCollections: [] },
+      { totalPoints: 600, availableCollections: [registry[1]], ownedEarnedIds: ["another"] },
+      { totalPoints: 600, availableCollections: [registry[1]], claimEnabled: false },
+    ]) {
+      const html = renderToStaticMarkup(createElement(ConstellationCollectionGallery, { ...base, ...props }));
+      expect(html).not.toContain("새 컬렉션 획득하기");
+      expect(html).not.toContain("검증용 컬렉션");
+      expect(html).not.toContain("앞으로 만날 컬렉션");
+      expect(html).toContain('role="progressbar"');
+    }
     const html = renderToStaticMarkup(createElement(ConstellationCollectionGallery, {
-      collection: registry[0], collections: [registry[0]], pointsByCollection: { deer: 50 }, totalPoints: 50, todayOwner: "", async onChoose() {},
-      lockedCollections: [
-        { id: "fixture", label: "검증용 컬렉션", requiredPoints: 200 },
-        { id: "deer", label: "이미 보유한 항목", requiredPoints: 200 },
-      ],
+      ...base, totalPoints: 640, availableCollections: [registry[1]],
     }));
-    expect(html).toContain("앞으로 만날 컬렉션");
-    expect(html).toContain("검증용 컬렉션");
-    expect(html).toContain("미획득");
-    expect(html).toContain("50 / 200점");
-    expect(html).toContain('aria-valuemax="200"');
-    expect(html).toContain('aria-valuenow="50"');
-    expect(html).not.toContain("이미 보유한 항목");
+    expect(html).toContain("새 컬렉션 획득하기");
+    expect(html).toContain("획득 기회 1회");
+    expect(html).toContain("선택 가능 1개");
+    expect(html).toContain("160점");
     expect(html).not.toContain("/assets/fixture/");
-    expect(html.match(/<button /g)).toHaveLength(1);
+    expect(collectionAccess([], registry, RELEASED_EARNED_COLLECTION_IDS).available).toEqual([]);
+    expect(collectionAccess([], registry, ["fixture"]).available.map(c => c.id)).toEqual(["fixture"]);
+    expect(collectionAccess(["fixture"], registry, ["fixture"]).available).toEqual([]);
+    expect(collectionAccess(["fixture"], registry, []).owned.map(c => c.id)).toEqual(["deer", "fixture"]);
   });
 
   it("acquisition is a first encounter with Stage 1 only and never exposes the final art or a stage label", () => {
