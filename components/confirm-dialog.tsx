@@ -15,7 +15,10 @@ export type ConfirmDialogProps = {
   confirmTone?: "danger" | "neutral";
   /** Non-destructive opt-in can use the confirmation as the primary action. */
   primaryAction?: "cancel" | "confirm";
-  icon?: "alert" | "bell";
+  icon?: "alert" | "bell" | "none";
+  /** Optional artwork or other visual context, before the explanation. */
+  preview?: ReactNode;
+  layout?: "stacked" | "side-by-side";
   /** Read the explanation first on non-destructive permission invitations. */
   initialFocus?: "cancel" | "heading";
 };
@@ -39,6 +42,8 @@ export function ConfirmDialog({
   confirmTone = "danger",
   primaryAction = "cancel",
   icon = "alert",
+  preview,
+  layout = "stacked",
   initialFocus = "cancel",
 }: ConfirmDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -90,7 +95,7 @@ export function ConfirmDialog({
   return createPortal(
     <dialog
       ref={dialogRef}
-      className={"byeolharu-confirm-dialog" + (initialFocus === "heading" ? " is-permission-opt-in" : "")}
+      className={"byeolharu-confirm-dialog" + (initialFocus === "heading" ? " is-permission-opt-in" : "") + (layout === "side-by-side" ? " is-side-by-side" : "")}
       aria-labelledby={titleId}
       aria-describedby={descriptionId}
       aria-busy={busy}
@@ -108,12 +113,13 @@ export function ConfirmDialog({
     >
       <div className="byeolharu-confirm-dialog-content">
         <div className="byeolharu-confirm-dialog-heading">
-          {icon === "bell" ? <BellRing size={20} aria-hidden="true" /> : <AlertCircle size={20} aria-hidden="true" />}
+          {icon !== "none" && (icon === "bell" ? <BellRing size={20} aria-hidden="true" /> : <AlertCircle size={20} aria-hidden="true" />)}
           <h2 id={titleId} ref={headingRef} tabIndex={initialFocus === "heading" ? -1 : undefined}>{title}</h2>
         </div>
+        {preview}
         <p id={descriptionId}>{description}</p>
         <div className="byeolharu-confirm-dialog-actions">
-          {primaryAction === "confirm" ? <>{confirmButton}{cancelButton}</> : <>{cancelButton}{confirmButton}</>}
+          {primaryAction === "confirm" && layout === "stacked" ? <>{confirmButton}{cancelButton}</> : <>{cancelButton}{confirmButton}</>}
         </div>
       </div>
     </dialog>,
