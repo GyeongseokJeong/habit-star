@@ -70,3 +70,13 @@ test("source gate checks hashes, dimensions, archives and prevents unregistered 
     assert.throws(() => verifyCollectionAssets(root, expanded), /ENOENT/);
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
+
+test("the user-approved whale home stages 4 (A) and 5 (Y) retain their exact source and runtime hashes", () => {
+  const whale = catalog.collections.find(entry => entry.id === "whale");
+  assert.equal(whale?.approved, true);
+  assert.equal(whale.stages[3].homeOriginal.sha256, "2ca7a9deed2ee3b67b1e0843b196dd03f9279b7f713ae579875188c01f0fb2d6");
+  assert.equal(whale.stages[3].home.sha256, "40a7f4d148e453e41fc4de0d13e9db4feb1269a78703a61ec845260dc496f159");
+  assert.equal(whale.stages[4].homeOriginal.sha256, "b19266e8f793d13a0e76cabf049983da3a1fbcc460ed6248e61321fb7e867113");
+  assert.equal(whale.stages[4].home.sha256, "3a55459cdf18a1bac9c6a9f4c012ca6bb5340196326e6bb1445e6500a1f78d06");
+  verifyCollectionAssets(repo, catalog);
+});
