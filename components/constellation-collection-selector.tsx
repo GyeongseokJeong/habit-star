@@ -169,6 +169,8 @@ export function ConstellationCollectionGallery({
   );
 }
 
+// Preview only; initial selection never grants points or unlocks this stage.
+const FIRST_CHOICE_PREVIEW_STAGE = 4;
 const FIRST_CHOICE_DESCRIPTIONS: Record<string, string> = {
   deer: "고요한 별빛을 따라 한 걸음씩",
   whale: "드넓은 은하를 자유롭게 여행하며",
@@ -185,6 +187,7 @@ export function FirstCollectionDialog({ collections, onChoose, onRestore }: {
   const ref = useRef<HTMLDialogElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const titleId = useId();
+  const captionId = useId();
   const [selected, setSelected] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
@@ -204,14 +207,14 @@ export function FirstCollectionDialog({ collections, onChoose, onRestore }: {
   }, []);
 
   return (
-    <dialog className="modal constellation-first-choice" ref={ref} aria-labelledby={titleId}
+    <dialog className="modal constellation-first-choice" ref={ref} aria-labelledby={titleId} aria-describedby={captionId}
       aria-busy={busy} onCancel={event => { event.preventDefault(); event.stopPropagation(); }}>
       <p className="constellation-first-eyebrow">✦ 첫 번째 별빛</p>
       <h2 id={titleId} ref={titleRef} tabIndex={-1}>나만의 별자리를 선택해요</h2>
       <p className="constellation-first-intro">매일의 작은 실천으로<br />나만의 별자리를 키워보세요.</p>
       <div className="constellation-first-options" role="group" aria-label="첫 별자리 선택">
         {collections.map(item => {
-          const art = collectionArt(item, 1);
+          const art = collectionArt(item, FIRST_CHOICE_PREVIEW_STAGE);
           const pressed = selected === item.id;
           return (
             <button key={item.id} type="button" aria-label={item.label} aria-pressed={pressed} disabled={busy}
@@ -226,7 +229,7 @@ export function FirstCollectionDialog({ collections, onChoose, onRestore }: {
           );
         })}
       </div>
-      <p className="constellation-first-caption">모두 무료이며, 나중에 변경할 수 있어요.</p>
+      <p id={captionId} className="constellation-first-caption">이미지는 성장한 모습의 예시예요.<br />처음에는 작은 별빛부터 시작해요.<br />모두 무료이며, 나중에 변경할 수 있어요.</p>
       {error && <p role="alert" className="constellation-collection-error">저장하지 못했어요. 다시 시도해 주세요.</p>}
       <button type="button" className="primary full constellation-first-start" disabled={!choice || busy}
         onClick={() => {

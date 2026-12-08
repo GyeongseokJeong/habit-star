@@ -290,32 +290,50 @@ test("collection confirmation shows only the current stage of every target and n
   }
 });
 
-for (const width of [320, 390]) {
-  test(`new user sees a centered choice with only Stage 1 art at ${width}px`, async ({ page }) => {
+for (const width of [320, 390, 430]) for (const theme of ["light", "dark"] as const) {
+  test(`new user previews Stage 4 but starts at Stage 1 at ${width}px in ${theme}`, async ({ page }) => {
     await page.setViewportSize({ width, height: 680 });
+    await page.emulateMedia({ colorScheme: theme });
+    await page.addInitScript(mode => localStorage.setItem("byeolharu_v3_theme_mode", mode), theme);
     await page.goto("/");
     const first = page.getByRole("dialog", { name: "나만의 별자리를 선택해요" });
     await expect(first).toBeVisible();
+    await expect(page.locator("html")).toHaveAttribute("data-byeolharu-theme", theme);
+    await expect(first).toHaveAccessibleDescription(/이미지는 성장한 모습의 예시예요.*처음에는 작은 별빛부터 시작해요/);
+    await expect(first.getByText(/STAGE\s*[1-6]|\d+점/)).toHaveCount(0);
     await expect(first.getByRole("button", { name: "선택한 별자리로 시작하기" })).toBeDisabled();
     for (const item of BASE_COLLECTIONS) {
       const button = first.getByRole("button", { name: item.label, exact: true });
       await expect(button).toHaveAttribute("aria-pressed", "false");
-      await expect(button.locator("img")).toHaveAttribute("src", collectionArt(item, 1).homeSrc);
+      await expect(button.locator("img")).toHaveAttribute("src", collectionArt(item, 4).homeSrc);
+      await expect(button.locator("img")).toHaveCSS("object-fit", "contain");
+      await expect.poll(() => button.locator("img").evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(1950);
+      expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     }
+    expect(await first.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
     await expect.poll(async () => {
       const box = await first.boundingBox();
       return Math.round(Math.abs(box!.y + box!.height / 2 - 340));
     }).toBeLessThanOrEqual(2);
     await page.keyboard.press("Escape");
     await expect(first).toBeVisible();
-    await first.getByRole("button", { name: "은하 고래", exact: true }).click();
-    await first.getByRole("button", { name: "은하 고래로 시작하기", exact: true }).click();
+    const id = width === 320 ? "deer" : width === 390 ? "whale" : "worldtree";
+    const chosen = BASE_COLLECTIONS.find(c => c.id === id)!;
+    const option = first.getByRole("button", { name: chosen.label, exact: true });
+    await option.focus();
+    await page.keyboard.press("Enter");
+    await expect(option).toHaveAttribute("aria-pressed", "true");
+    await first.getByRole("button", { name: /로 시작하기$/ }).click();
     await expect(first).toHaveCount(0);
     const hero = page.locator("button.starlit-card");
-    await expect(hero.locator("img")).toHaveAttribute("src", collectionArt(BASE_COLLECTIONS.find(c => c.id === "whale")!, 1).homeSrc);
+    await expect(hero.locator("img")).toHaveAttribute("src", collectionArt(chosen, 1).homeSrc);
     await expect(hero.locator(".starlit-kicker")).toHaveText("STAGE 1");
+    await hero.click();
+    const detail = page.getByRole("dialog", { name: "나의 별자리" });
+    await expect(detail.locator(".constellation-growth-numbers strong")).toHaveText("0점");
+    await page.keyboard.press("Escape");
     await page.reload();
-    await expect(hero.locator("img")).toHaveAttribute("src", collectionArt(BASE_COLLECTIONS.find(c => c.id === "whale")!, 1).homeSrc);
+    await expect(hero.locator("img")).toHaveAttribute("src", collectionArt(chosen, 1).homeSrc);
     await expect(first).toHaveCount(0);
   });
 }
