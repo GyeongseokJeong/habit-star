@@ -7,6 +7,7 @@ import { parseApkBadging, parseBundleDebuggable, parseApkWidgetPractice, parseBu
 
 import { WIDGET_RELEASE_META, WIDGET_LEGACY_CANDIDATE_META } from "./widget-practice-mode.mjs";
 import { CONSTELLATION_MASTER_ASSETS, CONSTELLATION_RUNTIME_ASSETS } from "./constellation-assets.mjs";
+import { catalog } from "../../scripts/collection-catalog.mjs";
 
 function fixture(variant, kind, mode = variant === "debug" ? "debug" : "release-enabled", background = variant === "debug" ? "debug" : "disabled") {
   const expected = buildInfoFor({ code: 7, name: "0.2.0" }, "a".repeat(40), true, variant, mode, background);
@@ -68,8 +69,8 @@ test("missing or duplicate runtime and other required assets fail closed", () =>
   assert.throws(() => verifyArtifactMetadata(duplicate), /Missing or duplicate/);
 });
 
-test("all twelve offline artworks are required and no archived PNG is allowed in any Android variant", () => {
-  assert.equal(CONSTELLATION_RUNTIME_ASSETS.length, 12);
+test("all catalog offline artworks are required and no archived or unregistered artwork is allowed in any Android variant", () => {
+  assert.equal(CONSTELLATION_RUNTIME_ASSETS.length, catalog.collections.length * 12);
   assert.equal(CONSTELLATION_MASTER_ASSETS.length, 6);
   for (const [variant, kind, mode, background] of [["debug", "apk"], ["release", "apk"], ["release", "aab"], ["release", "apk", "release-enabled", "release-candidate"]]) {
     const prefix = kind === "aab" ? "base/assets/public/" : "assets/public/";
@@ -82,6 +83,9 @@ test("all twelve offline artworks are required and no archived PNG is allowed in
     }
     for (const file of CONSTELLATION_MASTER_ASSETS) {
       assert.throws(() => verifyArtifactMetadata({ ...args, assets: [...args.assets, prefix + file] }), /Unexpected packaged artwork master/);
+    }
+    for (const file of ["draft.png", "unregistered.webp"]) {
+      assert.throws(() => verifyArtifactMetadata({ ...args, assets: [...args.assets, prefix + "assets/constellation-collections/draft/" + file] }), /Unexpected packaged collection artwork/);
     }
   }
 });

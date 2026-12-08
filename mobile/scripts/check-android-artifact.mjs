@@ -112,6 +112,10 @@ export function verifyArtifactMetadata({ metadata, embedded, assets, expected, k
     assert.ok(!assets.includes(prefix + file), "Unexpected packaged artwork master: " + file);
   }
 
+  for (const path of assets.filter(name => name.startsWith(prefix + "assets/constellation-collections/") && !name.endsWith("/"))) {
+    assert.ok(CONSTELLATION_RUNTIME_ASSETS.includes(path.slice(prefix.length)), "Unexpected packaged collection artwork: " + path);
+  }
+
   assert.equal(assets.filter(name => name === prefix + backgroundAsset).length, expected.backgroundBackup === "disabled" ? 0 : 1, "Missing or duplicate background asset, or Release leak");
 }
 

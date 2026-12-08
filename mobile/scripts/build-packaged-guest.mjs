@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import postcss from "postcss";
 import tailwind from "@tailwindcss/postcss";
+import { verifyCollectionAssets } from "../../scripts/collection-catalog.mjs";
 import { copyAndroidPublicAssets, verifyStagedConstellationAssets } from "./constellation-assets.mjs";
 
 assert.equal(process.env.BYEOLHARU_POC_PACKAGED_GUEST, "1", "STEP 9 packaging must be explicitly enabled");
@@ -26,6 +27,7 @@ rmSync(out, {recursive:true,force:true});
 mkdirSync(out, {recursive:true});
 // First-party runtime resources (artwork, PWA icons, emoji, etc.), not the
 // archival PNG masters; cards display/share the approved WebP derivatives.
+verifyCollectionAssets(root);
 copyAndroidPublicAssets(resolve(root, "public"), out);
 verifyStagedConstellationAssets(resolve(root, "public"), out);
 copyFileSync(resolve(mobile, "packaged-guest/index.html"), resolve(out, "index.html"));

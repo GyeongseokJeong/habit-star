@@ -5589,3 +5589,51 @@ html[data-byeolharu-theme="dark"] .byeolharu.light .closing-copy p { color: #e1d
   .main-container.timeline-main { padding-top: 12px; }
   .habit-timeline-selector { padding: 10px 12px; }
 }
+
+/* A device-local artwork choice; keep record actions and gallery layout unchanged. */
+.constellation-collection-selector {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  margin-bottom: 12px;
+}
+.constellation-collection-label {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.constellation-collection-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.constellation-collection-options button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  flex: 1 1 auto;
+  min-width: 44px;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 6px 10px;
+  border: 1px solid var(--control-border);
+  border-radius: 12px;
+  background: var(--control-bg);
+  color: var(--ink);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.constellation-collection-options button[aria-pressed="true"] {
+  background: var(--selection-bg);
+  color: var(--selection-fg);
+  border-color: var(--selection-bg);
+  font-weight: 700;
+}
+.constellation-collection-options button:focus-visible {
+  outline: 2px solid var(--selection-bg);
+  outline-offset: 2px;
+}
+.constellation-collection-options button > svg { flex-shrink: 0; }
+.constellation-collection-note { margin: 0; font-size: 12px; color: var(--muted); }
