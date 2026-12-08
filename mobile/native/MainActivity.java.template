@@ -68,6 +68,9 @@ public class MainActivity extends BridgeActivity {
         "var reflection=document.querySelector('.byeolharu.reflection-layout');" +
         "var returnToCalendar=reflection&&reflection.querySelector('#weekly-reflection-back');" +
         "if(reflection){if(returnToCalendar){returnToCalendar.click();}return 'handled';}" +
+        "var timeline=document.querySelector('.byeolharu.timeline-layout');" +
+        "var timelineBack=timeline&&timeline.querySelector('#habit-timeline-back');" +
+        "if(timeline){if(timelineBack){timelineBack.click();}return 'handled';}" +
         "var selected=document.querySelector('[role=tab][aria-selected=true]');" +
         "var all=document.getElementById('tab-all');" +
         "if(selected&&all&&selected.id!=='tab-all'){all.click();return 'handled';}" +

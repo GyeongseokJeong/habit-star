@@ -32,11 +32,9 @@ for (const width of [320, 390, 430]) {
   for (const theme of ["light", "dark"] as const) {
     test(`monthly footprint stays embedded and readable at ${width}px in ${theme}`, async ({ page }) => {
       await page.setViewportSize({ width, height: 844 });
+      await page.addInitScript(mode => localStorage.setItem("byeolharu_v3_theme_mode", mode), theme);
       await seedMonth(page);
-      if (theme === "dark") {
-        const toggle = page.getByRole("button", { name: "다크 모드로 전환" });
-        if (await toggle.isVisible()) await toggle.click();
-      }
+      await expect(page.locator(".byeolharu")).toHaveClass(new RegExp(`(?:^| )${theme}(?: |$)`));
       await page.getByRole("tab", { name: "달력", exact: true }).click();
       const matrix = page.locator(".matrix-panel.expanded");
       const footprint = matrix.getByRole("region", { name: "11월의 발자취" });
@@ -50,13 +48,13 @@ for (const width of [320, 390, 430]) {
       await expect(rows.nth(2)).toContainText("산책 10분");
       await expect(rows.nth(2)).toContainText("2회");
       await expect(footprint).toContainText("그 외 습관 1회");
-      await expect(footprint.getByRole("button")).toHaveCount(0);
+      await expect(footprint.getByRole("button")).toHaveCount(4);
       await expect(matrix.locator(".calendar-summary > div").first()).toContainText("3일");
       await expect(matrix.locator(".calendar-summary > div").nth(1)).toContainText("5.0");
       await expect(matrix.locator(".calendar-footnote + .monthly-footprint")).toHaveCount(1);
       const weekly = page.getByRole("button", { name: "최근 7일 돌아보기", exact: true });
       const bounds = await footprint.boundingBox();
-      expect(bounds!.height).toBeLessThanOrEqual(180);
+      expect(bounds!.height).toBeLessThanOrEqual(250);
       expect((await weekly.boundingBox())!.y).toBeGreaterThan(bounds!.y + bounds!.height);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       expect(await footprint.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
