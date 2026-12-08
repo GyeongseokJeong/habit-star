@@ -455,3 +455,62 @@ test("constellation modal keeps four rounded corners on mobile and honors reduce
   await expect(dialog.locator(".constellation-gallery-enter")).toHaveCSS("animation-name", "none");
   await expect(dialog.getByRole("heading", { name: "첫 번째 별빛" })).toBeVisible();
 });
+
+test("hybrid scoring uses the dated plan, crosses the Stage on five actual completions, and persists undo", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-12-08T20:00:00+09:00"));
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: /나의 별자리 STAGE 1/ })).toBeVisible();
+  await seedConstellationPoints(page, 4); // Four legacy days retain four points.
+  await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open("byeolharu-v2");
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    try {
+      const day = "2026-12-08";
+      const tx = db.transaction("scopes", "readwrite");
+      const store = tx.objectStore("scopes");
+      const state = await new Promise<{ entities: Record<string, { kind: string; day: string }> }>((resolve, reject) => {
+        const request = store.get("guest");
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+      // Test fixture only. Keep the actual app's past-day records and metadata.
+      for (const [key, entity] of Object.entries(state.entities)) {
+        if (entity.kind === "habits" || (entity.kind === "habit_entries" && entity.day === day)) delete state.entities[key];
+      }
+      for (let i = 0; i < 11; i++) {
+        const id = `hybrid-fixture-${i}`;
+        const definition = { title: `혼합 점수 습관 ${i + 1}`, icon: "⭐", timeGroup: "night", alarmEnabled: false, position: i, repeatDays: i === 10 ? [1] : [2] };
+        const defKey = `habits::${id}`;
+        Object.assign(state.entities, { [defKey]: { key: defKey, kind: "habits", id, day: "", data: definition, version: 1, deleted: false } });
+        const entryKey = `habit_entries:${day}:${id}`;
+        Object.assign(state.entities, { [entryKey]: { key: entryKey, kind: "habit_entries", id, day, data: { ...definition, completed: i < 4, rating: 0, memo: "" }, version: 1, deleted: false } });
+      }
+      store.put(state, "guest");
+      await new Promise<void>((resolve, reject) => { tx.oncomplete = () => resolve(); tx.onerror = () => reject(tx.error); });
+    } finally { db.close(); }
+  });
+  await page.reload();
+  const first = page.getByRole("button", { name: /나의 별자리 STAGE 1/ });
+  const dialog = page.getByRole("dialog", { name: "나의 별자리" });
+  await first.click();
+  await expect(dialog.locator(".constellation-growth-numbers strong")).toHaveText("6점"); // 4 legacy + 2 today
+  await dialog.getByRole("button", { name: "닫기", exact: true }).click();
+  await page.getByRole("heading", { name: "혼합 점수 습관 5", exact: true }).click();
+  await page.getByRole("button", { name: "단순 체크만 하기", exact: true }).click();
+  const second = page.getByRole("button", { name: /나의 별자리 STAGE 2/ });
+  await expect(second).toBeVisible();
+  await expect(page.locator(".constellation-stage-celebration")).toHaveText(/STAGE 2/);
+  await page.reload();
+  await second.click();
+  await expect(dialog.locator(".constellation-growth-numbers strong")).toHaveText("7점"); // 4 legacy + 3 today
+  await dialog.getByRole("button", { name: "닫기", exact: true }).click();
+  await page.locator(".normal-done-toggle").click();
+  await page.getByRole("heading", { name: "혼합 점수 습관 5", exact: true }).click();
+  await page.getByRole("button", { name: "오늘 실천 기록 취소" }).click();
+  await first.click();
+  await expect(dialog.locator(".constellation-growth-numbers strong")).toHaveText("6점");
+  await expect(page.locator(".constellation-stage-celebration")).toHaveCount(0);
+});

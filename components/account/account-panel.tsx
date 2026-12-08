@@ -765,7 +765,12 @@ export function AccountPanel({
                 <ChevronRight size={17} className="account-help-chevron" aria-hidden="true" />
               </summary>
               <div className="account-help-copy">
-                <p><span>실천이 쌓이면 나만의 별자리가 성장해요.</span><span>최근 7일 돌아보기에서 지난 실천을 살펴볼 수 있어요.</span></p>
+                <p>
+                  <span>실천이 쌓이면 나만의 별자리가 성장해요.</span>
+                  <span>습관을 하나라도 완료하면 별빛을 1점 이상 모아요.</span>
+                  <span>예정 습관 완료율 50% 이상 또는 3개 이상 실천하면 2점, 70% 이상 또는 5개 이상 실천하면 3점이에요.</span>
+                  <span>최근 7일 돌아보기에서 지난 실천을 살펴볼 수 있어요.</span>
+                </p>
               </div>
             </details>
             <details className="account-help-group">

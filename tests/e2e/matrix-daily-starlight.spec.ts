@@ -71,6 +71,11 @@ test("actual home, streak and calendar exclude prefilled demo completion without
   await expect(metrics.locator(".metric").nth(2).locator(".metric-value")).toHaveText("1일");
   await page.reload();
   await expect(completion).toHaveText("1/ 2");
+  // The same actual scheduled denominator drives the new constellation reward.
+  await page.getByRole("button", { name: /나의 별자리 STAGE 1/ }).click();
+  const growth = page.getByRole("dialog", { name: "나의 별자리" });
+  await expect(growth.locator(".constellation-growth-numbers strong")).toHaveText("2점");
+  await growth.getByRole("button", { name: "닫기", exact: true }).click();
   await page.getByRole("tab", { name: "달력", exact: true }).click();
   const verified = page.getByRole("button", { name: /12월 8일 오늘, 1\/2 실천, 평균 4\.0점, 하루 별빛 40%/ });
   await expect(verified).toHaveClass(/tier-2/);
