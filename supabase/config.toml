@@ -425,3 +425,7 @@ enabled = true
 # signing-key JWTs. No unauthenticated deletion path exists.
 [functions.delete-account]
 verify_jwt = false
+
+# Dedicated S2S JOSE boundary; disabled unless explicitly enabled after isolated QA.
+[functions.service-admin-read]
+verify_jwt = false
