@@ -13,7 +13,7 @@
 ## 테스트·배포 게이트
 1. 별도 폐기 가능한 Supabase 테스트 프로젝트에서 docs/sql/service-admin-read-draft.sql의 Auth schema/권한/role/SECURITY DEFINER/PUBLIC 기본 권한을 검사하고 CLI로 정식 migration을 만든다. 후보 SQL은 자동 적용 경로 밖에 있으며 운영 DB에 적용하지 않는다.
 2. 전용 role을 LOGIN으로 전환할 때 무작위 암호를 비공개로 설정하고 유효한 최소 권한만 보장한다. 서버 환경 SERVICE_ADMIN_READ_DSN은 동일 프로젝트의 service_admin_reader direct 5432 또는 transaction pooler 6543만; TLS 인증서 검증 필수. SERVICE_ADMIN_READ_KEYRING은 해당 서비스의 공개 SPKI PEM과 kid 배열(최대 4). 다른 서비스/운영 키 금지. 일반 서비스 키/관리자 DB 비밀을 사용하지 않는다.
-3. Node: node --test supabase/functions/service-admin-read/receiver.check.mjs (mock crypto verification/DB port; 실제 JOSE나 SQL의 증거가 아님). Deno: deno test supabase/functions/service-admin-read/verify_test.ts, deno check .../index.ts, lockfile 생성 후 frozen 검증.
+3. Node: node --test supabase/functions/service-admin-read/receiver.check.mjs (mock crypto verification/DB port; 실제 JOSE나 SQL의 증거가 아님). Deno: deno test supabase/functions/service-admin-read/verify.integration.ts, deno check .../index.ts, lockfile 생성 후 frozen 검증.
 4. 실제 격리 DB: 신규/미인증/익명/삭제/없는 대상, 동일 timestamp 커서, 검색 특수문자 리터럴, 다른 필터 cursor, role 직접 SELECT/UPDATE/DELETE 및 anon/authenticated/service_role의 함수 접근 거부, 잘못된 JWT/키/서비스/만료/본문, nonce 동시 중복(성공 최대 1), 요청 제한, DB 오류/타임아웃 및 no-store 확인. Supabase advisors 및 기존 회귀 필수.
 5. 실제 서비스와 통합 Admin의 AAL2/감사/권한을 인수하고 운영자 별도 배포 승인 전에는 활성화 금지. 중단은 ENABLED 제거→함수 제거/키 폐기→login role 비활성화. 기존 계정/기록 삭제 금지. nonce cleanup은 만료+5분 이후에만 별도 운영 권한으로 수행하고 보관 정책을 승인받는다.
 6. Supabase 공식 참고: https://supabase.com/docs/guides/functions/auth-headers , https://supabase.com/docs/guides/database/connecting-to-postgres .
@@ -22,3 +22,5 @@
 단일 모델 역할별 관점 검토(실제 독립 에이전트 미호출, review_boundary=NOT_VERIFIED). 아키텍처/보안/서버 운영/QA: 초기 대안인 service_role 전체 권한 및 별도 replay 메모리 상태는 기각. R1 최소 권한 DB role 및 고정 서비스, R2 nonce/조회 원자성·요청 제한·응답 검증 및 fail-closed 채택. SQL 오류 트랜잭션 롤백 시 재시도가 가능한 점, 실제 gateway/DB role/JOSE/lockfile 및 키 회전 미검증은 배포 차단. 화면/브랜드/도서 외부 API/Android/계측은 변경하지 않아 관련 역할 N/A. P1 미검증: 실제 PostgreSQL role/RLS/effective grants 및 동시성, Deno crypto/driver, 전체 프로젝트 검증. P0 보안 승인 또는 완전한 테스트를 사칭하지 않음.
 
 로컬 Node 22.16.0 공통 수신기 단위 테스트 6/6 PASS (가상 계정, 두 서비스 identity). 실제 JOSE/DB, 전체 checkout·lockfile 설치/빌드/CI는 미검증. Deno, Supabase CLI, PostgreSQL 실행기 및 registry 연결 없음. Actions 사용량 소진(운영자 확인). 전체 검증 및 인수 전 Draft/활성화 차단.
+
+- Deno 통합 시험 파일은 Node 테스트 자동 탐색 패턴과 겹치지 않는 verify.integration.ts로 분리하고 명시 실행한다.
