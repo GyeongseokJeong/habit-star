@@ -1,6 +1,7 @@
+import { validExtendedData } from "./extended.mjs";
 // Service Admin V1 receiver, independent of Deno and database libraries.
 // Keep wire contract aligned with service-admin docs/SERVICE_READ_V1.md.
-const scopes = Object.freeze({ overview: ['overview:read'], 'members.search': ['members:read'], 'members.detail': ['members:read'], 'members.email': ['members:read','members:email'] });
+const scopes = Object.freeze({ overview: ['overview:read'], 'members.search': ['members:read'], 'members.detail': ['members:read'], 'members.email': ['members:read','members:email'], metrics: ['metrics:read'], health: ['health:read'] });
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const tokenPattern = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
 const record = v => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -22,7 +23,7 @@ export async function bodyHash(bytes) {
 }
 function validInput(b) {
   const i=b.input;
-  if (b.operation==='overview') return exact(i,[]);
+  if (['overview','metrics','health'].includes(b.operation)) return exact(i,[]);
   if (b.operation==='members.detail'||b.operation==='members.email') return exact(i,['targetId']) && isId(i.targetId);
   return b.operation==='members.search' && exact(i,['service','search','filter','limit','cursor']) && i.service===b.service && typeof i.search==='string' && i.search.length<=128 && !/[\x00-\x1f\x7f]/.test(i.search) && i.search===i.search.trim() && ['all','confirmed','unconfirmed'].includes(i.filter) && Number.isInteger(i.limit) && i.limit>=1 && i.limit<=50 && (i.cursor===null||cursor(i.cursor));
 }
@@ -63,7 +64,7 @@ async function readBody(request){
   }catch(e){void reader.cancel().catch(()=>{});throw e;}finally{clearTimeout(timer);reader.releaseLock();}
 }
 /** Verify is cryptographic JOSE verification; execute atomically reserves nonce before reading. */
-export function createReceiver({service,enabled,verify,execute,clock=()=>Math.floor(Date.now()/1000)}){
+export function createReceiver({service,enabled,verify,execute,extendedEnabled=()=>false,clock=()=>Math.floor(Date.now()/1000)}){
   if(!isService(service))throw Error('service');
   return async request=>{
     if(!enabled())return reply(503,{error:'UNAVAILABLE'});
@@ -77,8 +78,9 @@ export function createReceiver({service,enabled,verify,execute,clock=()=>Math.fl
       const payload=await verify(token);
       const q=await bindVerifiedRead(payload,bytes,service,clock());
       if(!q)return reply(403,{error:'DENIED'});
+      if(['metrics','health'].includes(q.operation)&&!extendedEnabled())return reply(503,{error:'UNAVAILABLE'});
       const result=await execute(q);
-      if(!exact(result,['asOf','data'])||!timestamp(result.asOf)||!validData(result.data,q))return reply(503,{error:'UNAVAILABLE'});
+      if(!exact(result,['asOf','data'])||!timestamp(result.asOf)||!(['metrics','health'].includes(q.operation)?validExtendedData(result.data,q.service,q.operation,result.asOf):validData(result.data,q)))return reply(503,{error:'UNAVAILABLE'});
       const body={contractVersion:'1',service,operation:q.operation,requestId:q.requestId,asOf:result.asOf,status:'ok',data:result.data};
       if(new TextEncoder().encode(JSON.stringify(body)).byteLength>128*1024)return reply(503,{error:'UNAVAILABLE'});
       return reply(200,body);

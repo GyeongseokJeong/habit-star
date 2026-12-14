@@ -57,13 +57,13 @@ declare
 begin
   if session_user <> 'service_admin_reader' or p_request is null or p_actor is null
     or p_service is distinct from 'byeolharu' or p_operation is null
-    or p_operation not in ('overview','members.search','members.detail','members.email')
+    or p_operation not in ('overview','members.search','members.detail','members.email','metrics','health')
     or jsonb_typeof(p_input) is distinct from 'object'
     or p_exp is null then return null; end if;
   -- Bound JWT claims again at the DB boundary; never accept unbounded deadlines.
   if p_exp <= floor(extract(epoch from clock_timestamp())) or
      p_exp > floor(extract(epoch from clock_timestamp()))+65 then return null; end if;
-  if p_operation='overview' then
+  if p_operation in ('overview','metrics','health') then
     if p_input <> '{}'::jsonb then return null; end if;
   elsif p_operation in ('members.detail','members.email') then
     if (select count(*) from jsonb_object_keys(p_input))<>1
@@ -111,6 +111,27 @@ begin
       'newMembers',jsonb_build_object('status','available','value',count(*) filter(where u.created_at between at_time-interval '168 hours' and at_time)),
       'activeUsers',jsonb_build_object('status','unsupported','value',null))
     into data from auth.users u where u.is_anonymous is false and u.deleted_at is null;
+  elsif p_operation='health' then
+    -- This only demonstrates that the restricted, authenticated DB request succeeded.
+    data := jsonb_build_object('database','reachable');
+  elsif p_operation='metrics' then
+    -- One statement and one snapshot. Return fixed counts only; no content, identifiers or event traces.
+    with current_accounts as materialized (
+      select u.id,u.created_at from auth.users u where u.is_anonymous is false and u.deleted_at is null
+    ), days as (
+      select (at_time at time zone 'Asia/Seoul')::date - n as local_day
+      from generate_series(7,1,-1) as g(n)
+    )
+    select jsonb_build_object(
+      'population','current_non_anonymous_accounts','period','last_7_complete_kst_days',
+      'metrics',jsonb_build_object(
+        'syncedHabits',(select count(*) from public.habits h join current_accounts a on a.id=h.user_id where not h.deleted),
+        'earnedCollections',(select count(*) from private.collection_ownership c join current_accounts a on a.id=c.user_id),
+        'unresolvedConflicts',(select count(*) from public.conflicts c join current_accounts a on a.id=c.user_id where not c.resolved)),
+      'signupDays',(select jsonb_agg(jsonb_build_object('date',to_char(d.local_day,'YYYY-MM-DD'),
+        'count',(select count(*) from current_accounts a where a.created_at >= (d.local_day::timestamp at time zone 'Asia/Seoul')
+          and a.created_at < ((d.local_day+1)::timestamp at time zone 'Asia/Seoul'))) order by d.local_day) from days))
+    into data;
   elsif p_operation='members.detail' then
     select admin_read_private.member_dto(u.id,u.created_at,u.email,u.email_confirmed_at,u.last_sign_in_at)
       into data from auth.users u where u.id=target and u.is_anonymous is false and u.deleted_at is null;

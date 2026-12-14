@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {validExtendedData} from './extended.mjs';
+const asOf = '2026-12-14T15:00:00.000Z';
+const days = Array.from({length:7},(_,i)=>({date:'2026-12-'+String(8+i).padStart(2,'0'),count:i===0?1:0}));
+const data = {population:'current_non_anonymous_accounts',period:'last_7_complete_kst_days',metrics:{syncedHabits:0,earnedCollections:0,unresolvedConflicts:0},signupDays:days};
+test('valid zero and exact KST complete days',()=>assert.equal(validExtendedData(data,'byeolharu','metrics',asOf),true));
+test('service identity and extra/raw fields denied',()=>{assert.equal(validExtendedData(data,'insaengbook','metrics',asOf),false); assert.equal(validExtendedData({...data,metrics:{...data.metrics,extra:'forbidden'}},'byeolharu','metrics',asOf),false);});
+test('duplicate days, invalid counts and unsafe numbers rejected',()=>{for(const bad of [[days[0],...days.slice(0,6)],days.map((d,i)=>i?d:{...d,count:-1}),days.map((d,i)=>i?d:{...d,count:Number.MAX_SAFE_INTEGER+1})])assert.equal(validExtendedData({...data,signupDays:bad},'byeolharu','metrics',asOf),false);});
+test('book counts cannot exceed their parent counts',()=>{const book={...data,metrics:{registeredBooks:4,nonemptyShelves:1,readingRecords:3,finishedRecords:2,shelfBooks:2}};assert.equal(validExtendedData(book,'insaengbook','metrics',asOf),true);assert.equal(validExtendedData({...book,metrics:{...book.metrics,finishedRecords:4}},'insaengbook','metrics',asOf),false);});
+test('health permits only observed database response',()=>{assert.equal(validExtendedData({database:'reachable'},'byeolharu','health',asOf),true);assert.equal(validExtendedData({database:'reachable',status:'healthy'},'byeolharu','health',asOf),false);assert.equal(validExtendedData({database:'reachable'},'other','health',asOf),false);});
