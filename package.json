@@ -8,7 +8,7 @@
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "validate:skills": "node scripts/validate-skills.mjs",
-    "test": "vitest run && node --test scripts/collection-catalog.test.mjs",
+    "test": "vitest run && node --test scripts/collection-catalog.test.mjs && node --test supabase/functions/service-admin-read/receiver.check.mjs",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "test:db": "bash scripts/test-db.sh",
