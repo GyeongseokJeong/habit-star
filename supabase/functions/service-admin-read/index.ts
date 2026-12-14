@@ -31,7 +31,7 @@ async function init() {
     const rows = await tx`select admin_read_private.execute_read(${q.requestId}::uuid, ${q.actorId}::uuid, ${q.expiresAt}::bigint, ${q.service}::text, ${q.operation}::text, ${JSON.stringify(q.input)}::jsonb) as result`;
     return rows[0]?.result ?? null;
   });
-  return createReceiver({ service:SERVICE, enabled, verify, execute });
+  return createReceiver({ service:SERVICE, enabled, verify, execute, extendedEnabled: () => Deno.env.get("SERVICE_ADMIN_EXTENDED_READ_ENABLED") === "1" });
 }
 let handler: ReturnType<typeof init> | undefined;
 Deno.serve(async request => {

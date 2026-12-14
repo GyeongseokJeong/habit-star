@@ -24,3 +24,12 @@
 로컬 Node 22.16.0 공통 수신기 단위 테스트 6/6 PASS (가상 계정, 두 서비스 identity). 실제 JOSE/DB, 전체 checkout·lockfile 설치/빌드/CI는 미검증. Deno, Supabase CLI, PostgreSQL 실행기 및 registry 연결 없음. Actions 사용량 소진(운영자 확인). 전체 검증 및 인수 전 Draft/활성화 차단.
 
 - Deno 통합 시험 파일은 Node 테스트 자동 탐색 패턴과 겹치지 않는 verify.integration.ts로 분리하고 명시 실행한다.
+
+## ADMIN-13 / 15 / 16 extended read candidate
+- Add only metrics (metrics:read) and health (health:read) with empty input, exact signed service/audience/scope/request binding. Additional SERVICE_ADMIN_EXTENDED_READ_ENABLED=1 required; default off, existing reader flag remains required.
+- Same private execute_read, login role, replay/quota transaction and timeout; no direct table grant to reader or public RPC. Candidate SQL remains outside migrations.
+- Fixed current non-anonymous, non-deleted accounts only. syncedHabits excludes deleted rows; earnedCollections counts permanent acquired entitlements only (not the three free defaults); unresolvedConflicts counts unresolved stored conflicts, not sync error rate.
+- signupDays: seven complete KST calendar dates before asOf local date; counts current accounts created within half-open KST dates, not cumulative historical signup events and not the rolling 168h metric. health means this authenticated database transaction returned; not full application health/availability/latency.
+- No per-user grouping, raw fields, titles, notes, content or new tracking. No user-facing changes.
+- DB candidate verification: isolated test database with seeded active/anonymous/deleted users, tombstones/archive, free/default collections, empty shelves, boundary 00:00 KST, replay/expiry/invalid scope/denied role, concurrent changes, SQL query plans/timeout and advisors. Verify baseline and extended contract independently. No hosted SQL or secrets changes.
+- Node 22.16.0 executed extended.check.mjs (5/5 on local copies, SHA verification required). This tests exact response shape only, not Deno/JOSE/SQL/DB or complete checkout. Existing full validation still mandatory; draft remains blocked.
