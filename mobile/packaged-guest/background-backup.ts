@@ -21,7 +21,7 @@ export type BackgroundBackupReport = {
   requests: number;
 };
 export const BACKGROUND_MAX_MS = 40_000;
-const RPC_PATHS = new Set(["initialize_profile", "pull_changes", "apply_operation"].map(n => "/rest/v1/rpc/" + n));
+const RPC_PATHS = new Set(["initialize_profile", "pull_changes", "apply_operation", "apply_weekly_operation"].map(n => "/rest/v1/rpc/" + n));
 
 export function allowedBackupRequest(cloudOrigin: string, url: string, method: string): boolean {
   try {

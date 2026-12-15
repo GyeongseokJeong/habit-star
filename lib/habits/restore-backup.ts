@@ -1,3 +1,4 @@
+import { WEEKLY, validFacts, WeeklyBook } from "./weekly";
 import { entityKey, isHabit, validDay, legacyKeys, type Entity, type Operation } from "./domain";
 import type { State } from "./repository";
 import { isEarnedCollectionId } from "../constellation/collections";
@@ -21,7 +22,7 @@ function validEntity(value: unknown): value is Entity {
       typeof e.id !== "string" || typeof e.day !== "string" ||
       e.key !== entityKey(e.kind, e.id, e.day) || !record(e.data) ||
       typeof e.deleted !== "boolean" || !nonnegative(e.version)) return false;
-  if (e.kind === "days") return validDay(e.day) && e.id === e.day &&
+  if (e.kind === "days") return validDay(e.day) && e.id === e.day && optional(e.data[WEEKLY], v => validFacts(v, e.day)) &&
     ["constellationSelection", "constellationOwner"].every(key => optional(e.data[key], v =>
       typeof v === "string" && /^[a-z][a-z0-9-]{0,63}$/.test(v))) &&
     optional(e.data[COLLECTION_OWNED], validOwnedIds) &&
@@ -100,6 +101,7 @@ export function parseRestorableState(content: string, expectedScope: string): St
   // Copy only known fields, excluding any old active import lease or old
   // successful sync proof. Cursor zero requires a fresh server pull.
   const incoming = s as unknown as State;
+  if (!new WeeklyBook(incoming).complete) throw Error("잘못된 주간 기록입니다.");
   const restored: State = {
     entities: incoming.entities, outbox: incoming.outbox, conflicts: incoming.conflicts,
     cursor: 0, timezone: incoming.timezone,

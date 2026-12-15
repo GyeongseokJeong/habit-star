@@ -29,7 +29,7 @@ export function dayGrowth(state: State, day: string, rows?: Entity[]): number {
 export function committedCollectionMilestone(state: State): number {
   const rows = Object.values(state.entities);
   const days = rows.filter(row => row.kind === "days" && !row.deleted);
-  if (days.length * 3 < COLLECTION_FIRST_CHOICE_POINTS) return 0;
+  if (days.length * 3 + days.filter(row => row.data.weeklyV1 && new Date(row.day + "T12:00Z").getUTCDay() === 0).length * 3 < COLLECTION_FIRST_CHOICE_POINTS) return 0;
   const groups = new Map<string, Entity[]>();
   for (const row of rows) {
     if (row.kind !== "habit_entries" || row.deleted) continue;

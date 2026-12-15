@@ -5,6 +5,7 @@ export { nextSendableOperation } from "./sync-queue";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { canUseOfflineVerifiedSession } from "../supabase/offline-auth";
 import { LocalRepository, type State } from "./repository";
+import { WEEKLY, mergeFacts, validFacts } from "./weekly";
 import { type Entity, type Operation, type Conflict, same, type Payload } from "./domain";
 import { mergeOwnedCollectionIds } from "../constellation/collection-choice-policy";
 import { COLLECTION_OWNER, COLLECTION_PEAK, COLLECTION_OWNED } from "../constellation/collection-attribution";
@@ -12,6 +13,7 @@ import { COLLECTION_OWNER, COLLECTION_PEAK, COLLECTION_OWNED } from "../constell
 /** Immutable first server-committed owner and earned milestone win over a
  * stale local operation. Other day fields use the existing overlay rules. */
 function preserveCommittedDayMetadata(data: Payload, remote?: Entity): Payload {
+  if (remote?.kind === "days" && remote.data[WEEKLY]) data[WEEKLY] = mergeFacts(remote.data[WEEKLY], data[WEEKLY]);
   if (!remote || remote.kind !== "days" || remote.deleted || remote.version <= 0) return data;
   if (typeof remote.data[COLLECTION_OWNER] === "string") data[COLLECTION_OWNER] = remote.data[COLLECTION_OWNER];
   const remotePeak = remote.data[COLLECTION_PEAK], localPeak = data[COLLECTION_PEAK];
@@ -91,7 +93,8 @@ export class SupabaseTransport implements CloudTransport {
     });
   }
   apply(op: Operation) {
-    return this.rpc<SyncResult>("apply_operation", { p_operation: op });
+    const weekly = op.changes.some(c => c.kind === "days" && c.data[WEEKLY]);
+    return this.rpc<SyncResult>(weekly ? "apply_weekly_operation" : "apply_operation", { p_operation: op });
   }
   async pull(cursor: number): Promise<PullResult> {
     type Page = PullResult & {
@@ -122,6 +125,8 @@ export function reconcileConflicts(state: State, incoming: Conflict[]) {
 export function overlay(state: State, rows: Entity[]) {
   const committedRows = new Map(rows.map(row => [row.key, row]));
   for (const row of rows) {
+    if (row.kind === "days" && WEEKLY in row.data && !validFacts(row.data[WEEKLY], row.day))
+      throw Error("invalid_weekly_snapshot");
     const prior = state.entities[row.key];
     if (!prior || row.version >= prior.version) state.entities[row.key] = row;
   }
@@ -139,7 +144,7 @@ export function overlay(state: State, rows: Entity[]) {
         kind: c.kind,
         id: c.id,
         day: c.day,
-        data: preserveCommittedDayMetadata(data, committedRows.get(c.key)),
+        data: preserveCommittedDayMetadata(data, committedRows.get(c.key) ?? remote),
         version: remote?.version ?? 0,
         deleted: c.deleted,
       };
@@ -170,6 +175,12 @@ export function acknowledge(state: State, op: Operation, result: SyncResult) {
     // Later edits touching a conflict stay durable but must not bypass its resolution.
     overlay(state, result.conflict.remote);
     return;
+  }
+  for (const c of op.changes) {
+    if (c.kind !== "days" || !c.data[WEEKLY]) continue;
+    const received = result.entities.find(r => r.key === c.key)?.data[WEEKLY] as Payload | undefined;
+    if (!received || !Object.entries(c.data[WEEKLY] as Payload).every(([k,v]) => same(received[k],v)))
+      throw Error("weekly_ack_incomplete");
   }
   const current = new Map(result.entities.map((e) => [e.key, e]));
   for (const pending of state.outbox)
@@ -463,6 +474,10 @@ async function importGuestUnlocked(
   assertActive();
   if (source.migration?.issues.length && !source.recoveryAcknowledged)
     throw new ImportWorkflowError("복구 항목을 먼저 백업·확인해주세요.");
+  if (Object.values(source.entities).some(e => e.kind === "days" && e.data[WEEKLY])) {
+    if (await cloud.rpc<number>("weekly_version", {}) !== 1) throw Error("weekly_unsupported");
+    assertActive();
+  }
   let journal = (await member.state()).importJournal;
   if (!journal) {
     const items = Object.values(source.entities).filter(

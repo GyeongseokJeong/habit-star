@@ -1,3 +1,4 @@
+import { WeeklyBook, WEEKLY, weeklyChanges, type WeeklyCommand } from "./weekly";
 import { recordDayKey } from "./record-day.js";
 import type { SyncMetadata } from "./sync-status";
 import { validateWidgetPractice, type WidgetPracticeCommand, type WidgetPracticeResult } from "./widget-practice";
@@ -200,7 +201,7 @@ export class LocalRepository implements HabitRepository {
     if (!this.member && s.importLock && s.importLock.until > Date.now())
       throw Error("기록 이전 중에는 비회원 기록을 잠시 편집할 수 없어요.");
     if (changes.some((c) => !c.seed && c.kind !== "days")) s.hasUserEdits = true;
-    const affectedDays = [...new Set(changes.filter(c => c.kind === "habit_entries" && !c.seed).map(c => c.day))];
+    const affectedDays = [...new Set(changes.filter(c => !c.seed && (c.kind === "habit_entries" || (c.kind === "days" && c.data[WEEKLY] !== c.base?.data[WEEKLY] && !!c.data[WEEKLY]))).map(c => c.day))];
     const priorMilestone = affectedDays.length && !conflictId ? committedCollectionMilestone(s) : 0;
     const beforeOwners = new Map(affectedDays.filter(day => !lockedCollectionId(s, day))
       .map(day => [day, { id: selectedCollectionId(s, day), points: dayGrowth(s, day) }]));
@@ -286,8 +287,39 @@ export class LocalRepository implements HabitRepository {
       if (requireHydration && !s.hydrated) return;
       const day = recordDayKey(new Date(), this.member ? s.timezone : undefined),
         key = entityKey("days", day, day);
-      if (s.entities[key]) return;
-      const changes: Change[] = [
+      // Apply a pending mode change at first access on/after the boundary,
+      // including a day already seeded by a second or older device.
+      const alreadySeeded = !!s.entities[key];
+      const book = new WeeklyBook(s);
+      for (const [habit, defs] of book.definitions) {
+        const last = defs.at(-1)!;
+        if (!last.next || last.next.from > day || last.archived) continue;
+        const defKey = entityKey("habits", habit);
+        const base = s.entities[defKey];
+        const daily = !last.next.rule;
+        const transitions: Change[] = [];
+        if (daily !== Boolean(base && !base.deleted)) {
+          const h: Habit = { ...last.settings, completed: false, rating: 0, memo: "" };
+          const pos = Number(base?.data.position ?? book.definitions.size);
+          for (const kind of ["habits", "habit_entries"] as const) {
+            const date = kind === "habits" ? "" : day;
+            const key = entityKey(kind, habit, date);
+            const row = s.entities[key];
+            if (!daily && (!row || row.deleted)) continue;
+            if (daily && kind === "habit_entries" && row && !row.deleted) continue;
+            transitions.push({ key, kind, day: date, id: habit, base: row ?? null, deleted: !daily,
+              data: daily ? kind === "habits" ? definition(h, pos) : entry(h, pos) : row.data });
+          }
+        }
+        // Consume the reservation in the same transaction. Daily deletion cannot resurrect it.
+        this.apply(s, transitions);
+        const zone = this.member ? s.timezone : Intl.DateTimeFormat().resolvedOptions().timeZone;
+        const applied = weeklyChanges(s, { type: "save", revision: last.id, settings: last.settings,
+          rule: last.next.rule, fromDaily: daily }, day, zone, this.member);
+        this.apply(s, applied);
+      }
+      if (alreadySeeded) return;
+      const changes: Change[] = s.entities[key] ? [] : [
         {
           key,
           kind: "days",
@@ -316,6 +348,17 @@ export class LocalRepository implements HabitRepository {
           seed: true,
         });
       }
+      this.apply(s, changes);
+    });
+  }
+  async weekly(cmd: WeeklyCommand, expectedDay: string, allowed = () => true) {
+    await this.mutate(s => {
+      if (!allowed()) throw Error("account_changed");
+      const zone = this.member ? s.timezone : Intl.DateTimeFormat().resolvedOptions().timeZone;
+      const today = recordDayKey(new Date(), zone);
+      if (today !== expectedDay) throw Error("day_changed");
+      const changes = weeklyChanges(s, cmd, today, zone, this.member);
+      if (changes.length) s.hasUserEdits = true;
       this.apply(s, changes);
     });
   }
@@ -601,7 +644,7 @@ export class LocalRepository implements HabitRepository {
       // The scope can change while queued behind an IDB transaction or a
       // sync/import lock. Do not write to a stale, logged-out account.
       if (!active()) throw Error("계정이 변경되어 복원을 중단했습니다.");
-      const meaningful = Object.values(s.entities).some(e => e.kind !== "days");
+      const meaningful = Object.values(s.entities).some(e => e.kind !== "days" || e.data[WEEKLY]);
       const freshGuest = !this.member && s.migration &&
         ["byeolharu_v1_habits", "byeolharu_v1_history", "byeolharu_v1_day"]
           .every(k => s.migration!.backup.raw[k] === null) &&
