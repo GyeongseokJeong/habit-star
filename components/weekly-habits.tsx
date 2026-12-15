@@ -1,9 +1,20 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronRight, Pencil, Undo2 } from "lucide-react";
+import type { Notify } from "./home-notice";
+import { Check, ChevronRight, Pencil, Plus, Sparkles } from "lucide-react";
 import { addCalendarDays as shift } from "@/lib/habits/record-day";
-import { weekStart, weeklyBonus, weeklyResult, type Rule } from "@/lib/habits/weekly-policy";
-import { type WeeklyBook, type WeeklyCommand, type Week, type Settings } from "@/lib/habits/weekly";
+import {
+  weekStart,
+  weeklyBonus,
+  weeklyResult,
+  type Rule,
+} from "@/lib/habits/weekly-policy";
+import {
+  type WeeklyBook,
+  type WeeklyCommand,
+  type Week,
+  type Settings,
+} from "@/lib/habits/weekly";
 
 export type WeeklyPage =
   | { type: "review"; beforeBonus?: number; week?: string }
@@ -41,6 +52,16 @@ const errorLabel = (e: unknown) =>
     ? "기록일이 바뀌었어요. 다시 열어 주세요."
     : "기록을 저장하지 못했어요. 최신 기록을 확인해 주세요.";
 
+function homeWeekStatus(w: Week) {
+  if (w.rule.mode === "goal")
+    return w.status === "progress"
+      ? `${w.rule.n - w.count}회 남음`
+      : statusLabel[w.status];
+  if (!w.count && !w.rule.n) return "유지 중";
+  if (w.status === "over") return `${w.count - w.rule.n}회 초과`;
+  return w.status === "within" ? `최대 ${w.rule.n}회` : statusLabel[w.status];
+}
+
 export function WeeklySection({
   today,
   book,
@@ -48,7 +69,8 @@ export function WeeklySection({
   save,
   group,
   compact,
-}: Actions & { group: string; compact: boolean }) {
+  notify,
+}: Actions & { group: string; compact: boolean; notify: Notify }) {
   const start = weekStart(today);
   const weeks = book
     .weeks(start, today)
@@ -57,30 +79,67 @@ export function WeeklySection({
   const pending = previous.filter(
     (w) => w.status === "pending" && !book.definition(w.habit, today)?.archived,
   );
-  const [undo, setUndo] = useState<{ habit: string; id: string; label: string } | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const guard = useRef(0);
-  useEffect(() => {
-    if (!undo) return;
-    const id = setTimeout(() => setUndo(null), 5400);
-    return () => clearTimeout(id);
-  }, [undo]);
+  const guard = useRef(new Map<string, number>());
+  const latest = useRef(book);
+  latest.current = book;
+  // A one-tap removal can be reversed without re-applying an old rating
+  // over a subsequent edit, correction or sync.
+  const removed = useRef(
+    new Map<string, { revision: string; rating: number }>(),
+  );
+  async function add(habit: string, id: string, reverse = false) {
+    const prev = removed.current.get(habit);
+    const row = latest.current.daily(habit, today);
+    const adjacent =
+      row &&
+      prev &&
+      !row.count &&
+      row.revision.slice(0, row.revision.lastIndexOf(".")) === prev.revision;
+    if (!adjacent && reverse) throw Error("weekly_stale");
+    await save({
+      type: "add",
+      habit,
+      day: today,
+      id,
+      restore: adjacent
+        ? { revision: row.revision, rating: prev.rating }
+        : undefined,
+    });
+    removed.current.delete(habit);
+  }
   async function record(w: Week) {
-    if (busy || performance.now() < guard.current) return;
-    guard.current = performance.now() + 350;
-    const row = book.daily(w.habit, today);
+    const habit = w.habit;
+    if (busy || performance.now() < (guard.current.get(habit) ?? 0)) return;
+    guard.current.set(habit, performance.now() + 350);
+    const row = book.daily(habit, today);
     const target = w.rule.once && row?.active.at(-1);
     const id = crypto.randomUUID();
     setBusy(true);
     setError("");
     try {
-      if (target) {
-        await save({ type: "undo", habit: w.habit, day: today, target });
-        setUndo(null);
+      if (target && row) {
+        await save({ type: "undo", habit, day: today, target });
+        removed.current.set(habit, {
+          revision: row.revision,
+          rating: row.rating,
+        });
+        notify(w.settings.title + " · 오늘 기록 취소", () =>
+          add(habit, id, true),
+        );
       } else {
-        await save({ type: "add", habit: w.habit, day: today, id });
-        setUndo({ habit: w.habit, id, label: w.settings.title });
+        await add(habit, id);
+        notify(w.settings.title + " · 1회 기록", async () => {
+          const current = latest.current.daily(habit, today);
+          if (!current?.active.includes(id)) throw Error("weekly_stale");
+          await save({ type: "undo", habit, day: today, target: id });
+          if (w.rule.once)
+            removed.current.set(habit, {
+              revision: current.revision,
+              rating: current.rating,
+            });
+        });
       }
     } catch (e) {
       setError(errorLabel(e));
@@ -108,41 +167,52 @@ export function WeeklySection({
       </div>
       {weeks.map((w) => {
         const goal = w.rule.mode === "goal";
-        const checked = w.rule.once && !!book.daily(w.habit, today)?.count;
-        const label = checked
-          ? goal
-            ? "완료"
-            : "기록됨"
-          : goal
-            ? w.rule.once
-              ? "실천"
-              : "+1회"
-            : (w.settings.title.match(/^(.{1,5}?)\s*(줄이기|제한하기)$/u)?.[1] ?? "기록") + " +1";
+        const daily = book.daily(w.habit, today)?.count ?? 0;
+        const checked = w.rule.once && daily > 0;
+        const label = !w.rule.once
+          ? "1회"
+          : checked ? (goal ? "오늘 실천" : "오늘 기록") : (goal ? "실천" : w.settings.title === "금주" ? "음주 기록" : "기록");
+        const state = homeWeekStatus(w);
         return (
-          <article key={w.habit} className="wh-card wh-row" data-status={w.status}>
+          <article
+            key={w.habit}
+            className="wh-card wh-row"
+            data-mode={w.rule.mode}
+            data-status={w.rule.n === 0 && !w.count ? "within" : w.status}
+          >
             <button
               className="wh-name"
-              onClick={() => open({ type: "detail", habit: w.habit, date: today })}
+              onClick={() =>
+                open({ type: "detail", habit: w.habit, date: today })
+              }
             >
               <span className="wh-icon" aria-hidden="true">
                 {w.settings.icon}
               </span>
-              <span>
-                <strong>{w.settings.title} ›</strong>
-                <small>
-                  <b>{w.count}</b> / {w.rule.n}회　
+              <span className="wh-info">
+                <span className="wh-title">
+                  <strong>{w.settings.title}</strong>
+                  <span className="wh-badge">
+                    {goal ? "목표" : w.rule.n === 0 ? "0회 제한" : "제한"}
+                  </span>
+                </span>
+                <small className="wh-count">
+                  <span>
+                    <b>{w.count}</b>
+                    {goal ? `/${w.rule.n}회` : "회 기록"}
+                  </span>
                   <em>
-                    {w.partial && !goal
-                      ? "첫 주 기록만"
-                      : w.status === "progress"
-                        ? w.rule.n - w.count + "회 남음"
-                        : w.status === "over"
-                          ? w.count - w.rule.n + "회 초과"
-                          : statusLabel[w.status]}
+                    {w.status === "achieved" && (
+                      <Sparkles size={13} aria-hidden="true" />
+                    )}
+                    {state}
                   </em>
+                  {!w.rule.once && daily > 0 && <span>오늘 {daily}회</span>}
                 </small>
-                {goal && !compact && (
+                {goal && !compact && w.rule.n <= 7 && (
                   <progress
+                    className={w.rule.n > 1 ? "segmented-goal" : undefined}
+                    style={{ "--segments": w.rule.n } as React.CSSProperties}
                     value={Math.min(w.count, w.rule.n)}
                     max={w.rule.n}
                     aria-label="주간 목표 진행률"
@@ -153,17 +223,24 @@ export function WeeklySection({
             </button>
             <button
               type="button"
-              className={"wh-action " + (checked ? "checked" : goal ? "target" : "")}
+              className="wh-action"
+              aria-pressed={w.rule.once ? checked : undefined}
               disabled={busy}
               onClick={(event) => {
                 // The second DOM click may arrive late when the main thread was busy committing IndexedDB.
                 if (event.detail <= 1) void record(w);
               }}
               aria-label={
-                w.settings.title + (checked ? " 오늘 기록 취소" : goal ? " 실천하기" : " 1회 기록")
+                w.settings.title +
+                (checked ? " 오늘 기록 취소" : goal ? " 실천하기" : " 1회 기록")
               }
             >
-              {checked && (goal ? <Check size={15} /> : <Undo2 size={15} />)} {label}
+              {checked ? (
+                <Check size={16} aria-hidden="true" />
+              ) : (
+                <Plus size={16} aria-hidden="true" />
+              )}{" "}
+              {label}
             </button>
           </article>
         );
@@ -174,27 +251,6 @@ export function WeeklySection({
         </button>
       )}
       {error && <p role="alert">{error}</p>}
-      {undo && (
-        <div className="wh-undo" role="status">
-          <span>{undo.label} 1회 기록</span>
-          <button
-            disabled={busy}
-            onClick={async () => {
-              setBusy(true);
-              try {
-                await save({ type: "undo", habit: undo.habit, day: today, target: undo.id });
-                setUndo(null);
-              } catch (e) {
-                setError(errorLabel(e));
-              } finally {
-                setBusy(false);
-              }
-            }}
-          >
-            실행 취소
-          </button>
-        </div>
-      )}
     </section>
   );
 }
@@ -432,6 +488,9 @@ export function WeeklyDetail({
         )}
       </div>
       <small>{ruleLabel(week.rule)}</small>
+      {week.partial && week.rule.mode === "limit" && (
+        <small>첫 주에는 기록만 해요. {dateLabel(shift(start, 7))}(월) 오전 5시부터 평가해요.</small>
+      )}
       <div className="segmented">
         {[shift(current, -7), current].map((s, i) => {
           const other = book.week(habit, s, today);

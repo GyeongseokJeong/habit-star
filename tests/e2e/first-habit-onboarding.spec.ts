@@ -30,7 +30,7 @@ for (const width of [320, 390, 430]) {
       await expect(card.locator(".habit-sample-badge")).toHaveCount(0);
       await expect(card.locator(".daily-check")).toHaveCount(1);
       await card.getByRole("button", { name: "독서 20분 실천하기" }).click();
-      await expect(page.locator(".normal-done-toggle")).toHaveAttribute("aria-expanded", "false");
+      await expect(page.locator(".normal-done-toggle")).toHaveCount(0);
       await expect(card.locator(".habit-first-practice")).toHaveText("첫 실천이에요! 작은 시작이 빛나요.");
       await expect(card.getByRole("button", { name: "독서 20분 실천 취소" })).toHaveAttribute("aria-pressed", "true");
       expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);

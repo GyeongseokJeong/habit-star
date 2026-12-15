@@ -10,10 +10,8 @@ test("new guest begins with only two demos and can clear them without touching t
   await page.getByRole("tab", { name: "전체", exact: true }).click();
   await expect(page.locator(".sample-cleanup-strip")).toContainText("예시 습관 2개");
   // One completed example is inside the existing collapsed completed group.
-  await expect(page.locator(".habit-sample-badge")).toHaveCount(1);
-  await page.locator(".normal-done-toggle").click();
+  await expect(page.locator(".normal-done-toggle")).toHaveCount(0);
   await expect(page.locator(".habit-sample-badge")).toHaveCount(2);
-  await page.locator(".normal-done-toggle").click();
 
   await page.getByRole("button", { name: "예시 한 번에 정리" }).click();
   const modal = page.getByRole("dialog", { name: "예시 습관 2개를 정리할까요?" });
@@ -62,10 +60,8 @@ test("compact view can clear demos without leaving a phantom completion group", 
   await expect(page.locator(".compact-habit-list")).toBeVisible();
   await page.getByRole("tab", { name: "전체", exact: true }).click();
   await expect(page.locator(".sample-cleanup-strip")).toContainText("예시 습관 2개");
-  await expect(page.locator(".compact-sample-badge")).toHaveCount(1);
-  await page.locator(".compact-done-toggle").click();
+  await expect(page.locator(".compact-done-toggle")).toHaveCount(0);
   await expect(page.locator(".compact-sample-badge")).toHaveCount(2);
-  await page.locator(".compact-done-toggle").click();
   await page.getByRole("button", { name: "예시 한 번에 정리" }).click();
   await page.getByRole("dialog", { name: "예시 습관 2개를 정리할까요?" }).getByRole("button", { name: "예시만 정리" }).click();
   await expect(page.locator(".compact-sample-badge, .compact-done-toggle")).toHaveCount(0);

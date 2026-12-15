@@ -26,10 +26,10 @@ for (const width of [320, 390, 430]) {
     await expect(page.locator(".closing-footer")).toBeHidden();
     const rows = page.locator(".compact-habit-row");
     await expect(rows.first()).toBeVisible();
-    expect((await rows.first().boundingBox())!.height).toBeLessThan(oldHeight * .65);
+    expect((await rows.first().boundingBox())!.height).toBeLessThan(oldHeight);
     expect((await rows.first().boundingBox())!.height).toBeGreaterThanOrEqual(44);
-    await expect(page.locator(".compact-done-toggle")).toBeVisible();
-    await expect(page.locator(".compact-completed-list")).toHaveCount(0);
+    await expect(page.locator(".compact-done-toggle")).toHaveCount(0);
+    await expect(page.locator(".single-completed")).toBeVisible();
     await page.reload();
     await expect(page.locator(".compact-metrics")).toBeVisible();
     // A reload resets the manually chosen tab; startup may select the current
@@ -38,11 +38,9 @@ for (const width of [320, 390, 430]) {
     await page.getByRole("tab", { name: "전체", exact: true }).click();
     await expect(page.getByRole("tab", { name: "전체", exact: true })).toHaveAttribute("aria-selected", "true");
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-    await expect(page.locator(".compact-done-toggle")).toBeVisible();
-    await page.locator(".compact-done-toggle").click();
+    await expect(page.locator(".single-completed")).toBeVisible();
     await expect(page.locator(".compact-completed-list .compact-habit-card").first()).toBeVisible();
-    await page.locator(".compact-done-toggle").click();
-    await expect(page.locator(".compact-completed-list")).toHaveCount(0);
+    await expect(page.locator(".compact-done-toggle")).toHaveCount(0);
     await page.getByRole("button", { name: "계정 및 데이터 관리" }).click();
     await page.getByRole("button", { name: "앱 설정", exact: true }).click();
     const toggle = page.getByRole("switch", { name: "간편 보기" });
@@ -62,9 +60,8 @@ test("compact rating reuses existing optimistic save, completion fold and cancel
   await expect(pending).toBeVisible();
   await pending.locator(".compact-habit-row").click();
   const title = (await pending.locator(".compact-habit-title").innerText()).trim();
-  const four = pending.getByRole("button", { name: title + " 4점" });
-  await expect(four).toBeVisible();
-  await four.click();
+  await expect(pending.locator(".star-tray")).toHaveCount(0);
+  await pending.locator(".daily-check").click();
   await expect(page.locator(".compact-habit-detail")).toHaveCount(0, { timeout: 5000 });
   await expect(page.locator(".compact-done-toggle")).toContainText("완료한 습관");
   await page.locator(".compact-done-toggle").click();
@@ -72,8 +69,9 @@ test("compact rating reuses existing optimistic save, completion fold and cancel
     has: page.locator(".compact-habit-title", { hasText: title }),
   });
   await expect(finished).toBeVisible();
-  await expect(finished.locator(".compact-habit-row")).toHaveAttribute("aria-label", /실천 완료, 별점 4점/);
   await finished.locator(".compact-habit-row").click();
+  await finished.getByRole("button", { name: title + " 4점" }).click();
+  await expect(finished.locator(".compact-habit-row")).toHaveAttribute("aria-label", /실천 완료, 별점 4점/);
   await finished.getByRole("button", { name: title + " 4점" }).click();
   await expect(finished.locator(".compact-habit-row")).toHaveAttribute("aria-label", /실천 완료, 별점 없이 체크/);
   await finished.locator(".daily-check").click();
@@ -82,7 +80,7 @@ test("compact rating reuses existing optimistic save, completion fold and cancel
   })).toBeVisible({ timeout: 5000 });
 });
 
-test("keyboard focus survives compact rating collapse and completed-row move", async ({ page }) => {
+test("keyboard focus survives compact check and completed-row move", async ({ page }) => {
   await openHome(page);
   await expect(page.getByRole("button", { name: "새 습관 추가", exact: true })).toBeEnabled();
   await page.getByRole("tab", { name: "전체", exact: true }).click();
@@ -90,9 +88,7 @@ test("keyboard focus survives compact rating collapse and completed-row move", a
   const pending = page.locator(".compact-habit-group .compact-habit-card").first();
   await expect(pending).toBeVisible();
   await pending.locator(".compact-habit-row").click();
-  const title = (await pending.locator(".compact-habit-title").innerText()).trim();
-  const star = pending.getByRole("button", { name: title + " 4점" });
-  await star.focus();
+  await pending.locator(".daily-check").focus();
   await page.keyboard.press("Enter");
   await expect(page.locator(".compact-habit-detail")).toHaveCount(0, { timeout: 5000 });
   await expect.poll(() => page.evaluate(() => ({

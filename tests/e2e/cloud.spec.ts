@@ -81,7 +81,9 @@ async function openImport(page: Page) {
  // Open the group before asserting or editing an already-completed cloud record.
 async function expandNormalCompleted(page: Page) {
   const toggle = page.locator(".normal-done-toggle");
-  await expect(toggle).toBeVisible({ timeout: 30000 });
+  const single = page.locator(".normal-completed-list.single-completed");
+  await expect(toggle.or(single)).toBeVisible({ timeout: 30000 });
+  if (await single.isVisible()) return;
   if (await toggle.getAttribute("aria-expanded") !== "true") await toggle.click();
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
 }
@@ -260,6 +262,7 @@ test("email confirmation, two-device offline sync, conflict resolution, import a
       [page, "A 기기의 습관 수정"],
       [second, "B 기기의 습관 수정"],
     ] as const) {
+      await device.getByRole("button", { name: "이전할 로컬 기록 기록 옵션", exact: true }).click();
       await device
         .getByRole("button", { name: "이전할 로컬 기록 수정", exact: true })
         .click();
@@ -418,6 +421,7 @@ test("same-ID guest import remains resumable on conflict and completes only afte
   await page.getByRole("button", { name: "닫기", exact: true }).click();
   await page.getByRole("tab", { name: /전체/ }).click();
   await expandNormalCompleted(page);
+  await page.getByRole("button", { name: "미온수 한 잔 & 영양제 기록 옵션", exact: true }).click();
   await page
     .getByRole("button", { name: "미온수 한 잔 & 영양제 수정", exact: true })
     .click();

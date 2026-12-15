@@ -695,7 +695,7 @@ export function AccountPanel({
               aria-checked={compactView}
               onClick={() => onCompactViewChange(!compactView)}
             >
-              <span className="account-setting-heading"><span>간편 보기</span><small>습관을 한 줄로 보고, 완료한 습관은 접어요</small></span>
+              <span className="account-setting-heading"><span>간편 보기</span><small>습관을 한 줄로 간결하게 보여줘요</small></span>
               <span className="compact-switch-track" aria-hidden="true"><span className="compact-switch-thumb" /></span>
             </button>
           </div>

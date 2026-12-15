@@ -37,7 +37,7 @@ type EventOf<T extends Fact["type"]> = Extract<Fact, { type: T }>;
 export type WeeklyCommand =
   | { type: "save"; settings: Settings; rule: Rule | null; fromDaily?: boolean; revision?: string }
   | { type: "archive"; habit: string }
-  | { type: "add"; habit: string; day: string; id: string }
+  | { type: "add"; habit: string; day: string; id: string; restore?: { revision: string; rating: number } }
   | { type: "undo"; habit: string; day: string; target: string }
   | {
       type: "edit";
@@ -357,8 +357,13 @@ export function weeklyChanges(
         (prior.type !== "practice" || !prior.add || prior.habit !== habit || prior.day !== day)
       )
         throw Error("weekly_id_reused");
+      if (!prior && cmd.restore && (cmd.restore.revision !== row.revision || row.count ||
+        !rule.once || (rule.mode === "limit" && cmd.restore.rating))) throw Error("weekly_stale");
       if (!prior && (!rule.once || !row.count))
-        append(habit, day, { type: "practice", add: true, remove: [] }, cmd.id);
+        append(habit, day, {
+          type: "practice", add: true, remove: [],
+          ...(cmd.restore && { rating: cmd.restore.rating }),
+        }, cmd.id);
     } else if (cmd.type === "undo") {
       if (row.active.includes(cmd.target))
         append(habit, day, {

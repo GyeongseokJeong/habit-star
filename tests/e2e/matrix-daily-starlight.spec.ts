@@ -62,7 +62,7 @@ test("actual home, streak and calendar exclude prefilled demo completion without
   await expect(detail.getByText("미온수 한 잔 & 영양제", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "닫기", exact: true }).click();
   await page.getByRole("tab", { name: "전체", exact: true }).click();
-  await page.locator(".normal-done-toggle").click();
+  await expect(page.locator(".single-completed")).toBeVisible();
   const demo = page.locator(".habit-card").filter({ has: page.getByRole("heading", { name: "미온수 한 잔 & 영양제", exact: true }) });
   await expect(demo.locator(".habit-sample-badge")).toBeVisible();
   // Deliberately rate the seeded habit. It becomes an actual observation.

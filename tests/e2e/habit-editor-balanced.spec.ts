@@ -64,6 +64,7 @@ test("expanded templates and icons fill only the requested fields", async ({ pag
   const card = page.locator(".habit-card").filter({ has: page.getByRole("heading", { name: "영어 10분" }) });
   await expect(card.locator(".habit-emoji")).toHaveText("🧹");
   await expect(card).toContainText("08:35");
+  await card.getByRole("button", { name: "영어 10분 기록 옵션", exact: true }).click();
   await card.getByRole("button", { name: "영어 10분 수정" }).click();
   const edit = page.getByRole("dialog", { name: "습관 수정하기" });
   await expect(edit.getByRole("button", { name: /템플릿$/ })).toHaveCount(0);
@@ -137,6 +138,7 @@ test("creation and editing share readable labels while scheduled time remains op
   await create.getByPlaceholder("예: 하루 10분 책 읽기").fill("시간 없는 습관");
   await create.getByRole("button", { name: "새 습관 추가하기" }).click();
 
+  await page.getByRole("button", { name: "시간 없는 습관 기록 옵션", exact: true }).click();
   await page.getByRole("button", { name: "시간 없는 습관 수정" }).click();
   const edit = page.getByRole("dialog", { name: "습관 수정하기" });
   await expect(edit.locator(".habit-editor-time-field small")).toHaveText("(선택)");

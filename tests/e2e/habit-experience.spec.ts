@@ -82,6 +82,7 @@ for (const width of [320, 361, 390, 430]) {
       ),
     ).toBe(true);
     await dialog.getByRole("button", { name: "새 습관 추가하기" }).click();
+    await page.getByRole("button", { name: "나만의 하루 기록 기록 옵션", exact: true }).click();
     await page.getByRole("button", { name: "나만의 하루 기록 수정" }).click();
     const edit = page.getByRole("dialog", { name: "습관 수정하기" });
     await expect(edit.getByRole("button", { name: /템플릿/ })).toHaveCount(0);
@@ -97,6 +98,7 @@ for (const width of [320, 361, 390, 430]) {
     await expect(edit).not.toBeVisible();
     await page.reload();
     await page.getByRole("tab", { name: "전체", exact: true }).click();
+    await page.getByRole("button", { name: "나만의 하루 기록 기록 옵션", exact: true }).click();
     await page.getByRole("button", { name: "나만의 하루 기록 수정" }).click();
     await expect(
       page.getByRole("button", { name: "매일", exact: true }),
@@ -174,6 +176,7 @@ test("settings and reflection preserve each other's fields offline", async ({
   ).toHaveValue("오늘의 뿌듯함 · 뿌듯함");
   await detail.getByRole("button", {name:"기록 저장",exact:true}).click();
   await expect(card.locator(".daily-check")).toHaveAttribute("aria-pressed","true");
+  await card.getByRole("button", { name: "분리 기록 기록 옵션", exact: true }).click();
   await card.getByRole("button", { name: "분리 기록 수정" }).click();
   let edit = page.getByRole("dialog", { name: "습관 수정하기" });
   await expect(edit.getByText("오늘의 별점")).toHaveCount(0);
@@ -204,7 +207,7 @@ test("settings and reflection preserve each other's fields offline", async ({
     detail.getByRole("button", { name: "상세 4점" }),
   ).toHaveAttribute("aria-pressed", "false");
   await detail.getByRole("button", {name:"기록 저장",exact:true}).click();
-  await expect(updated).toContainText("실천 완료");
+  await expect(updated.locator(".home-rating")).toHaveCount(0);
   await expect(updated.locator(".daily-check")).toHaveAttribute("aria-pressed","true");
   await updated.locator(".card-content").click();
   await expect(detail.locator(".star.filled")).toHaveCount(0);
@@ -219,7 +222,8 @@ test("settings and reflection preserve each other's fields offline", async ({
     .filter({ has: page.getByRole("heading", { name: "분리 기록 수정" }) });
   await expect(persisted).toContainText("오늘의 뿌듯함 수정");
   await expect(persisted).toContainText("13:30");
-  await expect(persisted).toContainText("실천 완료");
+  await expect(persisted.locator(".daily-check")).toHaveAttribute("aria-pressed","true");
+  await persisted.getByRole("button", { name: "분리 기록 수정 기록 옵션", exact: true }).click();
   await persisted.getByRole("button", { name: "분리 기록 수정 수정" }).click();
   edit = page.getByRole("dialog", { name: "습관 수정하기" });
   await expect(edit.getByRole("switch", { name: "루틴 알림" })).toHaveCount(0);
@@ -323,7 +327,7 @@ test.describe("mobile touch stars", () => {
   test("touching an already rated star clears its fill and keeps completion", async ({ page }) => {
     await openHome(page);
     await page.getByRole("tab", { name: "전체", exact: true }).click();
-    await page.locator(".normal-done-toggle").click();
+    await expect(page.locator(".single-completed")).toBeVisible();
     const card = page.locator(".habit-card").filter({
       has: page.getByRole("heading", { name: "미온수 한 잔 & 영양제" }),
     });
@@ -333,7 +337,7 @@ test.describe("mobile touch stars", () => {
     await expect(page.getByRole("dialog").locator(".star.filled")).toHaveCount(3);
     await expect(star).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
     await star.tap();
-    await expect(card.locator(".status-pill")).toHaveCount(1);
+    await expect(card.locator(".daily-check")).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByRole("dialog").locator(".star.filled")).toHaveCount(0);
     await expect(star).toHaveAttribute("aria-pressed", "false");
     // Samsung Internet can keep :hover after a tap. The CSS background
@@ -350,14 +354,10 @@ test("keyboard star focus stays accessible without a filled background tile", as
   // Wait for the hydrated guest snapshot and initial time-based tab selection.
   // Otherwise startup effects can move the completed card out of the active tab
   // after focus, making subsequent accessibility assertions lose their target.
-  // An entirely completed time-period hides cards behind the completed-group toggle.
   // Either an unfinished card or the collapsed toggle proves the guest habits are hydrated.
   await expect(page.locator(".habit-card:visible, .normal-done-toggle:visible").first()).toBeVisible();
   await page.getByRole("tab", { name: "전체", exact: true }).click();
-  const completedToggle = page.locator(".normal-done-toggle");
-  await expect(completedToggle).toBeVisible();
-  await completedToggle.click();
-  await expect(completedToggle).toHaveAttribute("aria-expanded", "true");
+  await expect(page.locator(".single-completed")).toBeVisible();
   await page.getByRole("heading",{name:"미온수 한 잔 & 영양제"}).click();
   const star = page.getByRole("button",{name:"상세 3점"});
   await expect(star).toBeVisible();
@@ -373,11 +373,10 @@ test("guest storage failure clears after a successful retry without losing the r
   await openHome(page);
   // Resolve the initial guest snapshot and time-based tab before manual navigation.
   // Otherwise an async startup tab selection can hide the target card mid-test.
-  // An entirely completed time-period hides cards behind the completed-group toggle.
   // Either an unfinished card or the collapsed toggle proves the guest habits are hydrated.
   await expect(page.locator(".habit-card:visible, .normal-done-toggle:visible").first()).toBeVisible();
   await page.getByRole("tab", { name: "전체", exact: true }).click();
-  await page.locator(".normal-done-toggle").click();
+  await expect(page.locator(".single-completed")).toBeVisible();
   const readyCard = page.locator(".habit-card").filter({
     has: page.getByRole("heading", { name: "미온수 한 잔 & 영양제" }),
   });
@@ -452,7 +451,7 @@ test("guest storage failure clears after a successful retry without losing the r
   }).toBe(2);
   await page.reload();
   await page.getByRole("tab", { name: "전체", exact: true }).click();
-  await page.locator(".normal-done-toggle").click();
+  await expect(page.locator(".single-completed")).toBeVisible();
   await page.getByRole("heading",{name:"미온수 한 잔 & 영양제"}).click();
   await expect(page.getByRole("button",{name:"상세 2점"}))
     .toHaveAttribute("aria-pressed", "true");
@@ -492,6 +491,7 @@ test("habit deletion uses a separate confirmation that preserves the editor on c
   const editor = page.getByRole("dialog", { name: "나를 위한 새로운 습관" });
   await editor.getByPlaceholder("예: 하루 10분 책 읽기").fill("삭제 테스트 습관");
   await editor.getByRole("button", { name: "새 습관 추가하기" }).click();
+  await page.getByRole("button", { name: "삭제 테스트 습관 기록 옵션", exact: true }).click();
   await page.getByRole("button", { name: "삭제 테스트 습관 수정" }).click();
 
   const edit = page.getByRole("dialog", { name: "습관 수정하기" });
@@ -516,7 +516,7 @@ test("habit deletion uses a separate confirmation that preserves the editor on c
   await edit.getByRole("button", { name: "이 습관 삭제하기" }).click();
   await confirmation.getByRole("button", { name: "삭제하기" }).click();
   await expect(edit).not.toBeVisible();
-  await expect(page.getByRole("button", { name: "삭제 테스트 습관 수정" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "삭제 테스트 습관 기록 옵션" })).toHaveCount(0);
 });
 
 test("editing keeps uncommon icon visible without expanding the entire icon palette", async ({ page }) => {
@@ -530,6 +530,7 @@ test("editing keeps uncommon icon visible without expanding the entire icon pale
   await create.getByRole("button", { name: "🙏 아이콘" }).click();
   await create.getByRole("button", { name: "새 습관 추가하기" }).click();
 
+  await page.getByRole("button", { name: "나의 명상 기록 옵션", exact: true }).click();
   await page.getByRole("button", { name: "나의 명상 수정" }).click();
   const edit = page.getByRole("dialog", { name: "습관 수정하기" });
   const icons = edit.locator(".habit-editor-icons .emoji-picker button");
