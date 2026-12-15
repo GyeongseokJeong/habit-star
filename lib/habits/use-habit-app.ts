@@ -1,4 +1,5 @@
 "use client";
+import type { WeeklyCommand } from "./weekly";
 import { recordDayKey } from "./record-day.js";
 import { failurePhase, syncStatus } from "./sync-status";
 import type { LoadingPhase, SyncProgressPhase } from "./starlight-loading";
@@ -662,6 +663,15 @@ export function useHabitApp(samples: () => Habit[], nativeBackupExport?: (conten
     return local.kind === "member" ? target.scope === "member:" + local.user.id :
       local.kind === "guest" && target.scope === "guest";
   };
+  const saveWeekly = async (command: WeeklyCommand) => {
+    const target = repo.current, token = epoch.current;
+    if (!target || !snapshot || !isBackupScopeCurrent(target, token)) throw Error("account_changed");
+    const allowed = () => !deletionInFlight.current && !widgetLogoutPending.current && isBackupScopeCurrent(target, token);
+    await target.weekly(command, snapshot.day, allowed);
+    if (!allowed()) throw Error("account_changed");
+    await refresh(target);
+    if (!androidPackaged) void sync(false);
+  };
   const chooseCollection = async (id: string) => {
     const target = repo.current, token = epoch.current;
     if (!target || !snapshot || !isBackupScopeCurrent(target, token)) throw Error("account_changed");
@@ -1000,6 +1010,7 @@ export function useHabitApp(samples: () => Habit[], nativeBackupExport?: (conten
     storageEpoch: backupEpoch,
     deleteAccount,
     setHabits,
+    saveWeekly,
     chooseCollection,
     claimCollection,
     observeCollectionMilestone,

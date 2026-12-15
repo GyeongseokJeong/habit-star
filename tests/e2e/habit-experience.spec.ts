@@ -148,9 +148,9 @@ test("settings and reflection preserve each other's fields offline", async ({
   const card = page
     .locator(".habit-card")
     .filter({ has: page.getByRole("heading", { name: "분리 기록" }) });
-  await card.getByRole("button", { name: "분리 기록 2점" }).click();
+  await card.locator(".daily-check").click();
   await expect(
-    card.getByRole("button", { name: "분리 기록 2점" }),
+    card.locator(".daily-check"),
   ).toHaveAttribute("aria-pressed", "true");
   await page.locator(".normal-done-toggle").click();
   await card.getByRole("heading", { name: "분리 기록" }).click();
@@ -172,10 +172,8 @@ test("settings and reflection preserve each other's fields offline", async ({
   await expect(
     detail.getByRole("textbox", { name: "나에게 남기는 한 줄" }),
   ).toHaveValue("오늘의 뿌듯함 · 뿌듯함");
-  await detail.getByRole("button", { name: "별점 저장" }).click();
-  await expect(
-    card.getByRole("button", { name: "분리 기록 4점" }),
-  ).toHaveAttribute("aria-pressed", "true");
+  await detail.getByRole("button", {name:"기록 저장",exact:true}).click();
+  await expect(card.locator(".daily-check")).toHaveAttribute("aria-pressed","true");
   await card.getByRole("button", { name: "분리 기록 수정" }).click();
   let edit = page.getByRole("dialog", { name: "습관 수정하기" });
   await expect(edit.getByText("오늘의 별점")).toHaveCount(0);
@@ -190,9 +188,7 @@ test("settings and reflection preserve each other's fields offline", async ({
   const updated = page
     .locator(".habit-card")
     .filter({ has: page.getByRole("heading", { name: "분리 기록 수정" }) });
-  await expect(
-    updated.getByRole("button", { name: "분리 기록 수정 4점" }),
-  ).toHaveAttribute("aria-pressed", "true");
+  await expect(updated.locator(".daily-check")).toHaveAttribute("aria-pressed","true");
   await expect(updated).toContainText("오늘의 뿌듯함");
   await updated.getByRole("heading", { name: "분리 기록 수정" }).click();
   detail = page.getByRole("dialog", { name: "오늘의 실천 기록" });
@@ -202,15 +198,18 @@ test("settings and reflection preserve each other's fields offline", async ({
   await detail
     .getByRole("textbox", { name: "나에게 남기는 한 줄" })
     .fill("오늘의 뿌듯함 수정");
+  await expect(detail.getByRole("button",{name:"상세 4점"})).toHaveAttribute("aria-pressed","true");
   await detail.getByRole("button", { name: "상세 4점" }).click();
   await expect(
     detail.getByRole("button", { name: "상세 4점" }),
   ).toHaveAttribute("aria-pressed", "false");
-  await detail.getByRole("button", { name: "단순 체크만 하기" }).click();
+  await detail.getByRole("button", {name:"기록 저장",exact:true}).click();
   await expect(updated).toContainText("실천 완료");
-  await expect(
-    updated.getByRole("button", { name: "분리 기록 수정 4점" }),
-  ).toHaveAttribute("aria-pressed", "false");
+  await expect(updated.locator(".daily-check")).toHaveAttribute("aria-pressed","true");
+  await updated.locator(".card-content").click();
+  await expect(detail.locator(".star.filled")).toHaveCount(0);
+  await detail.getByRole("button",{name:"닫기"}).click();
+
   await context.setOffline(false);
   await page.reload();
   await page.getByRole("tab", { name: "전체", exact: true }).click();
@@ -271,31 +270,25 @@ test("rapid stars update immediately, keep the card steady, and persist the last
     Array.from(element.parentElement!.children).indexOf(element),
   );
   await context.setOffline(true);
-  for (let rating = 1; rating <= 5; rating++) {
-    await card.getByRole("button", { name: `${title} ${rating}점` }).click();
-    await expect(
-      card.getByRole("button", { name: `${title} ${rating}점` }),
-    ).toHaveAttribute("aria-pressed", "true");
+  await card.locator(".card-content").click();
+  const detail=page.getByRole("dialog");
+  for (const rating of [1,2,3,4,5]) {
+    await detail.getByRole("button",{name:"상세 "+rating+"점"}).click();
+    await expect(detail.locator(".star.filled")).toHaveCount(rating);
   }
-  expect(await completion.innerText()).not.toBe(initialCompletion);
-  await card.getByRole("button", { name: `${title} 5점` }).click();
-  await expect(card).toContainText("미기록");
-  await expect(card.locator(".status-pill")).toHaveCount(0);
-  // Cancelling via the same star must clear *visible* gold fill too, even
-  // while the clicked button retains keyboard focus on mobile browsers.
-  await expect(card.locator(".star.filled")).toHaveCount(0);
-  await card.getByRole("button", { name: `${title} 5점` }).focus();
-  await expect(card.locator(".star.filled")).toHaveCount(0);
-  await card.getByRole("button", { name: `${title} 3점` }).click();
-  await card.getByRole("button", { name: `${title} 4점` }).click();
-  await expect(
-    card.getByRole("button", { name: `${title} 4점` }),
-  ).toHaveAttribute("aria-pressed", "true");
+  await detail.getByRole("button",{name:"상세 5점"}).click();
+  await expect(detail.locator(".star.filled")).toHaveCount(0);
+  await detail.getByRole("button",{name:"상세 3점"}).click();
+  await detail.getByRole("button",{name:"상세 4점"}).click();
+  await expect(detail.getByRole("button",{name:"상세 4점"})).toHaveAttribute("aria-pressed","true");
+
   expect(
     await card.evaluate((element) =>
       Array.from(element.parentElement!.children).indexOf(element),
     ),
   ).toBe(beforeIndex);
+  await detail.getByRole("button",{name:"실천 완료",exact:true}).click();
+  await expect(completion).not.toHaveText(initialCompletion);
   // Completed cards now leave the pending grid and move into a collapsed group.
   await expect(page.locator(".normal-done-toggle")).toBeVisible();
   await expect(card).toHaveCount(0);
@@ -305,17 +298,19 @@ test("rapid stars update immediately, keep the card steady, and persist the last
   await context.setOffline(false);
   await page.reload();
   await page.locator(".normal-done-toggle").click();
-  await expect(
-    page.getByRole("button", { name: `${title} 4점` }),
-  ).toHaveAttribute("aria-pressed", "true");
-  await page.getByRole("button", { name: `${title} 4점` }).click();
-  await expect(
-    page.getByRole("button", { name: `${title} 4점` }),
-  ).toHaveAttribute("aria-pressed", "false");
+  await card.locator(".card-content").click();
+  await expect(detail.getByRole("button",{name:"상세 4점"})).toHaveAttribute("aria-pressed","true");
+  await detail.getByRole("button",{name:"상세 4점"}).click();
+  await detail.getByRole("button",{name:"기록 저장",exact:true}).click();
+  // The check is already true before the asynchronous rating-only commit.
+  await expect(detail).toHaveCount(0);
+  await expect(card).toHaveAttribute("data-rating","0");
+  await expect(card.locator(".daily-check")).toHaveAttribute("aria-pressed","true");
   await page.reload();
-  await expect(
-    page.getByRole("button", { name: `${title} 4점` }),
-  ).toHaveAttribute("aria-pressed", "false");
+  await page.locator(".normal-done-toggle").click();
+  await card.locator(".card-content").click();
+  await expect(detail.locator(".star.filled")).toHaveCount(0);
+
 });
 
 test.describe("mobile touch stars", () => {
@@ -325,25 +320,28 @@ test.describe("mobile touch stars", () => {
     viewport: { width: 390, height: 844 },
   });
 
-  test("touching an already rated star clears its fill and completion state", async ({ page }) => {
+  test("touching an already rated star clears its fill and keeps completion", async ({ page }) => {
     await openHome(page);
     await page.getByRole("tab", { name: "전체", exact: true }).click();
     await page.locator(".normal-done-toggle").click();
     const card = page.locator(".habit-card").filter({
       has: page.getByRole("heading", { name: "미온수 한 잔 & 영양제" }),
     });
-    const star = card.getByRole("button", { name: "미온수 한 잔 & 영양제 3점" });
+    await card.locator(".card-content").tap();
+    const star=page.getByRole("button",{name:"상세 3점"});
     await star.tap();
-    await expect(card.locator(".star.filled")).toHaveCount(3);
+    await expect(page.getByRole("dialog").locator(".star.filled")).toHaveCount(3);
     await expect(star).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
     await star.tap();
-    await expect(card.locator(".status-pill")).toHaveCount(0);
-    await expect(card.locator(".star.filled")).toHaveCount(0);
+    await expect(card.locator(".status-pill")).toHaveCount(1);
+    await expect(page.getByRole("dialog").locator(".star.filled")).toHaveCount(0);
     await expect(star).toHaveAttribute("aria-pressed", "false");
     // Samsung Internet can keep :hover after a tap. The CSS background
     // must stay transparent regardless of selected/focused/hovered state.
     await expect(star).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-    await expect(card.locator(".status-pill")).toHaveCount(0);
+    await page.getByRole("button",{name:"기록 저장",exact:true}).tap();
+    await expect(card.locator(".daily-check")).toHaveAttribute("aria-pressed","true");
+    await expect(card).toHaveAttribute("data-rating","0");
   });
 });
 
@@ -360,7 +358,8 @@ test("keyboard star focus stays accessible without a filled background tile", as
   await expect(completedToggle).toBeVisible();
   await completedToggle.click();
   await expect(completedToggle).toHaveAttribute("aria-expanded", "true");
-  const star = page.getByRole("button", { name: "미온수 한 잔 & 영양제 3점" });
+  await page.getByRole("heading",{name:"미온수 한 잔 & 영양제"}).click();
+  const star = page.getByRole("button",{name:"상세 3점"});
   await expect(star).toBeVisible();
   await star.focus();
   await page.keyboard.press("Tab");
@@ -369,7 +368,6 @@ test("keyboard star focus stays accessible without a filled background tile", as
   await expect(star).toHaveCSS("outline-style", "solid");
   await expect(star).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
 });
-
 
 test("guest storage failure clears after a successful retry without losing the record", async ({ page }) => {
   await openHome(page);
@@ -383,7 +381,7 @@ test("guest storage failure clears after a successful retry without losing the r
   const readyCard = page.locator(".habit-card").filter({
     has: page.getByRole("heading", { name: "미온수 한 잔 & 영양제" }),
   });
-  await expect(readyCard.getByRole("button", { name: "미온수 한 잔 & 영양제 2점" })).toBeVisible();
+  await expect(readyCard.locator(".daily-check")).toBeVisible();
 
   // Fail exactly one IndexedDB scopes write; leave existing data intact.
   await page.evaluate(() => {
@@ -418,14 +416,16 @@ test("guest storage failure clears after a successful retry without losing the r
   const card = page.locator(".habit-card").filter({
     has: page.getByRole("heading", { name: "미온수 한 잔 & 영양제" }),
   });
-  const star = card.getByRole("button", { name: "미온수 한 잔 & 영양제 2점" });
-  await star.click();
-  await expect(page.locator(".sync-notice[role=\"alert\"]")).toContainText("기록 저장을 확인해 주세요");
-  await expect(star).toHaveAttribute("aria-pressed", "false");
+  const submit=async()=>{
+    if(!await page.getByRole("dialog").isVisible()) await card.locator(".card-content").click();
+    const star=page.getByRole("button",{name:"상세 2점"});
+    if(await star.getAttribute("aria-pressed")!=="true") await star.click();
+    await page.getByRole("button",{name:"기록 저장",exact:true}).click();
+  };
+  await submit();
+  await expect(page.locator('.sync-notice[role="alert"]')).toContainText("기록 저장을 확인해 주세요");
+  await submit();
 
-  // The retry commits successfully; a stale error must not remain visible.
-  await star.click();
-  await expect(star).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator(".sync-notice")).toHaveCount(0);
 
   // Confirm persistence, not only the optimistic star fill.
@@ -453,11 +453,11 @@ test("guest storage failure clears after a successful retry without losing the r
   await page.reload();
   await page.getByRole("tab", { name: "전체", exact: true }).click();
   await page.locator(".normal-done-toggle").click();
-  await expect(page.getByRole("button", { name: "미온수 한 잔 & 영양제 2점" }))
+  await page.getByRole("heading",{name:"미온수 한 잔 & 영양제"}).click();
+  await expect(page.getByRole("button",{name:"상세 2점"}))
     .toHaveAttribute("aria-pressed", "true");
   await expect(page.locator(".sync-notice")).toHaveCount(0);
 });
-
 
 test("the scheduled time stays aligned with the selected routine period", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 740 });
@@ -483,7 +483,6 @@ test("the scheduled time stays aligned with the selected routine period", async 
   await expect(time).toHaveCSS("outline-offset","-2px");
   await expect(time).toHaveCSS("min-height","48px");
 });
-
 
 test("habit deletion uses a separate confirmation that preserves the editor on cancel", async ({ page }) => {
   await page.clock.install({ time: new Date("2026-11-19T12:00:00Z") });
@@ -519,7 +518,6 @@ test("habit deletion uses a separate confirmation that preserves the editor on c
   await expect(edit).not.toBeVisible();
   await expect(page.getByRole("button", { name: "삭제 테스트 습관 수정" })).toHaveCount(0);
 });
-
 
 test("editing keeps uncommon icon visible without expanding the entire icon palette", async ({ page }) => {
   await page.clock.install({ time: new Date("2026-11-19T12:00:00Z") });

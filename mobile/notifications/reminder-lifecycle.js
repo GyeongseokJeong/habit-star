@@ -85,6 +85,7 @@ export function createReminderLifecycle({ localNotifications, now = () => new Da
     const snapshot = source.snapshot && typeof source.snapshot === "object"
       ? {
           day: source.snapshot.day,
+          weeklyReminders: source.snapshot.weeklyReminders?.map(h => ({...h, eligibleDays:[...h.eligibleDays]})),
           timeZone: source.snapshot.timeZone,
           habits: Array.isArray(source.snapshot.habits)
             ? source.snapshot.habits.map(h => h && typeof h === "object"

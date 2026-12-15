@@ -66,7 +66,9 @@ test("actual home, streak and calendar exclude prefilled demo completion without
   const demo = page.locator(".habit-card").filter({ has: page.getByRole("heading", { name: "미온수 한 잔 & 영양제", exact: true }) });
   await expect(demo.locator(".habit-sample-badge")).toBeVisible();
   // Deliberately rate the seeded habit. It becomes an actual observation.
-  await demo.getByRole("button", { name: "미온수 한 잔 & 영양제 4점", exact: true }).click();
+  await demo.locator(".card-content").click();
+  await page.getByRole("button",{name:"상세 4점"}).click();
+  await page.getByRole("button",{name:"기록 저장",exact:true}).click();
   await expect(completion).toHaveText("1/ 2");
   await expect(metrics.locator(".metric").nth(1).locator(".metric-value")).toHaveText("4.0");
   await expect(metrics.locator(".metric").nth(2).locator(".metric-value")).toHaveText("1일");
@@ -78,8 +80,8 @@ test("actual home, streak and calendar exclude prefilled demo completion without
   await expect(growth.locator(".constellation-growth-numbers strong")).toHaveText("2점");
   await growth.getByRole("button", { name: "닫기", exact: true }).click();
   await page.getByRole("tab", { name: "달력", exact: true }).click();
-  const verified = page.getByRole("button", { name: /12월 8일 오늘, 1\/2 실천, 평균 4\.0점, 하루 별빛 40%/ });
-  await expect(verified).toHaveClass(/tier-2/);
+  const verified = page.getByRole("button", { name: /12월 8일 오늘, 1\/2 실천, 평균 4\.0점, 하루 별빛 50%/ });
+  await expect(verified).toHaveClass(/tier-3/);
   await expect(page.locator(".calendar-summary > div").first()).toContainText("1일");
   const footprint = page.getByRole("region", { name: "12월의 발자취" });
   await expect(footprint).toContainText("총 1회 실천");
@@ -90,7 +92,7 @@ test("actual home, streak and calendar exclude prefilled demo completion without
   await page.getByRole("button", { name: "닫기", exact: true }).click();
   await page.getByRole("tab", { name: "전체", exact: true }).click();
   if (!await demo.isVisible()) await page.locator(".normal-done-toggle").click();
-  await demo.getByRole("button", { name: "미온수 한 잔 & 영양제 4점", exact: true }).click();
+  await demo.locator(".daily-check").click();
   await expect(completion).toHaveText("0/ 2");
   await page.getByRole("tab", { name: "달력", exact: true }).click();
   await expect(footprint).toContainText("총 0회 실천");

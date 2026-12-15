@@ -9,6 +9,7 @@ import { usePlayAppUpdate } from "./native-app-update";
 import { shareStarlightPngOnAndroid } from "./native-starlight-share";
 import { saveStarlightPngOnAndroid } from "./native-starlight-save";
 import { exportGuestBackupOnAndroid } from "./native-guest-backup";
+import { weeklyAlarms } from "../../lib/habits/weekly-reminders";
 import type { Snapshot } from "../../lib/habits/repository";
 import { wantsBackgroundBackup } from "../../lib/habits/sync-queue";
 import { buildWidgetSummary, buildWidgetActionProjection, widgetExpiry, type WidgetSummary } from "../../lib/habits/widget-summary";
@@ -145,6 +146,7 @@ function GuestNativeApp() {
       snapshot: next && {
       day: next.day,
       timeZone: identityRef.current.kind === "member" ? next.state.timezone : undefined,
+      weeklyReminders: next.weeklyReminders,
       habits: next.habits.map(h => ({ ...h, repeatDays: h.repeatDays ? [...h.repeatDays] : undefined })),
     }};
     const currentScope = reminderIdentityKey(context.identity);
@@ -432,6 +434,7 @@ function GuestNativeApp() {
     // ensureDay(). A partial empty snapshot must not revoke its own alarms
     // or consume the permission invitation.
     const ready = isReminderSnapshotReady(next, memberUserId);
+    if (ready && next) next = {...next,weeklyReminders:weeklyAlarms(next)};
     if (!ready && snapshot.current) ++permissionScopeRevision.current;
     snapshot.current = ready ? next : null;
     setSnapshotReady(ready);

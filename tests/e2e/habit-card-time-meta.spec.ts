@@ -27,7 +27,7 @@ for (const theme of ["light", "dark"] as const) {
     await expect(freeCard.locator(".time-badge")).toHaveText("자유롭게밤 루틴");
     await expect(freeCard.locator(".time-badge svg")).toHaveCount(0);
     await expect(freeCard.locator(".status-pill")).toHaveCount(0);
-    await expect(freeCard.locator(".star")).toHaveCount(5);
+    await expect(freeCard.locator(".daily-check")).toHaveCount(1);
 
     await page.getByRole("tab", { name: "밤", exact: true }).click();
     await expect(freeCard.locator(".time-badge")).toHaveText("자유롭게");

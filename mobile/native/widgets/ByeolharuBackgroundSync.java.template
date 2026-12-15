@@ -155,7 +155,7 @@ public final class ByeolharuBackgroundSync extends JobService {
         String path=url.getEncodedPath(),method=request.getMethod();
         if("/auth/v1/user".equals(path))return "GET".equals(method)||"OPTIONS".equals(method);
         if("/rest/v1/rpc/initialize_profile".equals(path)||"/rest/v1/rpc/pull_changes".equals(path)||
-            "/rest/v1/rpc/apply_operation".equals(path))return "POST".equals(method)||"OPTIONS".equals(method);
+            "/rest/v1/rpc/apply_operation".equals(path)||"/rest/v1/rpc/apply_weekly_operation".equals(path))return "POST".equals(method)||"OPTIONS".equals(method);
         return false;
     }
     private static WebResourceResponse blocked() {

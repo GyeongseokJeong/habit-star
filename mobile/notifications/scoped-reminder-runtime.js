@@ -23,7 +23,7 @@ export function requireReminderScope(scope) {
 /**
  * Current-day snapshot only. Do not schedule from calendar history, stale
  * account data, or unverified account identities.
- * @param {{day: string, timeZone?: string, habits: Array<object>}} snapshot
+ * @param {{day: string, timeZone?: string, weeklyReminders?: Array<object>, habits: Array<object>}} snapshot
  * @param {{scope?: string, now?: Date, daysAhead?: number, habitOptIn?: boolean, wrapupSettings?: object | null}} [options]
  * Scope is required at runtime by requireReminderScope; keep omitted options
  * representable so malformed calls still reach that existing validation.
@@ -45,11 +45,20 @@ export function buildScopedReminderPlan(
     .filter((habit) => habit && habit.completed === true)
     .map((habit) => habit.id);
 
-  const habitSource = buildReminderPlan(habitOptIn ? snapshot.habits : [], {
+  // Retain the daily repeat days only on their side of the Monday boundary.
+  // Do not globally deduplicate malformed inputs. The planner still rejects those.
+  const weekly = snapshot.weeklyReminders ?? [];
+  const transitions = new Map(weekly.filter(h => h.dailyUntil).map(h => [h.id, h]));
+  const daily = snapshot.habits.map(h => {
+    const target = transitions.get(h?.id);
+    return target ? { ...h, dailyUntil: target.dailyUntil, eligibleDays: target.eligibleDays } : h;
+  });
+  const sources = [...daily, ...weekly.filter(h => !h.dailyUntil)];
+  const habitSource = buildReminderPlan(habitOptIn ? sources : [], {
     now, daysAhead, completedTodayIds, timeZone: snapshot.timeZone,
   });
   const settings = normalizeWrapupSettings(wrapupSettings);
-  const wrapups = buildWrapupCandidates(snapshot, { now, daysAhead }, settings);
+  const wrapups = buildWrapupCandidates({ ...snapshot, habits: [...daily, ...weekly.filter(h => h.dailyFrom)] }, { now, daysAhead }, settings);
   // Reserve the nearest 48 alarms across both kinds. Never exceed the Android
   // cap; include same-day wrap-ups before distant future habit alarms.
   const candidates = [...habitSource.notifications, ...wrapups].sort((a,b) =>

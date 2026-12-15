@@ -84,10 +84,10 @@ test("production fonts are self-hosted and the cached shell preserves offline ed
     page.getByRole("heading", { name: "오프라인 생산 빌드", exact: true }),
   ).toBeVisible();
   await page
-    .getByRole("button", { name: "오프라인 생산 빌드 4점", exact: true })
+    .getByRole("button", { name: "오프라인 생산 빌드 실천하기", exact: true })
     .click();
   await expect(
-    page.getByRole("button", { name: "오프라인 생산 빌드 4점", exact: true }),
+    page.getByRole("button", { name: "오프라인 생산 빌드 실천 취소", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
   // The pressed state is optimistic; wait for the IndexedDB commit before reloading.
   await expect
@@ -107,7 +107,7 @@ test("production fonts are self-hosted and the cached shell preserves offline ed
             | {
                 entities: Record<
                   string,
-                  { kind: string; data: { title?: string; rating?: number } }
+                  { kind: string; data: { title?: string; rating?: number; completed?: boolean } }
                 >;
               }
             | undefined
@@ -119,7 +119,7 @@ test("production fonts are self-hosted and the cached shell preserves offline ed
             (entity) =>
               entity.kind === "habit_entries" &&
               entity.data.title === "오프라인 생산 빌드" &&
-              entity.data.rating === 4,
+              entity.data.completed === true && entity.data.rating === 0,
           );
         } finally {
           db.close();
@@ -147,7 +147,7 @@ test("production fonts are self-hosted and the cached shell preserves offline ed
   await expect(page.locator(".normal-done-toggle")).toBeVisible();
   await page.locator(".normal-done-toggle").click();
   await expect(
-    page.getByRole("button", { name: "오프라인 생산 빌드 4점", exact: true }),
+    page.getByRole("button", { name: "오프라인 생산 빌드 실천 취소", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
   expect(errors).toEqual([]);
 });

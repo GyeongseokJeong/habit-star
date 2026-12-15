@@ -21,7 +21,7 @@ for (const width of [320, 390, 430]) {
       await expect(page.locator(".normal-pending-list")).toHaveCSS("row-gap", "10px");
       await expect(page.locator(".normal-pending-list")).toHaveCSS("column-gap", "10px");
 
-      const star = page.locator(".normal-pending-list .habit-card .star").first();
+      const star = page.locator(".normal-pending-list .habit-card .daily-check").first();
       await expect(star).toBeVisible();
       const starBox = await star.boundingBox();
       expect(starBox).not.toBeNull();

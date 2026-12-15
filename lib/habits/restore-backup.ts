@@ -1,3 +1,4 @@
+import { WEEKLY, validFacts, WeeklyBook } from "./weekly";
 import { entityKey, isHabit, validDay, legacyKeys, type Entity, type Operation } from "./domain";
 import type { State } from "./repository";
 import { isEarnedCollectionId } from "../constellation/collections";
@@ -21,9 +22,11 @@ function validEntity(value: unknown): value is Entity {
       typeof e.id !== "string" || typeof e.day !== "string" ||
       e.key !== entityKey(e.kind, e.id, e.day) || !record(e.data) ||
       typeof e.deleted !== "boolean" || !nonnegative(e.version)) return false;
-  if (e.kind === "days") return validDay(e.day) && e.id === e.day &&
+  if (e.kind === "days") return validDay(e.day) && e.id === e.day && optional(e.data[WEEKLY], v => validFacts(v, e.day)) &&
     ["constellationSelection", "constellationOwner"].every(key => optional(e.data[key], v =>
       typeof v === "string" && /^[a-z][a-z0-9-]{0,63}$/.test(v))) &&
+    optional(e.data.guestPeakInputs, v => record(v) && nonnegative(v.seq) && record(v.daily) &&
+      Object.entries(v.daily).every(([k, n]) => /^habit_entries:\d{4}-\d{2}-\d{2}:/.test(k) && nonnegative(n) && (n as number) <= 3)) &&
     optional(e.data[COLLECTION_OWNED], validOwnedIds) &&
     optional(e.data.constellationPeak, v => nonnegative(v) && (v as number) >= 600 && (v as number) % 200 === 0);
   if (!uuid(e.id) || (e.kind === "habits" ? e.day !== "" : !validDay(e.day)) ||
@@ -67,7 +70,7 @@ export function parseRestorableState(content: string, expectedScope: string): St
   let parsed: unknown;
   try { parsed = JSON.parse(content); }
   catch { throw Error("JSON 백업 파일을 읽을 수 없습니다."); }
-  if (!record(parsed) || parsed.format !== "byeolharu-backup-v2" || parsed.scope !== expectedScope)
+  if (!record(parsed) || (parsed.format !== "byeolharu-backup-v2" && parsed.format !== "byeolharu-backup-v3") || parsed.scope !== expectedScope)
     throw Error("같은 계정 또는 비회원 백업만 복원할 수 있어요.");
   const s = parsed.state;
   if (!record(s) || !record(s.entities) ||
@@ -100,6 +103,7 @@ export function parseRestorableState(content: string, expectedScope: string): St
   // Copy only known fields, excluding any old active import lease or old
   // successful sync proof. Cursor zero requires a fresh server pull.
   const incoming = s as unknown as State;
+  if (!new WeeklyBook(incoming).complete) throw Error("잘못된 주간 기록입니다.");
   const restored: State = {
     entities: incoming.entities, outbox: incoming.outbox, conflicts: incoming.conflicts,
     cursor: 0, timezone: incoming.timezone,

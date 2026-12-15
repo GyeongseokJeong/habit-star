@@ -344,7 +344,7 @@ test("first actual practice freezes today's attribution while switching artwork 
   await page.getByRole("button", { name: "새 습관 추가", exact: true }).click();
   await page.getByPlaceholder("예: 하루 10분 책 읽기").fill("독립 성장 확인");
   await page.getByRole("button", { name: "새 습관 추가하기" }).click();
-  await page.getByRole("button", { name: "독립 성장 확인 5점", exact: true }).click();
+  await page.getByRole("button", { name: "독립 성장 확인 실천하기", exact: true }).click();
   const hero = page.locator("button.starlit-card");
   await hero.click();
   const detail = page.getByRole("dialog", { name: "나의 별자리" });

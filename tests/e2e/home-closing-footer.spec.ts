@@ -121,7 +121,7 @@ for (const width of [320, 390, 430, 1365]) {
       await expect(help.getByRole("heading", { name: "기록 보관과 동기화", exact: true })).toBeVisible();
       // Updated help is intentionally collapsed: verify topics can be opened.
       await help.getByText("오늘의 실천", { exact: true }).click();
-      await expect(help.getByText("같은 별을 다시 누르면 기록을 취소할 수 있어요.")).toBeVisible();
+      await expect(help.getByText("같은 별을 다시 누르면 별점만 지워져요. 완료를 취소하려면 체크를 풀어 주세요.")).toBeVisible();
       await help.getByText("기록 보관과 동기화", { exact: true }).click();
       await expect(help.getByText("비회원 기록은 기기에 보관하고 파일로 백업할 수 있어요.")).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

@@ -1,3 +1,4 @@
+import { weeklyAlarms } from "../../lib/habits/weekly-reminders";
 import { readAndroidLocalIdentity } from "../../lib/supabase/android-local-identity";
 import { LocalRepository } from "../../lib/habits/repository";
 import { wantsBackgroundBackup } from "../../lib/habits/sync-queue";
@@ -46,6 +47,7 @@ export async function runOfflineMaintenance(input: {
     await repo.ensureDay(allowed);
     const snapshot = await repo.loadToday();
     if (!allowed() || !isReminderSnapshotReady(snapshot, memberId)) return {status:"not-ready"};
+    snapshot.weeklyReminders=weeklyAlarms(snapshot);
     const timeZone = memberId ? snapshot.state.timezone : deviceZone;
     const now = new Date(), nextAt = widgetExpiry(now, timeZone);
     const result: MaintenanceResult = {status:"ready", nextAt};
@@ -86,7 +88,7 @@ export async function runOfflineMaintenance(input: {
         const wrapupSettings = normalizeWrapupSettings(parsed);
         const habitOptIn = effectiveHabitReminderOptIn(optRaw === null ? null : optRaw === "1", snapshot);
         const enabled = habitOptIn && hasConfiguredHabitReminders(snapshot) || hasEnabledWrapup(wrapupSettings);
-        const plan = buildScopedReminderPlan({ day:snapshot.day, timeZone, habits:snapshot.habits },
+        const plan = buildScopedReminderPlan({ day:snapshot.day, timeZone, weeklyReminders:snapshot.weeklyReminders, habits:snapshot.habits },
           {scope, now, habitOptIn, wrapupSettings});
         const notifications = diffScopedNotifications([],plan,{exact:input.exact}).schedule;
         prefsUnchanged = () => optRaw === storage.getItem(HABIT_REMINDER_OPT_IN_KEY) &&

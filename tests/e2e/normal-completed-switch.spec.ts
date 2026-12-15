@@ -51,7 +51,7 @@ test("normal and compact views share completed group behavior without changing r
   const pending = page.locator(".normal-pending-list .habit-card").first();
   await expect(pending).toBeVisible();
   const name = (await pending.locator("h3").innerText()).trim();
-  await pending.getByRole("button", { name: name + " 4점" }).click();
+  await pending.getByRole("button", { name: name + " 실천하기" }).click();
   const group = page.locator(".normal-completed-group");
   await expect(group).toBeVisible();
   await expect(group.locator(".normal-done-toggle")).toHaveAttribute("aria-expanded", "false");
@@ -68,7 +68,7 @@ test("normal and compact views share completed group behavior without changing r
   const finished = page.locator(".compact-completed-list .compact-habit-card").filter({ hasText: name });
   await expect(finished).toBeVisible();
   await finished.locator(".compact-habit-row").click();
-  await finished.getByRole("button", { name: name + " 4점" }).click();
+  await finished.getByRole("button", { name: name + " 실천 취소" }).click();
   await expect(page.locator(".compact-habit-group .compact-habit-card").filter({ hasText: name })).toBeVisible({ timeout: 5000 });
 });
 
@@ -79,7 +79,7 @@ test("normal-view keyboard rating keeps focus when the completed card moves", as
   const pending = page.locator(".normal-pending-list .habit-card").first();
   await expect(pending).toBeVisible();
   const name = (await pending.locator("h3").innerText()).trim();
-  const star = pending.getByRole("button", { name: name + " 4점" });
+  const star = pending.getByRole("button", { name: name + " 실천하기" });
   await star.focus();
   await page.keyboard.press("Enter");
   await expect(page.locator(".normal-done-toggle")).toBeVisible({ timeout: 5000 });
@@ -98,7 +98,7 @@ test("completed reflection restores focus to the stable tab when its card folds"
   await page.keyboard.press("Enter");
   const dialog = page.getByRole("dialog", { name: "오늘의 실천 기록" });
   await expect(dialog).toBeVisible();
-  await dialog.getByRole("button", { name: "단순 체크만 하기" }).click();
+  await dialog.getByRole("button", { name: "실천 완료" }).click();
   await expect(dialog).toHaveCount(0);
   await expect(page.locator(".normal-done-toggle")).toBeVisible();
   await expect(page.getByRole("tab", { name: "밤", exact: true })).toBeFocused();
@@ -112,11 +112,11 @@ test("keyboard completing the last current-period habit keeps focus on the stabl
   await page.locator(".normal-done-toggle").click();
   const completed = page.locator(".normal-completed-list .habit-card").first();
   const title = (await completed.locator("h3").innerText()).trim();
-  await completed.getByRole("button", { name: title + " 4점" }).click();
+  await completed.getByRole("button", { name: title + " 실천 취소" }).click();
   const pending = page.locator(".normal-pending-list .habit-card");
   await expect(pending).toHaveCount(1, { timeout: 5000 });
   await expect(page.locator(".upcoming-heading")).toHaveCount(0);
-  const star = pending.first().getByRole("button", { name: title + " 4점" });
+  const star = pending.first().getByRole("button", { name: title + " 실천하기" });
   await star.focus();
   await page.keyboard.press("Enter");
   await expect(pending).toHaveCount(0, { timeout: 5000 });
@@ -132,7 +132,7 @@ for (const width of [320, 390, 430]) {
     const pending = page.locator(".normal-pending-list .habit-card").first();
     await expect(pending).toBeVisible();
     const title = (await pending.locator("h3").innerText()).trim();
-    await pending.getByRole("button", { name: title + " 4점" }).click();
+    await pending.getByRole("button", { name: title + " 실천하기" }).click();
     await page.locator(".normal-done-toggle").click();
     const completed = page.locator(".normal-completed-list .habit-card").filter({ has: page.getByRole("heading", { name: title, exact: true }) });
     await expect(completed).toBeVisible();
@@ -165,7 +165,7 @@ for (const width of [320, 390, 430]) {
 }
 
 for (const width of [320, 360, 390, 430]) {
-  test(`normal habit cards keep separate 44px stars and aligned starts at ${width}px`, async ({ page }) => {
+  test(`normal habit cards keep a separate 44px check and optional detail stars at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
     await openHome(page);
     await page.getByRole("tab", { name: "전체", exact: true }).click();
@@ -175,41 +175,21 @@ for (const width of [320, 360, 390, 430]) {
       const heading = element.querySelector(".card-content h3")!.getBoundingClientRect();
       const emoji = element.querySelector(".habit-emoji")!.getBoundingClientRect();
       const content = element.querySelector(".card-content")!.getBoundingClientRect();
-      const divider = element.querySelector(".card-rating")!.getBoundingClientRect();
-      const starButtons = Array.from(element.querySelectorAll(".card-rating .star-tray button"));
-      const firstStar = starButtons[0].querySelector("svg")!.getBoundingClientRect();
-      const starRects = starButtons.map(button => button.getBoundingClientRect());
-      const cardRect = element.getBoundingClientRect();
-      return {
-        titleStart: heading.left,
-        starStart: firstStar.left,
-        ratingWidth: divider.width,
-        starSizes: starRects.map(rect => [rect.width, rect.height]),
-        firstButtonLeft: starRects[0].left,
-        lastButtonRight: starRects[4].right,
-        ratingRight: divider.right,
-        ratingBelowInfo: divider.top >= content.bottom - 1,
-        hasDivider: getComputedStyle(element.querySelector(".card-rating")!).borderTopStyle === "solid",
-        emojiVerticallyCentered: Math.abs((emoji.top + emoji.height / 2) - (content.top + content.height / 2)) <= 1,
-        noHorizontalCardOverflow: element.scrollWidth <= element.clientWidth + 1,
-        maxHeadingLines: Math.round(heading.height / parseFloat(getComputedStyle(element.querySelector(".card-content h3")!).lineHeight)),
-      };
+      const check = element.querySelector(".daily-check")!.getBoundingClientRect();
+      const edit = element.querySelector(".card-actions")!.getBoundingClientRect();
+      return { width:check.width, height:check.height, separate:check.left>=edit.right && edit.left>=content.right,
+        centered:Math.abs(emoji.top+emoji.height/2 - content.top-content.height/2)<=1,
+        fits:element.scrollWidth<=element.clientWidth+1,
+        lines:Math.round(heading.height/parseFloat(getComputedStyle(element.querySelector(".card-content h3")!).lineHeight)) };
     });
-    expect(layout.starSizes).toHaveLength(5);
-    expect(layout.starSizes.every(([w, h]) => w >= 43.99 && h >= 43.99)).toBe(true);
-    expect(layout.ratingBelowInfo).toBe(true);
-    expect(layout.hasDivider).toBe(true);
-    expect(layout.emojiVerticallyCentered).toBe(true);
-    expect(layout.noHorizontalCardOverflow).toBe(true);
-    expect(layout.lastButtonRight).toBeLessThanOrEqual(layout.ratingRight + 1);
-    expect(layout.maxHeadingLines).toBeLessThanOrEqual(2);
-    if (width >= 390) {
-      expect(Math.abs(layout.starStart - layout.titleStart)).toBeLessThanOrEqual(2);
-    } else {
-      // A narrow Android viewport may relax perfect alignment before reducing
-      // any 44px star target or adding horizontal scrolling.
-      expect(layout.starStart).toBeLessThanOrEqual(layout.titleStart + 2);
-    }
+    expect(layout.width).toBeGreaterThanOrEqual(44);
+    expect(layout.height).toBeGreaterThanOrEqual(44);
+    expect(layout.separate && layout.centered && layout.fits).toBe(true);
+    expect(layout.lines).toBeLessThanOrEqual(2);
+    await card.locator(".card-content").click();
+    const stars=page.getByRole("dialog").locator(".star-tray button");
+    await expect(stars).toHaveCount(5);
+    expect(await stars.evaluateAll(nodes=>nodes.every(n=>n.getBoundingClientRect().width>=44 && n.getBoundingClientRect().height>=44))).toBe(true);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   });
 }

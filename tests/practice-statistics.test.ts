@@ -41,7 +41,7 @@ describe("actual practice statistics", () => {
     expect(actual[day]).toEqual([pending, checked, rated]);
     expect(stats(actual[day], day)).toMatchObject({ completed: 2, average: 3 });
     expect(dailyStarlight(actual[day], day)).toMatchObject({
-      completedCount: 2, scheduledCount: 3, percent: 20,
+      completedCount: 2, scheduledCount: 3, percent: (2 / 3) * 100,
     });
     expect(original).toEqual(before);
     expect(s).toEqual(stateBefore);

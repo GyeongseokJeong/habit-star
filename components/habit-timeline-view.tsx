@@ -19,7 +19,7 @@ function TimelineRecord({ record }: { record: HabitTimelineRecord }) {
     <li className="habit-timeline-record">
       <div className="habit-timeline-record-line">
         <time dateTime={record.day}>{dayLabel(record.day)}</time>
-        {record.rating > 0 ? (
+        {record.weekly ? <span className="habit-timeline-memo-label">{record.weekly}{record.rating ? " · "+record.rating+"점" : ""}</span> : record.rating > 0 ? (
           <span className="habit-timeline-rating"><Star size={15} fill="currentColor" aria-hidden="true" /> <span>{record.rating}점</span></span>
         ) : record.completed ? (
           <span className="habit-timeline-completed"><Check size={16} aria-hidden="true" /> 실천 완료</span>

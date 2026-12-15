@@ -62,7 +62,7 @@ export function buildWrapupCandidates(snapshot, { now = new Date(), daysAhead = 
     const unionDays = [...new Set(eligible.flatMap(days))].sort();
     if (!unionDays.length) continue;
     const todayPending = eligible.filter((habit) =>
-      days(habit).includes(todayWeekday) && !habit.completed
+      (!habit.dailyFrom || today >= habit.dailyFrom) && days(habit).includes(todayWeekday) && !habit.completed
     ).length;
     const syntheticId = "__byeolharu_wrapup__" + group;
     const synthetic = {
@@ -79,6 +79,8 @@ export function buildWrapupCandidates(snapshot, { now = new Date(), daysAhead = 
     for (const item of source.notifications) {
       const weekday = new Date(item.day + "T12:00:00Z").getUTCDay();
       const count = eligible.filter((habit) =>
+        (!habit.dailyFrom || item.day >= habit.dailyFrom) &&
+        (!habit.dailyUntil || item.day < habit.dailyUntil) &&
         days(habit).includes(weekday) && (item.day !== today || !habit.completed)
       ).length;
       if (count === 0) continue;

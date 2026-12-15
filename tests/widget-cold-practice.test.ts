@@ -75,7 +75,7 @@ describe("debug cold widget practice",()=>{
       const input={origin,actionKey:key,deadline:Date.now()+7500,storage:storage(values),nativeAllowed:()=>true};
       const result=await runColdWidgetPractice(input);
       expect(result.status).toBe("saved");
-      expect((await r.load()).habits[0]).toMatchObject({completed:true,rating:5,memo:"보존"});
+      expect((await r.load()).habits[0]).toMatchObject({completed:true,rating:0,memo:"보존"});
       expect((await r.state()).outbox).toHaveLength(before.outbox.length+(member?1:0));
       expect(result.summary?.rows[0].completed).toBe(true);
       expect(await readWidgetCommandGeneration(origin)).toEqual(dailyGeneration);
@@ -172,7 +172,7 @@ describe("debug cold widget practice",()=>{
       const input={origin,actionKey:key,deadline:Date.now()+7500,storage:storage(values),nativeAllowed:()=>true};
       const completed=await runColdWidgetPractice(input);
       expect(completed.status).toBe("saved");
-      expect((await r.load()).habits[0]).toMatchObject({completed:true,rating:5,memo:"보존"});
+      expect((await r.load()).habits[0]).toMatchObject({completed:true,rating:0,memo:"보존"});
       expect((await r.state()).outbox).toHaveLength(before.outbox.length+1);
       const undo={...input,actionKey:completed.summary!.rows[0].actionKey!,deadline:Date.now()+7500};
       const pending=await r.state();
@@ -243,7 +243,7 @@ describe("debug cold widget practice",()=>{
       resumed=new LocalRepository(scope,()=>[],storage(values));
       await resumed.initialize();
       const after=await resumed.load();
-      expect(after.habits[0]).toMatchObject({completed:true,rating:5,memo:"보존"});
+      expect(after.habits[0]).toMatchObject({completed:true,rating:0,memo:"보존"});
       expect(after.state.outbox).toHaveLength(1);
       expect(hasToday(after)).toBe(false);
       // The decision sees the actual committed IndexedDB snapshot, but does
@@ -262,7 +262,7 @@ describe("debug cold widget practice",()=>{
       expect((await resumed.state()).sync?.phase).toBe("succeeded");
       const sent=seen.get(opId);
       expect(sent?.status).toBe("applied");
-      expect([...remote.values()].find(e=>e.kind==="habit_entries"&&e.id===habit.id&&e.day===after.day)?.data).toMatchObject({completed:true,rating:5,memo:"보존"});
+      expect([...remote.values()].find(e=>e.kind==="habit_entries"&&e.id===habit.id&&e.day===after.day)?.data).toMatchObject({completed:true,rating:0,memo:"보존"});
 
       // Publish a fresh generation after sync (versions changed) and undo.
       const latest=await resumed.load();
@@ -314,7 +314,7 @@ describe("debug cold widget practice",()=>{
     try {
       const prepare=vi.fn(async (target: {scope:string;habitId:string;day:string;completed:boolean})=>{
         expect(target).toMatchObject({scope:f.r.scope,habitId:f.habit.id,day:f.snap.day,completed:true});
-        expect((await f.r.load()).habits[0]).toMatchObject({completed:true,rating:5,memo:"보존"});
+        expect((await f.r.load()).habits[0]).toMatchObject({completed:true,rating:0,memo:"보존"});
         return f.inventory(f.booked);
       });
       const input={origin,actionKey:f.key,deadline:Date.now()+7500,storage:storage(f.values),nativeAllowed:()=>true};
@@ -393,7 +393,7 @@ describe("debug cold widget practice",()=>{
       expect(prepare).toHaveBeenCalledTimes(1);
       expect(saved.status).toBe("saved");
       expect(saved.alarm).toEqual({kind:"cancel",expected:f.target});
-      expect((await f.r.load()).habits[0]).toMatchObject({title:"새 독서 시간",scheduledTime:"07:00",completed:true,rating:5,memo:"보존"});
+      expect((await f.r.load()).habits[0]).toMatchObject({title:"새 독서 시간",scheduledTime:"07:00",completed:true,rating:0,memo:"보존"});
       const restore=vi.fn(async()=>f.inventory(f.booked.filter(n=>n.id!==f.target.id)));
       const undone=await runColdWidgetPractice({...input,actionKey:saved.summary!.rows[0].actionKey!,reminderTransport:{prepare:restore}});
       expect(restore).not.toHaveBeenCalled();
@@ -423,7 +423,7 @@ describe("debug cold widget practice",()=>{
       const result=await runColdWidgetPractice({origin,actionKey:f.key,deadline:Date.now()+7500,
         storage:storage(f.values),nativeAllowed:()=>true,reminderTransport:{prepare}});
       expect(result.status).toBe("saved");
-      expect((await f.r.load()).habits[0]).toMatchObject({completed:true,rating:5,memo:(failure==="revision"||failure==="transport-race")?"변경":"보존"});
+      expect((await f.r.load()).habits[0]).toMatchObject({completed:true,rating:0,memo:(failure==="revision"||failure==="transport-race")?"변경":"보존"});
       expect((await f.r.state()).outbox).toHaveLength(f.snap.state.outbox.length+((failure==="revision"||failure==="transport-race")?2:1));
       if(failure==="opt-out") {
         expect(prepare).not.toHaveBeenCalled();

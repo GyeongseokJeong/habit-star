@@ -34,7 +34,7 @@ for (const width of [320, 390]) {
     await expect(page.getByRole("tab", { name: "전체", exact: true })).toBeFocused();
     const card = page.locator(".habit-card").filter({ has: page.getByRole("heading", { name: "아침 미완료 검증" }) });
     await expect(card).toBeVisible();
-    await card.getByRole("button", { name: "아침 미완료 검증 3점" }).click();
+    await card.getByRole("button", { name: "아침 미완료 검증 실천하기" }).click();
 
     await page.getByRole("tab", { name: "낮", exact: true }).click();
     await expect(page.locator(".earlier-pending-link, .upcoming-heading")).toHaveCount(0);

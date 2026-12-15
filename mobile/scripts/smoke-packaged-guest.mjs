@@ -251,6 +251,20 @@ try {
     "Habit editor sheet cannot be transparent");
   assert.notEqual(layout.footerBackground,"rgba(0, 0, 0, 0)",
     "Sticky action footer cannot be transparent");
+  // Use the shipping bundle and the same guest database across a cold reload.
+  await dialog.getByPlaceholder("예: 하루 10분 책 읽기").fill("산책 연습");
+  await dialog.getByRole("button",{name:"주간 목표",exact:true}).click();
+  await dialog.getByRole("button",{name:"새 습관 추가하기",exact:true}).click();
+  await dialog.waitFor({state:"detached",timeout:8000});
+  await page.getByRole("tab",{name:"전체",exact:true}).click();
+  await page.getByRole("button",{name:"산책 연습 실천하기",exact:true}).click();
+  const undo=page.getByRole("button",{name:"산책 연습 오늘 기록 취소",exact:true});
+  await undo.waitFor({timeout:8000});
+  await page.reload({waitUntil:"domcontentloaded"});
+  await page.getByRole("tab",{name:"전체",exact:true}).click();
+  await undo.waitFor({timeout:8000});
+  assert.equal(await page.locator(".wh-card .wh-name b").innerText(),"1");
+  console.log("PASS: weekly guest goal persists once across a packaged reload");
   if(errors.length)throw new Error("Packaged app runtime exceptions: "+errors.join("\n")+"\nFailed resources: "+requests.join(", "));
   console.log("PASS: first-party guest UI mounted from packaged assets, no JS startup errors");
   // A fatal bundle must mark the *rendered* recovery surface for native

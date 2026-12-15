@@ -1,3 +1,4 @@
+import { WeeklyBook } from "../habits/weekly";
 import { isScheduled, validDay, type Habit } from "../habits/domain";
 import { getConstellationStage } from "./art";
 import type { Snapshot, State } from "../habits/repository";
@@ -42,7 +43,7 @@ export function isUnconfirmedDemoCompletion(state: State, day: string, habit: Ha
 /** Daily absolute completion and scheduled completion-rate tiers. A voluntary
  * off-schedule completion counts toward absolute practice, but cannot inflate
  * the scheduled numerator or create an artificial 100% on a rest day. */
-function hybridPoints(completed: number, scheduled: number, scheduledCompleted: number): number {
+export function hybridPoints(completed: number, scheduled: number, scheduledCompleted: number): number {
   if (completed === 0) return 0;
   // Compare exact integer ratios: no rounding to a displayed percentage.
   if (completed >= 5 || (scheduled > 0 && scheduledCompleted * 10 >= scheduled * 7)) return 3;
@@ -59,6 +60,7 @@ export function calculateConstellationGrowth(
   snapshot: Pick<Snapshot, "day" | "habits" | "history" | "state">,
 ): ConstellationGrowth {
   const currentDayIsValid = validDay(snapshot.day);
+  const book = new WeeklyBook(snapshot.state);
   const dayKeys = Object.keys(snapshot.history);
   if (currentDayIsValid && !Object.hasOwn(snapshot.history, snapshot.day)) dayKeys.push(snapshot.day);
   dayKeys.sort();
@@ -93,13 +95,16 @@ export function calculateConstellationGrowth(
         completed.add(habit.id);
       }
     }
-    const completedHabits = completed.size;
+    const { goals, bonus } = book.growth(day);
+    for (const id of goals.keys()) { completed.delete(id); scheduled.delete(id); }
+    const completedHabits = completed.size + goals.size;
     let points = Math.min(3, completedHabits);
     if (hybrid) {
       let scheduledCompleted = 0;
       for (const id of scheduled) if (completed.has(id)) scheduledCompleted++;
-      points = hybridPoints(completedHabits, scheduleKnown ? scheduled.size : 0, scheduledCompleted);
+      points = practiceScore(scheduled.size, scheduledCompleted, completed.size - scheduledCompleted, goals.values(), scheduleKnown).growthPoints;
     }
+    points += bonus;
     days.push({ day, completedHabits, points });
     totalPoints += points;
     totalCompletedHabits += completedHabits;
@@ -126,4 +131,18 @@ export function earnedStageFromCompletion(
   const after = afterGrowth.pointsByCollection[beforeGrowth.selectedId] ?? 0;
   const stage = getConstellationStage(after).stage;
   return stage > getConstellationStage(before).stage ? stage : null;
+}
+
+export function practiceScore(scheduled: number, completed: number, offSchedule: number,
+  goalCounts: Iterable<number>, scheduleKnown = true) {
+  let goals = 0;
+  for (const count of goalCounts) if (count > 0) goals++;
+  const uniquePractices = completed + offSchedule + goals;
+  const denominator = scheduleKnown ? scheduled + goals : 0;
+  return {
+    uniquePractices,
+    growthFraction: denominator ? [completed + goals, denominator] : null,
+    calendarFraction: scheduled ? [completed, scheduled] : null,
+    growthPoints: hybridPoints(uniquePractices, denominator, completed + goals),
+  };
 }

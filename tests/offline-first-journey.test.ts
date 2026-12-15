@@ -130,7 +130,7 @@ describe("OF-07 long offline journey (real repositories and detached runtimes)",
         // Re-open the same durable scope; app edits share the widget outbox.
         repo = new MemberRepository(uid, true);
         const local = await repo.load();
-        expect(local.habits.find(h => h.id === habits[0].id)).toMatchObject({ completed: true, rating: 5 });
+        expect(local.habits.find(h => h.id === habits[0].id)).toMatchObject({ completed: true, rating: 0 });
         for (let i = 1; i < habits.length; i++)
           await repo.update(habits[i].id, { completed: true, rating: i % 5 + 1, memo: "오프라인 " + n + "/" + i });
         const savedDay = await repo.load();
@@ -247,7 +247,7 @@ describe("OF-07 long offline journey (real repositories and detached runtimes)",
       const reopened = await repo.load();
       expect(reopened.history[before.day]).toEqual(before.history[before.day]);
       expect(Object.keys(reopened.history).sort()).toEqual([before.day, reopened.day].sort());
-      expect(reopened.habits[0]).toMatchObject({ completed: true, rating: 5, memo: "" });
+      expect(reopened.habits[0]).toMatchObject({ completed: true, rating: 0, memo: "" });
       expect(reopened.state.outbox).toEqual([]);
       expect(fetch).not.toHaveBeenCalled();
     } finally { repo?.close(); }

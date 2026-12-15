@@ -158,10 +158,10 @@ test("email confirmation, two-device offline sync, conflict resolution, import a
     ).toBeVisible();
     await secondContext.setOffline(true);
     await second
-      .getByRole("button", { name: "이전할 로컬 기록 5점", exact: true })
+      .getByRole("button", { name: "이전할 로컬 기록 실천하기", exact: true })
       .click();
     await expect(
-      second.getByRole("button", { name: "이전할 로컬 기록 5점", exact: true }),
+      second.getByRole("button", { name: "이전할 로컬 기록 실천 취소", exact: true }),
     ).toHaveAttribute("aria-pressed", "true");
     await secondContext.setOffline(false);
     await second.getByRole("button", { name: "계정 및 데이터 관리" }).click();
@@ -174,7 +174,7 @@ test("email confirmation, two-device offline sync, conflict resolution, import a
     await page.getByRole("button", { name: "닫기", exact: true }).click();
     await expandNormalCompleted(page);
     await expect(
-      page.getByRole("button", { name: "이전할 로컬 기록 5점", exact: true }),
+      page.getByRole("button", { name: "이전할 로컬 기록 실천 취소", exact: true }),
     ).toHaveAttribute("aria-pressed", "true", { timeout: 30000 });
     // Acknowledged memo edits must reach an independent browser, too.
     await page
@@ -184,7 +184,7 @@ test("email confirmation, two-device offline sync, conflict resolution, import a
       .getByPlaceholder("오늘의 느낌을 가볍게 남겨보세요.")
       .fill("기기 A에서 쓴 메모");
     await page
-      .getByRole("button", { name: "단순 체크만 하기", exact: true })
+      .getByRole("button", { name: "기록 저장", exact: true })
       .click();
     await page.getByRole("button", { name: "계정 및 데이터 관리" }).click();
     await openRecords(page);
@@ -212,19 +212,14 @@ test("email confirmation, two-device offline sync, conflict resolution, import a
     // Both devices edit the same base offline: neither candidate may disappear.
     await page.context().setOffline(true);
     await secondContext.setOffline(true);
-    await page
-      .getByRole("button", { name: "이전할 로컬 기록 3점", exact: true })
-      .click();
-    await second
-      .getByRole("button", { name: "이전할 로컬 기록 2점", exact: true })
-      .click();
-    await expect(
-      page.getByRole("button", { name: "이전할 로컬 기록 3점", exact: true }),
-    ).toHaveAttribute("aria-pressed", "true");
-    await expandNormalCompleted(second);
-    await expect(
-      second.getByRole("button", { name: "이전할 로컬 기록 2점", exact: true }),
-    ).toHaveAttribute("aria-pressed", "true");
+    const updateRating = async (device: typeof page, value: number) => {
+      await device.getByRole("heading",{name:"이전할 로컬 기록",exact:true}).click();
+      await device.getByRole("button",{name:"상세 "+value+"점"}).click();
+      await device.getByRole("button",{name:"기록 저장",exact:true}).click();
+      await expect(device.locator(".habit-card").filter({hasText:"이전할 로컬 기록"})).toHaveAttribute("data-rating",String(value));
+    };
+    await updateRating(page,3);
+    await updateRating(second,2);
     await page.context().setOffline(false);
     await page.getByRole("button", { name: "계정 및 데이터 관리" }).click();
     await openRecords(page);
@@ -248,9 +243,7 @@ test("email confirmation, two-device offline sync, conflict resolution, import a
       timeout: 30000,
     });
     await second.getByRole("button", { name: "닫기", exact: true }).click();
-    await expect(
-      second.getByRole("button", { name: "이전할 로컬 기록 2점", exact: true }),
-    ).toHaveAttribute("aria-pressed", "true");
+    await expect(second.locator(".habit-card").filter({hasText:"이전할 로컬 기록"})).toHaveAttribute("data-rating","2");
     // Bring both devices to the resolved baseline before another concurrent edit.
     await page.getByRole("button", { name: "계정 및 데이터 관리" }).click();
     await openRecords(page);
@@ -932,7 +925,7 @@ async function browserWidgetState(page: Page, title: string, completed: boolean)
   await page.getByRole("tab", { name: /전체/ }).click();
   await expect(page.locator(".saved-label")).toContainText("동기화 완료", { timeout: 30000 });
   if (completed) await expandNormalCompleted(page);
-  await expect(page.getByRole("button", { name: title + " 5점", exact: true }))
+  await expect(page.getByRole("button", { name: title + (completed ? " 실천 취소" : " 실천하기"), exact: true }))
     .toHaveAttribute("aria-pressed", String(completed), { timeout: 30000 });
   await expect(page.locator(".habit-card").filter({
     has: page.getByRole("heading", { name: title, exact: true }),
@@ -960,7 +953,7 @@ test("member cold widget completion and undo reach actual cloud and independent 
     await resumed.initialize();
     const pending = await resumed.load();
     expect(pending.habits.find(h => h.id === habit.id)).toMatchObject({
-      completed: true, rating: 5, memo: "기존 메모 보존",
+      completed: true, rating: 0, memo: "기존 메모 보존",
     });
     expect(pending.state.outbox).toHaveLength(1);
     const op = pending.state.outbox[0];
@@ -996,7 +989,7 @@ test("member cold widget completion and undo reach actual cloud and independent 
     expect(receipts[0].request).toEqual(JSON.parse(JSON.stringify(op)));
     expect(committed.version).toBe(committedRevision);
     expect(committed.version).toBeGreaterThan(baseline.version);
-    expect(committed.data).toMatchObject({ completed: true, rating: 5, memo: "기존 메모 보존" });
+    expect(committed.data).toMatchObject({ completed: true, rating: 0, memo: "기존 메모 보존" });
     const retry: CloudTransport = {
       prepare: () => cloud.prepare(), pull: cursor => cloud.pull(cursor),
       apply: async operation => {
@@ -1144,7 +1137,7 @@ test("member cold widget permits expired local credentials but rejects account c
     expect((await repo.state()).outbox).toEqual([]);
     expect((await repo.state()).sync?.phase).toBe("succeeded");
     expect((await serverEntry(client, habit.id, day)).data).toMatchObject({
-      completed: true, rating: 5, memo: "기존 메모 보존",
+      completed: true, rating: 0, memo: "기존 메모 보존",
     });
     expect(await operationReceipt(client, op.id)).toHaveLength(1);
   } finally {

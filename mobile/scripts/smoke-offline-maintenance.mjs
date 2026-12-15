@@ -93,7 +93,8 @@ export async function assertOfflineMaintenance(browser) {
     assert.equal(await page.evaluate(()=>window.__byeolharuColdResult.status),"saved");
     const saved=await getState(page);
     assert.equal(saved.outbox.length,2);
-    assert.equal(saved.entities["habit_entries:2026-11-30:"+habitId].data.rating,5);
+    assert.equal(saved.entities["habit_entries:2026-11-30:"+habitId].data.completed,true);
+    assert.equal(saved.entities["habit_entries:2026-11-30:"+habitId].data.rating,0);
     assert.equal(saved.entities["habit_entries:2026-11-29:"+habitId].data.rating,4);
     assert.deepEqual(errors,[]);
     assert.deepEqual(external,[]);
@@ -162,7 +163,8 @@ export async function assertOfflineMaintenance(browser) {
       assert.equal(backedUp.outbox.length,0);
       assert.equal(backedUp.sync.phase,"succeeded");
       assert.equal(backedUp.sync.finalPullPending,undefined);
-      assert.equal(backedUp.entities["habit_entries:2026-11-30:"+habitId].data.rating,5);
+      assert.equal(backedUp.entities["habit_entries:2026-11-30:"+habitId].data.completed,true);
+      assert.equal(backedUp.entities["habit_entries:2026-11-30:"+habitId].data.rating,0);
       assert.equal(backedUp.entities["habit_entries:2026-11-29:"+habitId].data.memo,"이전 날짜 기록");
       assert.deepEqual(external,[]);
       assert.deepEqual(errors,[]);
@@ -176,7 +178,7 @@ export async function assertOfflineMaintenance(browser) {
 // Standalone Release smoke, also reused by the full Debug browser smoke.
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const { chromium } = await import("@playwright/test");
-  const browser = await chromium.launch({ headless: true });
+  const browser = await chromium.launch({ headless: true, executablePath: process.env.CHROMIUM_PATH || undefined });
   try { await assertOfflineMaintenance(browser); }
   finally { await browser.close(); }
 }

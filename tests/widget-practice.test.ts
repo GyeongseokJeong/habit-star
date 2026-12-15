@@ -72,8 +72,8 @@ describe("widget practice transaction", () => {
       const first = await command(r, habit.id);
       expect(await r.applyWidgetPractice(first)).toBe("saved");
       const after = await r.load();
-      expect(after.habits[0]).toMatchObject({ completed: true, rating: 5, memo: "보존할 메모" });
-      expect(stats(after.habits, after.day)).toMatchObject({ completed: 1, average: 5 });
+      expect(after.habits[0]).toMatchObject({ completed: true, rating: 0, memo: "보존할 메모" });
+      expect(stats(after.habits, after.day)).toMatchObject({ completed: 1, average: 0 });
       expect(after.state.entities[key]).toEqual(before.state.entities[key]);
       expect(after.state.outbox).toEqual([]);
       expect(calculateConstellationGrowth(after).totalPoints).toBe(3);
@@ -97,7 +97,7 @@ describe("widget practice transaction", () => {
       expect(after.outbox.at(-1)?.changes).toHaveLength(2);
       expect(after.outbox.at(-1)?.changes[1]).toMatchObject({ kind: "days", day: c.day, data: { constellationOwner: "deer" } });
       expect(after.outbox.at(-1)?.changes[0]).toMatchObject({
-        kind: "habit_entries", id: habit.id, day: c.day, data: { completed: true, rating: 5 },
+        kind: "habit_entries", id: habit.id, day: c.day, data: { completed: true, rating: 0 },
       });
       const undo = await command(r, habit.id);
       const undoResults = await Promise.all([r.applyWidgetPractice(undo), r.applyWidgetPractice(undo)]);
@@ -173,7 +173,7 @@ describe("widget practice transaction", () => {
       const base = await command(r, habit.id);
       for (const completed of [false,true]) for (const rating of [0,1,2,3,4,5]) {
         const c = { ...base, expectedCompleted: completed, expectedRating: rating, completed: !completed };
-        const expected = completed ? 0 : (rating === 0 ? 5 : null);
+        const expected = completed ? 0 : (rating === 0 ? 0 : null);
         expect(widgetPracticeTargetRating(c)).toBe(expected);
       }
       for (const rating of [-1, 6, 1.5, NaN, Infinity]) {

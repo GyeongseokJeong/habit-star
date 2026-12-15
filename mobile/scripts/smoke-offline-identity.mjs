@@ -10,6 +10,17 @@ const scope = "member:" + memberId;
 const authKey = "byeolharu_android_auth_v1";
 const marker = "byeolharu_verified_user";
 
+const memberCard = page => page.getByRole("heading", {name:title,exact:true});
+async function ratePractice(page, rating) {
+  const heading=memberCard(page);
+  if (!await heading.isVisible()) await page.locator(".normal-done-toggle").click();
+  await heading.click();
+  const detail=page.getByRole("dialog");
+  await detail.getByRole("button",{name:"상세 "+rating+"점",exact:true}).click();
+  await detail.getByRole("button",{name:/^(실천 완료|기록 저장)$/}).click();
+  await detail.waitFor({state:"detached",timeout:8000});
+}
+
 async function seed(page, origin, expired, hydrated = true) {
   await page.goto(origin + "/__wrapup_fixture__");
   await page.evaluate(async ({memberId,habitId,title,scope,authKey,marker,expired,hydrated}) => {
@@ -69,9 +80,9 @@ export async function assertOfflineIdentity(browser, origin) {
       await seed(page,origin,true);
       await page.addInitScript(()=>Object.defineProperty(navigator,"onLine",{get:()=>false}));
       await page.goto(origin+"/",{waitUntil:"domcontentloaded"});
-      const star=page.getByRole("button",{name:title+" 4점",exact:true});
-      await star.waitFor({timeout:8000});
-      await star.click();
+      const heading=memberCard(page);
+      await heading.waitFor({timeout:8000});
+      await ratePractice(page,4);
       await page.waitForFunction(({scope,habitId})=>new Promise(resolve=>{
         const open=indexedDB.open("byeolharu-v2",1);
         open.onerror=()=>resolve(false);
@@ -116,12 +127,12 @@ export async function assertOfflineIdentity(browser, origin) {
       });
       await seed(page,origin,false);
       await page.goto(origin+"/",{waitUntil:"domcontentloaded"});
-      const star=page.getByRole("button",{name:title+" 4점",exact:true});
-      await star.waitFor({timeout:8000}); // proves the server response is not a startup dependency
+      const heading=memberCard(page);
+      await heading.waitFor({timeout:8000}); // proves the server response is not a startup dependency
       const before=await readState(page);
       release();
       await page.waitForFunction(marker=>localStorage.getItem(marker)===null,marker,{timeout:10000});
-      await star.waitFor({state:"hidden",timeout:10000});
+      await heading.waitFor({state:"hidden",timeout:10000});
       assert.ok(authRequests>0);
       // Auth lock has an actionable login entry on the full-screen loader.
       const loader=page.locator(".starlight-loading-full");
@@ -250,7 +261,7 @@ export async function assertOfflineIdentity(browser, origin) {
         window.dispatchEvent(new Event("online"));
       });
       release();
-      await page.getByRole("button",{name:title+" 4점",exact:true}).waitFor({timeout:10000});
+      await memberCard(page).waitFor({timeout:10000});
       assert.equal(await loader.count(),0);
       assert.equal(await page.locator(".byeolharu").getAttribute("data-launch-surface"), "presentable");
       assert.equal((await readState(page)).hydrated,true);
@@ -363,10 +374,9 @@ export async function assertForegroundSync(browser, origin) {
     });
     await page.clock.install({time:new Date()});
     await page.goto(origin+"/",{waitUntil:"domcontentloaded"});
-    const star=n=>page.getByRole("button",{name:title+" "+n+"점",exact:true});
-    await star(4).waitFor({timeout:8000});
+    await memberCard(page).waitFor({timeout:8000});
     assert.equal(await page.locator(".starlight-sync-home").count(),0,"offline home has no running progress");
-    await star(4).click();
+    await ratePractice(page,4);
     const local=await waitState(s=>entries(s).at(-1)?.data.rating===4);
     assert.ok(local.outbox.length>=2);
     const ids=local.outbox.map(x=>x.id);
@@ -461,10 +471,8 @@ export async function assertForegroundSync(browser, origin) {
     // Simulated elapsed minute: the old 30s idle poll would have run twice.
     await page.clock.fastForward(60000);
     assert.equal(count("initialize_profile"),1);
-    if(!await star(3).isVisible())
-      await page.locator(".normal-done-toggle").click();
-    await star(3).click();await waitState(s=>entries(s).at(-1)?.data.rating===3);
-    await star(2).click();await waitState(s=>entries(s).at(-1)?.data.rating===2);
+    await ratePractice(page,3);await waitState(s=>entries(s).at(-1)?.data.rating===3);
+    await ratePractice(page,2);await waitState(s=>entries(s).at(-1)?.data.rating===2);
     assert.equal(count("initialize_profile"),1,"rapid committed edits are batched");
     // Native activity can pause without a visibilitychange event. No new RPC
     // while the pending batch is due; the native active signal re-arms it.
@@ -510,8 +518,7 @@ export async function assertForegroundSync(browser, origin) {
     // production SDK or reviving a signed-out session: simulate a delayed
     // storage read error before the SDK removes the session.
     await page.keyboard.press("Escape");await page.keyboard.press("Escape");
-    if(!await star(1).isVisible())await page.locator(".normal-done-toggle").click();
-    await star(1).click();
+    await ratePractice(page,1);
     const pending=await waitState(s=>entries(s).at(-1)?.data.rating===1&&s.outbox.length>0);
     const pendingIds=pending.outbox.map(x=>x.id);
     failPrepare=true;
@@ -578,7 +585,7 @@ export async function assertForegroundSync(browser, origin) {
     revision=1; changes.length=0; applied.clear();
     await seed(page,origin,false);
     await page.goto(origin+"/",{waitUntil:"domcontentloaded"});
-    await star(4).waitFor({timeout:8000});
+    await memberCard(page).waitFor({timeout:8000});
     await page.evaluate(()=>{
       window.__syncOnline=true;
       window.dispatchEvent(new Event("online"));
@@ -594,7 +601,7 @@ export async function assertForegroundSync(browser, origin) {
     assert.ok(retained.outbox.some(op=>op.id===lateOperationId));
     assert.ok(entries(retained).some(row=>row.data.memo==="로그아웃 직전 다른 탭 기록"));
     assert.equal(await page.evaluate(marker=>localStorage.getItem(marker),marker),null);
-    assert.equal(await star(4).count(),0);
+    assert.equal(await memberCard(page).count(),0);
     console.log("PASS: successful logout retains a late committed member operation and hides that member scope");
 
   } finally {await page.close();}
