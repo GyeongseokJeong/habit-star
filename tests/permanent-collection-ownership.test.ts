@@ -96,3 +96,30 @@ it("only accepts hydrated member server ownership, unions stale pulls and drops 
     expect(parseRestorableState(await r.exportBackup(), r.scope).collectionOwnedIds).toBeUndefined();
   } finally { r.close(); other.close(); }
 });
+
+it("rebuilds member ownership from the server after restore without freeing a retired choice", async () => {
+  const r = member();
+  try {
+    await r.initialize();
+    await peak(r, 600);
+    await r.mutate(s => { s.hydrated = true; });
+    await r.acceptMemberCollectionOwnership(["retired"]);
+    const backup = await r.exportBackup();
+    // Discard only the randomly scoped in-memory test fixture.
+    await r.clear();
+    await r.initialize();
+    await r.restoreBackup(backup);
+    expect((await r.state()).collectionOwnedIds).toBeUndefined();
+    const cloud: CloudTransport = {
+      async apply() { throw Error("unexpected write"); },
+      async pull() { return { entities: [], cursor: 9, conflicts: [], collectionOwnedIds: ["retired"] }; },
+    };
+    await new SyncEngine(r, cloud).run();
+    const after = await r.state();
+    expect(after.collectionOwnedIds).toEqual(["retired"]);
+    expect(collectionChoiceStatus({
+      highestCommittedPoints: storedCollectionPeak(after),
+      ownedEarnedIds: after.collectionOwnedIds!,
+    })).toMatchObject({ usedChoices: 1, availableChoices: 0, nextChoiceAt: 800 });
+  } finally { r.close(); }
+});
