@@ -248,6 +248,9 @@ test("rapid memo keywords update immediately, keep the card steady, and persist 
   context,
 }) => {
   await openHome(page);
+  // The two completions can be in different time groups after startup.
+  const all = page.getByRole("tab", { name: "전체", exact: true });
+  await all.click();
   await expect(
     page.getByRole("button", { name: "새 습관 추가", exact: true }),
   ).toBeEnabled();
@@ -291,6 +294,7 @@ test("rapid memo keywords update immediately, keep the card steady, and persist 
   );
   await context.setOffline(false);
   await page.reload();
+  await all.click();
   await page.locator(".normal-done-toggle").click();
   await card.locator(".card-content").click();
   await expect(detail.getByRole("textbox")).toHaveValue(memo);
@@ -300,6 +304,7 @@ test("rapid memo keywords update immediately, keep the card steady, and persist 
   await expect(card.locator(".card-content p")).toHaveCount(0);
   await expect(card.locator(".daily-check")).toHaveAttribute("aria-pressed","true");
   await page.reload();
+  await all.click();
   await page.locator(".normal-done-toggle").click();
   await card.locator(".card-content").click();
   await expect(detail.getByRole("textbox")).toHaveValue("");

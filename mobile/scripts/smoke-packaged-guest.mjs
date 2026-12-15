@@ -258,7 +258,7 @@ try {
   await dialog.getByRole("button",{name:"러닝 20분 템플릿",exact:true}).click();
   assert.equal(await dialog.getByRole("button",{name:"주간 목표",exact:true}).getAttribute("aria-pressed"),"true");
   assert.equal(await dialog.getByLabel("주간 횟수").inputValue(),"3");
-  assert.equal(await dialog.getByRole("switch",{name:"이 습관 알림"}).getAttribute("aria-checked"),"false");
+  assert.equal(await dialog.getByLabel("하루 한 번만 인정").isChecked(),true);
   await dialog.getByRole("button",{name:"새 습관 추가하기",exact:true}).click();
   await dialog.waitFor({state:"detached",timeout:8000});
   await page.getByRole("tab",{name:"전체",exact:true}).click();
@@ -269,7 +269,25 @@ try {
   await page.getByRole("tab",{name:"전체",exact:true}).click();
   await undo.waitFor({timeout:8000});
   assert.equal(await page.locator(".wh-card .wh-name b").innerText(),"1");
-  console.log("PASS: weekly guest goal persists once across a packaged reload");
+  // The native alarm switch only exists with a Capacitor bridge. Verify the
+  // persisted template intent directly in this browser-based bundle smoke.
+  const definition = await page.evaluate(() => new Promise((resolve, reject) => {
+    const request = indexedDB.open("byeolharu-v2");
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const db = request.result;
+      const read = db.transaction("scopes").objectStore("scopes").get("guest");
+      read.onerror = () => reject(read.error);
+      read.onsuccess = () => {
+        const facts = Object.values(read.result.entities).flatMap(row => Object.values(row.data?.weeklyV1 ?? {}));
+        resolve(facts.find(fact => fact.type === "define" && fact.settings.title === "산책 연습"));
+      };
+      db.close();
+    };
+  }));
+  assert.deepEqual(definition.rule,{mode:"goal",n:3,once:true});
+  assert.equal(definition.settings.alarmEnabled,false);
+  console.log("PASS: weekly guest template, alarm opt-out and single check persist across a packaged reload");
   if(errors.length)throw new Error("Packaged app runtime exceptions: "+errors.join("\n")+"\nFailed resources: "+requests.join(", "));
   console.log("PASS: first-party guest UI mounted from packaged assets, no JS startup errors");
   // A fatal bundle must mark the *rendered* recovery surface for native
