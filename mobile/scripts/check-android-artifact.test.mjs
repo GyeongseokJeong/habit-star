@@ -285,7 +285,7 @@ test("standard Release artifacts enable background backup and Play signing requi
   const normal=workflow.slice(start,end), play=workflow.slice(end);
   assert.ok(start>=0 && end>start);
   assert.match(normal,/BYEOLHARU_BACKGROUND_RELEASE_ENABLED: "1"/);
-  assert.match(normal,/\.\/gradlew bundleRelease/);
+  assert.match(normal,/gradle-ci\.sh bundleRelease/);
   assert.match(normal,/check-android-artifact\.mjs aab/);
   assert.match(normal,/check-android-artifact\.mjs apk/);
   assert.match(normal,/node mobile\/scripts\/smoke-offline-maintenance\.mjs/);

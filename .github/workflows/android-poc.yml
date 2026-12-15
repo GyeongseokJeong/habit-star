@@ -64,6 +64,7 @@ jobs:
           QA: ${{ inputs.build_qa }}
         run: |
           test "$GITHUB_REF" = refs/heads/main && test "$GITHUB_ACTOR" = "$OWNER" || exit 1
+          test "$GITHUB_TRIGGERING_ACTOR" = "$OWNER"
           test "$SIGN" != "$QA"
           echo "Delivery for $GITHUB_SHA" > "$RUNNER_TEMP/test.txt"
           bash mobile/scripts/signing/delivery.sh seal "$RUNNER_TEMP/test.txt"
@@ -80,6 +81,8 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
+          cache: gradle
+          cache-dependency-path: mobile/package-lock.json
       - name: Exercise signing with isolated test keys
         run: |
           node --test mobile/scripts/signing/security.test.mjs
@@ -127,7 +130,7 @@ jobs:
         run: npm run android:sync
         working-directory: mobile
       - name: Compile packaged guest APK
-        run: ./gradlew assembleDebug --no-daemon
+        run: bash ../scripts/gradle-ci.sh assembleDebug
         working-directory: mobile/android
       - name: Test native cold reminder identity against the shared planner
         run: node mobile/scripts/test-cold-reminder-native-key.mjs
@@ -180,6 +183,8 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
+          cache: gradle
+          cache-dependency-path: mobile/package-lock.json
       - run: pnpm install --frozen-lockfile
       - name: Build release Android App Bundle
         working-directory: mobile
@@ -192,7 +197,7 @@ jobs:
           npm run android:init
           npm run android:sync
           cd android
-          ./gradlew bundleRelease --no-daemon
+          bash ../scripts/gradle-ci.sh bundleRelease
       - name: Install Chromium for standard Release backup smoke
         run: pnpm exec playwright install --with-deps chromium
       - name: Exercise standard Release packaged worker and offline maintenance
@@ -203,7 +208,7 @@ jobs:
           node mobile/scripts/check-android-artifact.mjs aab mobile/android/app/build/outputs/bundle/release/app-release.aab "$RUNNER_TEMP/bundletool.jar"
       - name: Check the Release APK without publishing an installable production package
         working-directory: mobile/android
-        run: ./gradlew assembleRelease --no-daemon
+        run: bash ../scripts/gradle-ci.sh assembleRelease
       - name: Verify unsigned APK and bind the unsigned bundle to this build
         run: |
           set -euo pipefail
@@ -216,7 +221,7 @@ jobs:
           echo "bundle_hash=$(sha256sum "$bundle_dir/app-release.aab" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
         id: provenance
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.sign_internal && github.actor == github.repository_owner && inputs.recipient_certificate != ''
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.sign_internal && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && inputs.recipient_certificate != ''
         with:
           name: byeolharu-android-release-unsigned
           path: |
@@ -227,7 +232,7 @@ jobs:
           retention-days: 1
 
   qa-apk:
-    if: github.event_name == 'pull_request' || (github.ref == 'refs/heads/main' && inputs.build_qa && github.actor == github.repository_owner)
+    if: github.event_name == 'pull_request' || (github.ref == 'refs/heads/main' && inputs.build_qa && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner)
     permissions:
       contents: read
     runs-on: ubuntu-24.04
@@ -251,6 +256,8 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
+          cache: gradle
+          cache-dependency-path: mobile/package-lock.json
       - name: Compile isolated QA APK
         run: |
           pnpm install --frozen-lockfile
@@ -262,12 +269,14 @@ jobs:
           npm run android:init
           npm run android:sync
           cd android
-          ./gradlew assembleRelease --no-daemon
+          bash ../scripts/gradle-ci.sh assembleRelease
       - name: Validate real QA application ID, label, build number and native features
         run: |
           cp mobile/android/app/build/outputs/apk/release/app-release-unsigned.apk byeolharu-qa.apk
           node mobile/scripts/check-android-artifact.mjs apk byeolharu-qa.apk "$ANDROID_HOME/build-tools/36.0.0/aapt"
           node mobile/scripts/check-guest-boot-manifest.mjs byeolharu-qa.apk
+      - name: Exercise QA key continuity on the real APK without publishing the fixture
+        run: bash mobile/scripts/signing/test-qa.sh byeolharu-qa.apk
       - name: Seal unsigned QA build for offline QA signing
         if: github.event_name == 'workflow_dispatch'
         env:
@@ -286,7 +295,7 @@ jobs:
           retention-days: 7
 
   sign-internal:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.sign_internal && github.actor == github.repository_owner && inputs.recipient_certificate != ''
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.sign_internal && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && inputs.recipient_certificate != ''
     needs: [release-bundle, android-packaged-guest-step9]
     timeout-minutes: 15
     runs-on: ubuntu-24.04

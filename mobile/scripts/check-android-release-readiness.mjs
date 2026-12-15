@@ -32,7 +32,7 @@ export function inspectReleaseSources({ config, workflow, patcher, packageJson, 
     block("DEBUG_APP_ID", "Preserve the existing installed test package.");
   if (!/patchGradleVersion\(gradle, readAndroidVersion\(mobileRoot\)\)/.test(patch) || !patch.includes("native/MainActivity.java.template"))
     block("UNVERSIONED_NATIVE_CONFIGURATION", "Generated native project must use versioned templates and shared Android version.");
-  if (!/^\s*release-bundle:\s*$/m.test(ci) || !/^\s*BYEOLHARU_ANDROID_RELEASE: "1"\s*$/m.test(ci) || !/^\s*\.\/gradlew bundleRelease --no-daemon\s*$/m.test(ci))
+  if (!/^\s*release-bundle:\s*$/m.test(ci) || !/^\s*BYEOLHARU_ANDROID_RELEASE: "1"\s*$/m.test(ci) || !/^\s*bash \.\.\/scripts\/gradle-ci\.sh bundleRelease\s*$/m.test(ci))
     block("NO_RELEASE_BUNDLE_PIPELINE", "Expected a dedicated generated release AAB pipeline.");
   if (!/^\s*node mobile\/scripts\/check-android-artifact\.mjs aab /m.test(ci) ||
       !/node mobile\/scripts\/check-android-artifact\.mjs apk /m.test(ci) ||

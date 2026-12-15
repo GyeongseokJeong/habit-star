@@ -20,7 +20,7 @@ test("missing configuration, final validation or protected signing fail closed",
     ["versionJson", '{"code":0,"name":"latest"}', "INVALID_ANDROID_VERSION"],
     ["config", sources.config.replace('appId: "app.byeolharu.android"', 'appId: "invalid"'), "RELEASE_APP_ID_OR_LABEL"],
     ["patcher", '/* patchGradleVersion(gradle, readAndroidVersion(mobileRoot)) */', "UNVERSIONED_NATIVE_CONFIGURATION"],
-    ["workflow", sources.workflow.replace("./gradlew bundleRelease --no-daemon", "# ./gradlew bundleRelease --no-daemon"), "NO_RELEASE_BUNDLE_PIPELINE"],
+    ["workflow", sources.workflow.replace("bash ../scripts/gradle-ci.sh bundleRelease", "# bash ../scripts/gradle-ci.sh bundleRelease"), "NO_RELEASE_BUNDLE_PIPELINE"],
     ["workflow", sources.workflow.replace("node mobile/scripts/check-android-artifact.mjs aab ", "# node mobile/scripts/check-android-artifact.mjs aab "), "NO_FINAL_ARTIFACT_VERIFICATION"],
     ["workflow", sources.workflow.replace("environment: play-internal", "# environment: play-internal"), "NO_PROTECTED_SIGNING_PIPELINE"],
   ]) {
