@@ -2087,7 +2087,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
             // The selected tab survives after the final pending card moves.
             const fallback = habit.completed
               ? document.getElementById("tab-" + activeTab)
-              : (document.querySelector<HTMLButtonElement>(".normal-done-toggle")
+              : (document.querySelector<HTMLButtonElement>(".normal-done-toggle:not(.wh-done-toggle)")
                 ?? document.getElementById("tab-" + activeTab));
             (next ?? fallback)?.focus();
             normalFocusTimer.current = null;
@@ -2701,7 +2701,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
                   const focusedCard = document.activeElement?.closest<HTMLElement>("[data-habit-id]");
                   if (focusedCard?.dataset.habitId === detail.id) {
                     const survivingControl = document.querySelector<HTMLButtonElement>(
-                      compactView ? ".compact-done-toggle" : ".normal-done-toggle",
+                      compactView ? ".compact-done-toggle:not(.wh-done-toggle)" : ".normal-done-toggle:not(.wh-done-toggle)",
                     ) ?? document.getElementById("tab-" + activeTab);
                     survivingControl?.focus();
                   }

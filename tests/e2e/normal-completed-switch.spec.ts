@@ -165,7 +165,7 @@ for (const width of [320, 390, 430]) {
 }
 
 for (const width of [320, 360, 390, 430]) {
-  test(`normal habit cards keep a separate 44px check and optional detail stars at ${width}px`, async ({ page }) => {
+  test(`normal habit cards keep a separate 44px check and optional memo keywords at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
     await openHome(page);
     await page.getByRole("tab", { name: "전체", exact: true }).click();

@@ -51,11 +51,12 @@ for (const compact of [false, true]) {
     const section = page.locator(".wh-section");
     const cards = section.locator(".wh-card");
     const buttons = cards.locator(".wh-action");
-    const goal = buttons.first(),
-      limit = buttons.last();
+    const goalRow = section.locator('[data-mode="goal"]');
+    const limitRow = section.locator('[data-mode="limit"]');
+    const goal = goalRow.locator(".wh-action"), limit = limitRow.locator(".wh-action");
     await expect(section).not.toContainText("평가해요");
-    await expect(cards.locator(".wh-badge")).toHaveText(["목표", "제한"]);
-    await expect(buttons).toHaveText(["실천", "기록"]);
+    await expect(cards.locator(".wh-badge")).toHaveText(["제한"]);
+    await expect(buttons).toHaveText(["", "음주 기록"]);
     await expect(cards.locator("progress")).toHaveCount(compact ? 0 : 1);
     expect(
       await buttons.evaluateAll((nodes) =>
@@ -63,7 +64,7 @@ for (const compact of [false, true]) {
           const rect = node.getBoundingClientRect();
           return (
             rect.height >= 44 &&
-            rect.width === nodes[0].getBoundingClientRect().width &&
+            rect.width >= 44 &&
             getComputedStyle(node).backgroundColor ===
               getComputedStyle(nodes[0]).backgroundColor
           );
@@ -71,32 +72,32 @@ for (const compact of [false, true]) {
       ),
     ).toBe(true);
     await goal.click();
-    await expect(goal).toHaveText("오늘 실천");
+    await expect(goal).toHaveAttribute("aria-pressed", "true");
     await limit.click();
-    await expect(limit).toHaveText("오늘 기록");
+    await expect(limit).toHaveText("기록 취소");
     const notice = page.locator(".home-undo");
     await expect(notice).toBeVisible();
     const bar = (await notice.boundingBox())!;
     const button = (await limit.boundingBox())!;
     expect(bar.y).toBeGreaterThanOrEqual(button.y + button.height);
     expect(bar.y).toBeGreaterThan(500);
-    await expect(cards.first().locator("em")).toHaveText("2회 남음");
-    await expect(cards.last().locator("em")).toHaveText("최대 2회");
-    await cards.last().locator(".wh-name").click();
+    await expect(goalRow.locator("em")).toHaveText("2회 남음");
+    await expect(limitRow.locator("em")).toHaveText("최대 2회");
+    await limitRow.locator(".wh-name").click();
     await expect(page.getByRole("dialog")).toContainText(
       "12.21(월) 오전 5시부터 평가해요",
     );
     await page.getByRole("button", { name: "닫기", exact: true }).click();
-    await cards.first().locator(".wh-name").click();
+    await goalRow.locator(".wh-name").click();
     await expect(page.locator(".wh-stars")).toHaveCount(0);
     await page.getByRole("dialog").getByRole("textbox").fill("걷기");
     await page.getByRole("button", { name: "수정한 기록 저장" }).click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await goal.click();
-    await expect(goal).toHaveText("실천");
+    await expect(goal).toHaveAttribute("aria-pressed", "false");
     await page.getByRole("button", { name: "실행 취소" }).click();
-    await expect(goal).toHaveText("오늘 실천");
-    await cards.first().locator(".wh-name").click();
+    await expect(goal).toHaveAttribute("aria-pressed", "true");
+    await goalRow.locator(".wh-name").click();
     await expect(page.getByRole("button", { name: /^[1-5]점$/ })).toHaveCount(0);
     await expect(page.getByRole("dialog").getByRole("textbox")).toHaveValue(
       "걷기",
@@ -105,16 +106,15 @@ for (const compact of [false, true]) {
       await page.clock.setFixedTime(new Date(`2026-12-${day}T05:00:00+09:00`));
       await page.reload();
       await all.click();
-      await expect(buttons).toHaveText(["실천", "기록"]);
+      await expect(buttons).toHaveText(["", "음주 기록"]);
       if (day === 21) {
         await expect(cards.locator("b")).toHaveText(["0", "0"]);
         await expect(section.locator(".wh-call")).toHaveCount(0);
       } else {
         await goal.click();
         await limit.click();
-        await expect(cards.locator("em")).toHaveText(
-          day === 16 ? ["1회 남음", "한도 도달"] : ["목표 달성", "1회 초과"],
-        );
+        await expect(goalRow.locator("em")).toHaveText(day === 16 ? "1회 남음" : "목표 달성");
+        await expect(limitRow.locator("em")).toHaveText(day === 16 ? "한도 도달" : "1회 초과");
       }
       expect(
         await page.evaluate(

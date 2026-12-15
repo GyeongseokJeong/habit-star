@@ -5662,7 +5662,7 @@ html[data-byeolharu-theme="dark"] .byeolharu.light .closing-copy p { color: #e1d
 .habit-card:has(.daily-check) { grid-template-columns: auto minmax(0, 1fr) auto auto; align-items:center; padding:10px; column-gap:6px; }
 .habit-card .card-check:has(.daily-check) { grid-column:4; grid-row:1; min-height:44px; padding:0; border:0; }
 .daily-check { border:0; background:transparent; color:var(--muted); width:44px; height:44px; border-radius:12px; display:grid; place-items:center; }
-.daily-check span {
+.daily-check span, .wh-check span {
   display: grid;
   place-items: center;
   width: 23px;
@@ -5670,8 +5670,8 @@ html[data-byeolharu-theme="dark"] .byeolharu.light .closing-copy p { color: #e1d
   border-radius: 50%;
   border: 1.5px solid currentColor;
 }
-.daily-check[aria-pressed=true] span { background: var(--sage); color: var(--bg); border-color: var(--sage); }
-.compact-habit-card .daily-check span { width: 22px; height: 22px; }
+.daily-check[aria-pressed=true] span, .wh-check[aria-pressed=true] span { background: var(--sage); color: var(--bg); border-color: var(--sage); }
+.compact-habit-card .daily-check span, .compact .wh-check span { width: 22px; height: 22px; }
 .compact-habit-card { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; }
 .compact-habit-card .daily-check { margin-right:6px; }
 .habit-card .compact-habit-detail, .compact-habit-card .compact-habit-detail,
@@ -5713,7 +5713,7 @@ html[data-byeolharu-theme="dark"] .byeolharu.light .closing-copy p { color: #e1d
   font:inherit; font-size:.88rem; font-weight:650; padding:0; cursor:pointer; overflow-wrap:anywhere;
 }
 .wh-row button.wh-name { flex:1; text-align:left; justify-content:flex-start; gap:10px; min-width:0; }
-.wh-name > span:last-child { min-width:0; flex:1; }
+.wh-name .wh-info { min-width:0; flex:1; }
 .wh-name strong,.wh-name small,.wh-series small { display:block; }
 /* Separate the weekly outcome from today's record on the right. */
 .wh-title, .wh-count, .wh-count em {
@@ -5742,7 +5742,7 @@ html[data-byeolharu-theme="dark"] .byeolharu.light .closing-copy p { color: #e1d
   border: 0;
   border-radius: 4px;
   overflow: hidden;
-  width: min(155px, 100%);
+  width: min(116px, 100%);
   height: 4px;
   margin: 6px 0 1px;
   background: var(--goal-bg);
@@ -5763,19 +5763,14 @@ html[data-byeolharu-theme="dark"] .byeolharu.light .closing-copy p { color: #e1d
   font: 22px/1 var(--font-emoji), sans-serif;
   background: var(--soft);
 }
-[data-mode="goal"] .wh-icon { background: var(--gold-soft); }
-.wh-row .wh-action {
-  border: 1px solid var(--control-border);
-  color: var(--body);
-  border-radius: 12px;
-  width: 90px;
-  padding: 0 4px;
-  font-size: 13px;
-  word-break: keep-all;
-}
-.wh-action svg { flex: none; }
-.wh-action[aria-pressed=true] { background: var(--control-bg); border-color: transparent; }
-[data-mode="goal"] .wh-action[aria-pressed=true] { background: var(--sage-soft); color: var(--sage); }
+.wh-section .wh-card { gap: 2px; min-height: 68px; padding: 10px 8px 10px 12px; }
+.wh-section.compact .wh-card { min-height: 64px; padding: 8px 6px 8px 10px; }
+.wh-row .wh-check { width: 44px; color: var(--muted); border-radius: 12px; }
+.wh-row .wh-log { color: var(--limit-fg); font-size: 13px; padding: 0 5px; white-space: nowrap; }
+.wh-detail-arrow { flex: none; color: var(--muted); margin-inline: 10px; }
+.wh-done-toggle { flex-wrap: wrap; }
+.wh-done-toggle > span:last-child { margin-left: auto; }
+.wh-row .wh-action[aria-disabled=true] { cursor: wait; }
 .wh-card[data-status="achieved"] em { color: var(--sage); font-weight: 650; }
 .wh-card[data-status="over"] em { color: var(--danger); font-weight: 650; }
 .wh-panel .wh-series [data-status="achieved"],.wh-panel .wh-series [data-status="confirmed"] { background:color-mix(in srgb,var(--sage) 15%,var(--surface)); color:var(--sage); }
@@ -5836,7 +5831,6 @@ html[data-byeolharu-theme="dark"] .byeolharu.light .closing-copy p { color: #e1d
 .wh-heading small { font-size: 12px; }
 .wh-section.compact { margin-top: 8px; }
 .compact .wh-title strong { font-size: 14px; }
-.compact .wh-action { width: 87px; }
 .compact .wh-icon, .compact-habit-emoji {
   flex: none;
   min-width: 33px;
@@ -5916,10 +5910,11 @@ html[data-byeolharu-theme="dark"] .byeolharu.light .closing-copy p { color: #e1d
 }
 @media (max-width: 360px) {
   .home-date { font-size: 11px; margin-left: 6px; padding-left: 6px; }
-  .wh-card, .compact .wh-card { padding: 9px 6px; gap: 4px; }
+  .wh-section .wh-card, .wh-section.compact .wh-card { padding: 9px 4px 9px 9px; gap: 0; }
   .wh-row button.wh-name { gap: 6px; }
   .wh-icon { min-width: 32px; height: 32px; font-size: 19px; }
-  .wh-card .wh-action { width: 81px; font-size: 12px; }
+  .wh-section .wh-done-toggle .completed-preview { display: none; }
+  .wh-detail-arrow { margin-inline: 3px; }
   .wh-count, .wh-title { column-gap: 4px; }
   .wh-name small.wh-count { font-size: 11px; }
 }

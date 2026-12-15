@@ -21,8 +21,8 @@ for (const width of [320, 360, 390, 412, 430])
       await page.getByRole("button", { name: "다크 모드로 전환" }).click();
     await add(page, "운동하기", "주간 목표");
     await add(page, "음주 줄이기", "주간 제한");
-    const goal = page.getByRole("button", { name: "운동하기 실천하기" });
-    const limit = page.getByRole("button", { name: "음주 줄이기 1회 기록" });
+    const goal = page.getByRole("button", { name: "운동하기 1회 추가" });
+    const limit = page.getByRole("button", { name: "음주 줄이기 음주 1회 기록" });
     for (let i = 0; i < 2; i++) {
       await goal.click();
       await page.waitForTimeout(400);
