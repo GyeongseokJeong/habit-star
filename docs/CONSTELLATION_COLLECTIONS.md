@@ -59,3 +59,16 @@ Route: new-feature + ui + art + android + implementation + data. 동일 모델�
 | 실제 Android APK/AAB 설치·동일 서명 Play 업데이트·실기기 | NOT RUN (로컬 Android SDK/실기기 없음). CI의 실제 APK 검증 및 이후 별도 기기 인수 필요. |
 
 Refs #191. 기존 운영 데이터/DB/정식 배포/결제/계측 변경 없음.
+
+## 획득 대상 확인
+
+기본 3종과 신규 획득 목록은 `lib/constellation/collection-releases.json`에서 관리한다. 승인 원화가 카탈로그에 있어도 획득 목록에 자동 등록되지 않는다. 목록에서 내려간 작품의 기존 소장권은 유지한다. 앱과 PostgreSQL 모두 영문 소문자로 시작하는 최대 64자의 ID를 사용한다.
+
+1. `node scripts/verify-constellation-assets.mjs`로 원화·변환본 해시, 규격, 6단계, 기본 작품과 획득 대상 중복 여부를 확인한다.
+2. 검증할 서버에서 아래 읽기 전용 쿼리 결과의 JSON 배열 값만 로컬 파일로 저장한다. 회원 소장표나 인증 정보는 필요하지 않다.
+3. `node scripts/check-collection-releases.mjs claimable.json`으로 앱과 대조한다. 불일치 시 신규 작품 출시를 보류한다. 이 명령은 서버에 연결하거나 출시 상태를 변경하지 않는다.
+
+```sql
+select coalesce(jsonb_agg(id order by id), '[]'::jsonb) as claimable
+from private.collection_release where claimable;
+```

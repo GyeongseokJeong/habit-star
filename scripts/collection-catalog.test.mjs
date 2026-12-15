@@ -4,7 +4,7 @@ import { copyFileSync, mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync }
 import { createHash } from "node:crypto";
 import { dirname, join, resolve } from "node:path";
 import { tmpdir } from "node:os";
-import { catalog, collectionPaths, publicArtworkMasters, runtimeArtworkPaths, validateCollectionCatalog, verifyCollectionAssets } from "./collection-catalog.mjs";
+import { checkCollectionReleases, releases, catalog, collectionPaths, publicArtworkMasters, runtimeArtworkPaths, validateCollectionCatalog, verifyCollectionAssets } from "./collection-catalog.mjs";
 
 const repo = resolve(import.meta.dirname, "..");
 const classic = catalog.collections[0];
@@ -142,4 +142,19 @@ test("all twelve exact user-approved worldtree V2 originals stay in stage order"
   assert.equal(new Set(tree.stages.flatMap(row => [row.portrait.sha256, row.home.sha256])).size, 12);
   assert.equal(runtimeArtworkPaths().filter(path => path.startsWith("assets/constellation-collections/worldtree/")).length, 12);
   verifyCollectionAssets(repo, catalog);
+});
+
+test("approved artwork, permanent free access and earned releases are different contracts", () => {
+  const candidate = { collections: [...catalog.collections, another] };
+  const ready = { free: releases.free, earned: [another.id] };
+  checkCollectionReleases(candidate, { ...ready, earned: [] }, []);
+  checkCollectionReleases(candidate, ready, ["fixture"]);
+  assert.throws(() => checkCollectionReleases(candidate, ready, []), /differ/);
+  assert.throws(() => checkCollectionReleases(candidate, ready, ["fixture","extra"]), /differ/);
+  assert.throws(() => checkCollectionReleases(candidate, { ...ready, earned: ["fixture","fixture"] }), /Duplicate/);
+  assert.throws(() => checkCollectionReleases(candidate, { ...ready, earned: ["whale"] }), /free/);
+  assert.throws(() => checkCollectionReleases(catalog, ready), /missing approved/);
+  assert.throws(() => checkCollectionReleases(expanded, ready), /missing approved/);
+  for (const id of [null, undefined, "x".repeat(65)])
+    assert.throws(() => validateCollectionCatalog({ collections: [classic, { ...another, id }] }), /Invalid or duplicate/);
 });

@@ -1,3 +1,4 @@
+import releases from "./collection-releases.json";
 import catalog from "./collection-assets.json";
 import { CONSTELLATION_ART, type ConstellationStageNumber } from "./art";
 
@@ -44,7 +45,7 @@ export type ConstellationCollection = {
 export function createCollectionRegistry(entries: readonly CollectionAssetEntry[]): ConstellationCollection[] {
   const ids = new Set<string>();
   return entries.map((entry) => {
-    if (!/^[a-z][a-z0-9-]*$/.test(entry.id) || ids.has(entry.id) ||
+    if (typeof entry.id !== "string" || !/^[a-z][a-z0-9-]{0,63}$/.test(entry.id) || ids.has(entry.id) ||
         !entry.label.trim() || entry.approved !== true || !entry.approval.trim() || entry.stages.length !== 6) {
       throw new Error("Invalid constellation collection: " + entry.id);
     }
@@ -69,7 +70,7 @@ export function createCollectionRegistry(entries: readonly CollectionAssetEntry[
 /** Art approval is not an ownership grant. Keep today's three free collections
  * available without making future catalog entries automatically selectable. */
 export const CONSTELLATION_COLLECTIONS = createCollectionRegistry(catalog.collections);
-const BASE_COLLECTION_IDS = new Set(["deer", "whale", "worldtree"]);
+const BASE_COLLECTION_IDS = new Set(releases.free);
 export function isBaseCollectionId(id: string): boolean {
   return BASE_COLLECTION_IDS.has(id);
 }
@@ -81,7 +82,7 @@ export const BASE_COLLECTIONS = getBaseCollections();
 /** A separate, explicit release list. Artwork approval is NOT release.
  * Keep in sync with the private server catalog. Fourth collection work
  * adds approved artwork and both release gates in a separate reviewed change. */
-export const RELEASED_EARNED_COLLECTION_IDS: readonly string[] = Object.freeze([]);
+export const RELEASED_EARNED_COLLECTION_IDS: readonly string[] = Object.freeze([...releases.earned]);
 export function isEarnedCollectionId(value: unknown): value is string {
   return typeof value === "string" && /^[a-z][a-z0-9-]{0,63}$/.test(value) && !isBaseCollectionId(value);
 }

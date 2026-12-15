@@ -48,7 +48,7 @@ export function validateCollectionCatalog(value) {
   assert.ok(Array.isArray(value.collections) && value.collections.length > 0, "Empty collection catalog");
   const ids = new Set();
   for (const entry of value.collections) {
-    assert.ok(/^[a-z][a-z0-9-]*$/.test(entry.id) && !ids.has(entry.id), "Invalid or duplicate collection ID");
+    assert.ok(typeof entry.id === "string" && /^[a-z][a-z0-9-]{0,63}$/.test(entry.id) && !ids.has(entry.id), "Invalid or duplicate collection ID");
     assert.ok(typeof entry.label === "string" && entry.label.trim(), "Missing collection label");
     assert.equal(entry.approved, true, "Collection is not approved");
     assert.ok(typeof entry.approval === "string" && entry.approval.trim(), "Missing artwork approval reference");
@@ -76,6 +76,24 @@ export function validateCollectionCatalog(value) {
   assert.ok(ids.has("deer"), "Missing classic collection");
   return value.collections;
 }
+
+// The build and app read the same explicit release list. Never infer release
+// from presence on disk. An optional server export contains claimable IDs only.
+export const releases = JSON.parse(readFileSync(join(root, "lib/constellation/collection-releases.json"), "utf8"));
+export function checkCollectionReleases(value, policy, serverIds) {
+  const approved = new Set(validateCollectionCatalog(value).map(c => c.id));
+  assert.deepEqual(policy.free, ["deer", "whale", "worldtree"], "Free collection policy changed");
+  assert.ok(Array.isArray(policy.earned), "Expected earned release list");
+  const ids = [...policy.free, ...policy.earned];
+  assert.equal(new Set(ids).size, ids.length, "Duplicate or free release ID");
+  for (const id of ids) assert.ok(approved.has(id), "Release missing approved assets: " + id);
+  if (serverIds !== undefined) {
+    assert.ok(Array.isArray(serverIds), "Expected server claimable ID array");
+    assert.deepEqual([...serverIds].sort(), [...policy.earned].sort(), "Server and app releases differ");
+  }
+}
+
+checkCollectionReleases(catalog, releases);
 
 export function runtimeArtworkPaths(value = catalog) {
   return validateCollectionCatalog(value).flatMap(entry =>
