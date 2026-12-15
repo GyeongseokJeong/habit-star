@@ -5965,6 +5965,8 @@ html[data-byeolharu-theme="dark"] .byeolharu.light .closing-copy p { color: #e1d
 .closing-reminder { color: var(--muted); margin: 0 0 10px; font-size: 12px; }
 .metric-label { display: inline-flex; align-items: center; gap: 2px; }
 .routine-heading .add-button, .wh-heading button {
+  min-width: 44px;
+  justify-content: flex-end;
   background: none;
   border: 0;
   padding: 0;

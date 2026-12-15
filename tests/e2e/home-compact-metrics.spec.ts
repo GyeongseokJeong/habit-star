@@ -37,6 +37,7 @@ for (const width of [320, 390, 430]) {
       const add = page.getByRole("button", { name: "새 습관 추가", exact: true });
       const addBounds = await add.boundingBox();
       expect(addBounds).not.toBeNull();
+      expect(addBounds!.width).toBeGreaterThanOrEqual(44);
       expect(addBounds!.height).toBeGreaterThanOrEqual(44);
       await expect(add).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
       await expect(add).toHaveText("추가");
