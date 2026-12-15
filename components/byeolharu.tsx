@@ -6,7 +6,9 @@ import { validRule, weekStart, type Rule } from "@/lib/habits/weekly-policy";
 import { same } from "@/lib/habits/domain";
 import { addCalendarDays as shift } from "@/lib/habits/record-day";
 import { useHomeNotice } from "./home-notice";
-import { WeeklySection, WeeklyConfirmation, WeeklyReview, WeeklyDetail, dateLabel, ruleLabel, type WeeklyPage } from "./weekly-habits";
+import { HABIT_ICONS, QUICK_HABIT_ICONS, QUICK_TEMPLATES, TEMPLATE_GROUPS } from "@/lib/habits/habit-templates";
+import { ruleLabel, ruleUnit, limitActivity } from "@/lib/habits/weekly-labels";
+import { WeeklySection, WeeklyConfirmation, WeeklyReview, WeeklyDetail, dateLabel, type WeeklyPage } from "./weekly-habits";
 import type { NativeStarlightSave } from "@/lib/constellation/starlight-png";
 
 import {
@@ -119,62 +121,12 @@ const GROUPS = {
     range: "17:00 – 05:00",
   },
 };
-const EMOJIS = [
-  "💧",
-  "🏃‍♂️",
-  "🥗",
-  "📚",
-  "🧘‍♂️",
-  "✍️",
-  "💪",
-  "🌱",
-  "🎨",
-  "💻",
-  "🛏️",
-  "🎵",
-];
 const WEEKDAYS = [1, 2, 3, 4, 5, 6, 0];
 const REPEAT_PRESETS = [
   { label: "매일", days: WEEKDAYS },
   { label: "평일", days: WEEKDAYS.slice(0, 5) },
   { label: "주말", days: WEEKDAYS.slice(5) },
 ];
-const MORE_EMOJIS = [
-  "💊", "🌙", "☕", "❤️", "🥾", "🚶", "🚴", "🏊",
-  "🤸", "🪥", "🧹", "🧺", "🍳", "🪴", "📝", "✅",
-  "📅", "📖", "💌", "🧠", "🗂️", "🙏", "🍎", "🧗",
-];
-const HABIT_TEMPLATES: {
-  title: string;
-  icon: string;
-  timeGroup: TimeGroup;
-  scheduledTime: string;
-}[] = [
-  { title: "물 마시기", icon: "💧", timeGroup: "morning", scheduledTime: "07:00" },
-  { title: "가벼운 운동", icon: "🏃", timeGroup: "morning", scheduledTime: "07:30" },
-  { title: "10분 산책", icon: "🚶", timeGroup: "day", scheduledTime: "13:00" },
-  { title: "집중 25분", icon: "💻", timeGroup: "day", scheduledTime: "14:00" },
-  { title: "독서 20분", icon: "📚", timeGroup: "night", scheduledTime: "21:30" },
-  { title: "하루 기록하기", icon: "✍️", timeGroup: "night", scheduledTime: "21:00" },
-  { title: "스트레칭", icon: "🧘", timeGroup: "night", scheduledTime: "22:00" },
-  { title: "일찍 잠들기", icon: "🌙", timeGroup: "night", scheduledTime: "23:00" },
-  { title: "영양제 챙기기", icon: "💊", timeGroup: "morning", scheduledTime: "08:00" },
-  { title: "아침 산책", icon: "🚶", timeGroup: "morning", scheduledTime: "08:00" },
-  { title: "건강한 점심", icon: "🥗", timeGroup: "day", scheduledTime: "12:30" },
-  { title: "오늘 할 일 정리", icon: "✅", timeGroup: "morning", scheduledTime: "09:00" },
-  { title: "명상 5분", icon: "🧘‍♂️", timeGroup: "night", scheduledTime: "21:30" },
-  { title: "감사 3가지 적기", icon: "🙏", timeGroup: "night", scheduledTime: "22:00" },
-  { title: "영어 10분", icon: "📖", timeGroup: "day", scheduledTime: "12:00" },
-  { title: "공부 30분", icon: "💻", timeGroup: "night", scheduledTime: "20:00" },
-  { title: "책상 정리", icon: "🗂️", timeGroup: "day", scheduledTime: "16:00" },
-  { title: "피부 관리", icon: "🌱", timeGroup: "night", scheduledTime: "22:30" },
-  { title: "내일 준비하기", icon: "📅", timeGroup: "night", scheduledTime: "21:30" },
-  { title: "방 정리하기", icon: "🧹", timeGroup: "day", scheduledTime: "16:00" },
-];
-// B2 creation-only shortcuts. Keep the full lists and existing edit palette intact.
-const QUICK_HABIT_TEMPLATE_TITLES = ["독서 20분", "물 마시기", "10분 산책"];
-const QUICK_HABIT_ICONS = ["💧", "🏃‍♂️", "📚", "🧘‍♂️", "🌱"];
-
 const uid = () => crypto.randomUUID();
 const initialHabits = (): Habit[] =>
   [
@@ -371,6 +323,7 @@ function HabitEditor({
     return isCurrentEditorScope();
   };
   const [moreTemplates, setMoreTemplates] = useState(false);
+  const [templateGroup, setTemplateGroup] = useState("기본");
   const [nameEdited, setNameEdited] = useState(false);
   const [templateNotice, setTemplateNotice] = useState("");
   const [moreIcons, setMoreIcons] = useState(false);
@@ -396,6 +349,7 @@ function HabitEditor({
   const updateRule = (patch: Partial<Rule>) => {
     if(mode!=="daily") setTargets(prev=>({...prev,[mode]:{...prev[mode],...patch}}));
   };
+  const activity = mode === "limit" ? limitActivity(draft.title) : "";
   const ruleChanged = !same(rule, initialWeekly?.rule ?? null);
   const max = rule?.once ? mode==="goal" ? 7 : 6 : 99;
   const min = mode==="goal" ? 1 : 0;
@@ -408,24 +362,10 @@ function HabitEditor({
     }
     onClose();
   };
-  // Keep built-in icons at stable positions when a selection changes.
-  // Show unknown saved icons at the end without reordering the preset palette.
-  const knownIcon = EMOJIS.includes(draft.icon) || MORE_EMOJIS.includes(draft.icon);
-  const creationIconPalette = [
-    ...QUICK_HABIT_ICONS,
-    ...EMOJIS.filter((icon) => !QUICK_HABIT_ICONS.includes(icon)),
-    ...MORE_EMOJIS,
-  ];
-  // Keep creation and editing compact until the user explicitly expands the palette.
-  // An existing uncommon icon stays visible below, without opening all icons.
-  const baseIcons = moreIcons ? creationIconPalette : QUICK_HABIT_ICONS;
-  const visibleIcons = [
-    ...baseIcons,
-    ...(!baseIcons.includes(draft.icon) && (!knownIcon || !moreIcons) ? [draft.icon] : []),
-  ];
-  const featuredTemplates = moreTemplates
-    ? HABIT_TEMPLATES
-    : QUICK_HABIT_TEMPLATE_TITLES.map((title) => HABIT_TEMPLATES.find((template) => template.title === title)!);
+  // A currently selected uncommon or custom icon stays accessible when collapsed.
+  const baseIcons = moreIcons ? HABIT_ICONS : QUICK_HABIT_ICONS;
+  const visibleIcons = baseIcons.includes(draft.icon) ? baseIcons : [...baseIcons, draft.icon];
+  const featuredTemplates = moreTemplates ? TEMPLATE_GROUPS[templateGroup] : QUICK_TEMPLATES;
   const selectedDays = draft.repeatDays ?? WEEKDAYS;
   const matchesPreset = (days: number[]) =>
     WEEKDAYS.filter((day) => selectedDays.includes(day)).join() === days.join();
@@ -542,25 +482,42 @@ function HabitEditor({
                 <ChevronRight size={16} aria-hidden="true" />
               </button>
             </div>
-            <div className="template-picker" id="habit-editor-templates">
+            {moreTemplates && (
+              <div role="group" aria-label="템플릿 분류" className="template-categories">
+                {Object.keys(TEMPLATE_GROUPS).map((group) => (
+                  <button type="button" key={group} aria-pressed={templateGroup === group}
+                    aria-controls="habit-editor-templates" onClick={() => setTemplateGroup(group)}>
+                    {group}
+                  </button>
+                ))}
+              </div>
+            )}
+            <div className={"template-picker" + (moreTemplates ? " by-category" : "")} id="habit-editor-templates">
               {featuredTemplates.map((template) => (
                 <button
                   type="button"
                   key={template.title}
                   aria-label={template.title + " 템플릿"}
+                  aria-description={ruleLabel(template.rule ?? null, template.title)}
                   aria-pressed={
+                    same(rule, template.rule ?? null) &&
                     draft.title === template.title &&
                     draft.icon === template.icon &&
                     draft.timeGroup === template.timeGroup &&
                     draft.scheduledTime === template.scheduledTime
                   }
                   onClick={() => {
+                    const next = template.rule;
+                    setMode(next?.mode ?? "daily");
+                    if (next) setTargets(prev => ({...prev, [next.mode]: next}));
+                    setWidget(false);
                     const preserveName = nameEdited && Boolean(draft.title.trim());
                     setTemplateNotice(preserveName ? "작성한 이름은 유지하고 추천 설정만 적용했어요." : "");
                     setDraft((prev) => ({
                       ...prev,
                       title: preserveName ? prev.title : template.title,
                       icon: template.icon,
+                      alarmEnabled: next?.mode === "limit" ? false : prev.alarmEnabled,
                       // Preserve a manually chosen time and its matching group.
                       timeGroup: templateGroupForTime(prev.scheduledTime, template.timeGroup, timeEdited),
                       scheduledTime: timeEdited ? prev.scheduledTime : template.scheduledTime,
@@ -568,7 +525,11 @@ function HabitEditor({
                   }}
                 >
                   <span aria-hidden="true">{template.icon}</span>
-                  <span>{template.title}</span>
+                  <span>{template.title}
+                    {moreTemplates && templateGroup !== "기본" && (
+                      <small>{template.rule ? ruleLabel(template.rule, template.title) : "요일 지정 · " + template.scheduledTime}</small>
+                    )}
+                  </span>
                 </button>
               ))}
             </div>
@@ -663,11 +624,12 @@ function HabitEditor({
               <div className="wh-step">
                 <button type="button" aria-label="횟수 줄이기" disabled={rule.n<=min} onClick={()=>updateRule({n:rule.n-1})}>−</button>
                 <label>주 <input aria-label="주간 횟수" type="number" min={min} max={max} value={Number.isFinite(rule.n)?rule.n:""}
-                  onChange={e=>updateRule({n:e.target.valueAsNumber})}/>회 {mode==="goal"?"이상":"이하"}</label>
+                  onChange={e=>updateRule({n:e.target.valueAsNumber})}/>{ruleUnit(rule)} {mode==="goal"?"이상":rule.n===0?"":"이하"}</label>
                 <button type="button" aria-label="횟수 늘리기" disabled={rule.n>=max} onClick={()=>updateRule({n:rule.n+1})}>+</button>
               </div>
               <label><input type="checkbox" checked={rule.once} onChange={e=>updateRule({once:e.target.checked})}/>하루 한 번만 인정</label>
-              <small>{!validRule(rule) ? min+"~"+max+"회로 설정해 주세요." : mode==="goal" ? "요일에 관계없이 실천할 때마다 기록해요." :
+              <small>{!validRule(rule) ? min+"~"+max+ruleUnit(rule)+" 범위로 설정해 주세요." : mode==="goal" ? "요일에 관계없이 실천할 때마다 기록해요." :
+                activity ? activity + (rule.once ? "한 날만 기록해요." : "할 때마다 기록해요.") :
                 "실제 횟수를 기록하고 다음 주에 직접 확인해요."}</small>
               {mode==="limit" && <>
                 {weekStart(today)!==today && !habit && <small>첫 주에는 기록만 하고 다음 주부터 평가해요.</small>}

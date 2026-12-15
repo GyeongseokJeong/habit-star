@@ -80,7 +80,7 @@ test("choosing an extra-icon template reveals it in its fixed position", async (
   const expandedIcons = await dialog.locator("#habit-editor-icons button").evaluateAll((buttons) =>
     buttons.map((button) => button.getAttribute("aria-label")),
   );
-  expect(expandedIcons).toHaveLength(36);
+  expect(expandedIcons).toHaveLength(66);
   expect(expandedIcons.indexOf("💊 아이콘")).toBe(12);
   await expect(dialog.getByRole("button", { name: "💊 아이콘" })).toHaveAttribute("aria-pressed", "true");
 });

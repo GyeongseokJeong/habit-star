@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { ruleLabel, ruleUnit, limitActivity } from "@/lib/habits/weekly-labels";
 import type { Notify } from "./home-notice";
 import { Check, CheckCircle2, ChevronDown, ChevronUp, ChevronRight, CircleAlert, Pencil, Plus } from "lucide-react";
 import { addCalendarDays as shift } from "@/lib/habits/record-day";
@@ -7,7 +8,6 @@ import {
   weekStart,
   weeklyBonus,
   weeklyResult,
-  type Rule,
 } from "@/lib/habits/weekly-policy";
 import {
   type WeeklyBook,
@@ -39,25 +39,10 @@ const statusLabel = {
   confirmed: "확인 완료",
   unconfirmed: "미확인",
 };
-export const ruleLabel = (rule: Rule | null) =>
-  rule
-    ? "주 " +
-      rule.n +
-      "회 " +
-      (rule.mode === "goal" ? "이상" : "이하") +
-      (rule.once ? " · 하루 한 번" : " · 하루 여러 번")
-    : "요일 지정";
 const errorLabel = (e: unknown) =>
   e instanceof Error && e.message === "day_changed"
     ? "기록일이 바뀌었어요. 다시 열어 주세요."
     : "기록을 저장하지 못했어요. 최신 기록을 확인해 주세요.";
-
-// A limit records an occurrence, even if its title describes abstinence.
-export function limitActivity(title: string) {
-  if (/^(금연|흡연|담배 피우기|흡연 줄이기)$/.test(title.trim())) return "흡연";
-  if (/^(금주|절주|음주|음주 줄이기|술 마시기)$/.test(title.trim())) return "음주";
-  return "";
-}
 
 function homeWeekStatus(w: Week) {
   if (w.rule.mode === "goal")
@@ -65,8 +50,8 @@ function homeWeekStatus(w: Week) {
       ? `${w.rule.n - w.count}회 남음`
       : statusLabel[w.status];
   if (!w.count && !w.rule.n) return "유지 중";
-  if (w.status === "over") return `${w.count - w.rule.n}회 초과`;
-  return w.status === "within" ? `최대 ${w.rule.n}회` : statusLabel[w.status];
+  if (w.status === "over") return `${w.count - w.rule.n}${ruleUnit(w.rule)} 초과`;
+  return w.status === "within" ? `최대 ${w.rule.n}${ruleUnit(w.rule)}` : statusLabel[w.status];
 }
 
 export function WeeklySection({
@@ -208,21 +193,21 @@ export function WeeklySection({
     const activity = goal ? "" : limitActivity(settings.title);
     const state = homeWeekStatus(w);
     const label = checked ? "오늘 기록 취소" : goal ? (rule.once ? "실천하기" : "1회 추가") :
-      activity ? activity + " 1회 기록" : "1회 기록";
+      activity ? activity + (rule.once ? "한 날 기록" : " 1회 기록") : "1회 기록";
     return (
       <article key={habit} className="wh-card wh-row" data-mode={rule.mode}
         data-status={rule.n === 0 && !w.count ? "within" : w.status}>
         <button type="button" className="wh-name"
-          aria-label={`${settings.title}, ${ruleLabel(rule)}, 현재 ${w.count}회, ${state}, 오늘 ${daily}회, 날짜별 기록 보기`}
+          aria-label={`${settings.title}, ${ruleLabel(rule)}, 현재 ${w.count}${ruleUnit(rule)}, ${state}, 오늘 ${daily}회, 날짜별 기록 보기`}
           onClick={() => open({ type: "detail", habit, date: today })}>
           <span className="wh-icon" aria-hidden="true">{settings.icon}</span>
           <span className="wh-info">
             <span className="wh-title">
               <strong>{settings.title}</strong>
-              {!goal && <span className="wh-badge">{rule.n === 0 ? "0회 제한" : "제한"}</span>}
+              {!goal && <span className="wh-badge">{rule.n === 0 ? "0" + ruleUnit(rule) + " 제한" : "제한"}</span>}
             </span>
             <small className="wh-count">
-              <span><b>{w.count}</b>{goal ? ` / ${rule.n}회` : "회 기록"}</span>
+              <span><b>{w.count}</b>{goal ? ` / ${rule.n}회` : ruleUnit(rule) + " 기록"}</span>
               <em>
                 {w.status === "over" && <CircleAlert size={13} aria-hidden="true" />}
                 {state}
@@ -242,7 +227,7 @@ export function WeeklySection({
           onFocus={event => { focusAfterMove.current = event.currentTarget; }}
           onBlur={event => { if (event.relatedTarget) focusAfterMove.current = null; }}
           data-home-record={habit} aria-pressed={rule.once ? checked : undefined}
-          aria-disabled={busy} aria-label={settings.title + " " + label}
+          aria-disabled={busy} aria-label={settings.title + (activity && !checked ? ", " : " ") + label}
           onClick={event => {
             if (event.detail <= 1) void record(w);
           }}>
@@ -363,12 +348,12 @@ export function WeeklyReview({
                   onClick={() => w && open({ type: "detail", habit, date: w.start })}
                 >
                   {dateLabel(starts[i])}
-                  <b>{w ? w.count + "회" : "—"}</b>
+                  <b>{w ? w.count + ruleUnit(w.rule) : "—"}</b>
                   {w && (
                     <>
                       <small>{statusLabel[w.status]}</small>
                       <small>
-                        {w.rule.n}회 {w.rule.mode === "goal" ? "이상" : "이하"}
+                        {w.rule.n}{ruleUnit(w.rule)} {w.rule.mode === "goal" ? "이상" : "이하"}
                       </small>
                     </>
                   )}
@@ -376,7 +361,7 @@ export function WeeklyReview({
               ))}
             </div>
             <small>
-              4주 누적 {series.reduce((n, w) => n + (w?.count ?? 0), 0)}회
+              4주 누적 {series.reduce((n, w) => n + (w?.count ?? 0), 0)}{series.every(w => !w || ruleUnit(w.rule) === "일") ? "일" : "회"}
               {streak > 0 && " · " + streak + "주 연속 달성"}
             </small>
           </article>
@@ -433,11 +418,11 @@ export function WeeklyConfirmation({ today, book, open, save, ready }: Actions &
                   setSelected(next);
                 }}
               />
-              {w.count ? w.count + "회가 맞아요" : "0회로 확인"}
+              {w.count}{ruleUnit(w.rule)}{w.count ? (w.rule.once ? "이 맞아요" : "가 맞아요") : "로 확인"}
             </label>
           ) : (
             <p>
-              {w.count}회 · {statusLabel[w.status]}
+              {w.count}{ruleUnit(w.rule)} · {statusLabel[w.status]}
             </p>
           )}
         </article>
@@ -559,7 +544,7 @@ export function WeeklyDetail({
       </div>
       <div className="wh-row">
         <b>
-          {total}회 · {statusLabel[preview.status]}
+          {total}{ruleUnit(week.rule)} · {statusLabel[preview.status]}
         </b>
         <small>
           {dateLabel(start)} – {dateLabel(week.end)}
@@ -594,7 +579,7 @@ export function WeeklyDetail({
                 checked={count > 0}
                 onChange={(e) => setCount(Number(e.target.checked))}
               />
-              {activity ? activity + " 1회 기록" : "1회 기록"}
+              {activity ? activity + "한 날 기록" : "1회 기록"}
             </label>
           ) : (
             <div className="wh-step">

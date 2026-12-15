@@ -82,7 +82,7 @@ for (const compact of [false, true]) {
     expect(bar.y).toBeGreaterThanOrEqual(button.y + button.height);
     expect(bar.y).toBeGreaterThan(500);
     await expect(goalRow.locator("em")).toHaveText("2회 남음");
-    await expect(limitRow.locator("em")).toHaveText("최대 2회");
+    await expect(limitRow.locator("em")).toHaveText("최대 2일");
     await limitRow.locator(".wh-name").click();
     await expect(page.getByRole("dialog")).toContainText(
       "12.21(월) 오전 5시부터 평가해요",
@@ -114,7 +114,7 @@ for (const compact of [false, true]) {
         await goal.click();
         await limit.click();
         await expect(goalRow.locator("em")).toHaveText(day === 16 ? "1회 남음" : "목표 달성");
-        await expect(limitRow.locator("em")).toHaveText(day === 16 ? "한도 도달" : "1회 초과");
+        await expect(limitRow.locator("em")).toHaveText(day === 16 ? "한도 도달" : "1일 초과");
       }
       expect(
         await page.evaluate(

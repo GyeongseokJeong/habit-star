@@ -22,7 +22,7 @@ for (const width of [320, 360, 390, 412, 430])
     await add(page, "운동하기", "주간 목표");
     await add(page, "음주 줄이기", "주간 제한");
     const goal = page.getByRole("button", { name: "운동하기 1회 추가" });
-    const limit = page.getByRole("button", { name: "음주 줄이기 음주 1회 기록" });
+    const limit = page.getByRole("button", { name: "음주 줄이기, 음주한 날 기록" });
     for (let i = 0; i < 2; i++) {
       await goal.click();
       await page.waitForTimeout(400);
@@ -67,7 +67,7 @@ test("explicit zero, correction and reconfirmation change the original week's bo
   const confirm = page.getByRole("dialog", { name: "지난주 확인" });
   const submit = confirm.getByRole("button", { name: "선택한 기록 확인하기" });
   await expect(submit).toBeDisabled();
-  await confirm.getByLabel("0회로 확인").check();
+  await confirm.getByLabel("0일로 확인").check();
   await submit.click();
   const review = page.getByRole("dialog", { name: "주간 돌아보기" });
   await expect(review).toContainText("이번 변경으로 별빛 +1점");
@@ -79,8 +79,8 @@ test("explicit zero, correction and reconfirmation change the original week's bo
   await detail.getByRole("button", { name: "수정한 기록 저장" }).click();
   await expect(review).toContainText("이번 변경으로 별빛 -1점");
   await review.getByRole("button", { name: "지난주 기록 확인하기" }).click();
-  await expect(confirm.getByLabel("1회가 맞아요")).not.toBeChecked();
-  await confirm.getByLabel("1회가 맞아요").check();
+  await expect(confirm.getByLabel("1일이 맞아요")).not.toBeChecked();
+  await confirm.getByLabel("1일이 맞아요").check();
   await submit.click();
   await expect(review).toContainText("제한 습관 별빛 +1점");
 });

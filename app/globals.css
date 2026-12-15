@@ -5918,3 +5918,56 @@ html[data-byeolharu-theme="dark"] .byeolharu.light .closing-copy p { color: #e1d
   .wh-count, .wh-title { column-gap: 4px; }
   .wh-name small.wh-count { font-size: 11px; }
 }
+
+/* Templates keep the three shortcuts until the user opens the category picker. */
+.template-categories button, .template-picker.by-category button { transition: none; }
+.template-categories {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+  margin-bottom: 10px;
+}
+.template-categories button {
+  min-height: 44px;
+  padding: 5px 2px;
+  font: inherit;
+  font-size: 13px;
+  border-radius: 12px;
+  background: var(--control-bg);
+  border: 1px solid var(--control-border);
+  color: var(--body);
+}
+.template-categories button[aria-pressed="true"] {
+  font-weight: 700;
+  border-color: var(--selection-bg);
+  background: var(--selection-bg);
+  color: var(--selection-fg);
+}
+.habit-editor-creation-b2 .template-picker.by-category {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.habit-editor-creation-b2 .template-picker.by-category button {
+  min-width: 0;
+  justify-content: flex-start;
+  border-radius: 12px;
+  gap: 7px;
+}
+.habit-editor-creation-b2 .template-picker.by-category button > span:last-child {
+  font-size: 13px;
+  white-space: normal;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+}
+.habit-editor-creation-b2 .template-picker.by-category:has(small) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.template-picker.by-category button small {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted);
+}
+.template-picker.by-category button[aria-pressed="true"] small { color: inherit; }

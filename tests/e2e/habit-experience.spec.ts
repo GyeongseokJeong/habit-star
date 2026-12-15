@@ -521,7 +521,7 @@ test("editing keeps uncommon icon visible without expanding the entire icon pale
   await expect(edit.getByRole("button", { name: "🙏 아이콘" })).toHaveAttribute("aria-pressed", "true");
   await expect(edit.getByRole("button", { name: "아이콘 더 보기" })).toHaveAttribute("aria-expanded", "false");
   await edit.getByRole("button", { name: "아이콘 더 보기" }).click();
-  await expect(icons).toHaveCount(36);
+  await expect(icons).toHaveCount(66);
   await expect(edit.getByRole("button", { name: "🙏 아이콘" })).toHaveAttribute("aria-pressed", "true");
 });
 
