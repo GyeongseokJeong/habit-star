@@ -67,7 +67,6 @@ test("normal and compact views share completed group behavior without changing r
   await page.locator(".compact-done-toggle").click();
   const finished = page.locator(".compact-completed-list .compact-habit-card").filter({ hasText: name });
   await expect(finished).toBeVisible();
-  await finished.locator(".compact-habit-row").click();
   await finished.getByRole("button", { name: name + " 실천 취소" }).click();
   await expect(page.locator(".compact-habit-group .compact-habit-card").filter({ hasText: name })).toBeVisible({ timeout: 5000 });
 });
@@ -141,14 +140,14 @@ for (const width of [320, 390, 430]) {
     await expect(completed.locator(".card-meta-row .time-badge")).toBeVisible();
     const layout = await completed.evaluate((card) => {
       const title = card.querySelector(".card-content")!.getBoundingClientRect();
-      const edit = card.querySelector(".card-actions .icon-button")!.getBoundingClientRect();
+      const check = card.querySelector(".daily-check")!.getBoundingClientRect();
       const meta = card.querySelector(".card-meta-row")!.getBoundingClientRect();
       return {
-        titleEndsBeforeEdit: title.right <= edit.left + 1,
+        titleEndsBeforeCheck: title.right <= check.left + 1,
         metaInCard: meta.right <= card.getBoundingClientRect().right + 1,
       };
     });
-    expect(layout.titleEndsBeforeEdit).toBe(true);
+    expect(layout.titleEndsBeforeCheck).toBe(true);
     expect(layout.metaInCard).toBe(true);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     // focus-visible responds to keyboard modality, not an isolated script focus.
@@ -158,9 +157,9 @@ for (const width of [320, 390, 430]) {
     await expect(completed.locator(".card-content")).toBeFocused();
     await expect(completed.locator(".card-content")).toHaveCSS("outline-style", "solid");
     await page.keyboard.press("Tab");
-    await completed.getByRole("button", { name: title + " 기록 옵션" }).focus();
-    await expect(completed.getByRole("button", { name: title + " 기록 옵션" })).toBeFocused();
-    await expect(completed.getByRole("button", { name: title + " 기록 옵션" })).toHaveCSS("outline-style", "solid");
+    await expect(completed.locator(".card-actions")).toHaveCount(0);
+    await expect(completed.locator(".daily-check")).toBeFocused();
+    await expect(completed.locator(".daily-check")).toHaveCSS("outline-style", "solid");
   });
 }
 
@@ -176,8 +175,7 @@ for (const width of [320, 360, 390, 430]) {
       const emoji = element.querySelector(".habit-emoji")!.getBoundingClientRect();
       const content = element.querySelector(".card-content")!.getBoundingClientRect();
       const check = element.querySelector(".daily-check")!.getBoundingClientRect();
-      const edit = element.querySelector(".card-actions")!.getBoundingClientRect();
-      return { width:check.width, height:check.height, separate:check.left>=edit.right && edit.left>=content.right,
+      return { width:check.width, height:check.height, separate:check.left>=content.right,
         centered:Math.abs(emoji.top+emoji.height/2 - content.top-content.height/2)<=1,
         fits:element.scrollWidth<=element.clientWidth+1,
         lines:Math.round(heading.height/parseFloat(getComputedStyle(element.querySelector(".card-content h3")!).lineHeight)) };

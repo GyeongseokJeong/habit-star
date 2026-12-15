@@ -58,7 +58,6 @@ test("compact view reuses the same short cue, with no forced expansion", async (
   const row = page.locator(".compact-habit-group .compact-habit-card").filter({
     hasText: "독서 30분 & TOP 50 책장",
   });
-  await row.locator(".compact-habit-row").click();
   await row.getByRole("button", { name: "독서 30분 & TOP 50 책장 실천하기" }).click();
 
   await expect(toggle).toHaveClass(/completion-nudge/, { timeout: 5000 });

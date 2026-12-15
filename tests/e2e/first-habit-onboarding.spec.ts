@@ -162,7 +162,6 @@ test("first practice also works in compact mode and preserves the collapsed grou
   await editor.getByPlaceholder("예: 하루 10분 책 읽기").fill("간편 첫 실천");
   await editor.getByRole("button", { name: "새 습관 추가하기" }).click();
   const compact = page.locator(".compact-habit-card").filter({ hasText: "간편 첫 실천" });
-  await compact.locator(".compact-habit-row").click();
   await compact.getByRole("button", { name: "간편 첫 실천 실천하기" }).click();
   await expect(compact.locator(".habit-first-practice")).toBeVisible();
   await page.waitForTimeout(2000);

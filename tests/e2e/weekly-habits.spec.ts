@@ -103,7 +103,7 @@ test("weekly target drafts persist across modes and a scheduled change can be ca
   await form.getByRole("button", { name: "주간 목표", exact: true }).click();
   await expect(form.getByLabel("주간 횟수")).toHaveValue("6");
   await form.getByRole("button", { name: "수정 완료" }).click();
-  await expect(page.locator(".wh-name")).toContainText("다음 주부터 주 6회 이상");
+  await expect(page.locator(".wh-name")).toContainText("다음 주부터 주 6회 목표");
   await page.reload();
   await page.getByRole("tab", { name: "전체", exact: true }).click();
   await openEditor();

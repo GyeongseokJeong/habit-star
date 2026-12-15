@@ -18,6 +18,12 @@ export function validRule({ mode, once, n }: Rule) {
   );
 }
 
+// Keep historical facts, including over-target totals from older clients.
+// New local writes can reduce those totals or edit a memo, never increase them.
+export function exceedsWeeklyGoal(rule: Rule, total: number, delta: number) {
+  return rule.mode === "goal" && delta > 0 && total + delta > rule.n;
+}
+
 export function weeklyResult({
   mode,
   count,

@@ -129,7 +129,7 @@ test("template categories apply editable rules and preserve manual name, time an
   await button("새 습관 추가하기").click();
   await expect(form).toHaveCount(0);
   await expect(page.locator(".wh-name")).toHaveAccessibleName(
-    /우리 동네 달리기, 주 4회 이상/,
+    /우리 동네 달리기, 주 4회 목표/,
   );
   await page.locator(".wh-check").click();
   await expect(page.locator(".wh-card")).toContainText("3회 남음");

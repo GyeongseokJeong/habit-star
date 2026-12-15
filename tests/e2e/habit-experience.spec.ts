@@ -82,8 +82,8 @@ for (const width of [320, 361, 390, 430]) {
       ),
     ).toBe(true);
     await dialog.getByRole("button", { name: "새 습관 추가하기" }).click();
-    await page.getByRole("button", { name: "나만의 하루 기록 기록 옵션", exact: true }).click();
-    await page.getByRole("button", { name: "나만의 하루 기록 수정" }).click();
+    await page.getByRole("button", { name: /^나만의 하루 기록, .*기록 상세 열기$/ }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "습관 수정", exact: true }).click();
     const edit = page.getByRole("dialog", { name: "습관 수정하기" });
     await expect(edit.getByRole("button", { name: /템플릿/ })).toHaveCount(0);
     await expect(edit.getByPlaceholder("예: 하루 10분 책 읽기")).toHaveValue(
@@ -98,8 +98,8 @@ for (const width of [320, 361, 390, 430]) {
     await expect(edit).not.toBeVisible();
     await page.reload();
     await page.getByRole("tab", { name: "전체", exact: true }).click();
-    await page.getByRole("button", { name: "나만의 하루 기록 기록 옵션", exact: true }).click();
-    await page.getByRole("button", { name: "나만의 하루 기록 수정" }).click();
+    await page.getByRole("button", { name: /^나만의 하루 기록, .*기록 상세 열기$/ }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "습관 수정", exact: true }).click();
     await expect(
       page.getByRole("button", { name: "매일", exact: true }),
     ).toHaveAttribute("aria-pressed", "true");
@@ -171,8 +171,8 @@ test("settings and reflection preserve each other's fields offline", async ({
   ).toHaveValue("오늘의 뿌듯함 · 뿌듯함");
   await detail.getByRole("button", {name:"기록 저장",exact:true}).click();
   await expect(card.locator(".daily-check")).toHaveAttribute("aria-pressed","true");
-  await card.getByRole("button", { name: "분리 기록 기록 옵션", exact: true }).click();
-  await card.getByRole("button", { name: "분리 기록 수정" }).click();
+  await card.getByRole("button", { name: /^분리 기록, .*기록 상세 열기$/ }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "습관 수정", exact: true }).click();
   let edit = page.getByRole("dialog", { name: "습관 수정하기" });
   await expect(edit.getByText("오늘의 별점")).toHaveCount(0);
   await expect(edit.getByText("짧은 기록")).toHaveCount(0);
@@ -214,8 +214,8 @@ test("settings and reflection preserve each other's fields offline", async ({
   await expect(persisted).toContainText("오늘의 뿌듯함 수정");
   await expect(persisted).toContainText("13:30");
   await expect(persisted.locator(".daily-check")).toHaveAttribute("aria-pressed","true");
-  await persisted.getByRole("button", { name: "분리 기록 수정 기록 옵션", exact: true }).click();
-  await persisted.getByRole("button", { name: "분리 기록 수정 수정" }).click();
+  await persisted.getByRole("button", { name: /^분리 기록 수정, .*기록 상세 열기$/ }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "습관 수정", exact: true }).click();
   edit = page.getByRole("dialog", { name: "습관 수정하기" });
   await expect(edit.getByRole("switch", { name: "루틴 알림" })).toHaveCount(0);
   await expect(
@@ -479,8 +479,8 @@ test("habit deletion uses a separate confirmation that preserves the editor on c
   const editor = page.getByRole("dialog", { name: "나를 위한 새로운 습관" });
   await editor.getByPlaceholder("예: 하루 10분 책 읽기").fill("삭제 테스트 습관");
   await editor.getByRole("button", { name: "새 습관 추가하기" }).click();
-  await page.getByRole("button", { name: "삭제 테스트 습관 기록 옵션", exact: true }).click();
-  await page.getByRole("button", { name: "삭제 테스트 습관 수정" }).click();
+  await page.getByRole("button", { name: /^삭제 테스트 습관, .*기록 상세 열기$/ }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "습관 수정", exact: true }).click();
 
   const edit = page.getByRole("dialog", { name: "습관 수정하기" });
   const originalName = edit.getByPlaceholder("예: 하루 10분 책 읽기");
@@ -504,7 +504,7 @@ test("habit deletion uses a separate confirmation that preserves the editor on c
   await edit.getByRole("button", { name: "이 습관 삭제하기" }).click();
   await confirmation.getByRole("button", { name: "삭제하기" }).click();
   await expect(edit).not.toBeVisible();
-  await expect(page.getByRole("button", { name: "삭제 테스트 습관 기록 옵션" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^삭제 테스트 습관, .*기록 상세 열기$/ })).toHaveCount(0);
 });
 
 test("editing keeps uncommon icon visible without expanding the entire icon palette", async ({ page }) => {
@@ -518,8 +518,8 @@ test("editing keeps uncommon icon visible without expanding the entire icon pale
   await create.getByRole("button", { name: "🙏 아이콘" }).click();
   await create.getByRole("button", { name: "새 습관 추가하기" }).click();
 
-  await page.getByRole("button", { name: "나의 명상 기록 옵션", exact: true }).click();
-  await page.getByRole("button", { name: "나의 명상 수정" }).click();
+  await page.getByRole("button", { name: /^나의 명상, .*기록 상세 열기$/ }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "습관 수정", exact: true }).click();
   const edit = page.getByRole("dialog", { name: "습관 수정하기" });
   const icons = edit.locator(".habit-editor-icons .emoji-picker button");
   await expect(icons).toHaveCount(6);
