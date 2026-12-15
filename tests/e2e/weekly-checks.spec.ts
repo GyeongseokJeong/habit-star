@@ -147,3 +147,37 @@ test("a weekly check sparkles locally when the artwork is offscreen", async ({ p
   await expect(fold).toHaveCount(0);
   await expect(page.locator("html")).toHaveAttribute("data-twinkles", "3");
 });
+
+for (const compact of [false, true]) {
+  test(`weekly correction returns focus to the moved goal, compact=${compact}`, async ({ page }) => {
+    await page.setViewportSize({ width: compact ? 320 : 430, height: 780 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.clock.setFixedTime(new Date("2026-12-15T22:00:00+09:00"));
+    if (compact) await page.addInitScript(() => localStorage.setItem("byeolharu_compact_view_v1", "1"));
+    await openHome(page);
+    if (!compact) await page.getByRole("button", { name: "다크 모드로 전환" }).click();
+    await addGoal(page, "외국어 듣기", true);
+    const week = page.locator("#weekly-habits");
+    const card = week.locator(".wh-name").filter({ hasText: "외국어 듣기" });
+    const fold = week.locator(".wh-achieved-toggle");
+    const dialog = page.getByRole("dialog");
+    const save = dialog.getByRole("button", { name: "수정한 기록 저장" });
+    await card.press("Enter");
+    await dialog.getByRole("button", { name: "1회 더하기" }).press("Space");
+    await save.press("Enter");
+    await expect(dialog).toHaveCount(0);
+    await expect(fold).toHaveAttribute("aria-expanded", "false");
+    await expect(fold).toBeFocused();
+    await page.keyboard.press("Enter");
+    await card.press("Enter");
+    await dialog.getByRole("button", { name: "1회 빼기" }).press("Space");
+    await save.press("Enter");
+    await expect(fold).toHaveCount(0);
+    await expect(card).toBeFocused();
+    await expect(week.locator(".wh-action")).toHaveAccessibleDescription(/0회.*1회 남음/);
+    await card.press("Enter");
+    await page.keyboard.press("Escape");
+    await expect(card).toBeFocused();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  });
+}

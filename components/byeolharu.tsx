@@ -143,6 +143,7 @@ function Modal({
   scrollKey,
   wide = false,
   fallbackFocusId,
+  onOriginRemoved,
 }: {
   title: string;
   children: ReactNode;
@@ -154,6 +155,7 @@ function Modal({
   scrollKey?: string;
   wide?: boolean;
   fallbackFocusId?: string;
+  onOriginRemoved?: (origin: HTMLElement) => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
@@ -180,6 +182,8 @@ function Modal({
       document.body.style.overflow = original;
       if (previousFocus instanceof HTMLElement && previousFocus.isConnected) {
         previousFocus.focus();
+      } else if (onOriginRemoved && previousFocus instanceof HTMLElement) {
+        onOriginRemoved(previousFocus);
       } else if (fallbackFocusId) {
         // A saved reflection may move its card into the folded completed list.
         document.getElementById(fallbackFocusId)?.focus();
@@ -1509,6 +1513,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
     if (editing || detailId || weeklyPage || activeTab === "matrix") dismissUndo();
   }, [editing, detailId, weeklyPage, activeTab, dismissUndo]);
   const dirtyWeekly = useRef(false);
+  const returnWeeklyFocus = useRef<((habit: string) => void) | null>(null);
   const guardWeekly = useCallback((dirty:boolean)=>{dirtyWeekly.current=dirty;},[]);
   const openWeekly = (page:WeeklyPage|null) => {
     if (dirtyWeekly.current && !window.confirm("저장하지 않은 기록을 닫을까요?")) return;
@@ -2302,7 +2307,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
                       )}
                     </div>
                   ))}
-                  <WeeklySection notify={showToast} key={scope+today} {...weeklyActions} group={activeTab} compact={compactView}/>
+                  <WeeklySection returnFocus={returnWeeklyFocus} notify={showToast} key={scope+today} {...weeklyActions} group={activeTab} compact={compactView}/>
                   {weeklyOnly && activeTab!=="all" && !weeks.some(w=>visibleInRoutine(w.settings,activeTab)) &&
                     <button className="secondary full" onClick={toWeek}>이번 주 전체 보기</button>}
                   {!compactView && filteredRestingHabits.length > 0 && (
@@ -2355,6 +2360,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
         )}
       </main>
       {routineReady && weeklyPage && <Modal title={weeklyPage.type==="confirm"?"지난주 확인":weeklyPage.type==="review"?"주간 돌아보기":"날짜별 기록"}
+        onOriginRemoved={origin => returnWeeklyFocus.current?.(origin.dataset.weeklyDetail ?? "")}
         onClose={()=>openWeekly(null)} scrollKey={weeklyPage.type}>
         {weeklyPage.type==="review" && <WeeklyReview {...weeklyActions} beforeBonus={weeklyPage.beforeBonus} week={weeklyPage.week}/>}
         {weeklyPage.type==="confirm" && <WeeklyConfirmation {...weeklyActions}

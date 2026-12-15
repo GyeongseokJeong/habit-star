@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from "react";
 import { visibleInRoutine } from "@/lib/habits/time-tab";
 import { ruleLabel, ruleUnit, limitActivity } from "@/lib/habits/weekly-labels";
 import type { Notify } from "./home-notice";
@@ -71,7 +71,9 @@ export function WeeklySection({
   group,
   compact,
   notify,
-}: Actions & { group: string; compact: boolean; notify: Notify }) {
+  returnFocus,
+}: Actions & { group: string; compact: boolean; notify: Notify; returnFocus: Ref<(habit: string) => void> }) {
+  const descriptionPrefix = useId();
   const start = weekStart(today);
   const weeks = book
     .weeks(start, today)
@@ -112,16 +114,24 @@ export function WeeklySection({
     else if (w.rule.once && book.daily(w.habit, today)?.count) completedRows.push(w);
     else activeRows.push(w);
   }
+  function movedTarget(habit: string, attribute: "data-home-record" | "data-weekly-detail") {
+    const root = section.current;
+    const toggle = achievedRows.some(w => w.habit === habit) ? ".wh-achieved-toggle"
+      : completedRows.some(w => w.habit === habit) ? ".wh-today-toggle" : null;
+    return root?.querySelector<HTMLButtonElement>(`[${attribute}="${CSS.escape(habit)}"]`) ??
+      (toggle && root?.querySelector<HTMLButtonElement>(toggle)) ??
+      root?.querySelector<HTMLButtonElement>(".wh-heading button");
+  }
+  // The modal outlives its original button when a correction changes groups.
+  // Resolve the destination against the latest committed rows on close.
+  useImperativeHandle(returnFocus, () => habit => movedTarget(habit, "data-weekly-detail")?.focus());
   useLayoutEffect(() => {
     const before = focusAfterMove.current;
     if (!before || before.isConnected) return;
     focusAfterMove.current = null;
     if (document.activeElement !== document.body) return;
     const habit = before.dataset.homeRecord!;
-    const selector = '[data-home-record="' + CSS.escape(habit) + '"]';
-    const group = achievedRows.some(w => w.habit === habit) ? ".wh-achieved-toggle" : ".wh-today-toggle";
-    (section.current?.querySelector<HTMLButtonElement>(selector) ??
-      section.current?.querySelector<HTMLButtonElement>(group))?.focus({preventScroll: true});
+    movedTarget(habit, "data-home-record")?.focus();
   });
   const latest = useRef(book);
   latest.current = book;
@@ -210,12 +220,13 @@ export function WeeklySection({
     const checked = achieved || (rule.once && daily > 0);
     const activity = goal ? "" : limitActivity(settings.title);
     const state = homeWeekStatus(w);
+    const statusId = descriptionPrefix + "-" + habit;
     const label = readOnly ? "목표 달성" : checked ? "오늘 기록 취소" : goal ? (rule.once ? "실천하기" : "1회 추가") :
       activity ? activity + (rule.once ? "한 날 기록" : " 1회 기록") : "1회 기록";
     return (
       <article key={habit} className={"wh-card wh-row" + (goal && checked ? " is-completed" : "")} data-mode={rule.mode}
         data-status={rule.n === 0 && !w.count ? "within" : w.status}>
-        <button type="button" className="wh-name"
+        <button type="button" className="wh-name" data-weekly-detail={habit}
           aria-label={`${settings.title}, ${ruleLabel(rule)}, 현재 ${w.count}${ruleUnit(rule)}, ${state}, 오늘 ${daily}회, 날짜별 기록 보기`}
           onClick={() => open({ type: "detail", habit, date: today })}>
           <span className="wh-icon" aria-hidden="true">{settings.icon}</span>
@@ -235,17 +246,18 @@ export function WeeklySection({
             {goal && !compact && w.count < rule.n && rule.n <= 7 && (
               <progress className={rule.n > 1 ? "segmented-goal" : undefined}
                 style={{ "--segments": rule.n } as React.CSSProperties}
-                value={w.count} max={rule.n} aria-label="주간 목표 진행률" />
+                value={w.count} max={rule.n} aria-label={settings.title + " 주간 목표 진행률"} />
             )}
             {w.next && <small>다음 주부터 {ruleLabel(w.next.rule)}</small>}
           </span>
         </button>
+        <span hidden id={statusId}>{ruleLabel(rule, settings.title)}, 현재 {w.count}{ruleUnit(rule)}, {state}, 오늘 {daily}회</span>
         {readOnly && !held.has(habit) ? (
           <span className="wh-check wh-finished" aria-hidden="true"><span><Check size={16} strokeWidth={2.7} /></span></span>
         ) : <button type="button" className={"wh-action " + (goal ? "wh-check" : "wh-log")}
           onFocus={event => { focusAfterMove.current = event.currentTarget; }}
           onBlur={event => { if (event.relatedTarget) focusAfterMove.current = null; }}
-          data-home-record={habit} aria-pressed={rule.once ? checked : undefined}
+          data-home-record={habit} aria-describedby={statusId} aria-pressed={rule.once ? checked : undefined}
           aria-disabled={busy || readOnly} aria-label={settings.title + (activity && !checked ? ", " : " ") + label}
           onClick={event => {
             if (!readOnly && event.detail <= 1) void record(w, event.currentTarget);
@@ -620,7 +632,7 @@ export function WeeklyDetail({
               >
                 −
               </button>
-              <b>{count}회</b>
+              <b role="status" aria-atomic="true">{count}회</b>
               <button type="button" aria-label="1회 더하기" disabled={cannotAdd} onClick={() => setCount(count + 1)}>
                 +
               </button>
