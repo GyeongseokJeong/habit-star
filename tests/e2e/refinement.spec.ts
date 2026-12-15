@@ -116,7 +116,7 @@ test("normal view groups completed habits below pending and preserves their orde
   await expect(page.locator(".normal-done-toggle")).toHaveCount(0);
 });
 
-test("the three home metrics reflect rating, completion and undo without changing the stage teaser", async ({ page }) => {
+test("daily home metrics reflect completion and undo without changing the stage teaser", async ({ page }) => {
   await page.setViewportSize({ width: 395, height: 595 });
   await seedLegacyFiveHabits(page);
   await openHome(page);
@@ -124,7 +124,7 @@ test("the three home metrics reflect rating, completion and undo without changin
   const hero = page.getByRole("region", { name: "나의 별자리 미리보기" });
   const metrics = page.getByRole("region", { name: "오늘의 통계" });
   await expect(hero).toContainText("첫 번째 별빛");
-  await expect(metrics.locator(".metric")).toHaveCount(3);
+  await expect(metrics.locator(".metric")).toHaveCount(2);
   await expect(metrics.locator(".completion-metric .metric-value")).toHaveText("3/ 5");
   await expect(metrics).not.toContainText("실천율");
 

@@ -51,7 +51,7 @@ for (const width of [320, 390, 430]) {
       await expect(footprint).toContainText("그 외 습관 1회");
       await expect(footprint.getByRole("button")).toHaveCount(4);
       await expect(matrix.locator(".calendar-summary > div").first()).toContainText("3일");
-      await expect(matrix.locator(".calendar-summary > div").nth(1)).toContainText("5.0");
+      await expect(matrix.locator(".calendar-summary")).not.toContainText("별점");
       await expect(matrix.locator(".calendar-footnote + .monthly-footprint")).toHaveCount(1);
       const weekly = page.getByRole("button", { name: "최근 7일 돌아보기", exact: true });
       const bounds = await footprint.boundingBox();

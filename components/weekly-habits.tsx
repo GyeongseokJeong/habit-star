@@ -457,10 +457,9 @@ export function WeeklyDetail({
   const [row] = useState(() => book.daily(habit, date));
   const [count, setCount] = useState(row?.count ?? 0);
   const [memo, setMemo] = useState(row?.memo ?? "");
-  const [rating, setRating] = useState(row?.rating ?? 0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const dirty = !!row && (count !== row.count || memo !== row.memo || rating !== row.rating);
+  const dirty = !!row && (count !== row.count || memo !== row.memo);
   useEffect(() => {
     guard(dirty);
     return () => guard(false);
@@ -570,21 +569,6 @@ export function WeeklyDetail({
               </button>
             </div>
           )}
-          {week.rule.mode === "goal" && count > 0 && (
-            <div className="wh-stars" role="group" aria-label="선택 별점">
-              {[1, 2, 3, 4, 5].map((n) => (
-                <button
-                  key={n}
-                  type="button"
-                  aria-pressed={rating === n}
-                  aria-label={n + "점"}
-                  onClick={() => setRating(rating === n ? 0 : n)}
-                >
-                  {rating >= n ? "★" : "☆"}
-                </button>
-              ))}
-            </div>
-          )}
           <label className="field">
             메모 (선택)
             <textarea maxLength={500} rows={2} value={memo} onChange={(e) => setMemo(e.target.value)} />
@@ -608,7 +592,7 @@ export function WeeklyDetail({
                 day: date,
                 count,
                 memo,
-                rating: count ? rating : 0,
+                rating: count ? row.rating : 0,
                 revision: row.revision,
               });
               guard(false);

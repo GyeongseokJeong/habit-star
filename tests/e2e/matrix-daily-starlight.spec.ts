@@ -23,7 +23,7 @@ test("calendar intensity reflects scheduled habits, not only recorded ratings", 
   });
   await openHome(page);
   await page.getByRole("tab", { name: "달력", exact: true }).click();
-  const today = page.getByRole("button", { name: /11월 28일 오늘, 1\/8 실천, 평균 5\.0점, 하루 별빛 12\.5%/ });
+  const today = page.getByRole("button", { name: /11월 28일 오늘, 1\/8 실천, 하루 별빛 12\.5%/ });
   await expect(today).toHaveClass(/tier-1/);
   await expect(page.getByRole("button", { name: /11월 25일, 4\/8 실천.*하루 별빛 50%/ })).toHaveClass(/tier-3/);
   await expect(page.getByRole("button", { name: /11월 24일, 8\/8 실천.*하루 별빛 100%/ })).toHaveClass(/tier-5/);
@@ -38,7 +38,7 @@ test("calendar intensity reflects scheduled habits, not only recorded ratings", 
   await expect(footprint).toContainText("그 외 습관 6회");
   await today.click();
   await expect(page.getByRole("heading", { name: "1/8 실천 · 하루 별빛 12.5%" })).toBeVisible();
-  await expect(page.getByText("기록한 별점 평균 5.0★")).toBeVisible();
+  await expect(page.getByRole("dialog")).not.toContainText(/별점|★/);
 });
 
 test("actual home, streak and calendar exclude prefilled demo completion without deleting it", async ({ page }) => {
@@ -48,10 +48,9 @@ test("actual home, streak and calendar exclude prefilled demo completion without
   const metrics = page.getByRole("region", { name: "오늘의 통계" });
   const completion = metrics.locator(".completion-metric .metric-value");
   await expect(completion).toHaveText("0/ 1");
-  await expect(metrics.locator(".metric").nth(1).locator(".metric-value")).toHaveText("—");
-  await expect(metrics.locator(".metric").nth(2).locator(".metric-value")).toHaveText("0일");
+  await expect(metrics.locator(".metric").nth(1).locator(".metric-value")).toHaveText("0일");
   await page.getByRole("tab", { name: "달력", exact: true }).click();
-  const date = page.getByRole("button", { name: /12월 8일 오늘, 0\/1 실천, 별점 기록 없음, 하루 별빛 0%/ });
+  const date = page.getByRole("button", { name: /12월 8일 오늘, 0\/1 실천, 하루 별빛 0%/ });
   await expect(date).toHaveClass(/tier-0/);
   await expect(page.locator(".calendar-summary > div").first()).toContainText("0일");
   await expect(page.getByRole("region", { name: "12월의 발자취" })).toContainText("총 0회 실천");
@@ -65,13 +64,12 @@ test("actual home, streak and calendar exclude prefilled demo completion without
   await expect(page.locator(".single-completed")).toBeVisible();
   const demo = page.locator(".habit-card").filter({ has: page.getByRole("heading", { name: "미온수 한 잔 & 영양제", exact: true }) });
   await expect(demo.locator(".habit-sample-badge")).toBeVisible();
-  // Deliberately rate the seeded habit. It becomes an actual observation.
-  await demo.locator(".card-content").click();
-  await page.getByRole("button",{name:"상세 4점"}).click();
-  await page.getByRole("button",{name:"기록 저장",exact:true}).click();
+  // Deliberately uncheck and recheck the seeded habit. It becomes an actual observation.
+  await demo.locator(".daily-check").click();
+  await expect(page.locator(".normal-pending-list")).toContainText("미온수 한 잔");
+  await demo.locator(".daily-check").click();
   await expect(completion).toHaveText("1/ 2");
-  await expect(metrics.locator(".metric").nth(1).locator(".metric-value")).toHaveText("4.0");
-  await expect(metrics.locator(".metric").nth(2).locator(".metric-value")).toHaveText("1일");
+  await expect(metrics.locator(".metric").nth(1).locator(".metric-value")).toHaveText("1일");
   await page.reload();
   await expect(completion).toHaveText("1/ 2");
   // The same actual scheduled denominator drives the new constellation reward.
@@ -80,7 +78,7 @@ test("actual home, streak and calendar exclude prefilled demo completion without
   await expect(growth.locator(".constellation-growth-numbers strong")).toHaveText("2점");
   await growth.getByRole("button", { name: "닫기", exact: true }).click();
   await page.getByRole("tab", { name: "달력", exact: true }).click();
-  const verified = page.getByRole("button", { name: /12월 8일 오늘, 1\/2 실천, 평균 4\.0점, 하루 별빛 50%/ });
+  const verified = page.getByRole("button", { name: /12월 8일 오늘, 1\/2 실천, 하루 별빛 50%/ });
   await expect(verified).toHaveClass(/tier-3/);
   await expect(page.locator(".calendar-summary > div").first()).toContainText("1일");
   const footprint = page.getByRole("region", { name: "12월의 발자취" });

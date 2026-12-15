@@ -30,7 +30,7 @@ test("C3 detail keeps its original layout and avoids duplicate memo keywords", a
   await keyword.click();
   await expect(keyword).toHaveAttribute("aria-pressed", "false");
   await expect(memo).toHaveValue("내가 쓴 뿌듯함의 기록");
-  await dialog.getByRole("button", { name: "상세 4점" }).click();
+  await expect(dialog.getByRole("button", { name: /상세 [1-5]점/ })).toHaveCount(0);
   await expect(save).toBeEnabled();
   await save.click();
   await expect(dialog).toHaveCount(0);

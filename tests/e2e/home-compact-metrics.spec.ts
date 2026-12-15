@@ -15,16 +15,16 @@ for (const width of [320, 390, 430]) {
       const metrics = page.getByRole("region", { name: "오늘의 통계" });
       await expect(metrics).toBeVisible();
       await expect(metrics.getByText("일일 습관")).toBeVisible();
-      await expect(metrics.getByText("평균 별점")).toBeVisible();
+      await expect(metrics.getByText("평균 별점")).toHaveCount(0);
       await expect(metrics.getByText("연속 실천")).toBeVisible();
-      await expect(metrics.locator(".metric-star")).toHaveCount(1);
+      await expect(metrics.locator(".metric-star")).toHaveCount(0);
       const metricBoxes = await metrics.locator(".metric").evaluateAll((elements) =>
         elements.map((element) => {
           const bounds = element.getBoundingClientRect();
           return { x: bounds.x, width: bounds.width, height: bounds.height };
         }),
       );
-      expect(metricBoxes).toHaveLength(3);
+      expect(metricBoxes).toHaveLength(2);
       expect(Math.max(...metricBoxes.map((item) => item.width)) -
         Math.min(...metricBoxes.map((item) => item.width))).toBeLessThanOrEqual(1);
       expect(Math.max(...metricBoxes.map((item) => item.height)) -

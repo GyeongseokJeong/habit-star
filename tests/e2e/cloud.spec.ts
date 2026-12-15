@@ -214,14 +214,14 @@ test("email confirmation, two-device offline sync, conflict resolution, import a
     // Both devices edit the same base offline: neither candidate may disappear.
     await page.context().setOffline(true);
     await secondContext.setOffline(true);
-    const updateRating = async (device: typeof page, value: number) => {
-      await device.getByRole("heading",{name:"이전할 로컬 기록",exact:true}).click();
-      await device.getByRole("button",{name:"상세 "+value+"점"}).click();
-      await device.getByRole("button",{name:"기록 저장",exact:true}).click();
-      await expect(device.locator(".habit-card").filter({hasText:"이전할 로컬 기록"})).toHaveAttribute("data-rating",String(value));
+    const editMemo = async (device: typeof page, memo: string) => {
+      await device.getByRole("heading", { name: "이전할 로컬 기록", exact: true }).click();
+      await device.getByRole("textbox", { name: "나에게 남기는 한 줄" }).fill(memo);
+      await device.getByRole("button", { name: "기록 저장", exact: true }).click();
+      await expect(device.locator(".habit-card").filter({ hasText: "이전할 로컬 기록" })).toContainText(memo);
     };
-    await updateRating(page,3);
-    await updateRating(second,2);
+    await editMemo(page, "기기 A의 오프라인 수정");
+    await editMemo(second, "기기 B의 오프라인 수정");
     await page.context().setOffline(false);
     await page.getByRole("button", { name: "계정 및 데이터 관리" }).click();
     await openRecords(page);
@@ -245,7 +245,7 @@ test("email confirmation, two-device offline sync, conflict resolution, import a
       timeout: 30000,
     });
     await second.getByRole("button", { name: "닫기", exact: true }).click();
-    await expect(second.locator(".habit-card").filter({hasText:"이전할 로컬 기록"})).toHaveAttribute("data-rating","2");
+    await expect(second.locator(".habit-card").filter({ hasText: "이전할 로컬 기록" })).toContainText("기기 B의 오프라인 수정");
     // Bring both devices to the resolved baseline before another concurrent edit.
     await page.getByRole("button", { name: "계정 및 데이터 관리" }).click();
     await openRecords(page);

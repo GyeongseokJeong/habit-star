@@ -152,11 +152,10 @@ describe("dates and semantics", () => {
       "2026-11-01",
     );
   });
-  it("does not average unrated completion", () =>
+  it("counts rated and unrated completions equally", () =>
     expect(stats([h, { ...h, id: "b", rating: 4 }])).toEqual({
       completed: 2,
       rate: 100,
-      average: 4,
     }));
   it("defaults legacy habits to every day and excludes resting days from daily rates", () => {
     const monday = "2026-11-09";
@@ -172,7 +171,6 @@ describe("dates and semantics", () => {
     expect(stats([{ ...h, repeatDays: [0, 6] }], monday)).toMatchObject({
       completed: 0,
       rate: 0,
-      average: 0,
     });
     expect(definition(h, 0)).not.toHaveProperty("repeatDays");
   });

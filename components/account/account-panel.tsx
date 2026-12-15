@@ -758,7 +758,7 @@ export function AccountPanel({
                 <ChevronRight size={17} className="account-help-chevron" aria-hidden="true" />
               </summary>
               <div className="account-help-copy">
-                <p><span>체크만 해도 완료돼요. 별점과 메모는 선택이에요.</span><span>같은 별을 다시 누르면 별점만 지워져요. 완료를 취소하려면 체크를 풀어 주세요.</span></p>
+                <p><span>체크하면 실천이 기록돼요. 메모는 선택이에요.</span><span>완료를 취소하려면 체크를 풀어 주세요.</span></p>
               </div>
             </details>
             <details className="account-help-group">
@@ -769,7 +769,7 @@ export function AccountPanel({
               </summary>
               <div className="account-help-copy">
                 <p>
-                  <span>하루에 실천하면 별빛을 1~3점 모아요. 별점은 점수에 영향을 주지 않아요.</span>
+                  <span>하루에 실천하면 별빛을 1~3점 모아요.</span>
                   <span>예정 습관 완료율 50% 이상 또는 3개 이상 실천하면 2점, 70% 이상 또는 5개 이상 실천하면 3점이에요.</span>
                   <span>주간 목표는 한 습관당 하루 한 번만 성장에 반영해요. 주간 제한은 지난주 기록을 확인하면 조건을 지킨 습관마다 1점씩, 한 주에 최대 3점을 받아요.</span>
                   <span>최근 7일 돌아보기에서 지난 실천을 살펴볼 수 있어요.</span>
@@ -839,7 +839,7 @@ export function AccountPanel({
               <AlertCircle size={21} aria-hidden="true" />
               <strong>탈퇴한 계정과 기록은 복구할 수 없어요.</strong>
             </div>
-            <p>회원 계정과 습관, 실천 기록, 별점, 메모가 영구 삭제됩니다.</p>
+            <p>회원 계정과 습관, 실천 기록, 이전 별점, 메모가 영구 삭제됩니다.</p>
             <p>이 기기의 회원 기록도 정리돼요. 비회원 기록과 저장해 둔 백업 파일은 유지됩니다.</p>
             <button type="button" className="account-secondary-action account-withdraw-backup" onClick={() => void exportBackup()} disabled={backupBusy || app.deletingAccount}><Download size={18} aria-hidden="true" />기록 백업하기</button>
           </div>

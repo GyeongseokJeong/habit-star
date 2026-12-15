@@ -148,14 +148,12 @@ export function averageRating(ratings: number[]) {
 
 export function stats(habits: Habit[], day?: string) {
   const scheduled = day ? habits.filter((h) => isScheduled(h, day)) : habits;
-  const rated = scheduled.filter((h) => h.rating > 0),
-    completed = scheduled.filter((h) => h.completed).length;
+  const completed = scheduled.filter((h) => h.completed).length;
   return {
     completed,
     rate: scheduled.length
       ? Math.round((completed / scheduled.length) * 100)
       : 0,
-    average: averageRating(rated.map(h => h.rating)) ?? 0,
   };
 }
 export const entityKey = (kind: Kind, id: string, day = "") =>

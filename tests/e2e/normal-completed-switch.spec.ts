@@ -72,7 +72,7 @@ test("normal and compact views share completed group behavior without changing r
   await expect(page.locator(".compact-habit-group .compact-habit-card").filter({ hasText: name })).toBeVisible({ timeout: 5000 });
 });
 
-test("normal-view keyboard rating keeps focus when the completed card moves", async ({ page }) => {
+test("normal-view keyboard check keeps focus when the completed card moves", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await openHome(page);
   await page.getByRole("tab", { name: "전체", exact: true }).click();
@@ -187,9 +187,11 @@ for (const width of [320, 360, 390, 430]) {
     expect(layout.separate && layout.centered && layout.fits).toBe(true);
     expect(layout.lines).toBeLessThanOrEqual(2);
     await card.locator(".card-content").click();
-    const stars=page.getByRole("dialog").locator(".star-tray button");
-    await expect(stars).toHaveCount(5);
-    expect(await stars.evaluateAll(nodes=>nodes.every(n=>n.getBoundingClientRect().width>=44 && n.getBoundingClientRect().height>=44))).toBe(true);
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.locator(".star-tray")).toHaveCount(0);
+    const chips = dialog.locator(".keyword-chips button");
+    await expect(chips).toHaveCount(5);
+    expect(await chips.evaluateAll(nodes=>nodes.every(n=>n.getBoundingClientRect().width>=44 && n.getBoundingClientRect().height>=44))).toBe(true);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   });
 }

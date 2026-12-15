@@ -51,7 +51,7 @@ for (const width of [320, 390, 430]) {
   });
 }
 
-test("compact rating reuses existing optimistic save, completion fold and cancel", async ({ page }) => {
+test("compact check reuses existing optimistic save, completion fold and cancel", async ({ page }) => {
   await openHome(page);
   await expect(page.getByRole("button", { name: "새 습관 추가", exact: true })).toBeEnabled();
   await page.getByRole("tab", { name: "전체", exact: true }).click();
@@ -70,10 +70,9 @@ test("compact rating reuses existing optimistic save, completion fold and cancel
   });
   await expect(finished).toBeVisible();
   await finished.locator(".compact-habit-row").click();
-  await finished.getByRole("button", { name: title + " 4점" }).click();
-  await expect(finished.locator(".compact-habit-row")).toHaveAttribute("aria-label", /실천 완료, 별점 4점/);
-  await finished.getByRole("button", { name: title + " 4점" }).click();
-  await expect(finished.locator(".compact-habit-row")).toHaveAttribute("aria-label", /실천 완료, 별점 없이 체크/);
+  await expect(finished.locator(".compact-habit-row")).toHaveAttribute("aria-label", /실천 완료, 기록하기/);
+  await expect(finished.getByRole("button", {name: /[1-5]점/})).toHaveCount(0);
+  await expect(finished.getByRole("button", {name: "기록 상세"})).toBeVisible();
   await finished.locator(".daily-check").click();
   await expect(page.locator(".compact-habit-group .compact-habit-card").filter({
     has: page.locator(".compact-habit-title", { hasText: title }),

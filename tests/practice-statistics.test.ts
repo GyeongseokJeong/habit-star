@@ -39,7 +39,7 @@ describe("actual practice statistics", () => {
     const stateBefore = structuredClone(s);
     const actual = actualPracticeHistory(original, s);
     expect(actual[day]).toEqual([pending, checked, rated]);
-    expect(stats(actual[day], day)).toMatchObject({ completed: 2, average: 3 });
+    expect(stats(actual[day], day)).toMatchObject({ completed: 2 });
     expect(dailyStarlight(actual[day], day)).toMatchObject({
       completedCount: 2, scheduledCount: 3, percent: (2 / 3) * 100,
     });
@@ -82,7 +82,7 @@ describe("monthly practice footprint", () => {
       "2026-11-28": [
         { ...habit("read", true, 0), title: "독서 20분", icon: "📖" },
         habit("water", true, 4),
-        habit("not-done", false, 2), // Rated but not completed: existing average policy.
+        habit("not-done", false, 2), // A legacy rating alone does not count as practice.
       ],
       "2026-11-01": [
         { ...habit("read", true, 5), title: "독서", icon: "📚" },
@@ -99,7 +99,7 @@ describe("monthly practice footprint", () => {
     const before = structuredClone(history);
     const result = monthlyPracticeSummary(history, 2026, 10, "2026-11-28");
     expect(result).toEqual({
-      hasStarted: true, recordedDays: 3, averageRating: 27 / 7, totalCompleted: 7,
+      hasStarted: true, recordedDays: 3, totalCompleted: 7,
       topHabits: [
         { id: "read", title: "독서 20분", icon: "📖", completedCount: 3 },
         { id: "water", title: "water", icon: "⭐", completedCount: 2 },
@@ -141,7 +141,7 @@ describe("monthly practice footprint", () => {
       hasStarted: true, totalCompleted: 1, topHabits: [{ id: "jan" }], otherCompleted: 0,
     });
     expect(monthlyPracticeSummary(history, 2026, 10, today)).toEqual({
-      hasStarted: true, recordedDays: 0, averageRating: null, totalCompleted: 0, topHabits: [], otherCompleted: 0,
+      hasStarted: true, recordedDays: 0, totalCompleted: 0, topHabits: [], otherCompleted: 0,
     });
     expect(monthlyPracticeSummary(history, 2027, 1, today)).toMatchObject({
       hasStarted: false, totalCompleted: 0, topHabits: [],

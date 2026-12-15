@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowLeft, Check, ChevronDown, ChevronRight, Star } from "lucide-react";
+import { ArrowLeft, Check, ChevronDown, ChevronRight } from "lucide-react";
 import type { HabitTimeline, HabitTimelineRecord } from "@/lib/habits/habit-timeline";
 
 const PAGE_SIZE = 40;
@@ -19,12 +19,10 @@ function TimelineRecord({ record }: { record: HabitTimelineRecord }) {
     <li className="habit-timeline-record">
       <div className="habit-timeline-record-line">
         <time dateTime={record.day}>{dayLabel(record.day)}</time>
-        {record.weekly ? <span className="habit-timeline-memo-label">{record.weekly}{record.rating ? " · "+record.rating+"점" : ""}</span> : record.rating > 0 ? (
-          <span className="habit-timeline-rating"><Star size={15} fill="currentColor" aria-hidden="true" /> <span>{record.rating}점</span></span>
-        ) : record.completed ? (
+        {record.weekly ? <span className="habit-timeline-memo-label">{record.weekly}</span> : record.completed ? (
           <span className="habit-timeline-completed"><Check size={16} aria-hidden="true" /> 실천 완료</span>
         ) : (
-          <span className="habit-timeline-memo-label">메모 기록</span>
+          <span className="habit-timeline-memo-label">{record.memo.trim() ? "메모 기록" : "이전 기록"}</span>
         )}
       </div>
       {record.memo.trim() && <p className="habit-timeline-memo">{record.memo}</p>}

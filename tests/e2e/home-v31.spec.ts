@@ -36,7 +36,7 @@ for (const compact of [false, true]) {
     );
     await expect(
       daily.locator(compact ? ".compact-habit-status" : ".home-rating"),
-    ).toHaveText("5");
+    ).toHaveCount(0);
     for (const [title, mode] of [
       ["운동하기", "주간 목표"],
       ["음주 줄이기", "주간 제한"],
@@ -88,7 +88,7 @@ for (const compact of [false, true]) {
     );
     await page.getByRole("button", { name: "닫기", exact: true }).click();
     await cards.first().locator(".wh-name").click();
-    await page.getByRole("button", { name: "4점", exact: true }).click();
+    await expect(page.locator(".wh-stars")).toHaveCount(0);
     await page.getByRole("dialog").getByRole("textbox").fill("걷기");
     await page.getByRole("button", { name: "수정한 기록 저장" }).click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -97,9 +97,7 @@ for (const compact of [false, true]) {
     await page.getByRole("button", { name: "실행 취소" }).click();
     await expect(goal).toHaveText("오늘 실천");
     await cards.first().locator(".wh-name").click();
-    await expect(
-      page.getByRole("button", { name: "4점", exact: true }),
-    ).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("button", { name: /^[1-5]점$/ })).toHaveCount(0);
     await expect(page.getByRole("dialog").getByRole("textbox")).toHaveValue(
       "걷기",
     );
@@ -131,14 +129,43 @@ test("a failed recheck keeps the prior rating and memo for the next save", async
   page,
 }) => {
   await page.clock.setFixedTime(new Date("2026-12-15T12:00:00+09:00"));
+  await page.addInitScript(() => {
+    localStorage.setItem("byeolharu_v1_day", "2026-12-15");
+    localStorage.setItem("byeolharu_v1_habits", JSON.stringify([{
+      id: "11111111-1111-4111-8111-111111111111", title: "미온수 한 잔 & 영양제",
+      icon: "💧", timeGroup: "morning", completed: true, alarmEnabled: false, rating: 5, memo: "이전 메모",
+    }]));
+  });
+  const savedRating = () => page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const req = indexedDB.open("byeolharu-v2");
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    try {
+      return await new Promise<number | undefined>((resolve, reject) => {
+        const req = db.transaction("scopes").objectStore("scopes").get("guest");
+        req.onsuccess = () => {
+          const rows = Object.values(req.result?.entities ?? {}) as { kind:string;data:{rating:number;title:string} }[];
+          resolve(rows.find(e => e.kind === "habit_entries" && e.data.title === "미온수 한 잔 & 영양제")?.data.rating);
+        };
+        req.onerror = () => reject(req.error);
+      });
+    } finally { db.close(); }
+  });
   await openHome(page);
   await page.getByRole("tab", { name: "전체", exact: true }).click();
   const card = page
     .locator(".habit-card")
     .filter({ hasText: "미온수 한 잔 & 영양제" });
   const check = card.locator(".daily-check");
-  const memo = await card.locator(".card-content p").innerText();
-  await expect(card).toHaveAttribute("data-rating", "5");
+  await card.locator(".card-content").click();
+  await expect(page.getByRole("dialog").getByRole("button", { name: /[1-5]점/ })).toHaveCount(0);
+  const memo = "메모만 수정";
+  await page.getByRole("dialog").getByRole("textbox").fill(memo);
+  await page.getByRole("button", { name: "기록 저장", exact: true }).click();
+  await expect(card.locator(".card-content p")).toHaveText(memo);
+  await expect.poll(savedRating).toBe(5);
   await check.click();
   await expect(page.locator(".single-completed")).toHaveCount(0);
   await expect(check).toHaveAttribute("aria-pressed", "false");
@@ -186,9 +213,9 @@ test("a failed recheck keeps the prior rating and memo for the next save", async
   await page.waitForTimeout(400);
   await check.click();
   await expect(page.locator(".sync-notice")).toHaveCount(0);
-  await expect(card).toHaveAttribute("data-rating", "5");
+  await expect.poll(savedRating).toBe(5);
   await page.reload();
   await page.getByRole("tab", { name: "전체", exact: true }).click();
-  await expect(card).toHaveAttribute("data-rating", "5");
+  await expect.poll(savedRating).toBe(5);
   await expect(card.locator(".card-content p")).toHaveText(memo);
 });

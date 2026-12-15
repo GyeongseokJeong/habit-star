@@ -41,7 +41,7 @@ for (const width of [320, 390, 430]) {
     });
   }
 }
-test("rating a seeded example is not a first real practice", async ({ page }) => {
+test("checking a seeded example is not a first real practice", async ({ page }) => {
   await openHome(page);
   await expect(page.getByRole("button", { name: "새 습관 추가", exact: true })).toBeEnabled();
   await page.getByRole("tab", { name: "전체", exact: true }).click();
