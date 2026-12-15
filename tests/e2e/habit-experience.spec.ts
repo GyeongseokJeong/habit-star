@@ -302,6 +302,9 @@ test("rapid stars update immediately, keep the card steady, and persist the last
   await expect(detail.getByRole("button",{name:"상세 4점"})).toHaveAttribute("aria-pressed","true");
   await detail.getByRole("button",{name:"상세 4점"}).click();
   await detail.getByRole("button",{name:"기록 저장",exact:true}).click();
+  // The check is already true before the asynchronous rating-only commit.
+  await expect(detail).toHaveCount(0);
+  await expect(card).toHaveAttribute("data-rating","0");
   await expect(card.locator(".daily-check")).toHaveAttribute("aria-pressed","true");
   await page.reload();
   await page.locator(".normal-done-toggle").click();
