@@ -10,8 +10,8 @@ import {
 import { Check } from "lucide-react";
 
 type Undo = () => Promise<void>;
-type Notice = { message: string; undo?: Undo };
-export type Notify = (message: string, undo?: Undo) => void;
+type Notice = { message: string; undo?: Undo; habit?: string };
+export type Notify = (message: string, undo?: Undo, habit?: string) => void;
 
 // One slot for saved, checked and undo feedback. Never carry a pending
 // action over an account switch or a 05:00 day boundary.
@@ -22,8 +22,9 @@ export function useHomeNotice(identity: string) {
     null,
   );
   const show = useCallback<Notify>(
-    (message, undo) => {
-      if (current.current === identity) setNotice({ message, undo, identity });
+    (message, undo, habit) => {
+      if (current.current === identity)
+        setNotice({ message, undo, habit, identity });
     },
     [identity],
   );
@@ -38,37 +39,23 @@ export function useHomeNotice(identity: string) {
   }, [notice, identity]);
 
   const dismissUndo = useCallback(() => {
-    setNotice((previous) => previous?.undo ? null : previous);
+    setNotice((previous) => (previous?.undo ? null : previous));
   }, []);
   const active = notice?.identity === identity ? notice : null;
   const banner = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    const el = banner.current;
-    if (!active?.undo || !el) return;
-    // Avoid placing Undo over the next check, even on short screens.
-    const place = () => {
-      const bottom = window.innerHeight - el.offsetHeight - 32;
-      const controls = document.querySelectorAll(
-        ".daily-check, .wh-action, .wh-heading, .normal-done-toggle, .compact-done-toggle",
-      );
-      el.classList.toggle(
-        "near-top",
-        Array.from(controls).some((control) => {
-          const rect = control.getBoundingClientRect();
-          return rect.bottom > bottom && rect.top < window.innerHeight;
-        }),
-      );
-    };
-    place();
-    window.addEventListener("resize", place);
-    window.addEventListener("scroll", place, { passive: true });
-    const observer = new ResizeObserver(place);
-    observer.observe(document.body);
-    return () => {
-      observer.disconnect();
-      window.removeEventListener("resize", place);
-      window.removeEventListener("scroll", place);
-    };
+    if (!active?.undo || !active.habit || !banner.current) return;
+    // Keep the tapped control and its feedback visible together. Don't
+    // move the banner over the header, or chase the user while scrolling.
+    const button = document.querySelector(
+      `[data-home-record="${CSS.escape(active.habit)}"]`,
+    );
+    if (!button) return;
+    const rect = button.getBoundingClientRect();
+    const top = banner.current.getBoundingClientRect().top;
+    if (rect.top < window.innerHeight && rect.bottom > top - 10) {
+      window.scrollBy({ top: rect.bottom - top + 12, behavior: "instant" });
+    }
   }, [active]);
   const run = async () => {
     if (!active?.undo || current.current !== identity) return;

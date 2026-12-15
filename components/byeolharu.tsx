@@ -983,9 +983,14 @@ function HabitTimeMeta({
 }
 
 function DailyCheck({ habit, onChange }: { habit: Habit; onChange: (keyboard: boolean) => void }) {
-  return <button type="button" className="daily-check" aria-pressed={habit.completed}
+  const guard = useRef(0);
+  return <button type="button" className="daily-check" data-home-record={habit.id} aria-pressed={habit.completed}
     aria-label={habit.title + (habit.completed ? " 실천 취소" : " 실천하기")}
-    onClick={event => onChange(event.detail === 0)}>
+    onClick={(event) => {
+      if (event.detail > 1 || (event.detail && performance.now() < guard.current)) return;
+      guard.current = performance.now() + 350;
+      onChange(event.detail === 0);
+    }}>
     <span aria-hidden="true">{habit.completed && <Check size={16} strokeWidth={2.7} />}</span>
   </button>;
 }
@@ -1647,7 +1652,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
             else uncheckedRatings.set(id, rating);
             setCelebration(null);
             setFirstPractice(null);
-          });
+          }, id);
         }
         if (earnedStage && ratingOverridesRef.current.get(id) === override) {
           showStageCelebration(earnedStage, scope, day, collection.id);

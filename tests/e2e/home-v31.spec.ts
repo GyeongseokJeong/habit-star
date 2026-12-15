@@ -74,6 +74,12 @@ for (const compact of [false, true]) {
     await expect(goal).toHaveText("오늘 실천");
     await limit.click();
     await expect(limit).toHaveText("오늘 기록");
+    const notice = page.locator(".home-undo");
+    await expect(notice).toBeVisible();
+    const bar = (await notice.boundingBox())!;
+    const button = (await limit.boundingBox())!;
+    expect(bar.y).toBeGreaterThanOrEqual(button.y + button.height);
+    expect(bar.y).toBeGreaterThan(500);
     await expect(cards.first().locator("em")).toHaveText("2회 남음");
     await expect(cards.last().locator("em")).toHaveText("최대 2회");
     await cards.last().locator(".wh-name").click();

@@ -5995,17 +5995,20 @@ html[data-byeolharu-theme="dark"] .byeolharu.light .closing-copy p { color: #e1d
 .compact-habit-card.is-completed .compact-habit-title { color: var(--body); opacity: 1; }
 .habit-card.is-completed h3 { color: var(--body); }
 .toast { pointer-events: none; }
-.toast.home-undo.near-top { top: max(12px, env(safe-area-inset-top)); bottom: auto; }
+.byeolharu:has(.home-undo) button { scroll-margin-bottom: 85px; }
 .toast.home-undo {
   z-index: 35;
-  width: min(92%, 390px);
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  width: min(calc(100% - 24px), 385px);
   padding: 4px 14px;
-  background: var(--ink);
-  color: var(--surface);
+  background: #29253a;
+  color: #fff;
   border-radius: 15px;
 }
 .home-notice-message { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dark .toast.home-undo { background: #f4f0fc; color: #272037; }
 .home-undo > span { color: inherit; }
+.dark .home-undo button { color: #674997; }
 .home-undo button {
   flex-shrink: 0;
   pointer-events: auto;
@@ -6014,7 +6017,7 @@ html[data-byeolharu-theme="dark"] .byeolharu.light .closing-copy p { color: #e1d
   min-height: 44px;
   margin-left: auto;
   padding: 0 2px;
-  color: inherit;
+  color: #dbc6ff;
   font-weight: 700;
 }
 .byeolharu:has(.home-undo) { padding-bottom: 80px; }

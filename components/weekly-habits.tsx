@@ -125,12 +125,11 @@ export function WeeklySection({
           revision: row.revision,
           rating: row.rating,
         });
-        notify(w.settings.title + " · 오늘 기록 취소", () =>
-          add(habit, id, true),
-        );
+        notify(w.settings.title + " · 오늘 기록 취소", () => add(habit, id, true), habit);
       } else {
         await add(habit, id);
-        notify(w.settings.title + " · 1회 기록", async () => {
+        const message = w.rule.once && w.rule.mode === "goal" ? " · 오늘 실천" : " · 1회 기록";
+        notify(w.settings.title + message, async () => {
           const current = latest.current.daily(habit, today);
           if (!current?.active.includes(id)) throw Error("weekly_stale");
           await save({ type: "undo", habit, day: today, target: id });
@@ -139,7 +138,7 @@ export function WeeklySection({
               revision: current.revision,
               rating: current.rating,
             });
-        });
+        }, habit);
       }
     } catch (e) {
       setError(errorLabel(e));
@@ -225,6 +224,7 @@ export function WeeklySection({
             <button
               type="button"
               className="wh-action"
+              data-home-record={w.habit}
               aria-pressed={w.rule.once ? checked : undefined}
               disabled={busy}
               onClick={(event) => {
