@@ -1450,7 +1450,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
       return false;
     }
   };
-  const { show: showToast, feedback } = useHomeNotice(scope + ":" + app.snapshot?.day);
+  const { show: showToast, feedback, dismissUndo } = useHomeNotice(scope + ":" + app.snapshot?.day);
   // Restore a rating on a same-day recheck without counting an unchecked record.
   const uncheckedRatings = useMemo(() => new Map<string, number>(), [scope, app.snapshot?.day]);
 
@@ -1739,6 +1739,9 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
   const weeks = today ? book.weeks(weekStart(today),today) : [];
   const weeklyOnly = !habits.length && weeks.length>0;
   const [weeklyPage,setWeeklyPage]=useState<WeeklyPage|null>(null);
+  useEffect(() => {
+    if (editing || detailId || weeklyPage || activeTab === "matrix") dismissUndo();
+  }, [editing, detailId, weeklyPage, activeTab, dismissUndo]);
   const dirtyWeekly = useRef(false);
   const guardWeekly = useCallback((dirty:boolean)=>{dirtyWeekly.current=dirty;},[]);
   const openWeekly = (page:WeeklyPage|null) => {

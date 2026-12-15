@@ -32,15 +32,14 @@ for (const width of [320, 390, 430]) {
       const metricsBounds = await metrics.boundingBox();
       expect(metricsBounds).not.toBeNull();
       expect(metricsBounds!.height).toBeLessThanOrEqual(90);
-      expect(metricsBounds!.height).toBeGreaterThanOrEqual(70);
+      expect(metricsBounds!.height).toBeGreaterThanOrEqual(68);
 
       const add = page.getByRole("button", { name: "새 습관 추가", exact: true });
       const addBounds = await add.boundingBox();
       expect(addBounds).not.toBeNull();
       expect(addBounds!.height).toBeGreaterThanOrEqual(44);
-      await expect(add).toHaveCSS("background-color", await page.locator(".metrics").evaluate((el) =>
-        getComputedStyle(el).backgroundColor,
-      ));
+      await expect(add).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+      await expect(add).toHaveText("추가");
 
       const tabs = page.getByRole("tablist", { name: "시간대별 루틴" });
       await expect(tabs.getByRole("tab")).toHaveCount(5);

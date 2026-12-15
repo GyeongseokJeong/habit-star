@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import type { Notify } from "./home-notice";
-import { Check, ChevronRight, Pencil, Plus, Sparkles } from "lucide-react";
+import { Check, ChevronRight, CircleAlert, Pencil, Plus, Sparkles } from "lucide-react";
 import { addCalendarDays as shift } from "@/lib/habits/record-day";
 import {
   weekStart,
@@ -169,9 +169,8 @@ export function WeeklySection({
         const goal = w.rule.mode === "goal";
         const daily = book.daily(w.habit, today)?.count ?? 0;
         const checked = w.rule.once && daily > 0;
-        const label = !w.rule.once
-          ? "1회"
-          : checked ? (goal ? "오늘 실천" : "오늘 기록") : (goal ? "실천" : w.settings.title === "금주" ? "음주 기록" : "기록");
+        const actionLabel = goal ? "실천" : w.settings.title === "금주" ? "음주 기록" : "기록";
+        const label = !w.rule.once ? "1회" : checked ? (goal ? "오늘 실천" : "오늘 기록") : actionLabel;
         const state = homeWeekStatus(w);
         return (
           <article
@@ -182,6 +181,7 @@ export function WeeklySection({
           >
             <button
               className="wh-name"
+              aria-label={`${w.settings.title}, ${ruleLabel(w.rule)}, 현재 ${w.count}회, ${state}, 날짜별 기록 보기`}
               onClick={() =>
                 open({ type: "detail", habit: w.habit, date: today })
               }
@@ -202,6 +202,7 @@ export function WeeklySection({
                     {goal ? `/${w.rule.n}회` : "회 기록"}
                   </span>
                   <em>
+                    {w.status === "over" && <CircleAlert size={13} aria-hidden="true" />}
                     {w.status === "achieved" && (
                       <Sparkles size={13} aria-hidden="true" />
                     )}

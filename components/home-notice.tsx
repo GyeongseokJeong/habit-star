@@ -37,6 +37,9 @@ export function useHomeNotice(identity: string) {
     return () => clearTimeout(timer);
   }, [notice, identity]);
 
+  const dismissUndo = useCallback(() => {
+    setNotice((previous) => previous?.undo ? null : previous);
+  }, []);
   const active = notice?.identity === identity ? notice : null;
   const banner = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -93,5 +96,5 @@ export function useHomeNotice(identity: string) {
       )}
     </div>
   );
-  return { show, feedback };
+  return { show, feedback, dismissUndo };
 }
