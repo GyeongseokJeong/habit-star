@@ -1,5 +1,10 @@
 "use client";
 
+import { WeeklyBook, canConfirm } from "@/lib/habits/weekly";
+import { validRule, weekStart, type Rule } from "@/lib/habits/weekly-policy";
+import { same } from "@/lib/habits/domain";
+import { addCalendarDays as shift } from "@/lib/habits/record-day";
+import { WeeklySection, WeeklyConfirmation, WeeklyReview, WeeklyDetail, dateLabel, ruleLabel, type WeeklyPage } from "./weekly-habits";
 import type { NativeStarlightSave } from "@/lib/constellation/starlight-png";
 
 import {
@@ -354,7 +359,7 @@ function UnsavedChangesPrompt({ onContinue, onDiscard }: {
 }
 
 function HabitEditor({
-  habit,
+  habit, weekly, today,
   defaultGroup,
   onSave,
   onDelete,
@@ -371,8 +376,10 @@ function HabitEditor({
   fallbackFocusId,
 }: {
   habit?: Habit;
+  weekly?: ReturnType<WeeklyBook["definition"]>;
+  today: string;
   defaultGroup: TimeGroup;
-  onSave: (draft: HabitSettingsPatch, meta?: { alarmPermissionDenied: boolean; alarmPermissionDeferred?: boolean }) => Promise<void>;
+  onSave: (draft: HabitSettingsPatch, meta?: { alarmPermissionDenied: boolean; alarmPermissionDeferred?: boolean; rule: Rule | null; widget: boolean; revision?: string }) => Promise<void>;
   onDelete?: () => void;
   onClose: () => void;
   nativeAlarmEditor?: boolean;
@@ -430,10 +437,25 @@ function HabitEditor({
     alarmEnabled: habit?.alarmEnabled ?? false,
   }));
   const initialDraft = useRef(draft);
+  const initialWeekly = useRef(weekly).current;
+  const preset = initialWeekly?.next ? initialWeekly.next.rule : initialWeekly?.rule ?? null;
+  const [mode, setMode] = useState<"daily" | Rule["mode"]>(preset?.mode ?? "daily");
+  const [targets, setTargets] = useState({
+    goal: preset?.mode==="goal" ? preset : {mode:"goal", once:true, n:3} as Rule,
+    limit: preset?.mode==="limit" ? preset : {mode:"limit", once:true, n:2} as Rule,
+  });
+  const [widget,setWidget] = useState(initialWeekly?.settings.widget ?? false);
+  const rule = mode==="daily" ? null : targets[mode];
+  const updateRule = (patch: Partial<Rule>) => {
+    if(mode!=="daily") setTargets(prev=>({...prev,[mode]:{...prev[mode],...patch}}));
+  };
+  const ruleChanged = !same(rule, initialWeekly?.rule ?? null);
+  const max = rule?.once ? mode==="goal" ? 7 : 6 : 99;
+  const min = mode==="goal" ? 1 : 0;
   const [discardPrompt, setDiscardPrompt] = useState(false);
   const requestClose = () => {
     if (alarmCheckingRef.current) return;
-    if (guardUnsaved && hasUnsavedHabitSettings(initialDraft.current, draft)) {
+    if (guardUnsaved && (hasUnsavedHabitSettings(initialDraft.current, draft) || !same(rule,preset) || widget !== !!initialWeekly?.settings.widget)) {
       setDiscardPrompt(true);
       return;
     }
@@ -514,7 +536,7 @@ function HabitEditor({
         aria-busy={alarmChecking}
         onSubmit={(event) => {
           event.preventDefault();
-          if (!draft.title.trim() || alarmCheckingRef.current) return;
+          if (!draft.title.trim() || (rule && !validRule(rule)) || alarmCheckingRef.current) return;
           alarmCheckingRef.current = true;
           setAlarmChecking(true);
           void (async () => {
@@ -545,7 +567,7 @@ function HabitEditor({
                 repeatDays: draft.repeatDays,
                 scheduledTime: draft.scheduledTime || undefined,
                 alarmEnabled: nativeAlarmEditor ? alarmEnabled : draft.alarmEnabled,
-              }, { alarmPermissionDenied, alarmPermissionDeferred });
+              }, { alarmPermissionDenied, alarmPermissionDeferred, rule, widget, revision:initialWeekly?.id });
             } catch (error) {
               setAlarmNotice(error instanceof Error && error.message === "day_changed"
                 ? "기록 날짜가 바뀌었어요. 습관을 다시 열어 주세요."
@@ -685,8 +707,35 @@ function HabitEditor({
             </fieldset>
             {habit && scheduledTimeField}
           </div>
-          <fieldset className="habit-editor-repeat">
-            <legend>반복 요일</legend>
+          <fieldset className="wh-mode">
+            <legend>반복 방식</legend>
+            <div className="segmented">{(["daily","goal","limit"] as const).map((key,i)=>
+              <button key={key} type="button" aria-pressed={mode===key} className={mode===key?"selected":""}
+                onClick={()=>setMode(key)}>{["요일 지정","주간 목표","주간 제한"][i]}</button>)}</div>
+            {rule && <>
+              <div className="wh-step">
+                <button type="button" aria-label="횟수 줄이기" disabled={rule.n<=min} onClick={()=>updateRule({n:rule.n-1})}>−</button>
+                <label>주 <input aria-label="주간 횟수" type="number" min={min} max={max} value={Number.isFinite(rule.n)?rule.n:""}
+                  onChange={e=>updateRule({n:e.target.valueAsNumber})}/>회 {mode==="goal"?"이상":"이하"}</label>
+                <button type="button" aria-label="횟수 늘리기" disabled={rule.n>=max} onClick={()=>updateRule({n:rule.n+1})}>+</button>
+              </div>
+              <label><input type="checkbox" checked={rule.once} onChange={e=>updateRule({once:e.target.checked})}/>하루 한 번만 인정</label>
+              <small>{!validRule(rule) ? min+"~"+max+"회로 설정해 주세요." : mode==="goal" ? "요일에 관계없이 실천할 때마다 기록해요." :
+                "실제 횟수를 기록하고 다음 주에 직접 확인해요."}</small>
+              {mode==="limit" && <>
+                {weekStart(today)!==today && !habit && <small>첫 주에는 기록만 하고 다음 주부터 평가해요.</small>}
+                <label><input type="checkbox" checked={widget} onChange={e=>setWidget(e.target.checked)}/>홈 위젯에 이 제한 습관 표시</label>
+              </>}
+            </>}
+            {habit && ruleChanged && <small>{dateLabel(shift(weekStart(today),7))} 월요일 오전 5시부터 {ruleLabel(rule)} 적용</small>}
+            {initialWeekly?.next && ruleChanged && <button type="button" className="text-button" onClick={()=>{
+              const current=initialWeekly.rule;
+              setMode(current?.mode??"daily");
+              if(current) setTargets(prev=>({...prev,[current.mode]:current}));
+            }}>변경 예약 취소</button>}
+          </fieldset>
+          {(!rule || (rule.mode==="goal" && nativeAlarmEditor && draft.alarmEnabled)) && <fieldset className="habit-editor-repeat">
+            <legend>{rule?"알림 요일":"반복 요일"}</legend>
             <div className="segmented repeat-presets">
               {REPEAT_PRESETS.map(({ label, days }) => (
                 <button
@@ -723,13 +772,13 @@ function HabitEditor({
                 </button>
               ))}
             </div>
-          </fieldset>
+          </fieldset>}
           {!habit && <div className="habit-editor-optional-time">{scheduledTimeField}</div>}
           {nativeAlarmEditor && (
             <div className="habit-editor-alarm-row">
               <div className="compact-setting-row">
                 <span className="account-setting-heading">
-                  <span>이 습관 알림</span>
+                  <span>{mode==="limit"?"지난주 확인 알림":"이 습관 알림"}</span>
                   <small>{!draft.scheduledTime ? "예정 시간을 먼저 선택해 주세요" :
                     draft.alarmEnabled ? (nativeAlarmActive ? "설정한 시간에 알려드려요" : habit?.alarmEnabled
                       ? "저장된 알림 설정을 유지해요. 기기 권한을 확인해 주세요." : "저장할 때 알림 권한을 확인해요") :
@@ -1078,7 +1127,7 @@ function CompactHabitCard({
 }
 
 function MonthlyMatrix({
-  month,
+  month, book,
   onMonthChange,
   today,
   history,
@@ -1088,6 +1137,7 @@ function MonthlyMatrix({
   onTimelinePicker,
 }: {
   month: Date;
+  book: WeeklyBook;
   onMonthChange: (date: Date) => void;
   today: string;
   history: History;
@@ -1144,6 +1194,7 @@ function MonthlyMatrix({
         {Array.from({ length: count }, (_, i) => {
           const key = dateKey(new Date(year, index, i + 1));
           const light = dailyStarlight(key > today ? undefined : history[key], key);
+          const weeklyDay = book.days.has(key) && [...book.definitions.keys()].some(id=>!!book.daily(id,key)?.count);
           const score = stats(history[key] || [], key).average;
           const description = key > today
             ? "미래 날짜"
@@ -1156,11 +1207,12 @@ function MonthlyMatrix({
             <button
               key={key}
               disabled={key > today}
-              aria-label={`${index + 1}월 ${i + 1}일${key === today ? " 오늘" : ""}, ${description}`}
+              aria-label={`${index + 1}월 ${i + 1}일${key === today ? " 오늘" : ""}, ${description}${weeklyDay ? ", 주간 실천 기록" : ""}`}
               className={`day-tile tier-${light.tier} ${key === today ? "today" : ""}`}
               onClick={() => onDate(key)}
             >
               {i + 1}
+              {weeklyDay && <span className="wh-dot" aria-hidden="true">✦</span>}
               {key === today && <span className="today-dot" />}
             </button>
           );
@@ -1594,13 +1646,22 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
         setRatingOverrides(next);
       });
   };
-  const handleSave = async (data: HabitSettingsPatch, meta?: { alarmPermissionDenied: boolean; alarmPermissionDeferred?: boolean }) => {
+  const handleSave = async (data: HabitSettingsPatch, meta?: { alarmPermissionDenied: boolean; alarmPermissionDeferred?: boolean; rule: Rule | null; widget: boolean; revision?: string }) => {
     // The permission choice may leave the app for Android Settings. Never
     // write an old editor draft into an account that changed in the meantime.
     if (scope !== activeScope.current) throw Error("계정이 변경되었어요.");
     if (editorDay.current !== recordDayKey(new Date(), app.user ? app.snapshot?.state.timezone : undefined))
       throw Error("day_changed");
-    if (editing === "new") {
+    if (meta && editing && (meta.rule || (editing !== "new" && meta.revision))) {
+      const id = editing==="new" ? uid() : editing.id;
+      const fromDaily = editing!=="new" && habits.some(h=>h.id===id);
+      await app.saveWeekly({ type:"save", settings:{id,...data,widget:meta.widget}, rule:meta.rule,
+        revision:meta.revision, fromDaily });
+      if (fromDaily) await setHabits(prev=>prev.map(h=>h.id===id?applyHabitSettings(h,data):h));
+      tabChosenManually.current=true;
+      setActiveTab("all");
+      showToast(meta.alarmPermissionDenied ? "습관을 저장했어요. 알림은 꺼져 있어요." : "습관을 저장했어요.");
+    } else if (editing === "new") {
       const newHabit: Habit = {
         id: uid(),
         title: data.title,
@@ -1645,11 +1706,30 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
       return;
     }
     const id = editing.id;
-    await setHabits((prev) => prev.filter((h) => String(h.id) !== String(id)));
+    if (book.definition(id,today)?.rule) await app.saveWeekly({type:"archive",habit:id});
+    else await setHabits((prev) => prev.filter((h) => String(h.id) !== String(id)));
     setEditing(null);
     showToast("습관이 삭제되었습니다.");
   };
   const today = app.snapshot?.day ?? "";
+  const book = useMemo(()=>new WeeklyBook(app.snapshot?.state ?? {entities:{}}),[app.snapshot]);
+  const weeks = today ? book.weeks(weekStart(today),today) : [];
+  const weeklyOnly = !habits.length && weeks.length>0;
+  const [weeklyPage,setWeeklyPage]=useState<WeeklyPage|null>(null);
+  const dirtyWeekly = useRef(false);
+  const guardWeekly = useCallback((dirty:boolean)=>{dirtyWeekly.current=dirty;},[]);
+  const openWeekly = (page:WeeklyPage|null) => {
+    if (dirtyWeekly.current && !window.confirm("저장하지 않은 기록을 닫을까요?")) return;
+    dirtyWeekly.current=false;
+    setWeeklyPage(page);
+  };
+  useEffect(()=>{setWeeklyPage(null);dirtyWeekly.current=false;},[today,scope]);
+  const weeklyActions={book,today,open:openWeekly,save:app.saveWeekly};
+  const toWeek = () => {
+    tabChosenManually.current=true;
+    setActiveTab("all");
+    requestAnimationFrame(()=>document.getElementById("weekly-habits")?.scrollIntoView({block:"center"}));
+  };
   const recordTimezone = app.user ? app.snapshot?.state.timezone : undefined;
   const closingDay = Boolean(now && today && recordDayKey(now, recordTimezone) === today &&
     calendarDayKey(now, recordTimezone) !== today);
@@ -1671,7 +1751,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
   const firstUse = useMemo(() => app.snapshot
     ? getFirstUseState(app.snapshot, !!app.user) : null,
     [app.snapshot, app.user]);
-  const showFirstHint = !!firstUse?.showHint &&
+  const showFirstHint = !weeks.length && !!firstUse?.showHint &&
     hintDismissal?.scope === scope && !hintDismissal.dismissed;
   // IDs come from the original local-demo migration, never from title
   // matching. User-created habits and member records must remain untouched.
@@ -2004,10 +2084,10 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
   let streak = 0;
   if (now) {
     const day = new Date(`${today}T12:00:00`);
-    if (!summary.completed) day.setDate(day.getDate() - 1);
+    if (!summary.completed && !book.growth(today).goals.size) day.setDate(day.getDate() - 1);
     for (let i = 0; i < 3660; i++) {
       if (
-        !allHistory[dateKey(day)]?.some(
+        !book.growth(dateKey(day)).goals.size && !allHistory[dateKey(day)]?.some(
           (h) => h.completed && isScheduled(h, dateKey(day)),
         )
       )
@@ -2240,31 +2320,32 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
         />
         {compactView ? (
           <section className="compact-metrics" aria-label="오늘의 통계">
-            <span>오늘 <strong>{summary.completed}/{actualScheduledCount}</strong></span>
-            <span aria-hidden="true">·</span>
-            <span><Star size={13} fill="currentColor" aria-hidden="true" /> <strong>{summary.average ? summary.average.toFixed(1) : "—"}</strong></span>
-            <span aria-hidden="true">·</span>
-            <span>연속 <strong>{streak}일</strong></span>
+            {!weeklyOnly && <><span>오늘 <strong>{actualScheduledCount ? summary.completed+"/"+actualScheduledCount : "—"}</strong></span>
+            <span aria-hidden="true">·</span></>}
+            {weeks.length ? <button className="wh-link" onClick={toWeek}>이번 주 <strong>{weeks.length}개</strong></button> : <span><Star size={13} fill="currentColor" aria-hidden="true" /> <strong>{summary.average ? summary.average.toFixed(1) : "—"}</strong></span>}
+            {(!weeklyOnly || streak>0) && <><span aria-hidden="true">·</span>
+            <span>연속 <strong>{streak}일</strong></span></>}
           </section>
         ) : (
         <section className="metrics" aria-label="오늘의 통계">
-          <div className="metric completion-metric">
+          {!weeklyOnly && <div className="metric completion-metric">
             <div className="metric-label">오늘의 실천</div>
             <div className="metric-value">
-              {summary.completed}<span className="muted">/ {actualScheduledCount}</span>
+              {actualScheduledCount ? <>{summary.completed}<span className="muted">/ {actualScheduledCount}</span></> : "—"}
             </div>
-          </div>
-          <div className="metric">
+          </div>}
+          {weeks.length ? <button className="metric wh-link" onClick={toWeek}><span className="metric-label">이번 주 ›</span>
+            <span className="metric-value">{weeks.length}<span>개</span></span></button> : <div className="metric">
             <div className="metric-label">평균 별점</div>
             <div className="metric-value">
               <Star className="metric-star" size={20} fill="currentColor" aria-hidden="true" />
               {summary.average ? summary.average.toFixed(1) : "—"}
             </div>
-          </div>
-          <div className="metric">
+          </div>}
+          {(!weeklyOnly || streak>0) && <div className="metric">
             <div className="metric-label">연속 실천</div>
             <div className="metric-value">{streak}<span>일</span></div>
-          </div>
+          </div>}
         </section>
         )}
         <div className="dashboard-layout">
@@ -2282,11 +2363,11 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
               <h2>
                 {activeTab === "matrix"
                   ? "차곡차곡 쌓인 나의 별"
-                  : activeTab === "all"
+                  : weeklyOnly ? "나의 습관" : activeTab === "all"
                     ? "오늘의 습관"
                     : `나의 ${GROUPS[activeTab].name} 루틴`}
                 <span>
-                  {activeTab === "all" || activeTab === "matrix"
+                  {weeklyOnly ? weeks.length : activeTab === "all" || activeTab === "matrix"
                     ? scheduledHabits.length
                     : filtered.length}
                 </span>
@@ -2371,7 +2452,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
               {activeTab === "matrix" ? (
                 <>
                   <MonthlyMatrix
-                    month={month}
+                    month={month} book={book}
                     onMonthChange={setMonth}
                     today={today}
                     history={allHistory}
@@ -2380,6 +2461,8 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
                     onHabitTimeline={openTimeline}
                     onTimelinePicker={() => openTimeline()}
                   />
+                  {book.definitions.size>0 && <button type="button" className="weekly-reflection-entry" onClick={()=>openWeekly({type:"review"})}>
+                    주간 돌아보기 · 최근 4주 <ChevronRight size={18}/></button>}
                   <button
                     type="button"
                     className="weekly-reflection-entry"
@@ -2391,7 +2474,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
                 </>
               ) : (
                 <>
-                  {!compactView && <div className="group-description">
+                  {!weeklyOnly && !compactView && <div className="group-description">
                     <span>
                       <span className="live-dot" />
                       {activeTab === "all"
@@ -2400,11 +2483,11 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
                     </span>
                     <span>
                       {activeTab === "all"
-                        ? "별을 눌러 실천의 질을 기록해요"
+                        ? "체크로 완료하고 습관을 눌러 별점을 남겨요"
                         : GROUPS[activeTab].range}
                     </span>
                   </div>}
-                  {compactView ? (
+                  {!weeklyOnly && (compactView ? (
                     <div className="compact-habit-list" aria-label="간편 습관 목록">
                       {filtered.length === 0 && (
                         <p className="compact-all-done">{emptyRoutineTitle}{isRestDay ? " · 선택한 요일에 다시 만나요." : ""}</p>
@@ -2509,7 +2592,10 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
                         </div>
                       )}
                     </div>
-                  )}
+                  ))}
+                  <WeeklySection key={scope+today} {...weeklyActions} group={activeTab} compact={compactView}/>
+                  {weeklyOnly && activeTab!=="all" && !weeks.some(w=>w.settings.timeGroup===activeTab) &&
+                    <button className="secondary full" onClick={toWeek}>이번 주 전체 보기</button>}
                   {!compactView && filteredRestingHabits.length > 0 && (
                     <section
                       className="resting-habits"
@@ -2559,6 +2645,16 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
         </>
         )}
       </main>
+      {routineReady && weeklyPage && <Modal title={weeklyPage.type==="confirm"?"지난주 확인":weeklyPage.type==="review"?"주간 돌아보기":"날짜별 기록"}
+        onClose={()=>openWeekly(null)} scrollKey={weeklyPage.type}>
+        {weeklyPage.type==="review" && <WeeklyReview {...weeklyActions}/>}
+        {weeklyPage.type==="confirm" && <WeeklyConfirmation {...weeklyActions}
+          ready={!!app.snapshot && book.complete && canConfirm(app.snapshot.state,!!app.user)}/>}
+        {weeklyPage.type==="detail" && <WeeklyDetail key={weeklyPage.habit+weeklyPage.date} {...weeklyActions}
+          guard={guardWeekly} habit={weeklyPage.habit} date={weeklyPage.date}
+          edit={settings=>{if(dirtyWeekly.current && !window.confirm("저장하지 않은 기록을 닫을까요?"))return;
+            setWeeklyPage(null);setEditing({...settings,completed:false,rating:0,memo:""});}}/>}
+      </Modal>}
       {timeline?.pickerOpen && (
         <Modal title="기록을 볼 습관" onClose={closeTimelinePicker} fallbackFocusId="habit-timeline-selector">
           <HabitTimelinePicker habits={timelineHabits} selectedId={timeline.habitId} onSelect={selectTimelineHabit} />
@@ -2609,8 +2705,10 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
           habit={
             editing === "new"
               ? undefined
-              : habits.find((h) => h.id === editing.id)
+              : habits.find((h) => h.id === editing.id) ?? editing
           }
+          today={today}
+          weekly={editing==="new" ? undefined : book.definition(editing.id,today)}
           defaultGroup={
             activeTab === "morning" ||
             activeTab === "day" ||
@@ -2809,6 +2907,12 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
                 </>
               );
             })()}
+            {book.weeks(weekStart(pastDate),today).map(w=>{
+              const row=book.daily(w.habit,pastDate);
+              return row && <button className="wh-call" key={w.habit} onClick={()=>{
+                setPastDate(null);openWeekly({type:"detail",habit:w.habit,date:pastDate});
+              }}>{w.settings.icon} {w.settings.title}　{row.count}회 {row.rating ? row.rating+"★" : ""} ›</button>;
+            })}
             {(allHistory[pastDate] || []).map((h) => (
               <div className="past-row" key={h.id}>
                 <div className="past-habit">
