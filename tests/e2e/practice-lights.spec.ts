@@ -42,10 +42,14 @@ for (const compact of [false, true]) {
     await first.click();
     await expect.poll(calls).toBe(6);
     const undo = page.getByRole("button", { name: "실행 취소" });
+    // Wait for the row to actually move before undo and recheck. A pending
+    // row still guards against duplicate pointer taps during the transition.
+    const folded = page.getByRole("button", { name: "완료한 습관 2개" });
+    await expect(folded).toBeVisible();
     await undo.click();
     await expect(first).toBeVisible();
     await first.click();
-    await expect(first).toHaveCount(0);
+    await expect(folded).toBeVisible();
     await undo.click();
     expect(await calls()).toBe(6);
     await page.emulateMedia({ reducedMotion: "reduce" });
@@ -53,7 +57,8 @@ for (const compact of [false, true]) {
     await expect(sky).toBeHidden();
     await expect(first).toBeVisible();
     await first.click();
-    await expect(page.getByRole("button", { name: "실행 취소" })).toBeVisible();
+    await expect(folded).toBeVisible();
+    await expect(undo).toBeVisible();
     expect(await calls()).toBe(6);
   });
 }
