@@ -25,7 +25,8 @@ for (const compact of [false, true]) {
       Math.abs(size.height - size.width * (compact ? 4 / 13 : 17 / 39)),
     ).toBeLessThan(1);
     await expect(page.locator(".routine-heading h2 > span")).toHaveCount(0);
-    await expect(page.locator(".add-button")).toHaveText("추가");
+    await expect(page.locator(".add-button")).toHaveAccessibleName("새 습관 추가");
+    await expect(page.locator(".add-button svg")).toBeVisible();
     const daily = page.locator(".single-completed");
     await expect(daily).toHaveCount(1);
     await daily.locator(".daily-check").click();
@@ -49,6 +50,8 @@ for (const compact of [false, true]) {
       await expect(form).toHaveCount(0);
     }
     const section = page.locator(".wh-section");
+    await expect(section.locator(".wh-heading button")).toHaveAccessibleName("주간 돌아보기");
+    await expect(section.locator(".wh-heading button svg")).toBeVisible();
     const cards = section.locator(".wh-card");
     const buttons = cards.locator(".wh-action");
     const goalRow = section.locator('[data-mode="goal"]');
@@ -113,6 +116,7 @@ for (const compact of [false, true]) {
       } else {
         await goal.click();
         await limit.click();
+        if (day === 17) await section.locator(".wh-achieved-toggle").click();
         await expect(goalRow.locator("em")).toHaveText(day === 16 ? "1회 남음" : "목표 달성");
         await expect(limitRow.locator("em")).toHaveText(day === 16 ? "한도 도달" : "1일 초과");
       }

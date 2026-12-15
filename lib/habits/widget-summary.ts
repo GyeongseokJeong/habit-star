@@ -39,18 +39,20 @@ export function buildWidgetSummary(snapshot: Snapshot | null, memberId: string |
 function weeklyRows(snapshot: Snapshot) {
   const book = new WeeklyBook(snapshot.state);
   const day = snapshot.day;
-  const results: {row: WidgetRow; habit: string; revision: string}[] = [];
+  const results: {row: WidgetRow; habit: string; revision: string; readOnly?: boolean}[] = [];
   if (!book.complete) return results;
   for (const w of book.weeks(weekStart(day),day)) {
     const {title,icon,timeGroup:group,widget} = w.settings;
     if (w.rule.mode==="limit" && !widget) continue;
     const current = book.daily(w.habit,day);
     if (!current) continue;
-    const completed = w.rule.once && !!current.count;
+    const achieved = w.status === "achieved";
+    const completed = achieved || (w.rule.once && !!current.count);
     const base = {habit:w.habit,revision:current.revision};
-    const label = title + " · " + w.count + "/" + w.rule.n + (w.rule.mode==="limit" ? " 이하" : " 이상");
-    results.push({...base,row:{title:label,icon,group,completed}});
-    if (!w.rule.once && current.count) results.push({...base,row:{title:title+" · 1회 취소",icon:"↶",group,completed:true}});
+    const label = title + " · " + w.count + "/" + w.rule.n + (w.rule.mode==="limit" ? " 이하" : achieved ? " 달성" : "");
+    // A completed goal can only undo an actual practice from today.
+    results.push({...base,readOnly:achieved && !current.count,row:{title:label,icon,group,completed}});
+    if (!achieved && !w.rule.once && current.count) results.push({...base,row:{title:title+" · 1회 취소",icon:"↶",group,completed:true}});
   }
   return results;
 }
@@ -80,6 +82,7 @@ export function buildWidgetActionProjection(snapshot: Snapshot, memberId: string
   const version = snapshot.state.entities[entityKey("days",snapshot.day,snapshot.day)]?.version;
   if (version !== undefined && !snapshot.state.conflicts.some(c=>!c.resolved)) {
     for (const [index,item] of weeklyRows(snapshot).entries()) {
+      if (item.readOnly) continue;
       const key = crypto.randomUUID();
       commands.set(key,{scope, day:snapshot.day, habitId:item.habit, version,
         revision:snapshot.state.localRevision ?? 0, weeklyRevision:item.revision,

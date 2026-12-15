@@ -1,3 +1,4 @@
+import { weekStart } from "./weekly-policy";
 import { WeeklyBook, type WeeklyCommand } from "./weekly";
 import { entityKey, isScheduled, validDay, view, type Entity } from "./domain";
 import { getFirstUseState } from "./onboarding";
@@ -96,6 +97,7 @@ export function validateWidgetPractice(
     const row = book.daily(habit, day);
     if (!book.complete || !def?.rule || !row || (def.rule.mode === "limit" && !def.settings.widget)) return {kind:"unavailable"};
     if (state.conflicts.some(c=>!c.resolved)) return {kind:"conflict"};
+    if (command.completed && book.week(habit, weekStart(day), day)?.status === "achieved") return {kind:"stale"};
     if (row.revision !== command.weeklyRevision || state.entities[entityKey("days",day,day)].version !== command.version ||
         command.expectedRating !== 0 || (command.completed && def.rule.once && row.count>0) ||
         (!command.completed && !row.active.length)) return {kind:"stale"};

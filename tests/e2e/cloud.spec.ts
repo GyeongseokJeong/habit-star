@@ -262,10 +262,8 @@ test("email confirmation, two-device offline sync, conflict resolution, import a
       [page, "A 기기의 습관 수정"],
       [second, "B 기기의 습관 수정"],
     ] as const) {
-      await device.getByRole("button", { name: "이전할 로컬 기록 기록 옵션", exact: true }).click();
-      await device
-        .getByRole("button", { name: "이전할 로컬 기록 수정", exact: true })
-        .click();
+      await device.getByRole("button", { name: /^이전할 로컬 기록, .*기록 상세 열기$/ }).click();
+      await device.getByRole("dialog").getByRole("button", { name: "습관 수정", exact: true }).click();
       await device.getByPlaceholder("예: 하루 10분 책 읽기").fill(title);
       await device
         .getByRole("button", { name: "수정 완료", exact: true })
@@ -421,10 +419,8 @@ test("same-ID guest import remains resumable on conflict and completes only afte
   await page.getByRole("button", { name: "닫기", exact: true }).click();
   await page.getByRole("tab", { name: /전체/ }).click();
   await expandNormalCompleted(page);
-  await page.getByRole("button", { name: "미온수 한 잔 & 영양제 기록 옵션", exact: true }).click();
-  await page
-    .getByRole("button", { name: "미온수 한 잔 & 영양제 수정", exact: true })
-    .click();
+  await page.getByRole("button", { name: /^미온수 한 잔 & 영양제, .*기록 상세 열기$/ }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "습관 수정", exact: true }).click();
   await page
     .getByPlaceholder("예: 하루 10분 책 읽기")
     .fill("비회원에서 바꾼 같은 ID");

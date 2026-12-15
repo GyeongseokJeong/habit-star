@@ -9,7 +9,7 @@ import {
   type Payload,
 } from "./domain";
 import { addCalendarDays as shift, recordDayKey } from "./record-day";
-import { validRule, weekStart, weeklyBonus, weeklyResult, type Phase, type Rule } from "./weekly-policy";
+import { exceedsWeeklyGoal, validRule, weekStart, weeklyBonus, weeklyResult, type Phase, type Rule } from "./weekly-policy";
 import type { State } from "./repository";
 
 // Kept outside habits and habit_entries so an old client cannot seed these as daily tasks.
@@ -350,6 +350,14 @@ export function weeklyChanges(
       book.definition(habit, today)?.archived
     )
       throw Error("weekly_read_only");
+    // Re-read the entire week inside the repository transaction. A correction
+    // on a different day does not change this row's revision.
+    function checkIncrease(delta: number) {
+      if (delta <= 0 || rule?.mode !== "goal") return;
+      const week = book.week(habit, weekStart(day), today);
+      if (!week) throw Error("weekly_read_only");
+      if (exceedsWeeklyGoal(rule, week.count, delta)) throw Error("weekly_goal_reached");
+    }
     if (cmd.type === "add") {
       const prior = book.ids.get(cmd.id);
       if (
@@ -359,11 +367,13 @@ export function weeklyChanges(
         throw Error("weekly_id_reused");
       if (!prior && cmd.restore && (cmd.restore.revision !== row.revision || row.count ||
         !rule.once || (rule.mode === "limit" && cmd.restore.rating))) throw Error("weekly_stale");
-      if (!prior && (!rule.once || !row.count))
+      if (!prior && (!rule.once || !row.count)) {
+        checkIncrease(1);
         append(habit, day, {
           type: "practice", add: true, remove: [],
           ...(cmd.restore && { rating: cmd.restore.rating }),
         }, cmd.id);
+      }
     } else if (cmd.type === "undo") {
       if (row.active.includes(cmd.target))
         append(habit, day, {
@@ -382,6 +392,7 @@ export function weeklyChanges(
         (rule.mode === "limit" && cmd.rating)
       )
         throw Error("invalid_weekly");
+      checkIncrease(cmd.count - row.count);
       const rating = cmd.count ? cmd.rating : 0;
       const remove = cmd.count < row.count ? row.active.slice(cmd.count) : [];
       for (let i = row.count; i < cmd.count; i++)

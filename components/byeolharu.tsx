@@ -1,7 +1,7 @@
 "use client";
 
 import { weeklyAlarms, WEEKLY_CLOSE } from "@/lib/habits/weekly-reminders";
-import { WeeklyBook, canConfirm } from "@/lib/habits/weekly";
+import { WeeklyBook, canConfirm, type WeeklyCommand } from "@/lib/habits/weekly";
 import { validRule, weekStart, type Rule } from "@/lib/habits/weekly-policy";
 import { same } from "@/lib/habits/domain";
 import { addCalendarDays as shift } from "@/lib/habits/record-day";
@@ -12,6 +12,7 @@ import { WeeklySection, WeeklyConfirmation, WeeklyReview, WeeklyDetail, dateLabe
 import type { NativeStarlightSave } from "@/lib/constellation/starlight-png";
 
 import {
+  createRef,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -624,11 +625,11 @@ function HabitEditor({
               <div className="wh-step">
                 <button type="button" aria-label="횟수 줄이기" disabled={rule.n<=min} onClick={()=>updateRule({n:rule.n-1})}>−</button>
                 <label>주 <input aria-label="주간 횟수" type="number" min={min} max={max} value={Number.isFinite(rule.n)?rule.n:""}
-                  onChange={e=>updateRule({n:e.target.valueAsNumber})}/>{ruleUnit(rule)} {mode==="goal"?"이상":rule.n===0?"":"이하"}</label>
+                  onChange={e=>updateRule({n:e.target.valueAsNumber})}/>{ruleUnit(rule)} {mode==="goal"?"목표":rule.n===0?"":"이하"}</label>
                 <button type="button" aria-label="횟수 늘리기" disabled={rule.n>=max} onClick={()=>updateRule({n:rule.n+1})}>+</button>
               </div>
               <label><input type="checkbox" checked={rule.once} onChange={e=>updateRule({once:e.target.checked})}/>하루 한 번만 인정</label>
-              <small>{!validRule(rule) ? min+"~"+max+ruleUnit(rule)+" 범위로 설정해 주세요." : mode==="goal" ? "요일에 관계없이 실천할 때마다 기록해요." :
+              <small>{!validRule(rule) ? min+"~"+max+ruleUnit(rule)+" 범위로 설정해 주세요." : mode==="goal" ? "요일에 관계없이 목표를 채우면 이번 주는 완료예요." :
                 activity ? activity + (rule.once ? "한 날만 기록해요." : "할 때마다 기록해요.") :
                 "실제 횟수를 기록하고 다음 주에 직접 확인해요."}</small>
               {mode==="limit" && <>
@@ -753,6 +754,7 @@ function HabitEditor({
 
 function HabitDetail({
   habit,
+  onEdit,
   onSave,
   onClose,
   fallbackFocusId,
@@ -761,6 +763,7 @@ function HabitDetail({
 }: {
   habit: Habit;
   recordDayChanged?: boolean;
+  onEdit: () => void;
   onSave: (data: DailyRecordPatch) => void;
   onClose: () => void;
   fallbackFocusId: string;
@@ -772,21 +775,25 @@ function HabitDetail({
     memo: habit.memo,
   });
   const initialDraft = useRef(draft);
-  const [discardPrompt, setDiscardPrompt] = useState(false);
+  const [pendingExit, setPendingExit] = useState<"close" | "edit" | null>(null);
   const requestClose = () => {
     if (guardUnsaved && hasUnsavedDailyRecord(initialDraft.current, draft)) {
-      setDiscardPrompt(true);
+      setPendingExit("close");
       return;
     }
     onClose();
   };
   return (
     <Modal title="오늘의 실천 기록" onClose={requestClose} fallbackFocusId={fallbackFocusId}>
-      {discardPrompt && <UnsavedChangesPrompt onContinue={() => setDiscardPrompt(false)} onDiscard={onClose} />}
+      {pendingExit && <UnsavedChangesPrompt onContinue={() => setPendingExit(null)}
+        onDiscard={pendingExit === "edit" ? onEdit : onClose} />}
       <div className="detail-heading">
         <span className={`habit-emoji ${habit.timeGroup}`}>{habit.icon}</span>
         <h3>{habit.title}</h3>
-        <p>오늘 실천한 순간을 기억해요.</p>
+        <button type="button" className="text-button detail-edit" disabled={recordDayChanged}
+          onClick={() => hasUnsavedDailyRecord(initialDraft.current, draft) ? setPendingExit("edit") : onEdit()}>
+          <Pencil size={15} aria-hidden="true" /> 습관 수정
+        </button>
       </div>
       {recordDayChanged && <p className="intro-subtitle" role="status">기록 날짜가 바뀌었어요. 이 화면을 닫고 오늘의 습관을 다시 열어 주세요.</p>}
       <fieldset>
@@ -854,17 +861,15 @@ function HabitDetail({
 function HabitTimeMeta({
   habit,
   showTimeGroup,
-  compact = false,
 }: {
   habit: Habit;
   showTimeGroup: boolean;
-  compact?: boolean;
 }) {
   return (
-    <span className={compact ? "compact-habit-time" : "time-badge"}>
+    <span className="time-badge">
       {habit.scheduledTime ? (
         <>
-          <Clock3 size={compact ? 13 : 12} aria-hidden="true" />
+          <Clock3 size={12} aria-hidden="true" />
           <span>{habit.scheduledTime}</span>
         </>
       ) : (
@@ -872,10 +877,8 @@ function HabitTimeMeta({
       )}
       {showTimeGroup && (
         <>
-          {compact
-            ? <span aria-hidden="true">·</span>
-            : <span className="time-divider" aria-hidden="true" />}
-          <span>{GROUPS[habit.timeGroup].name}{compact ? "" : " 루틴"}</span>
+          <span className="time-divider" aria-hidden="true" />
+          <span>{GROUPS[habit.timeGroup].name} 루틴</span>
         </>
       )}
     </span>
@@ -895,127 +898,46 @@ function DailyCheck({ habit, onChange }: { habit: Habit; onChange: (keyboard: bo
   </button>;
 }
 
-function HabitOptions({ habit, showTimeGroup, onOpen, onEdit }: {
-  habit: Habit;
-  showTimeGroup: boolean;
-  onOpen: () => void;
-  onEdit: () => void;
-}) {
-  return (
-    <div id={"habit-options-" + habit.id} className="compact-habit-detail">
-      <div className="compact-habit-extras">
-        <HabitTimeMeta habit={habit} showTimeGroup={showTimeGroup} compact />
-        <div className="compact-habit-actions">
-          <button type="button" onClick={onOpen}>기록 상세</button>
-          <button type="button" onClick={onEdit} aria-label={habit.title + " 수정"}><Pencil size={15} aria-hidden="true" />수정</button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 function HabitCard({
-  habit,
-  expanded,
-  onToggle,
-  showTimeGroup,
-  onCheck,
-  onOpen,
-  onEdit,
-  isSample = false,
-  firstPractice = false,
+  habit, showTimeGroup, compact = false, onCheck, onOpen, isSample, firstPractice,
 }: {
   habit: Habit;
   showTimeGroup: boolean;
+  compact?: boolean;
   isSample?: boolean;
   firstPractice?: boolean;
-  expanded: boolean;
-  onToggle: () => void;
-  onCheck: (id: string, fromKeyboard: boolean) => void;
+  onCheck: (keyboard: boolean) => void;
   onOpen: () => void;
-  onEdit: () => void;
 }) {
+  const check = <DailyCheck habit={habit} onChange={onCheck} />;
   return (
-    <article data-habit-id={habit.id} className={`habit-card ${habit.completed ? "is-completed" : ""}`}>
-      <div className="card-top">
-        <span className={`habit-emoji ${habit.timeGroup}`}>{habit.icon}</span>
-        <div className="card-actions">
-          <button
-            className="icon-button small"
-            type="button"
-            aria-label={habit.title + " 기록 옵션"}
-            aria-expanded={expanded}
-            aria-controls={"habit-options-" + habit.id}
-            onClick={onToggle}
-          >
-            {expanded ? <ChevronUp size={17} /> : <ChevronDown size={17} />}
-          </button>
-        </div>
-      </div>
-      <button className="card-content" onClick={onOpen}>
-        <h3>{habit.title}</h3>
-        {isSample && <span className="habit-sample-badge">예시</span>}
-        {habit.memo && <p>{habit.memo}</p>}
-        <span className="card-meta-row">
-          <HabitTimeMeta habit={habit} showTimeGroup={showTimeGroup} />
-        </span>
-      </button>
-      <div className="card-check">
-        <DailyCheck habit={habit} onChange={keyboard => onCheck(habit.id, keyboard)} />
-      </div>
-      {firstPractice && <p className="habit-first-practice" role="status"><Sparkles size={14} aria-hidden="true" /> 첫 실천이에요! 작은 시작이 빛나요.</p>}
-      {expanded && <HabitOptions habit={habit} showTimeGroup={showTimeGroup}
-        onOpen={onOpen} onEdit={onEdit} />}
-    </article>
-  );
-}
-
-
-/** Compact rows reuse the existing completion and edit handlers without duplicating storage. */
-function CompactHabitCard({
-  habit,
-  showTimeGroup,
-  expanded,
-  onToggle,
-  onCheck,
-  onOpen,
-  onEdit,
-  isSample = false,
-  firstPractice = false,
-}: {
-  habit: Habit;
-  showTimeGroup: boolean;
-  isSample?: boolean;
-  firstPractice?: boolean;
-  expanded: boolean;
-  onToggle: () => void;
-  onCheck: (fromKeyboard: boolean) => void;
-  onOpen: () => void;
-  onEdit: () => void;
-}) {
-  return (
-    <article
-      data-habit-id={habit.id}
-      className={["compact-habit-card", habit.completed && "is-completed", expanded && "is-expanded"].filter(Boolean).join(" ")}
-    >
-      <button
-        type="button"
-        className="compact-habit-row"
-        aria-expanded={expanded}
-        aria-controls={"habit-options-" + habit.id}
+    <article data-habit-id={habit.id}
+      className={(compact ? "compact-habit-card" : "habit-card") + (habit.completed ? " is-completed" : "")}>
+      <button type="button" className={compact ? "compact-habit-row" : "card-content"}
         aria-label={habit.title + (isSample ? ", 예시 습관" : "") +
-          (habit.completed ? ", 실천 완료" : ", 미기록") + ", 기록하기"}
-        onClick={onToggle}
-      >
-        <span className={"compact-habit-emoji " + habit.timeGroup} aria-hidden="true">{habit.icon}</span>
-        <span className="compact-habit-title" title={habit.title}>{habit.title}</span>
-        {isSample && <span className="habit-sample-badge compact-sample-badge">예시</span>}
-        {expanded ? <ChevronUp className="compact-habit-chevron" size={17} aria-hidden="true" /> : <ChevronDown className="compact-habit-chevron" size={17} aria-hidden="true" />}
+          (habit.completed ? ", 실천 완료" : ", 미기록") + ", 기록 상세 열기"}
+        onClick={onOpen}>
+        <span className={(compact ? "compact-habit-emoji " : "habit-emoji ") + habit.timeGroup} aria-hidden="true">{habit.icon}</span>
+        {compact ? (
+          <>
+            <span className="compact-habit-title" title={habit.title}>{habit.title}</span>
+            {isSample && <span className="habit-sample-badge compact-sample-badge">예시</span>}
+          </>
+        ) : (
+          <div className="habit-copy">
+            <h3>{habit.title}</h3>
+            {isSample && <span className="habit-sample-badge">예시</span>}
+            {habit.memo && <p>{habit.memo}</p>}
+            <span className="card-meta-row">
+              <HabitTimeMeta habit={habit} showTimeGroup={showTimeGroup} />
+            </span>
+          </div>
+        )}
       </button>
-      <DailyCheck habit={habit} onChange={onCheck} />
-      {firstPractice && <p className="habit-first-practice compact-first-practice" role="status"><Sparkles size={13} aria-hidden="true" /> 첫 실천이에요! 작은 시작이 빛나요.</p>}
-      {expanded && <HabitOptions habit={habit} showTimeGroup={showTimeGroup}
-        onOpen={onOpen} onEdit={onEdit} />}
+      {compact ? check : <div className="card-check">{check}</div>}
+      {firstPractice && <p className={"habit-first-practice" + (compact ? " compact-first-practice" : "")} role="status">
+        <Sparkles size={14} aria-hidden="true" /> 첫 실천이에요! 작은 시작이 빛나요.
+      </p>}
     </article>
   );
 }
@@ -1243,8 +1165,6 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
   const [completedGroupNudge, setCompletedGroupNudge] = useState<0 | 1 | 2>(0);
   const completedGroupNudgeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const completedGroupBaseline = useRef<{ key: string; count: number; ready: boolean } | null>(null);
-  const [expandedHabitId, setExpandedHabitId] = useState<string | null>(null);
-  const compactCollapseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const compactFocusTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const normalFocusTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [now, setNow] = useState<Date | null>(null);
@@ -1369,7 +1289,6 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
       appearance.removeEventListener("change", onAppearanceChange);
       if (celebrationTimer.current) clearTimeout(celebrationTimer.current);
       if (firstPracticeTimer.current) clearTimeout(firstPracticeTimer.current);
-      if (compactCollapseTimer.current) clearTimeout(compactCollapseTimer.current);
       if (compactFocusTimer.current) clearTimeout(compactFocusTimer.current);
       if (normalFocusTimer.current) clearTimeout(normalFocusTimer.current);
       if (completedGroupNudgeTimer.current) clearTimeout(completedGroupNudgeTimer.current);
@@ -1407,7 +1326,6 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
   const updateCompactView = (enabled: boolean) => {
     setCompactView(enabled);
     setCompletedOpen(false);
-    setExpandedHabitId(null);
   };
 
   // Keep the current-day rollover for scheduled habits and history.
@@ -1528,6 +1446,8 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
         }
         if (earnedStage && completionOverridesRef.current.get(id) === override) {
           showStageCelebration(earnedStage, scope, day, collection.id);
+        } else if (completed && completionOverridesRef.current.get(id) === override) {
+          pulse.current?.();
         }
         if (firstCompletion && completionOverridesRef.current.get(id) === override) {
           celebrateFirstPractice(id, scope, day);
@@ -1627,7 +1547,17 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
     setWeeklyPage(page);
   };
   useEffect(()=>{setWeeklyPage(null);dirtyWeekly.current=false;},[today,scope]);
-  const weeklyActions={book,today,open:openWeekly,save:app.saveWeekly};
+  // Detach the previous callback at a day/account boundary, even for late saves.
+  const pulse = useMemo(() => createRef<() => void>(), [scope, today]);
+  const saveWeeklyRecord = async (cmd: WeeklyCommand) => {
+    await app.saveWeekly(cmd);
+    if ((cmd.type !== "add" && cmd.type !== "edit") || cmd.day !== today || (cmd.type === "add" && cmd.restore)) return;
+    const week = book.week(cmd.habit, weekStart(today), today);
+    if (!week || week.rule.mode !== "goal" || week.status === "achieved") return;
+    const delta = cmd.type === "add" ? 1 : cmd.count - (book.daily(cmd.habit, today)?.count ?? 0);
+    if (delta > 0 && (week.rule.once || week.count + delta >= week.rule.n)) pulse.current?.();
+  };
+  const weeklyActions={book,today,open:openWeekly,save:saveWeeklyRecord};
   const toWeek = () => {
     tabChosenManually.current=true;
     setActiveTab("all");
@@ -1982,7 +1912,6 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
   );
   useEffect(() => {
     setCompletedOpen(false);
-    setExpandedHabitId(null);
   }, [activeTab, today, scope]);
   // The reflection belongs to one local day and one account scope only.
   useEffect(() => {
@@ -2020,17 +1949,15 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
   const renderCard = (habit: Habit) => (
     <HabitCard
       key={habit.id}
-      expanded={expandedHabitId === habit.id}
-      onToggle={() => setExpandedHabitId((previous) => previous === habit.id ? null : habit.id)}
       habit={habit}
       showTimeGroup={activeTab === "all" || activeTab !== habit.timeGroup}
       isSample={firstUse?.sampleIds.has(habit.id)}
       firstPractice={firstPractice?.id === habit.id && firstPractice.scope === scope && firstPractice.day === today}
-      onCheck={(id, fromKeyboard) => {
+      onCheck={(fromKeyboard) => {
+        const id = habit.id;
         const firstCompletion = !!app.snapshot && !hasCelebratedFirstPractice(scope) &&
           canCelebrateFirstPractice(app.snapshot, !!app.user, habit, !habit.completed);
         toggleCompletion(id);
-        setExpandedHabitId(null);
         if (normalFocusTimer.current) clearTimeout(normalFocusTimer.current);
         const movesGroup = (heldCompletion.get(id) ?? habit.completed) !== !habit.completed;
         if (fromKeyboard && movesGroup) {
@@ -2057,18 +1984,15 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
         }
       }}
       onOpen={() => openDetail(habit.id)}
-      onEdit={() => { setExpandedHabitId(null); setEditing(habit); }}
     />
   );
   const renderCompactCard = (habit: Habit) => (
-    <CompactHabitCard
+    <HabitCard compact
       key={habit.id}
       habit={habit}
       showTimeGroup={activeTab === "all" || activeTab !== habit.timeGroup}
       isSample={firstUse?.sampleIds.has(habit.id)}
       firstPractice={firstPractice?.id === habit.id && firstPractice.scope === scope && firstPractice.day === today}
-      expanded={expandedHabitId === habit.id}
-      onToggle={() => setExpandedHabitId((previous) => previous === habit.id ? null : habit.id)}
       onCheck={(fromKeyboard) => {
         const firstCompletion = !!app.snapshot && !hasCelebratedFirstPractice(scope) &&
           canCelebrateFirstPractice(app.snapshot, !!app.user, habit, !habit.completed);
@@ -2089,14 +2013,8 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
             compactFocusTimer.current = null;
           }, firstCompletion ? FIRST_PRACTICE_HOLD_MS - 100 : 600);
         }
-        if (compactCollapseTimer.current) clearTimeout(compactCollapseTimer.current);
-        compactCollapseTimer.current = setTimeout(() => {
-          setExpandedHabitId((previous) => previous === habit.id ? null : previous);
-          compactCollapseTimer.current = null;
-        }, firstCompletion ? FIRST_PRACTICE_HOLD_MS - 100 : 700);
       }}
       onOpen={() => openDetail(habit.id)}
-      onEdit={() => { setExpandedHabitId(null); setEditing(habit); }}
     />
   );
 
@@ -2217,6 +2135,8 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
         </div>}
         {closingDay && <p className="closing-reminder">하루를 마무리하는 시간이에요.</p>}
         <StarlitHero
+          pulseRef={pulse}
+          compact={compactView}
           collection={collection}
           points={ready ? growthPoints : undefined}
           onViewConstellation={ready ? () => setConstellationPage("growth") : undefined}
@@ -2263,8 +2183,8 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
                     ? "오늘의 습관"
                     : `나의 ${GROUPS[activeTab].name} 루틴`}
               </h2>
-              <button className="add-button" aria-label="새 습관 추가" onClick={() => setEditing("new")}>
-                <Plus size={16} aria-hidden="true" />추가
+              <button type="button" className="add-button home-icon-action" title="새 습관 추가" aria-label="새 습관 추가" onClick={() => setEditing("new")}>
+                <Plus size={20} aria-hidden="true" />
               </button>
             </div>
             {sampleHabits.length > 0 && (
@@ -2389,9 +2309,8 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
                                 aria-controls="compact-completed-list"
                                 onClick={() => setCompletedOpen((value) => !value)}
                               >
-                                <span>{!showRoutineCompletion && <CheckCircle2 size={17} aria-hidden="true" />} 완료한 습관 {compactCompleted.length}개</span>
-                                {!completedOpen && <span aria-hidden="true" className="completed-preview">{compactCompleted.map(h => h.title).join(", ")}</span>}
-                                <span>{completedOpen ? "접기" : "보기"} {completedOpen ? <ChevronUp size={16} aria-hidden="true" /> : <ChevronDown size={16} aria-hidden="true" />}</span>
+                                <span>{<CheckCircle2 size={17} aria-hidden="true" />} 완료한 습관 {compactCompleted.length}개</span>
+                                <span>{completedOpen ? <ChevronUp size={16} aria-hidden="true" /> : <ChevronDown size={16} aria-hidden="true" />}</span>
                               </button>
                               {completedOpen && (
                                 <div id="compact-completed-list" className="compact-completed-list">
@@ -2447,9 +2366,8 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
                             aria-controls="normal-completed-list"
                             onClick={() => setCompletedOpen((value) => !value)}
                           >
-                            <span>{!showRoutineCompletion && <CheckCircle2 size={18} aria-hidden="true" />} 완료한 습관 {compactCompleted.length}개</span>
-                            {!completedOpen && <span aria-hidden="true" className="completed-preview">{compactCompleted.map(h => h.title).join(", ")}</span>}
-                            <span>{completedOpen ? "접기" : "보기"} {completedOpen ? <ChevronUp size={17} aria-hidden="true" /> : <ChevronDown size={17} aria-hidden="true" />}</span>
+                            <span>{<CheckCircle2 size={18} aria-hidden="true" />} 완료한 습관 {compactCompleted.length}개</span>
+                            <span>{completedOpen ? <ChevronUp size={17} aria-hidden="true" /> : <ChevronDown size={17} aria-hidden="true" />}</span>
                           </button>
                           {completedOpen && (
                             <div id="normal-completed-list" className="habit-grid normal-completed-list">
@@ -2633,6 +2551,11 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
           guardUnsaved={Boolean(nativeReminders)}
           recordDayChanged={detailDayChanged}
           onClose={() => { setDetailId(null); setNativeDetailOrigin(null); }}
+          onEdit={() => {
+            setDetailId(null);
+            setNativeDetailOrigin(null);
+            setEditing(detail);
+          }}
           onSave={(data) => {
             // Do not write an open detail draft into another day's record.
             if (nativeDetailOrigin && (nativeDetailOrigin.scope !== activeScope.current ||
@@ -2681,6 +2604,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
               );
               uncheckedRatings.delete(detail.id);
               if (earnedStage) showStageCelebration(earnedStage, actionScope, actionDay, collection.id);
+              else if (data.completed && !detail.completed) pulse.current?.();
               if (firstCompletion) celebrateFirstPractice(detail.id, actionScope, actionDay);
               setDetailId(null);
               setNativeDetailOrigin(null);

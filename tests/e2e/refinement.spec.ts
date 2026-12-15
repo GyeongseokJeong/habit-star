@@ -250,10 +250,8 @@ test("legacy custom emoji remains selected without changing the original", async
     localStorage.setItem("byeolharu_v1_day", "2026-01-01");
   }, raw);
   await openHome(page);
-  await page.getByRole("button", { name: "나만의 이모지 기록 옵션", exact: true }).click();
-  await page
-    .getByRole("button", { name: "나만의 이모지 수정", exact: true })
-    .click();
+  await page.getByRole("button", { name: /^나만의 이모지, .*기록 상세 열기$/ }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "습관 수정", exact: true }).click();
   await expect(
     page.getByRole("button", { name: "🦉 아이콘", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");

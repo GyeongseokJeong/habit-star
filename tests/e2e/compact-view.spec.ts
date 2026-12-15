@@ -59,6 +59,8 @@ test("compact check reuses existing optimistic save, completion fold and cancel"
   const pending = page.locator(".compact-habit-group .compact-habit-card").first();
   await expect(pending).toBeVisible();
   await pending.locator(".compact-habit-row").click();
+  await expect(page.getByRole("dialog", { name: "오늘의 실천 기록" })).toBeVisible();
+  await page.getByRole("button", { name: "닫기", exact: true }).click();
   const title = (await pending.locator(".compact-habit-title").innerText()).trim();
   await expect(pending.locator(".star-tray")).toHaveCount(0);
   await pending.locator(".daily-check").click();
@@ -70,9 +72,10 @@ test("compact check reuses existing optimistic save, completion fold and cancel"
   });
   await expect(finished).toBeVisible();
   await finished.locator(".compact-habit-row").click();
-  await expect(finished.locator(".compact-habit-row")).toHaveAttribute("aria-label", /실천 완료, 기록하기/);
+  await expect(finished.locator(".compact-habit-row")).toHaveAttribute("aria-label", /실천 완료, 기록 상세 열기/);
   await expect(finished.getByRole("button", {name: /[1-5]점/})).toHaveCount(0);
-  await expect(finished.getByRole("button", {name: "기록 상세"})).toBeVisible();
+  await expect(page.getByRole("dialog").getByRole("button", {name: "습관 수정"})).toBeVisible();
+  await page.getByRole("button", { name: "닫기", exact: true }).click();
   await finished.locator(".daily-check").click();
   await expect(page.locator(".compact-habit-group .compact-habit-card").filter({
     has: page.locator(".compact-habit-title", { hasText: title }),
@@ -86,7 +89,6 @@ test("keyboard focus survives compact check and completed-row move", async ({ pa
   await setCompact(page);
   const pending = page.locator(".compact-habit-group .compact-habit-card").first();
   await expect(pending).toBeVisible();
-  await pending.locator(".compact-habit-row").click();
   await pending.locator(".daily-check").focus();
   await page.keyboard.press("Enter");
   await expect(page.locator(".compact-habit-detail")).toHaveCount(0, { timeout: 5000 });
@@ -94,6 +96,6 @@ test("keyboard focus survives compact check and completed-row move", async ({ pa
     focused: document.activeElement !== document.body,
     connected: document.activeElement?.isConnected === true,
   }))).toEqual({ focused: true, connected: true });
-  const focused = await page.evaluate(() => document.activeElement?.className);
-  expect(String(focused)).toMatch(/compact-habit-row|selected/);
+  await expect(page.locator(".compact-done-toggle")).toBeVisible();
+  await expect.poll(() => page.evaluate(() => document.activeElement?.className)).toMatch(/compact-habit-row|selected/);
 });

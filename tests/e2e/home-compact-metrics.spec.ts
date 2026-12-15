@@ -40,7 +40,9 @@ for (const width of [320, 390, 430]) {
       expect(addBounds!.width).toBeGreaterThanOrEqual(44);
       expect(addBounds!.height).toBeGreaterThanOrEqual(44);
       await expect(add).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-      await expect(add).toHaveText("추가");
+      await expect(add).toHaveText("");
+      await expect(add.locator("svg")).toBeVisible();
+      expect(await add.evaluate(el => getComputedStyle(el, "::before").borderTopStyle)).toBe("solid");
 
       const tabs = page.getByRole("tablist", { name: "시간대별 루틴" });
       await expect(tabs.getByRole("tab")).toHaveCount(5);

@@ -27,11 +27,11 @@ for (const width of [320, 390, 430]) {
       expect(starBox).not.toBeNull();
       expect(starBox!.width).toBeGreaterThanOrEqual(44);
       expect(starBox!.height).toBeGreaterThanOrEqual(44);
-      const edit = page.locator(".normal-pending-list .habit-card .icon-button.small").first();
-      const editBox = await edit.boundingBox();
-      expect(editBox).not.toBeNull();
-      expect(editBox!.width).toBeGreaterThanOrEqual(44);
-      expect(editBox!.height).toBeGreaterThanOrEqual(44);
+      const detail = page.locator(".normal-pending-list .habit-card .card-content").first();
+      const detailBox = await detail.boundingBox();
+      expect(detailBox).not.toBeNull();
+      expect(detailBox!.width).toBeGreaterThanOrEqual(44);
+      expect(detailBox!.height).toBeGreaterThanOrEqual(44);
       await expect(page.locator(".closing-landscape")).toHaveCSS("height", "122px");
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     });

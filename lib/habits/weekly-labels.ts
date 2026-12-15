@@ -4,7 +4,7 @@ export const ruleUnit = (rule: Rule) =>
   rule.mode === "limit" && rule.once ? "일" : "회";
 export const ruleLabel = (rule: Rule | null, title?: string) => {
   if (!rule) return "요일 지정";
-  const bound = rule.mode === "goal" ? " 이상" : rule.n === 0 ? "" : " 이하";
+  const bound = rule.mode === "goal" ? " 목표" : rule.n === 0 ? "" : " 이하";
   const activity = rule.mode === "limit" && title && limitActivity(title);
   const action = activity
     ? activity + (rule.once ? "한 날 기록" : "할 때마다 기록")

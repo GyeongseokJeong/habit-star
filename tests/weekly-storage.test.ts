@@ -446,3 +446,78 @@ it.each([goal, null])(
     ).toBe(false);
   },
 );
+
+it("caps a goal across days inside the write, keeps retries idempotent and reopens on correction", async () => {
+  const habit = crypto.randomUUID();
+  await make(habit);
+  await repo.weekly(add(habit), start);
+  const revision = (await read()).daily(habit, start)!.revision;
+  const tomorrow = addCalendarDays(start, 1);
+  setDay(tomorrow);
+  await repo.ensureDay();
+  await repo.weekly(add(habit, tomorrow), tomorrow);
+  const last = add(habit, tomorrow);
+  await repo.weekly(last, tomorrow);
+  await repo.weekly(last, tomorrow);
+  await expect(repo.weekly(add(habit, tomorrow), tomorrow)).rejects.toThrow("weekly_goal_reached");
+  const edit = { type: "edit", day: start, habit, revision, count: 2, rating: 0, memo: "" } as const;
+  await expect(repo.weekly(edit, tomorrow)).rejects.toThrow("weekly_goal_reached");
+  expect((await read()).week(habit, start, tomorrow)?.count).toBe(3);
+  await repo.weekly({ ...edit, count: 0 }, tomorrow);
+  expect((await read()).week(habit, start, tomorrow)?.status).toBe("progress");
+  await repo.weekly(add(habit, tomorrow), tomorrow);
+  setDay(next);
+  await repo.ensureDay();
+  await repo.weekly(add(habit, next), next);
+  expect((await read()).week(habit, next, next)?.count).toBe(1);
+});
+
+it("keeps legacy over-target counts on memo edits and never caps limit events", async () => {
+  const habit = crypto.randomUUID();
+  await make(habit, { ...goal, n: 4 });
+  for (let i = 0; i < 4; i++) await repo.weekly(add(habit), start);
+  await repo.mutate(state => {
+    const data = state.entities[entityKey("days", start, start)].data;
+    const facts = data.weeklyV1 as Record<string, { type: string; rule?: WeeklyRule }>;
+    Object.values(facts).find(f => f.type === "define")!.rule = goal;
+  });
+  const edit = async (count: number) => repo.weekly({
+    type: "edit", habit, day: start, count, rating: 0, memo: "기존 기록",
+    revision: (await read()).daily(habit, start)!.revision,
+  }, start);
+  await edit(4);
+  expect((await read()).daily(habit, start)).toMatchObject({ count: 4, memo: "기존 기록" });
+  await expect(edit(5)).rejects.toThrow("weekly_goal_reached");
+  await edit(2);
+  expect((await read()).week(habit, start, start)?.status).toBe("progress");
+  const limited = crypto.randomUUID();
+  await make(limited, { mode: "limit", n: 0, once: false });
+  await repo.weekly(add(limited), start);
+  await repo.weekly(add(limited), start);
+  expect((await read()).week(limited, start, start)).toMatchObject({ status: "over", count: 2 });
+});
+
+it("shows a single finished widget row and permits only undo for today's goal", async () => {
+  const { buildWidgetActionProjection } = await import("@/lib/habits/widget-summary");
+  const { validateWidgetPractice } = await import("@/lib/habits/widget-practice");
+  repo.close();
+  repo = new LocalRepository("guest", () => [], { getItem: () => null });
+  await repo.initialize();
+  const habit = crypto.randomUUID();
+  await make(habit, { ...goal, n: 1 });
+  await repo.weekly(add(habit), start);
+  const snapshot = await repo.load();
+  const { commands, summary } = buildWidgetActionProjection(snapshot, null);
+  expect(summary?.rows).toMatchObject([{ completed: true, title: "test · 1/1 달성" }]);
+  const undo = [...commands.values()][0];
+  expect(undo.completed).toBe(false);
+  expect(validateWidgetPractice({ ...undo, completed: true, expectedCompleted: false }, "guest", start, snapshot.state, false)).toMatchObject({ kind: "stale" });
+  expect(await repo.applyWidgetPractice(undo)).toBe("saved");
+  await repo.weekly(add(habit), start);
+  setDay(addCalendarDays(start, 1));
+  await repo.ensureDay();
+  const nextDay = buildWidgetActionProjection(await repo.load(), null);
+  expect(nextDay.commands.size).toBe(0);
+  expect(nextDay.summary?.rows[0]).toMatchObject({ completed: true });
+  expect(nextDay.summary?.rows[0].actionKey).toBeUndefined();
+});
