@@ -263,4 +263,3 @@ language sql security invoker set search_path='' as $$ select public.apply_opera
 create function public.weekly_version() returns integer language sql stable set search_path='' as $$ select 1 $$;
 revoke all on function public.weekly_version(), public.apply_weekly_operation(jsonb) from public,anon;
 grant execute on function public.weekly_version(), public.apply_weekly_operation(jsonb) to authenticated;
-
