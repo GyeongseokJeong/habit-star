@@ -78,8 +78,72 @@ begin
  end if;
 end $$;
 
+-- A weekly client reports observations, never an authoritative reward balance.
+-- Verify a NEW permanent milestone from committed inputs under the existing owner lock.
+-- Existing peak receipts and acquired rights remain valid after a correction.
+create function private.weekly_total(u uuid) returns bigint
+language sql stable set search_path='' as $$
+with facts as materialized (
+  select d.local_date as day, e.key as id, e.value as f, e.value->>'habit' as habit,
+         (e.value->>'seq')::bigint as seq
+  from public.days d cross join lateral jsonb_each(d.data->'weeklyV1') e
+  where d.user_id=u and not d.deleted
+), rules as (
+  select day,id,habit,seq, f->'rule' as r,f->'next' as change, f->'archived'='true' as archived
+  from facts where f->>'type'='define'
+), practices as (
+  select * from facts where f->>'type'='practice'
+), removals as (
+  select day,habit,jsonb_array_elements_text(f->'remove') as id from practices
+), counts as (
+  select p.day,p.habit,
+    count(*) filter (where p.f->'add'='true' and r.id is null) as n,
+    string_agg(p.id,'.' order by p.seq,p.id) filter (where p.f->'add'='true' or jsonb_array_length(p.f->'remove')>0) as proof
+  from practices p left join (select distinct * from removals) r using(day,habit,id)
+  group by p.day,p.habit
+), goals as (
+  select c.day,c.habit from counts c cross join lateral (
+    select case when change->>'from'<=c.day::text then change->'rule' else r end as rule,archived and day<c.day as archived
+    from rules where habit=c.habit and day<=c.day order by seq desc,id desc limit 1
+  ) r where c.n>0 and r.archived is not true and r.rule->>'mode'='goal'
+), evidence as (
+  select distinct e.day,e.habit,e.f->>'proof' as proof,r.rule from facts e cross join lateral (
+    select case when change->>'from'<=e.day::text then change->'rule' else r end as rule,archived
+    from rules where habit=e.habit and day<=e.day order by seq desc,id desc limit 1
+  ) r cross join lateral (
+    select case when change->>'from'<=(e.day-6)::text then change->'rule' else r end as rule,archived
+    from rules where habit=e.habit and day<=e.day-6 order by seq desc,id desc limit 1
+  ) monday
+  where e.f->>'type'='confirm' and r.rule->>'mode'='limit' and monday.rule=r.rule
+    and monday.archived is not true and r.archived is not true
+), valid as (
+  select e.day,e.habit from evidence e cross join generate_series(0,6) i
+  left join counts c on c.habit=e.habit and c.day=e.day-6+i
+  group by e.day,e.habit,e.rule,e.proof
+  having sum(case when e.rule->'once'='true' then least(1,coalesce(c.n,0)) else coalesce(c.n,0) end)<=(e.rule->>'n')::int
+    and e.proof=concat_ws('|',(e.day-6)::text,'limit',e.rule->>'n',case when e.rule->'once'='true' then 1 else 0 end,
+      string_agg(coalesce(c.proof,''),'|' order by i))
+), bonuses as (
+  select day,least(3,count(distinct habit)) points from valid group by day
+), daily as (
+  select local_date as day, data->'completed'='true' as done,
+      not(data ? 'repeatDays') or data->'repeatDays' @> jsonb_build_array(extract(dow from local_date)::int) as scheduled
+  from public.habit_entries h where user_id=u and not deleted and not exists
+    (select 1 from goals where day=h.local_date and habit=h.habit_id::text)
+  union all select day,true,true from goals
+), measures as (
+  select day,count(*) filter(where done) a,count(*) filter(where scheduled) s,
+    count(*) filter(where scheduled and done) c from daily group by day
+)
+select (coalesce((select sum(case when day<date '2026-12-08' then least(3,a) when a=0 then 0
+  when a>=5 or (s>0 and 10*c>=7*s) then 3 when a>=3 or (s>0 and 2*c>=s) then 2 else 1 end) from measures),0)
+  +coalesce((select sum(points) from bonuses),0))::bigint
+$$;
+revoke all on function private.weekly_total(uuid) from public,anon,authenticated;
+
+
 create or replace function private.apply(p jsonb,u uuid)returns jsonb language plpgsql set search_path='' as $$
-declare prior record;c jsonb;r jsonb;m jsonb;outrows jsonb:='[]';writes jsonb:='[]';bad boolean:=false;v bigint;result jsonb;oid uuid:=(p->>'id')::uuid;cid uuid;prior_selection text;keys text[]:='{}';
+declare prior_peak bigint; verified bigint; prior record;c jsonb;r jsonb;m jsonb;outrows jsonb:='[]';writes jsonb:='[]';bad boolean:=false;v bigint;result jsonb;oid uuid:=(p->>'id')::uuid;cid uuid;prior_selection text;keys text[]:='{}';
 begin
  if not(select writes_enabled from private.sync_controls where singleton)then raise exception 'sync_paused';end if;
  insert into public.sync_state(user_id)values(u)on conflict do nothing;
@@ -170,8 +234,19 @@ begin
  result:=jsonb_build_object('status','conflict','conflict',jsonb_build_object('id',cid,'operation',p,'remote',outrows,'resolved',false));
  else
  update public.sync_state set revision=revision+1 where user_id=u returning revision into v;
+ if exists(select from jsonb_array_elements(writes) w where w->>'kind'='days' and w->'data' ? 'constellationPeak') then
+   prior_peak:=private.collection_peak(u);
+ end if;
  -- Parents before children, regardless of client order.
  for c in select value from jsonb_array_elements(writes)order by case value->>'kind'when 'habits'then 0 when 'days'then 1 else 2 end loop perform private.write_entity(c,u,v);end loop;
+ if prior_peak is not null and private.collection_peak(u)>prior_peak and exists(
+    select from public.days where user_id=u and not deleted and data ? 'weeklyV1') then
+   verified:=private.weekly_total(u);
+   verified:=greatest(prior_peak,case when verified<600 then 0 else 600+200*((verified-600)/200) end);
+   update public.days set data=case when verified=0 then data-'constellationPeak'
+     else jsonb_set(data,'{constellationPeak}',to_jsonb(verified)) end
+   where user_id=u and version=v and (data->>'constellationPeak')::bigint>verified;
+ end if;
  outrows:='[]';for c in select value from jsonb_array_elements(p->'changes')loop r:=private.entity(c->>'kind',c->>'id',c->>'day',u);if r is not null then outrows:=outrows||jsonb_build_array(r);end if;end loop;
  insert into public.sync_changes values(u,v,outrows);
  if p ? 'conflictId'then update public.conflicts set resolved=true where user_id=u and id=(p->>'conflictId')::uuid;end if;

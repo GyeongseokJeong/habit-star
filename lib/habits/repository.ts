@@ -58,6 +58,7 @@ export type State = {
   };
 };
 export type Snapshot = {
+  weeklyReminders?: import("./weekly-reminders").WeeklyAlarm[];
   habits: Habit[];
   history: History;
   day: string;
@@ -312,11 +313,12 @@ export class LocalRepository implements HabitRepository {
           }
         }
         // Consume the reservation in the same transaction. Daily deletion cannot resurrect it.
-        this.apply(s, transitions);
+        const projected = { ...s, entities: { ...s.entities } };
+        for (const c of transitions) projected.entities[c.key] = { ...c, version: c.base?.version ?? 0 };
         const zone = this.member ? s.timezone : Intl.DateTimeFormat().resolvedOptions().timeZone;
-        const applied = weeklyChanges(s, { type: "save", revision: last.id, settings: last.settings,
+        const applied = weeklyChanges(projected, { type: "save", revision: last.id, settings: last.settings,
           rule: last.next.rule, fromDaily: daily }, day, zone, this.member);
-        this.apply(s, applied);
+        this.apply(s, [...transitions, ...applied]);
       }
       if (alreadySeeded) return;
       const changes: Change[] = s.entities[key] ? [] : [
@@ -358,6 +360,24 @@ export class LocalRepository implements HabitRepository {
       const today = recordDayKey(new Date(), zone);
       if (today !== expectedDay) throw Error("day_changed");
       const changes = weeklyChanges(s, cmd, today, zone, this.member);
+      // A daily definition remains active until its reservation takes effect.
+      // Its presentation and the reservation must succeed (or abort) together.
+      if ((cmd.type==="save" && cmd.fromDaily) || cmd.type==="archive") {
+        const id = cmd.type==="save" ? cmd.settings.id : cmd.habit;
+        for (const kind of ["habits","habit_entries"] as const) {
+          const day = kind==="habits" ? "" : today;
+          const key = entityKey(kind,id,day);
+          const base = s.entities[key];
+          if (!base || base.deleted) continue;
+          if (s.conflicts.some(c=>!c.resolved && c.operation.changes.some(change=>change.key===key))) throw Error("conflict");
+          const data = cmd.type==="archive" ? base.data : {
+            ...base.data,title:cmd.settings.title,icon:cmd.settings.icon,timeGroup:cmd.settings.timeGroup,
+            scheduledTime:cmd.settings.scheduledTime??null,alarmEnabled:cmd.settings.alarmEnabled,
+            ...(!cmd.rule && cmd.settings.repeatDays && {repeatDays:cmd.settings.repeatDays}),
+          };
+          if (cmd.type==="archive" || !same(data,base.data)) changes.push({key,kind,id,day,base,data,deleted:cmd.type==="archive"});
+        }
+      }
       if (changes.length) s.hasUserEdits = true;
       this.apply(s, changes);
     });
@@ -520,6 +540,14 @@ export class LocalRepository implements HabitRepository {
         const day = recordDayKey(new Date(), this.member ? s.timezone : undefined);
         if (!stillAllowed()) throw new Rejected("not-ready");
         const checked = validateWidgetPractice(command, this.scope, day, s, this.member);
+        if (checked.kind === "weekly") {
+          const zone = this.member ? s.timezone : Intl.DateTimeFormat().resolvedOptions().timeZone;
+          const changes = weeklyChanges(s, checked.action, day, zone, this.member);
+          if (!changes.length) throw new Rejected("stale");
+          s.hasUserEdits = true;
+          this.apply(s, changes);
+          return;
+        }
         if (checked.kind !== "ready") throw new Rejected(checked.kind);
         const base = checked.base;
         this.apply(s, [{
@@ -629,7 +657,10 @@ export class LocalRepository implements HabitRepository {
     const legacy = this.member ? [] : await tx.objectStore("backups").getAll();
     await tx.done;
     return JSON.stringify({
-      format: "byeolharu-backup-v2", scope: this.scope,
+      // Older apps reject v3 rather than importing only daily records.
+      format: Object.values(state.entities).some(e => e.kind === "days" && e.data[WEEKLY])
+        ? "byeolharu-backup-v3" : "byeolharu-backup-v2",
+      scope: this.scope,
       exportedAt: new Date().toISOString(), state, legacy,
     }, null, 2);
   }

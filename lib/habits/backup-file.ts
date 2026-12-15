@@ -1,5 +1,8 @@
+import { parseRestorableState } from "./restore-backup";
+import { WeeklyBook } from "./weekly";
+
 /**
- * Validate the non-secret metadata of a portable Byeolharu v2 backup.
+ * Validate the non-secret metadata of a portable Byeolharu backup.
  * The repository remains the final authority for entity and conflict checks.
  */
 export const MAX_GUEST_BACKUP_BYTES = 25 * 1024 * 1024;
@@ -9,7 +12,7 @@ const SCOPE_PATTERN = /^(guest|member:[A-Za-z0-9_-]{1,128})$/;
 export function inspectPortableBackup(
   content: string,
   expectedScope?: string,
-): { scope: string; habitCount: number; entryCount: number } {
+): { scope: string; habitCount: number; entryCount: number; weeklyCount?: number; weeklyEntries?: number } {
   if (!content.trim()) throw new Error("백업 파일이 비어 있습니다.");
   let parsed: unknown;
   try { parsed = JSON.parse(content); }
@@ -18,7 +21,7 @@ export function inspectPortableBackup(
     throw new Error("별하루 백업 형식이 아닙니다.");
   }
   const data = parsed as Record<string, unknown>;
-  if (data.format !== "byeolharu-backup-v2" ||
+  if ((data.format !== "byeolharu-backup-v2" && data.format !== "byeolharu-backup-v3") ||
       typeof data.scope !== "string" || !SCOPE_PATTERN.test(data.scope)) {
     throw new Error("별하루 비회원 또는 회원 백업 형식이 아닙니다.");
   }
@@ -40,6 +43,14 @@ export function inspectPortableBackup(
     if (entity.deleted === true) continue;
     if (entity.kind === "habits") habitCount++;
     if (entity.kind === "habit_entries") entryCount++;
+  }
+  if (data.format === "byeolharu-backup-v3") {
+    const book = new WeeklyBook(parseRestorableState(content, data.scope));
+    const rows = new Set<string>();
+    for (const fact of book.ids.values()) {
+      if (fact.type !== "define") rows.add(fact.habit + fact.day);
+    }
+    return { scope: data.scope, habitCount, entryCount, weeklyCount: book.definitions.size, weeklyEntries: rows.size };
   }
   return { scope: data.scope, habitCount, entryCount };
 }

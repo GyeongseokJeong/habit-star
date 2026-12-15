@@ -22,7 +22,7 @@ export function coldWidgetIdentity(storage: StorageRead): Identity | null {
     unchanged: () => !widgetPracticeBlocked(storage) && identity.unchanged() };
 }
 
-export type ColdWidgetResult = { status: "saved" | "not-ready" | "stale" | "error"; summary?: WidgetSummary; backupPending?: true; alarm?: ColdReminderDecision };
+export type ColdWidgetResult = { status: "saved" | "not-ready" | "stale" | "error"; summary?: WidgetSummary; backupPending?: true; weeklyRefresh?: true; alarm?: ColdReminderDecision };
 export async function runColdWidgetPractice(input: { origin: string; actionKey: string; deadline: number;
     storage: StorageRead; nativeAllowed: () => boolean; reminderTransport?: ColdReminderTransport }): Promise<ColdWidgetResult> {
   let repo: LocalRepository | undefined;
@@ -82,6 +82,13 @@ export async function runColdWidgetPractice(input: { origin: string; actionKey: 
         summary=recovered.summary ?? display;
       }
     } catch { /* retain display; no new command handle unless committed */ }
+    // A weekly action may change several future reservations. Let the existing
+    // scoped full reconciler handle that inventory, never the one-alarm protocol.
+    if (command.weeklyRevision) {
+      const fresh = await repo.loadToday();
+      if (!allowed() || fresh.day!==command.day || fresh.state.localRevision!==command.revision+1) return savedResult();
+      return savedResult({summary,weeklyRefresh:true});
+    }
     const transport=input.reminderTransport;
     if (!transport) return savedResult({summary});
     // The result includes only a decision. Native applies it once if the same

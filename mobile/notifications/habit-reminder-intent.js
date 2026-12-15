@@ -3,7 +3,7 @@
  */
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 export function hasConfiguredHabitReminders(snapshot) {
-  return Array.isArray(snapshot?.habits) && snapshot.habits.some(habit =>
+  return Array.isArray(snapshot?.habits) && [...snapshot.habits,...(snapshot.weeklyReminders ?? [])].some(habit =>
     habit?.alarmEnabled === true &&
     typeof habit.scheduledTime === "string" && TIME.test(habit.scheduledTime)
   );

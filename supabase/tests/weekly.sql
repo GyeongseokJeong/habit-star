@@ -43,8 +43,49 @@ begin
  c:=jsonb_set(c,'{data}','{"constellationSelection":"whale"}');
  response:=public.apply_operation(jsonb_build_object('id',gen_random_uuid(),'changes',jsonb_build_array(c)));
  if not ((response#>'{entities,0,data,weeklyV1}') ? first_id) then raise exception 'old client lost facts'; end if;
+ c:=jsonb_set(c,'{data}','{"constellationPeak":600}');
+ response:=public.apply_operation(jsonb_build_object('id',gen_random_uuid(),'changes',jsonb_build_array(c)));
+ if response#>'{entities,0,data}' ? 'constellationPeak' then raise exception 'unverified peak accepted'; end if;
  perform set_config('request.jwt.claim.sub','f1000000-0000-4000-8000-000000000002',true);
  perform public.initialize_profile('UTC');
  if jsonb_array_length(public.pull_changes(-1)->'entities')<>0 then raise exception 'cross owner'; end if;
+end $$;
+reset role;
+-- A day with two practices of the same goal is one day of growth.
+-- Four explicit zero confirmations pay three points. Corrections invalidate only the affected proofs.
+do $$
+declare
+ u uuid:='f1000000-0000-4000-8000-000000000001';
+ d text; k text; h text; e jsonb; c jsonb; command jsonb; reply jsonb; deferred jsonb;
+begin
+ if private.weekly_total(u)<>3 then raise exception 'daily growth duplicated'; end if;
+ perform set_config('request.jwt.claim.sub',u::text,true);
+ for i in 1..4 loop
+  h:=gen_random_uuid()::text;
+  for kind in 1..(case when i>2 then 3 else 2 end) loop
+   d:=case when kind=2 then '2026-12-20' else '2026-12-14' end;
+   k:=gen_random_uuid()::text;
+   e:=jsonb_build_object('seq',kind,'id',k,'zone','UTC','day',d,'habit',h,
+    'at',case when kind=1 then '2026-12-14T09:00:00.000Z' else '2026-12-21T11:00:00.000Z' end);
+   if kind=1 then
+    e:=e||jsonb_build_object('type','define','rule','{"mode":"limit","n":0,"once":true}'::jsonb,
+        'settings',jsonb_build_object('id',h,'icon','L','title','limit','timeGroup','day','alarmEnabled',false));
+   elsif kind=2 then
+    e:=e||'{"type":"confirm","proof":"2026-12-14|limit|0|1|||||||"}'::jsonb;
+   else
+    e:=e||'{"type":"practice","add":true,"remove":[]}'::jsonb;
+   end if;
+   c:=jsonb_build_object('key','days:'||d||':'||d,'kind','days','id',d,'day',d,'base',null,
+      'data',jsonb_build_object('timezone','UTC','weeklyV1',jsonb_build_object(k,e)),'deleted',false,'seed',true);
+   command:=jsonb_build_object('id',gen_random_uuid(),'changes',jsonb_build_array(c));
+   if kind=3 and i=3 then deferred:=command; continue; end if;
+   reply:=public.apply_weekly_operation(command);
+   if reply->>'status'<>'applied' then raise exception 'failed weekly operation'; end if;
+   if kind=2 and private.weekly_total(u)<>3+least(i,3) then raise exception 'wrong bonus %',i; end if;
+  end loop;
+ end loop;
+ if private.weekly_total(u)<>6 then raise exception 'cap or substitute bonus failed'; end if;
+ perform public.apply_weekly_operation(deferred);
+ if private.weekly_total(u)<>5 then raise exception 'outdated bonus persisted'; end if;
 end $$;
 rollback;

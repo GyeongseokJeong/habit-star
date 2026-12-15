@@ -9,18 +9,44 @@ export function weekStart(day: string): string {
 }
 
 export function validRule({ mode, once, n }: Rule) {
-  return (mode === "goal" || mode === "limit") && typeof once === "boolean" &&
-    Number.isSafeInteger(n) && n >= (mode === "goal" ? 1 : 0) &&
-    n <= (once ? (mode === "goal" ? 7 : 6) : 99);
+  return (
+    (mode === "goal" || mode === "limit") &&
+    typeof once === "boolean" &&
+    Number.isSafeInteger(n) &&
+    n >= (mode === "goal" ? 1 : 0) &&
+    n <= (once ? (mode === "goal" ? 7 : 6) : 99)
+  );
 }
 
-export function weeklyResult({ mode, count, n, phase, confirmed }:
-  Pick<Rule, "mode" | "n"> & { count: number; phase: Phase; confirmed: boolean }) {
-  const status = mode === "goal"
-    ? count >= n ? "achieved" : phase === "open" ? "progress" : phase === "firstClosed" ? "exempt" : "missed"
-    : phase === "firstClosed" ? "exempt" : count > n ? "over"
-    : phase === "open" ? (count === n ? "atLimit" : "within")
-    : confirmed ? "confirmed" : phase === "expired" ? "unconfirmed" : "pending";
+export function weeklyResult({
+  mode,
+  count,
+  n,
+  phase,
+  confirmed,
+}: Pick<Rule, "mode" | "n"> & { count: number; phase: Phase; confirmed: boolean }) {
+  const status =
+    mode === "goal"
+      ? count >= n
+        ? "achieved"
+        : phase === "open"
+          ? "progress"
+          : phase === "firstClosed"
+            ? "exempt"
+            : "missed"
+      : phase === "firstClosed"
+        ? "exempt"
+        : count > n
+          ? "over"
+          : phase === "open"
+            ? count === n
+              ? "atLimit"
+              : "within"
+            : confirmed
+              ? "confirmed"
+              : phase === "expired"
+                ? "unconfirmed"
+                : "pending";
   return { status, eligible: Number(status === "confirmed") } as const;
 }
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { weeklyAlarms, WEEKLY_CLOSE } from "@/lib/habits/weekly-reminders";
 import { WeeklyBook, canConfirm } from "@/lib/habits/weekly";
 import { validRule, weekStart, type Rule } from "@/lib/habits/weekly-policy";
 import { same } from "@/lib/habits/domain";
@@ -1006,7 +1007,7 @@ function HabitCard({
   onEdit: () => void;
 }) {
   return (
-    <article data-habit-id={habit.id} className={`habit-card ${habit.completed ? "is-completed" : ""}`}>
+    <article data-habit-id={habit.id} data-rating={habit.rating} className={`habit-card ${habit.completed ? "is-completed" : ""}`}>
       <div className="card-top">
         <span className={`habit-emoji ${habit.timeGroup}`}>{habit.icon}</span>
         <div className="card-actions">
@@ -1657,7 +1658,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
       const fromDaily = editing!=="new" && habits.some(h=>h.id===id);
       await app.saveWeekly({ type:"save", settings:{id,...data,widget:meta.widget}, rule:meta.rule,
         revision:meta.revision, fromDaily });
-      if (fromDaily) await setHabits(prev=>prev.map(h=>h.id===id?applyHabitSettings(h,data):h));
+
       tabChosenManually.current=true;
       setActiveTab("all");
       showToast(meta.alarmPermissionDenied ? "습관을 저장했어요. 알림은 꺼져 있어요." : "습관을 저장했어요.");
@@ -1706,7 +1707,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
       return;
     }
     const id = editing.id;
-    if (book.definition(id,today)?.rule) await app.saveWeekly({type:"archive",habit:id});
+    if (book.definition(id,today)?.rule || book.definition(id,today)?.next) await app.saveWeekly({type:"archive",habit:id});
     else await setHabits((prev) => prev.filter((h) => String(h.id) !== String(id)));
     setEditing(null);
     showToast("습관이 삭제되었습니다.");
@@ -1816,8 +1817,8 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
     const snapshot = app.snapshot;
     return buildHabitTimelines(actualPracticeHistory({
       ...snapshot.history, [snapshot.day]: snapshot.habits,
-    }, snapshot.state), snapshot.habits, snapshot.day);
-  }, [activeTab, routineReady, app.snapshot]);
+    }, snapshot.state), snapshot.habits, snapshot.day,book);
+  }, [activeTab, routineReady, app.snapshot,book]);
   const timelineIds = useMemo(() => new Set(timelineHabits.map(habit => habit.id)), [timelineHabits]);
   const timeline = timelineNav?.scope === scope && activeTab === "matrix" && routineReady ? timelineNav : null;
   const timelineOpen = timeline?.habitId != null;
@@ -1946,7 +1947,17 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
     });
     if (result.kind === "wait") return;
     handledHabitNavigation.current = nativeHabitNavigation.serial;
-    if (result.kind !== "open") return;
+    if (result.kind !== "open") {
+      const target = nativeHabitNavigation;
+      if (app.snapshot && target.scope===(app.user ? "member:"+app.user.id : "guest") && target.day===today &&
+          recordDayKey(new Date(),recordTimezone)===today && !editing && !detailId && !weeklyPage &&
+          !accountOpen && !constellationOpen && !pastDate && !sampleCleanupOpen && !app.busy &&
+          !document.querySelector("dialog[open]") &&
+          weeklyAlarms(app.snapshot).some(alarm=>alarm.id===target.habitId && alarm.eligibleDays.includes(today))) {
+        setWeeklyPage(target.habitId.startsWith(WEEKLY_CLOSE) ? {type:"confirm"} : {type:"detail",habit:target.habitId,date:today});
+      }
+      return;
+    }
     tabChosenManually.current = true;
     setReflectionOpen(false);
     setTimelineNav(null);
@@ -2647,7 +2658,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
       </main>
       {routineReady && weeklyPage && <Modal title={weeklyPage.type==="confirm"?"지난주 확인":weeklyPage.type==="review"?"주간 돌아보기":"날짜별 기록"}
         onClose={()=>openWeekly(null)} scrollKey={weeklyPage.type}>
-        {weeklyPage.type==="review" && <WeeklyReview {...weeklyActions}/>}
+        {weeklyPage.type==="review" && <WeeklyReview {...weeklyActions} beforeBonus={weeklyPage.beforeBonus} week={weeklyPage.week}/>}
         {weeklyPage.type==="confirm" && <WeeklyConfirmation {...weeklyActions}
           ready={!!app.snapshot && book.complete && canConfirm(app.snapshot.state,!!app.user)}/>}
         {weeklyPage.type==="detail" && <WeeklyDetail key={weeklyPage.habit+weeklyPage.date} {...weeklyActions}

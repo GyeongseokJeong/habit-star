@@ -1,5 +1,7 @@
 import { recordDayKey } from "./record-day.js";
-import { isScheduled, type TimeGroup } from "./domain";
+import { WeeklyBook } from "./weekly";
+import { weekStart } from "./weekly-policy";
+import { entityKey, isScheduled, type TimeGroup } from "./domain";
 import { startupDataReady } from "./time-tab";
 import type { Snapshot } from "./repository";
 import { getFirstUseState } from "./onboarding";
@@ -31,7 +33,26 @@ export function buildWidgetSummary(snapshot: Snapshot | null, memberId: string |
   // Canonical time order: Android applies each widget's display mode after
   // publication, without altering the shared projection or command mapping.
   return { ready: true, day: snapshot.day, expiresAt: widgetExpiry(now, timezone), timezone,
-    rows: scheduled.map(h => ({ title: h.title, icon: h.icon, group: h.timeGroup, completed: h.completed })) };
+    rows: [...scheduled.map(h => ({ title: h.title, icon: h.icon, group: h.timeGroup, completed: h.completed })), ...weeklyRows(snapshot).map(item=>item.row)] };
+}
+
+function weeklyRows(snapshot: Snapshot) {
+  const book = new WeeklyBook(snapshot.state);
+  const day = snapshot.day;
+  const results: {row: WidgetRow; habit: string; revision: string}[] = [];
+  if (!book.complete) return results;
+  for (const w of book.weeks(weekStart(day),day)) {
+    const {title,icon,timeGroup:group,widget} = w.settings;
+    if (w.rule.mode==="limit" && !widget) continue;
+    const current = book.daily(w.habit,day);
+    if (!current) continue;
+    const completed = w.rule.once && !!current.count;
+    const base = {habit:w.habit,revision:current.revision};
+    const label = title + " · " + w.count + "/" + w.rule.n + (w.rule.mode==="limit" ? " 이하" : " 이상");
+    results.push({...base,row:{title:label,icon,group,completed}});
+    if (!w.rule.once && current.count) results.push({...base,row:{title:title+" · 1회 취소",icon:"↶",group,completed:true}});
+  }
+  return results;
 }
 
 function widgetHabits(snapshot: Snapshot, memberId: string | null) {
@@ -55,6 +76,16 @@ export function buildWidgetActionProjection(snapshot: Snapshot, memberId: string
     const key = crypto.randomUUID();
     commands.set(key, command);
     summary.rows[index].actionKey = key;
+  }
+  const version = snapshot.state.entities[entityKey("days",snapshot.day,snapshot.day)]?.version;
+  if (version !== undefined && !snapshot.state.conflicts.some(c=>!c.resolved)) {
+    for (const [index,item] of weeklyRows(snapshot).entries()) {
+      const key = crypto.randomUUID();
+      commands.set(key,{scope, day:snapshot.day, habitId:item.habit, version,
+        revision:snapshot.state.localRevision ?? 0, weeklyRevision:item.revision,
+        expectedCompleted:item.row.completed, expectedRating:0, completed:!item.row.completed});
+      summary.rows[habits.length+index].actionKey=key;
+    }
   }
   return { summary, commands };
 }

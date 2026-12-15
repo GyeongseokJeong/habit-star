@@ -151,6 +151,8 @@ export function AccountPanel({
     epoch: number;
     habitCount: number;
     entryCount: number;
+    weeklyCount?: number;
+    weeklyEntries?: number;
   } | null>(null);
   const activeAction = useRef<string | null>(null);
   const [workingAction, setWorkingAction] = useState<string | null>(null);
@@ -322,8 +324,8 @@ export function AccountPanel({
         // Validate the complete JSON, account scope, and record counts before
         // displaying a confirmation. Do not restore during file selection.
         const scope = app.user ? "member:" + app.user.id : "guest";
-        const { habitCount, entryCount } = inspectPortableBackup(content, scope);
-        setPendingRestore({ content, scope, epoch: app.storageEpoch, habitCount, entryCount });
+        const { habitCount, entryCount, weeklyCount, weeklyEntries } = inspectPortableBackup(content, scope);
+        setPendingRestore({ content, scope, epoch: app.storageEpoch, habitCount, entryCount, weeklyCount, weeklyEntries });
         return;
       }
       await app.restore(content);
@@ -385,6 +387,7 @@ export function AccountPanel({
           title="백업을 복원할까요?"
           description={<>
             {pendingRestore.scope === "guest" ? "비회원" : "현재 회원 계정"} 백업 · 습관 {pendingRestore.habitCount}개 · 기록 {pendingRestore.entryCount}개
+            {pendingRestore.weeklyCount !== undefined && <><br/>주간 습관 이력 {pendingRestore.weeklyCount}개 · 날짜별 기록 {pendingRestore.weeklyEntries}개</>}
             <span className="account-restore-confirm-note">
               현재 기기에 기록이 있다면 복원되지 않으며, 기존 기록은 삭제되지 않습니다.
             </span>
@@ -755,7 +758,7 @@ export function AccountPanel({
                 <ChevronRight size={17} className="account-help-chevron" aria-hidden="true" />
               </summary>
               <div className="account-help-copy">
-                <p><span>습관을 실천한 날 별 1~5개로 기록해요.</span><span>같은 별을 다시 누르면 기록을 취소할 수 있어요.</span></p>
+                <p><span>체크만 해도 완료돼요. 별점과 메모는 선택이에요.</span><span>같은 별을 다시 누르면 별점만 지워져요. 완료를 취소하려면 체크를 풀어 주세요.</span></p>
               </div>
             </details>
             <details className="account-help-group">
@@ -766,9 +769,9 @@ export function AccountPanel({
               </summary>
               <div className="account-help-copy">
                 <p>
-                  <span>실천이 쌓이면 나만의 별자리가 성장해요.</span>
-                  <span>습관을 하나라도 완료하면 별빛을 1점 이상 모아요.</span>
+                  <span>하루에 실천하면 별빛을 1~3점 모아요. 별점은 점수에 영향을 주지 않아요.</span>
                   <span>예정 습관 완료율 50% 이상 또는 3개 이상 실천하면 2점, 70% 이상 또는 5개 이상 실천하면 3점이에요.</span>
+                  <span>주간 목표는 한 습관당 하루 한 번만 성장에 반영해요. 주간 제한은 지난주 기록을 확인하면 조건을 지킨 습관마다 1점씩, 한 주에 최대 3점을 받아요.</span>
                   <span>최근 7일 돌아보기에서 지난 실천을 살펴볼 수 있어요.</span>
                 </p>
               </div>

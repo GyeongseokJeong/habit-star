@@ -32,7 +32,7 @@ async function signer(g: WidgetCommandGeneration) {
     return Array.from(bytes.slice(0, size), b => b.toString(16).padStart(2, "0")).join("");
   };
   const fields = (c: WidgetPracticeCommand) => [g.expiresAt, c.scope, c.day, c.habitId,
-    c.revision, c.version, c.expectedCompleted, c.expectedRating, c.completed];
+    c.revision, c.version, c.expectedCompleted, c.expectedRating, c.completed, ...(c.weeklyRevision ? [c.weeklyRevision] : [])];
   const scopeTags = new Map<string, Promise<string>>();
   const scopeTag = (scope: string) => {
     let tag = scopeTags.get(scope);

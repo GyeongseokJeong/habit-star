@@ -23,7 +23,7 @@ export function requireReminderScope(scope) {
 /**
  * Current-day snapshot only. Do not schedule from calendar history, stale
  * account data, or unverified account identities.
- * @param {{day: string, timeZone?: string, habits: Array<object>}} snapshot
+ * @param {{day: string, timeZone?: string, weeklyReminders?: Array<object>, habits: Array<object>}} snapshot
  * @param {{scope?: string, now?: Date, daysAhead?: number, habitOptIn?: boolean, wrapupSettings?: object | null}} [options]
  * Scope is required at runtime by requireReminderScope; keep omitted options
  * representable so malformed calls still reach that existing validation.
@@ -45,7 +45,7 @@ export function buildScopedReminderPlan(
     .filter((habit) => habit && habit.completed === true)
     .map((habit) => habit.id);
 
-  const habitSource = buildReminderPlan(habitOptIn ? snapshot.habits : [], {
+  const habitSource = buildReminderPlan(habitOptIn ? [...snapshot.habits,...(snapshot.weeklyReminders ?? [])] : [], {
     now, daysAhead, completedTodayIds, timeZone: snapshot.timeZone,
   });
   const settings = normalizeWrapupSettings(wrapupSettings);

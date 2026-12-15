@@ -1,3 +1,4 @@
+import { WeeklyBook, type WeeklyCommand } from "./weekly";
 import { entityKey, isScheduled, validDay, view, type Entity } from "./domain";
 import { getFirstUseState } from "./onboarding";
 import type { Snapshot, State } from "./repository";
@@ -25,6 +26,7 @@ export type WidgetPracticeCommand = {
   habitId: string;
   revision: number;
   version: number;
+  weeklyRevision?: string;
   expectedCompleted: boolean;
   expectedRating: number;
   completed: boolean;
@@ -32,7 +34,7 @@ export type WidgetPracticeCommand = {
 export type WidgetPracticeResult = "saved" | "invalid" | "wrong-scope" | "stale" |
   "not-ready" | "unavailable" | "conflict" | "requires-detail";
 
-type Validation = { kind: "ready"; base: Entity; rating: 0 } | { kind: Exclude<WidgetPracticeResult, "saved"> };
+type Validation = { kind:"weekly"; action: WeeklyCommand } | { kind: "ready"; base: Entity; rating: 0 } | { kind: Exclude<WidgetPracticeResult, "saved"> };
 
 function validCommand(c: WidgetPracticeCommand): boolean {
   return !!c && typeof c.scope === "string" && !!c.scope &&
@@ -45,7 +47,7 @@ function validCommand(c: WidgetPracticeCommand): boolean {
     Number.isInteger(c.expectedRating) && c.expectedRating >= 0 && c.expectedRating <= 5;
 }
 
-/** Quick practice defaults to five stars; an explicit undo resets to zero.
+/** Quick practice is unrated; an explicit undo resets to zero.
  * All valid completed ratings (0–5) can be explicitly undone, regardless
  * of where they were recorded. Inconsistent incomplete rated records
  * still require the editor.
@@ -87,6 +89,19 @@ export function validateWidgetPractice(
       state.entities[entityKey("days", day, day)].deleted) return { kind: "not-ready" };
   if (state.importLock && state.importLock.until > Date.now()) return { kind: "not-ready" };
   if ((state.localRevision ?? 0) !== command.revision) return { kind: "stale" };
+  if (command.weeklyRevision !== undefined) {
+    const book = new WeeklyBook(state);
+    const habit = command.habitId;
+    const def = book.definition(habit, day);
+    const row = book.daily(habit, day);
+    if (!book.complete || !def?.rule || !row || (def.rule.mode === "limit" && !def.settings.widget)) return {kind:"unavailable"};
+    if (state.conflicts.some(c=>!c.resolved)) return {kind:"conflict"};
+    if (row.revision !== command.weeklyRevision || state.entities[entityKey("days",day,day)].version !== command.version ||
+        command.expectedRating !== 0 || (command.completed && def.rule.once && row.count>0) ||
+        (!command.completed && !row.active.length)) return {kind:"stale"};
+    return {kind:"weekly", action:command.completed ? { type:"add", day, habit, id:crypto.randomUUID() } :
+      {type:"undo", day, habit, target:row.active.at(-1)!}};
+  }
   const definition = state.entities[entityKey("habits", command.habitId)];
   const base = state.entities[entityKey("habit_entries", command.habitId, day)];
   if (!definition || definition.deleted || !base || base.deleted) return { kind: "unavailable" };

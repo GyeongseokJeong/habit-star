@@ -131,7 +131,11 @@ final class ByeolharuWidgetColdPractice {
                         // always supplied. A saved record without a decision
                         // is not evidence that its alarm was reconciled.
                         boolean alarmCheck=saved;
-                        if(saved && result.has("alarm")){
+                        if(saved && result.optBoolean("weeklyRefresh",false)){
+                            result.remove("weeklyRefresh");
+                            ByeolharuOfflineMaintenance.refreshAfterCloudSync(context);
+                            alarmDiagnostic="weekly-maintenance";
+                        } else if(saved && result.has("alarm")){
                             JSONObject decision=result.optJSONObject("alarm");
                             // Even a no-op can be decided without a native prepare.
                             // A mutated inventory or invalid claim only defers the

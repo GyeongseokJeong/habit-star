@@ -123,6 +123,7 @@ export function buildReminderPlan(
     const day = calendar.toISOString().slice(0,10);
     for (const habit of habits) {
       if (!habit.alarmEnabled || !habit.scheduledTime) continue;
+      if (habit.eligibleDays && !habit.eligibleDays.includes(day)) continue;
       if (!validDays(habit.repeatDays).includes(calendar.getUTCDay())) continue;
       if (day === today && completed.has(habit.id)) continue;
       const [, hh, mm] = TIME_PATTERN.exec(habit.scheduledTime);
@@ -149,6 +150,7 @@ export function buildReminderPlan(
         day,
         at,
         title,
+        ...(habit.weeklyClose && {weeklyClose:true}),
         fingerprint: hashFingerprint(key + ":" + title + ":" + habit.scheduledTime + ":" + REMINDER_DELIVERY_POLICY),
       });
     }
@@ -169,7 +171,7 @@ export function toNativeNotification(planItem, scope, { exact = false } = {}) {
   return {
     id: planItem.id,
     title: "별하루 ✦ " + planItem.title,
-    body: isWrapup
+    body: planItem.weeklyClose ? "지난주 기록을 확인해 주세요." : isWrapup
       ? `${planItem.title.split(" ")[0]}의 작은 실천 ${planItem.remainingCount}개가 남아 있어요. 가볍게 돌아볼까요?`
       : "오늘의 작은 실천을 떠올려 볼까요?",
     schedule: {

@@ -15,7 +15,7 @@ function state(h, revision=8) {
     entities:{ entry:{kind:"habit_entries",id:h.id,day,deleted:false,version:4,data:{completed:h.completed,rating:h.rating}} } };
 }
 function input(completed, extra={}) {
-  const h={...habit,completed,rating:completed?5:0};
+  const h={...habit,completed,rating:0};
   return { memberId, now, optInRaw:"1", wrapupRaw:null, permissionGranted:true, exact:true,
     snapshot:{day,habits:[h,other],history:{[day]:[h,other]},state:state(h)},
     command:{scope,day,habitId:h.id,revision:7,version:4,expectedCompleted:!completed,expectedRating:completed?0:5,completed},
@@ -277,7 +277,7 @@ test("member DST gap is not restored to a different clock minute",()=>{
 test("completion accepts only the canonical earlier instant of a repeated member wall minute",()=>{
   const d="2027-11-06", timeZone="America/New_York";
   const n=new Date("2027-11-07T00:00:00-04:00");
-  const h={...habit,completed:true,rating:5,scheduledTime:"04:00",title:"변경된 독서"};
+  const h={...habit,completed:true,rating:0,scheduledTime:"04:00",title:"변경된 독서"};
   const b=input(true,{now:n});
   b.command={...b.command,day:d};
   b.snapshot={...b.snapshot,day:d,habits:[h],history:{[d]:[h]},

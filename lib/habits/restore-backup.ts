@@ -68,7 +68,7 @@ export function parseRestorableState(content: string, expectedScope: string): St
   let parsed: unknown;
   try { parsed = JSON.parse(content); }
   catch { throw Error("JSON 백업 파일을 읽을 수 없습니다."); }
-  if (!record(parsed) || parsed.format !== "byeolharu-backup-v2" || parsed.scope !== expectedScope)
+  if (!record(parsed) || (parsed.format !== "byeolharu-backup-v2" && parsed.format !== "byeolharu-backup-v3") || parsed.scope !== expectedScope)
     throw Error("같은 계정 또는 비회원 백업만 복원할 수 있어요.");
   const s = parsed.state;
   if (!record(s) || !record(s.entities) ||
