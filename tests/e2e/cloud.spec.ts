@@ -1,4 +1,5 @@
 import { openHome } from "./fixtures/open-home";
+import { previousInstall } from "./fixtures/previous-install";
 import { execFileSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { createClient, type Session, type SupabaseClient } from "@supabase/supabase-js";
@@ -156,6 +157,9 @@ test("email confirmation, two-device offline sync, conflict resolution, import a
     await expect(
       second.getByRole("heading", { name: "이전할 로컬 기록", exact: true }),
     ).toBeVisible();
+    await expect(
+      second.locator(".habit-card").filter({ hasText: "이전할 로컬 기록" }).locator(".time-badge"),
+    ).toHaveText("언제든");
     await secondContext.setOffline(true);
     await second
       .getByRole("button", { name: "이전할 로컬 기록 실천하기", exact: true })
@@ -403,6 +407,8 @@ test("same-ID guest import remains resumable on conflict and completes only afte
   page,
   request,
 }) => {
+  // Only an upgraded guest has the completed sample edited below.
+  await previousInstall(page);
   const { email, password } = await register(page, request);
   await page.getByRole("button", { name: "계정 및 데이터 관리" }).click();
   await openImport(page);
