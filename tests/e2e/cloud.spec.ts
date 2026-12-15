@@ -6,6 +6,7 @@ import { createClient, type Session, type SupabaseClient } from "@supabase/supab
 import "fake-indexeddb/auto";
 import { IDBFactory } from "fake-indexeddb";
 import { MemberRepository } from "../../lib/habits/repository";
+import { WeeklyBook } from "../../lib/habits/weekly";
 import { SyncEngine, SupabaseTransport, type CloudTransport } from "../../lib/habits/sync";
 import { buildWidgetActionProjection } from "../../lib/habits/widget-summary";
 import { newWidgetCommandGeneration, recoverableWidgetProjection } from "../../lib/habits/widget-command-recovery";
@@ -916,6 +917,92 @@ async function serverRevision(client: SupabaseClient) {
   if (!data) throw Error("owner revision unavailable");
   return data.revision;
 }
+
+// Each device has an independent cache and Auth session. The transports
+// exercise real PostgREST RPCs on the isolated CLI-managed Supabase stack.
+test("offline edits keep the entire anytime schedule and weekly retries are counted once", async ({ page, request }) => {
+  test.setTimeout(120000);
+  const credentials = await register(page, request);
+  const devices: MemberRepository[] = [];
+  const before = globalThis.indexedDB;
+  const openDevice = async () => {
+    const client = localWidgetClient();
+    const session = await memberSession(client, credentials);
+    globalThis.indexedDB = new IDBFactory();
+    const repo = new MemberRepository(session.user.id);
+    devices.push(repo);
+    await repo.initialize();
+    const cloud = new SupabaseTransport(client, session.user.id);
+    const sync = () => new SyncEngine(repo, cloud).run();
+    await sync();
+    await repo.ensureDay();
+    await sync();
+    return { client, repo, cloud, sync };
+  };
+  try {
+    const a = await openDevice();
+    const day = (await a.repo.load()).day;
+    const daily = crypto.randomUUID();
+    const weekly = crypto.randomUUID();
+    const settings = { icon: "📚", timeGroup: "day" as const, anytime: true, alarmEnabled: false };
+    await a.repo.create({ ...settings, id: daily, title: "독서", completed: false, rating: 0, memo: "" });
+    await a.repo.weekly({
+      type: "save", settings: { ...settings, id: weekly, title: "주간 독서" },
+      rule: { mode: "goal", n: 2, once: false },
+    }, day);
+    await a.sync();
+    const b = await openDevice();
+    expect(new WeeklyBook(await b.repo.state()).definition(weekly, day)?.settings.anytime).toBe(true);
+
+    // Both devices log a separate practice while offline. Simulate a lost
+    // response after the first commit by re-sending the exact queued request.
+    const first = { type: "add", habit: weekly, day, id: crypto.randomUUID() } as const;
+    const second = { ...first, id: crypto.randomUUID() };
+    await a.repo.weekly(first, day);
+    await b.repo.weekly(second, day);
+    const [pending] = (await a.repo.state()).outbox;
+    expect((await a.cloud.apply(pending)).status).toBe("applied");
+    await b.sync();
+    const revision = await serverRevision(b.client);
+    await a.sync();
+    expect(await serverRevision(a.client)).toBe(revision);
+    const record = async (repo: MemberRepository) => new WeeklyBook(await repo.state()).daily(weekly, day);
+    expect((await record(a.repo))?.count).toBe(2);
+    await expect(a.repo.weekly({ ...first, id: crypto.randomUUID() }, day)).rejects.toThrow("weekly_goal_reached");
+    await b.repo.weekly({ type: "undo", habit: weekly, day, target: second.id }, day);
+    await b.sync();
+    await a.sync();
+    expect((await record(a.repo))?.active).toEqual([first.id]);
+
+    // The rename is allowed to merge. Its ACK must not rebase the pending
+    // morning switch onto the independent 21:00 reminder.
+    await a.repo.update(daily, { title: "아침 독서" });
+    await a.repo.update(daily, { anytime: false, timeGroup: "morning" });
+    await b.repo.update(daily, { scheduledTime: "21:00", alarmEnabled: true });
+    await b.sync();
+    await a.sync();
+    const conflicts = (await a.repo.state()).conflicts.filter(c => !c.resolved);
+    expect(conflicts).toHaveLength(1);
+    expect((await serverEntry(a.client, daily, day)).data).toMatchObject({
+      title: "아침 독서", anytime: true, scheduledTime: "21:00", alarmEnabled: true,
+    });
+    await a.repo.resolve(conflicts[0], true);
+    await a.sync();
+    await b.sync();
+    for (const { repo } of [a, b]) {
+      const snapshot = await repo.load();
+      expect(snapshot.habits.find(h => h.id === daily)).toMatchObject({
+        title: "아침 독서", anytime: false, timeGroup: "morning", scheduledTime: undefined, alarmEnabled: false,
+      });
+      expect(snapshot.state.outbox).toHaveLength(0);
+      expect(snapshot.state.conflicts.filter(c => !c.resolved)).toHaveLength(0);
+      expect((await record(repo))?.active).toEqual([first.id]);
+    }
+  } finally {
+    for (const repo of devices) repo.close();
+    globalThis.indexedDB = before;
+  }
+});
 
 async function operationReceipt(client: SupabaseClient, id: string) {
   const { data, error } = await client.from("sync_operations")
