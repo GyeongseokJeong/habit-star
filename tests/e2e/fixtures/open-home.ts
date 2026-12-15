@@ -5,8 +5,12 @@ import { expect, type Page } from "@playwright/test";
 export async function openHome(page: Page, label = "별빛 사슴") {
   await page.goto("/");
   await expect(page.locator("button.starlit-card")).toBeVisible();
-  const first = page.getByRole("dialog", { name: "나만의 별자리를 선택해요" });
-  if (await first.isVisible()) {
+  // The hero and the optional dialog mount together. showModal() runs
+  // later in an effect, so checking visibility here can miss a new guest.
+  const first = page.locator("dialog.constellation-first-choice");
+  if (await first.count()) {
+    await expect(first).toBeVisible();
+    await expect(first).toHaveAccessibleName("나만의 별자리를 선택해요");
     await first.getByRole("button", { name: label, exact: true }).click();
     await first.getByRole("button", { name: /로 시작하기$/ }).click();
     await expect(first).toHaveCount(0);
