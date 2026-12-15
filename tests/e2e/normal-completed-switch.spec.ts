@@ -191,7 +191,22 @@ for (const width of [320, 360, 390, 430]) {
     await expect(dialog.locator(".star-tray")).toHaveCount(0);
     const chips = dialog.locator(".keyword-chips button");
     await expect(chips).toHaveCount(5);
-    expect(await chips.evaluateAll(nodes=>nodes.every(n=>n.getBoundingClientRect().width>=44 && n.getBoundingClientRect().height>=44))).toBe(true);
+    // Translating the sheet can transiently round a 44px rect to 43.99997px.
+    // Keep the full touch target requirement and measure the settled sheet.
+    await dialog.evaluate(async (sheet) => {
+      await Promise.allSettled(sheet.getAnimations().map((animation) => animation.finished));
+      await document.fonts.ready;
+    });
+    const targets = await chips.evaluateAll((nodes) =>
+      nodes.map((node) => {
+        const { width, height } = node.getBoundingClientRect();
+        return { width, height };
+      }),
+    );
+    for (const target of targets) {
+      expect(target.width).toBeGreaterThanOrEqual(44);
+      expect(target.height).toBeGreaterThanOrEqual(44);
+    }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   });
 }
