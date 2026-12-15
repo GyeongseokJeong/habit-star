@@ -130,7 +130,7 @@ begin
         'unresolvedConflicts',(select count(*) from public.conflicts c join current_accounts a on a.id=c.user_id where not c.resolved)),
       'signupDays',(select jsonb_agg(jsonb_build_object('date',to_char(d.local_day,'YYYY-MM-DD'),
         'count',(select count(*) from current_accounts a where a.created_at >= (d.local_day::timestamp at time zone 'Asia/Seoul')
-          and a.created_at < ((d.local_day+1)::timestamp at time zone 'Asia/Seoul'))) order by d.local_day) from days))
+          and a.created_at < ((d.local_day+1)::timestamp at time zone 'Asia/Seoul'))) order by d.local_day) from days as d))
     into data;
   elsif p_operation='members.detail' then
     select admin_read_private.member_dto(u.id,u.created_at,u.email,u.email_confirmed_at,u.last_sign_in_at)
