@@ -58,7 +58,7 @@ test("expanded templates and icons fill only the requested fields", async ({ pag
   await expect(dialog.getByRole("button", { name: "🧹 아이콘" })).toHaveCount(0);
   await dialog.getByRole("button", { name: "아이콘 더 보기" }).click();
   await expect(dialog.locator(".habit-editor-icons").getByRole("button", { name: "접기", exact: true })).toBeVisible();
-  await expect(dialog.locator(".emoji-picker button")).toHaveCount(36);
+  await expect(dialog.locator(".emoji-picker button")).toHaveCount(66);
   await dialog.getByRole("button", { name: "🧹 아이콘" }).click();
   await dialog.getByRole("button", { name: "새 습관 추가하기" }).click();
   const card = page.locator(".habit-card").filter({ has: page.getByRole("heading", { name: "영어 10분" }) });
@@ -117,7 +117,7 @@ test("B2 creation uses compact quick options while existing habit editing is unc
   await expect(dialog.locator(".habit-editor-footer .text-button")).toHaveCount(0);
   await expect(dialog.getByRole("button", { name: "아이콘 더 보기" })).toBeVisible();
   await dialog.getByRole("button", { name: "아이콘 더 보기" }).click();
-  await expect(dialog.locator(".emoji-picker button")).toHaveCount(36);
+  await expect(dialog.locator(".emoji-picker button")).toHaveCount(66);
   await expect(dialog.evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).resolves.toBe(true);
 });
 

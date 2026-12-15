@@ -6,7 +6,9 @@ import { validRule, weekStart, type Rule } from "@/lib/habits/weekly-policy";
 import { same } from "@/lib/habits/domain";
 import { addCalendarDays as shift } from "@/lib/habits/record-day";
 import { useHomeNotice } from "./home-notice";
-import { WeeklySection, WeeklyConfirmation, WeeklyReview, WeeklyDetail, dateLabel, ruleLabel, type WeeklyPage } from "./weekly-habits";
+import { HABIT_ICONS, QUICK_HABIT_ICONS, QUICK_TEMPLATES, TEMPLATE_GROUPS } from "@/lib/habits/habit-templates";
+import { ruleLabel, ruleUnit, limitActivity } from "@/lib/habits/weekly-labels";
+import { WeeklySection, WeeklyConfirmation, WeeklyReview, WeeklyDetail, dateLabel, type WeeklyPage } from "./weekly-habits";
 import type { NativeStarlightSave } from "@/lib/constellation/starlight-png";
 
 import {
@@ -119,70 +121,12 @@ const GROUPS = {
     range: "17:00 – 05:00",
   },
 };
-const CAPTIONS = [
-  "오늘의 실천은 어땠나요?",
-  "조금 아쉬웠어요",
-  "시작한 것만으로도 좋아요",
-  "꾸준히, 잘 해냈어요",
-  "뿌듯한 실천이었어요",
-  "완벽한 몰입 & 최고!",
-];
-const EMOJIS = [
-  "💧",
-  "🏃‍♂️",
-  "🥗",
-  "📚",
-  "🧘‍♂️",
-  "✍️",
-  "💪",
-  "🌱",
-  "🎨",
-  "💻",
-  "🛏️",
-  "🎵",
-];
 const WEEKDAYS = [1, 2, 3, 4, 5, 6, 0];
 const REPEAT_PRESETS = [
   { label: "매일", days: WEEKDAYS },
   { label: "평일", days: WEEKDAYS.slice(0, 5) },
   { label: "주말", days: WEEKDAYS.slice(5) },
 ];
-const MORE_EMOJIS = [
-  "💊", "🌙", "☕", "❤️", "🥾", "🚶", "🚴", "🏊",
-  "🤸", "🪥", "🧹", "🧺", "🍳", "🪴", "📝", "✅",
-  "📅", "📖", "💌", "🧠", "🗂️", "🙏", "🍎", "🧗",
-];
-const HABIT_TEMPLATES: {
-  title: string;
-  icon: string;
-  timeGroup: TimeGroup;
-  scheduledTime: string;
-}[] = [
-  { title: "물 마시기", icon: "💧", timeGroup: "morning", scheduledTime: "07:00" },
-  { title: "가벼운 운동", icon: "🏃", timeGroup: "morning", scheduledTime: "07:30" },
-  { title: "10분 산책", icon: "🚶", timeGroup: "day", scheduledTime: "13:00" },
-  { title: "집중 25분", icon: "💻", timeGroup: "day", scheduledTime: "14:00" },
-  { title: "독서 20분", icon: "📚", timeGroup: "night", scheduledTime: "21:30" },
-  { title: "하루 기록하기", icon: "✍️", timeGroup: "night", scheduledTime: "21:00" },
-  { title: "스트레칭", icon: "🧘", timeGroup: "night", scheduledTime: "22:00" },
-  { title: "일찍 잠들기", icon: "🌙", timeGroup: "night", scheduledTime: "23:00" },
-  { title: "영양제 챙기기", icon: "💊", timeGroup: "morning", scheduledTime: "08:00" },
-  { title: "아침 산책", icon: "🚶", timeGroup: "morning", scheduledTime: "08:00" },
-  { title: "건강한 점심", icon: "🥗", timeGroup: "day", scheduledTime: "12:30" },
-  { title: "오늘 할 일 정리", icon: "✅", timeGroup: "morning", scheduledTime: "09:00" },
-  { title: "명상 5분", icon: "🧘‍♂️", timeGroup: "night", scheduledTime: "21:30" },
-  { title: "감사 3가지 적기", icon: "🙏", timeGroup: "night", scheduledTime: "22:00" },
-  { title: "영어 10분", icon: "📖", timeGroup: "day", scheduledTime: "12:00" },
-  { title: "공부 30분", icon: "💻", timeGroup: "night", scheduledTime: "20:00" },
-  { title: "책상 정리", icon: "🗂️", timeGroup: "day", scheduledTime: "16:00" },
-  { title: "피부 관리", icon: "🌱", timeGroup: "night", scheduledTime: "22:30" },
-  { title: "내일 준비하기", icon: "📅", timeGroup: "night", scheduledTime: "21:30" },
-  { title: "방 정리하기", icon: "🧹", timeGroup: "day", scheduledTime: "16:00" },
-];
-// B2 creation-only shortcuts. Keep the full lists and existing edit palette intact.
-const QUICK_HABIT_TEMPLATE_TITLES = ["독서 20분", "물 마시기", "10분 산책"];
-const QUICK_HABIT_ICONS = ["💧", "🏃‍♂️", "📚", "🧘‍♂️", "🌱"];
-
 const uid = () => crypto.randomUUID();
 const initialHabits = (): Habit[] =>
   [
@@ -195,7 +139,7 @@ const initialHabits = (): Habit[] =>
       scheduledTime: "07:00",
       alarmEnabled: true,
       completed: true,
-      rating: 5,
+      rating: 0,
       memo: "일어나자마자 상쾌하게 비타민 충전",
     },
     {
@@ -209,53 +153,6 @@ const initialHabits = (): Habit[] =>
       memo: "",
     },
   ].map((h) => ({ ...h, id: uid() }) as Habit);
-
-export function StarRating({
-  rating,
-  onRate,
-  onSelect,
-  label,
-  large = false,
-}: {
-  rating: number;
-  onRate?: (rating: number) => void;
-  onSelect?: (value: number) => void;
-  label: string;
-  large?: boolean;
-}) {
-  const [hover, setHover] = useState(0);
-  return (
-    <div
-      className={`star-tray ${large ? "large" : ""}`}
-      role="group"
-      aria-label={`${label} 별점`}
-      onPointerLeave={() => setHover(0)}
-    >
-      {[1, 2, 3, 4, 5].map((value) => (
-        <button
-          key={value}
-          type="button"
-          aria-label={`${label} ${value}점`}
-          aria-pressed={rating === value}
-          onPointerEnter={(event) => {
-            // Touch and keyboard focus must not fake a saved rating.
-            if (event.pointerType === "mouse") setHover(value);
-          }}
-          onBlur={() => setHover(0)}
-          onClick={(event) => {
-            event.stopPropagation();
-            setHover(0);
-            if (onSelect) onSelect(value);
-            else onRate?.(rating === value ? 0 : value);
-          }}
-          className={(hover || rating) >= value ? "star filled" : "star"}
-        >
-          <Star strokeWidth={1.6} />
-        </button>
-      ))}
-    </div>
-  );
-}
 
 function Modal({
   title,
@@ -426,6 +323,7 @@ function HabitEditor({
     return isCurrentEditorScope();
   };
   const [moreTemplates, setMoreTemplates] = useState(false);
+  const [templateGroup, setTemplateGroup] = useState("기본");
   const [nameEdited, setNameEdited] = useState(false);
   const [templateNotice, setTemplateNotice] = useState("");
   const [moreIcons, setMoreIcons] = useState(false);
@@ -451,6 +349,7 @@ function HabitEditor({
   const updateRule = (patch: Partial<Rule>) => {
     if(mode!=="daily") setTargets(prev=>({...prev,[mode]:{...prev[mode],...patch}}));
   };
+  const activity = mode === "limit" ? limitActivity(draft.title) : "";
   const ruleChanged = !same(rule, initialWeekly?.rule ?? null);
   const max = rule?.once ? mode==="goal" ? 7 : 6 : 99;
   const min = mode==="goal" ? 1 : 0;
@@ -463,24 +362,10 @@ function HabitEditor({
     }
     onClose();
   };
-  // Keep built-in icons at stable positions when a selection changes.
-  // Show unknown saved icons at the end without reordering the preset palette.
-  const knownIcon = EMOJIS.includes(draft.icon) || MORE_EMOJIS.includes(draft.icon);
-  const creationIconPalette = [
-    ...QUICK_HABIT_ICONS,
-    ...EMOJIS.filter((icon) => !QUICK_HABIT_ICONS.includes(icon)),
-    ...MORE_EMOJIS,
-  ];
-  // Keep creation and editing compact until the user explicitly expands the palette.
-  // An existing uncommon icon stays visible below, without opening all icons.
-  const baseIcons = moreIcons ? creationIconPalette : QUICK_HABIT_ICONS;
-  const visibleIcons = [
-    ...baseIcons,
-    ...(!baseIcons.includes(draft.icon) && (!knownIcon || !moreIcons) ? [draft.icon] : []),
-  ];
-  const featuredTemplates = moreTemplates
-    ? HABIT_TEMPLATES
-    : QUICK_HABIT_TEMPLATE_TITLES.map((title) => HABIT_TEMPLATES.find((template) => template.title === title)!);
+  // A currently selected uncommon or custom icon stays accessible when collapsed.
+  const baseIcons = moreIcons ? HABIT_ICONS : QUICK_HABIT_ICONS;
+  const visibleIcons = baseIcons.includes(draft.icon) ? baseIcons : [...baseIcons, draft.icon];
+  const featuredTemplates = moreTemplates ? TEMPLATE_GROUPS[templateGroup] : QUICK_TEMPLATES;
   const selectedDays = draft.repeatDays ?? WEEKDAYS;
   const matchesPreset = (days: number[]) =>
     WEEKDAYS.filter((day) => selectedDays.includes(day)).join() === days.join();
@@ -597,25 +482,42 @@ function HabitEditor({
                 <ChevronRight size={16} aria-hidden="true" />
               </button>
             </div>
-            <div className="template-picker" id="habit-editor-templates">
+            {moreTemplates && (
+              <div role="group" aria-label="템플릿 분류" className="template-categories">
+                {Object.keys(TEMPLATE_GROUPS).map((group) => (
+                  <button type="button" key={group} aria-pressed={templateGroup === group}
+                    aria-controls="habit-editor-templates" onClick={() => setTemplateGroup(group)}>
+                    {group}
+                  </button>
+                ))}
+              </div>
+            )}
+            <div className={"template-picker" + (moreTemplates ? " by-category" : "")} id="habit-editor-templates">
               {featuredTemplates.map((template) => (
                 <button
                   type="button"
                   key={template.title}
                   aria-label={template.title + " 템플릿"}
+                  aria-description={ruleLabel(template.rule ?? null, template.title)}
                   aria-pressed={
+                    same(rule, template.rule ?? null) &&
                     draft.title === template.title &&
                     draft.icon === template.icon &&
                     draft.timeGroup === template.timeGroup &&
                     draft.scheduledTime === template.scheduledTime
                   }
                   onClick={() => {
+                    const next = template.rule;
+                    setMode(next?.mode ?? "daily");
+                    if (next) setTargets(prev => ({...prev, [next.mode]: next}));
+                    setWidget(false);
                     const preserveName = nameEdited && Boolean(draft.title.trim());
                     setTemplateNotice(preserveName ? "작성한 이름은 유지하고 추천 설정만 적용했어요." : "");
                     setDraft((prev) => ({
                       ...prev,
                       title: preserveName ? prev.title : template.title,
                       icon: template.icon,
+                      alarmEnabled: next?.mode === "limit" ? false : prev.alarmEnabled,
                       // Preserve a manually chosen time and its matching group.
                       timeGroup: templateGroupForTime(prev.scheduledTime, template.timeGroup, timeEdited),
                       scheduledTime: timeEdited ? prev.scheduledTime : template.scheduledTime,
@@ -623,7 +525,11 @@ function HabitEditor({
                   }}
                 >
                   <span aria-hidden="true">{template.icon}</span>
-                  <span>{template.title}</span>
+                  <span>{template.title}
+                    {moreTemplates && templateGroup !== "기본" && (
+                      <small>{template.rule ? ruleLabel(template.rule, template.title) : "요일 지정 · " + template.scheduledTime}</small>
+                    )}
+                  </span>
                 </button>
               ))}
             </div>
@@ -718,11 +624,12 @@ function HabitEditor({
               <div className="wh-step">
                 <button type="button" aria-label="횟수 줄이기" disabled={rule.n<=min} onClick={()=>updateRule({n:rule.n-1})}>−</button>
                 <label>주 <input aria-label="주간 횟수" type="number" min={min} max={max} value={Number.isFinite(rule.n)?rule.n:""}
-                  onChange={e=>updateRule({n:e.target.valueAsNumber})}/>회 {mode==="goal"?"이상":"이하"}</label>
+                  onChange={e=>updateRule({n:e.target.valueAsNumber})}/>{ruleUnit(rule)} {mode==="goal"?"이상":rule.n===0?"":"이하"}</label>
                 <button type="button" aria-label="횟수 늘리기" disabled={rule.n>=max} onClick={()=>updateRule({n:rule.n+1})}>+</button>
               </div>
               <label><input type="checkbox" checked={rule.once} onChange={e=>updateRule({once:e.target.checked})}/>하루 한 번만 인정</label>
-              <small>{!validRule(rule) ? min+"~"+max+"회로 설정해 주세요." : mode==="goal" ? "요일에 관계없이 실천할 때마다 기록해요." :
+              <small>{!validRule(rule) ? min+"~"+max+ruleUnit(rule)+" 범위로 설정해 주세요." : mode==="goal" ? "요일에 관계없이 실천할 때마다 기록해요." :
+                activity ? activity + (rule.once ? "한 날만 기록해요." : "할 때마다 기록해요.") :
                 "실제 횟수를 기록하고 다음 주에 직접 확인해요."}</small>
               {mode==="limit" && <>
                 {weekStart(today)!==today && !habit && <small>첫 주에는 기록만 하고 다음 주부터 평가해요.</small>}
@@ -879,16 +786,9 @@ function HabitDetail({
       <div className="detail-heading">
         <span className={`habit-emoji ${habit.timeGroup}`}>{habit.icon}</span>
         <h3>{habit.title}</h3>
-        <p>결과보다, 오늘 실천의 순간을 기억해요.</p>
+        <p>오늘 실천한 순간을 기억해요.</p>
       </div>
       {recordDayChanged && <p className="intro-subtitle" role="status">기록 날짜가 바뀌었어요. 이 화면을 닫고 오늘의 습관을 다시 열어 주세요.</p>}
-      <StarRating
-        label="상세"
-        rating={draft.rating}
-        large
-        onRate={(rating) => setDraft((prev) => ({ ...prev, rating }))}
-      />
-      <p className="rating-caption">{draft.rating ? CAPTIONS[draft.rating] : "별점은 선택이에요"}</p>
       <fieldset>
         <legend>어떤 순간이었나요?</legend>
         <div className="keyword-chips">
@@ -995,26 +895,14 @@ function DailyCheck({ habit, onChange }: { habit: Habit; onChange: (keyboard: bo
   </button>;
 }
 
-function HabitOptions({ habit, showTimeGroup, onRate, onOpen, onEdit }: {
+function HabitOptions({ habit, showTimeGroup, onOpen, onEdit }: {
   habit: Habit;
   showTimeGroup: boolean;
-  onRate: (rating: number) => void;
   onOpen: () => void;
   onEdit: () => void;
 }) {
   return (
     <div id={"habit-options-" + habit.id} className="compact-habit-detail">
-      {habit.completed ? (
-        <>
-          <div className="optional-rating">
-            <span>별점 <small>선택</small></span>
-            {habit.rating > 0 && <button type="button" onClick={() => onRate(habit.rating)}>별점 지우기</button>}
-          </div>
-          <div className="compact-habit-rating">
-            <StarRating label={habit.title} rating={habit.rating} onSelect={onRate} />
-          </div>
-        </>
-      ) : <p>체크한 뒤에 별점을 남길 수 있어요.</p>}
       <div className="compact-habit-extras">
         <HabitTimeMeta habit={habit} showTimeGroup={showTimeGroup} compact />
         <div className="compact-habit-actions">
@@ -1031,7 +919,7 @@ function HabitCard({
   expanded,
   onToggle,
   showTimeGroup,
-  onRate,
+  onCheck,
   onOpen,
   onEdit,
   isSample = false,
@@ -1043,12 +931,12 @@ function HabitCard({
   firstPractice?: boolean;
   expanded: boolean;
   onToggle: () => void;
-  onRate: (id: string, rating: number, fromKeyboard: boolean) => void;
+  onCheck: (id: string, fromKeyboard: boolean) => void;
   onOpen: () => void;
   onEdit: () => void;
 }) {
   return (
-    <article data-habit-id={habit.id} data-rating={habit.rating} className={`habit-card ${habit.completed ? "is-completed" : ""}`}>
+    <article data-habit-id={habit.id} className={`habit-card ${habit.completed ? "is-completed" : ""}`}>
       <div className="card-top">
         <span className={`habit-emoji ${habit.timeGroup}`}>{habit.icon}</span>
         <div className="card-actions">
@@ -1070,29 +958,26 @@ function HabitCard({
         {habit.memo && <p>{habit.memo}</p>}
         <span className="card-meta-row">
           <HabitTimeMeta habit={habit} showTimeGroup={showTimeGroup} />
-          {habit.rating > 0 && <span className="home-rating" aria-label={`별점 ${habit.rating}점`}>
-            <Star size={13} fill="currentColor" aria-hidden="true" />{habit.rating}
-          </span>}
         </span>
       </button>
-      <div className="card-rating">
-        <DailyCheck habit={habit} onChange={keyboard => onRate(habit.id, 0, keyboard)} />
+      <div className="card-check">
+        <DailyCheck habit={habit} onChange={keyboard => onCheck(habit.id, keyboard)} />
       </div>
       {firstPractice && <p className="habit-first-practice" role="status"><Sparkles size={14} aria-hidden="true" /> 첫 실천이에요! 작은 시작이 빛나요.</p>}
       {expanded && <HabitOptions habit={habit} showTimeGroup={showTimeGroup}
-        onOpen={onOpen} onEdit={onEdit} onRate={(value) => onRate(habit.id, value, false)} />}
+        onOpen={onOpen} onEdit={onEdit} />}
     </article>
   );
 }
 
 
-/** Compact rows reuse the existing rating and edit handlers without duplicating storage. */
+/** Compact rows reuse the existing completion and edit handlers without duplicating storage. */
 function CompactHabitCard({
   habit,
   showTimeGroup,
   expanded,
   onToggle,
-  onRate,
+  onCheck,
   onOpen,
   onEdit,
   isSample = false,
@@ -1104,7 +989,7 @@ function CompactHabitCard({
   firstPractice?: boolean;
   expanded: boolean;
   onToggle: () => void;
-  onRate: (value: number, fromKeyboard: boolean) => void;
+  onCheck: (fromKeyboard: boolean) => void;
   onOpen: () => void;
   onEdit: () => void;
 }) {
@@ -1118,23 +1003,19 @@ function CompactHabitCard({
         className="compact-habit-row"
         aria-expanded={expanded}
         aria-controls={"habit-options-" + habit.id}
-        aria-label={habit.title + (isSample ? ", 예시 습관" : "") + (habit.rating > 0
-          ? ", 실천 완료, 별점 " + habit.rating + "점"
-          : habit.completed ? ", 실천 완료, 별점 없이 체크" : ", 미기록") + ", 기록하기"}
+        aria-label={habit.title + (isSample ? ", 예시 습관" : "") +
+          (habit.completed ? ", 실천 완료" : ", 미기록") + ", 기록하기"}
         onClick={onToggle}
       >
         <span className={"compact-habit-emoji " + habit.timeGroup} aria-hidden="true">{habit.icon}</span>
         <span className="compact-habit-title" title={habit.title}>{habit.title}</span>
         {isSample && <span className="habit-sample-badge compact-sample-badge">예시</span>}
-        {habit.rating > 0 && <span className="compact-habit-status" aria-hidden="true">
-          <Star size={14} fill="currentColor" />{habit.rating}
-        </span>}
         {expanded ? <ChevronUp className="compact-habit-chevron" size={17} aria-hidden="true" /> : <ChevronDown className="compact-habit-chevron" size={17} aria-hidden="true" />}
       </button>
-      <DailyCheck habit={habit} onChange={keyboard => onRate(0, keyboard)} />
+      <DailyCheck habit={habit} onChange={onCheck} />
       {firstPractice && <p className="habit-first-practice compact-first-practice" role="status"><Sparkles size={13} aria-hidden="true" /> 첫 실천이에요! 작은 시작이 빛나요.</p>}
       {expanded && <HabitOptions habit={habit} showTimeGroup={showTimeGroup}
-        onOpen={onOpen} onEdit={onEdit} onRate={(value) => onRate(value, false)} />}
+        onOpen={onOpen} onEdit={onEdit} />}
     </article>
   );
 }
@@ -1208,14 +1089,13 @@ function MonthlyMatrix({
           const key = dateKey(new Date(year, index, i + 1));
           const light = dailyStarlight(key > today ? undefined : history[key], key);
           const weeklyDay = book.days.has(key) && [...book.definitions.keys()].some(id=>!!book.daily(id,key)?.count);
-          const score = stats(history[key] || [], key).average;
           const description = key > today
             ? "미래 날짜"
             : light.state === "unrecorded"
               ? "기록 없음"
               : light.state === "rest"
                 ? "예정된 습관 없음"
-                : `${light.completedCount}/${light.scheduledCount} 실천, ${score ? `평균 ${score.toFixed(1)}점` : "별점 기록 없음"}, 하루 별빛 ${Number(light.percent.toFixed(1))}%`;
+                : `${light.completedCount}/${light.scheduledCount} 실천, 하루 별빛 ${Number(light.percent.toFixed(1))}%`;
           return (
             <button
               key={key}
@@ -1246,13 +1126,6 @@ function MonthlyMatrix({
           <b>
             {monthly.recordedDays}
             <small>일</small>
-          </b>
-        </div>
-        <div>
-          <span>기록한 별점 평균</span>
-          <b className="gold">
-            <Star size={15} fill="currentColor" />
-            {monthly.averageRating?.toFixed(1) ?? "—"}
           </b>
         </div>
       </div>
@@ -1406,15 +1279,15 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
   const [storageWarning, setStorageWarning] = useState(false);
   const [startupPermissionBusy, setStartupPermissionBusy] = useState(false);
   const startupPermissionBusyRef = useRef(false);
-  const [ratingOverrides, setRatingOverrides] = useState<
+  const [completionOverrides, setCompletionOverrides] = useState<
     Map<string, { rating: number; completed: boolean; scope: string; day: string }>
   >(new Map());
-  const ratingOverridesRef = useRef(ratingOverrides);
+  const completionOverridesRef = useRef(completionOverrides);
   const [heldCompletion, setHeldCompletion] = useState<Map<string, boolean>>(
     new Map(),
   );
   const heldCompletionRef = useRef(heldCompletion);
-  const ratingWrites = useRef(new Map<string, Promise<void>>());
+  const completionWrites = useRef(new Map<string, Promise<void>>());
   const reorderTimers = useRef(
     new Map<string, ReturnType<typeof setTimeout>>(),
   );
@@ -1574,18 +1447,16 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
     firstPracticeTimer.current = setTimeout(() => setFirstPractice(null), FIRST_PRACTICE_FEEDBACK_MS);
   };
 
-  const handleRateHabit = (id: string, value: number) => {
+  const toggleCompletion = (id: string) => {
     const habit = habits.find((item) => item.id === id);
     const day = app.snapshot?.day;
     if (!habit || !day) return;
-    const previous = ratingOverridesRef.current.get(id);
+    const previous = completionOverridesRef.current.get(id);
     const pending = previous?.scope === scope && previous.day === day ? previous : habit;
-    // Zero is the explicit check action. Tapping a selected star only removes the rating.
-    const completed = value === 0 ? !pending.completed : true;
+    const completed = !pending.completed;
+    // Keep scores from older versions intact across an undo/recheck.
     if (!completed) uncheckedRatings.set(id, pending.rating);
-    const rating = !completed ? 0 : value === 0
-      ? uncheckedRatings.get(id) ?? 0
-      : pending.rating === value ? 0 : value;
+    const rating = completed ? (uncheckedRatings.get(id) ?? pending.rating) : 0;
     if (!completed) {
       setCelebration(null);
       if (firstPractice?.id === id) setFirstPractice(null);
@@ -1597,10 +1468,10 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
     const firstCompletion = app.snapshot && !hasCelebratedFirstPractice(scope) &&
       canCelebrateFirstPractice(app.snapshot, !!app.user, habit, completed);
     const override = { rating, completed, scope, day };
-    const nextOverrides = new Map(ratingOverridesRef.current);
+    const nextOverrides = new Map(completionOverridesRef.current);
     nextOverrides.set(id, override);
-    ratingOverridesRef.current = nextOverrides;
-    setRatingOverrides(nextOverrides);
+    completionOverridesRef.current = nextOverrides;
+    setCompletionOverrides(nextOverrides);
 
     if (!heldCompletionRef.current.has(id)) {
       const nextHeld = new Map(heldCompletionRef.current);
@@ -1621,7 +1492,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
       }, firstCompletion ? FIRST_PRACTICE_HOLD_MS : 700),
     );
 
-    const previousWrite = ratingWrites.current.get(id) ?? Promise.resolve();
+    const previousWrite = completionWrites.current.get(id) ?? Promise.resolve();
     const write = previousWrite
       .catch(() => {})
       .then(async () => {
@@ -1638,10 +1509,10 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
           ),
         );
         // A failed or superseded write must leave the rating available for retry.
-        if (completed && ratingOverridesRef.current.get(id) === override) uncheckedRatings.delete(id);
-        if (value === 0 && ratingOverridesRef.current.get(id) === override) {
+        if (completed && completionOverridesRef.current.get(id) === override) uncheckedRatings.delete(id);
+        if (completionOverridesRef.current.get(id) === override) {
           showToast(habit.title + (completed ? " · 실천 완료" : " · 실천 취소"), async () => {
-            if (ratingOverridesRef.current.has(id)) throw Error("stale_record");
+            if (completionOverridesRef.current.has(id)) throw Error("stale_record");
             await setHabits((prev) => prev.map((item) => {
               if (item.id !== id) return item;
               if (item.completed !== completed || item.rating !== rating) throw Error("stale_record");
@@ -1655,24 +1526,24 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
             setFirstPractice(null);
           }, id);
         }
-        if (earnedStage && ratingOverridesRef.current.get(id) === override) {
+        if (earnedStage && completionOverridesRef.current.get(id) === override) {
           showStageCelebration(earnedStage, scope, day, collection.id);
         }
-        if (firstCompletion && ratingOverridesRef.current.get(id) === override) {
+        if (firstCompletion && completionOverridesRef.current.get(id) === override) {
           celebrateFirstPractice(id, scope, day);
         }
       });
-    ratingWrites.current.set(id, write);
+    completionWrites.current.set(id, write);
     void write
       .catch(() => {})
       .finally(() => {
-        if (ratingWrites.current.get(id) !== write) return;
-        ratingWrites.current.delete(id);
-        if (ratingOverridesRef.current.get(id) !== override) return;
-        const next = new Map(ratingOverridesRef.current);
+        if (completionWrites.current.get(id) !== write) return;
+        completionWrites.current.delete(id);
+        if (completionOverridesRef.current.get(id) !== override) return;
+        const next = new Map(completionOverridesRef.current);
         next.delete(id);
-        ratingOverridesRef.current = next;
-        setRatingOverrides(next);
+        completionOverridesRef.current = next;
+        setCompletionOverrides(next);
       });
   };
   const handleSave = async (data: HabitSettingsPatch, meta?: { alarmPermissionDenied: boolean; alarmPermissionDeferred?: boolean; rule: Rule | null; widget: boolean; revision?: string }) => {
@@ -1809,11 +1680,11 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
     }
   };
   const visibleHabits = useMemo(() => habits.map((habit) => {
-    const override = ratingOverrides.get(habit.id);
+    const override = completionOverrides.get(habit.id);
     return override?.scope === scope && override.day === today
       ? { ...habit, rating: override.rating, completed: override.completed }
       : habit;
-  }), [habits, ratingOverrides, scope, today]);
+  }), [habits, completionOverrides, scope, today]);
   const scheduledHabits = today
     ? visibleHabits.filter((h) => isScheduled(h, today))
     : [];
@@ -1842,7 +1713,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
     ...history,
     ...(today ? { [today]: visibleHabits } : {}),
   }, app.snapshot?.state), [history, today, visibleHabits, app.snapshot?.state]);
-  // The timeline reads committed snapshots, not optimistic rating overrides.
+  // The timeline reads committed snapshots, not optimistic completion overrides.
   const timelineHabits = useMemo(() => {
     if (activeTab !== "matrix" || !routineReady || !app.snapshot) return [];
     const snapshot = app.snapshot;
@@ -1906,7 +1777,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
   const collection = resolveCollection(collectionGrowth.selectedId, collectionCatalog.owned);
   const growthPoints = collectionGrowth.pointsByCollection[collection.id] ?? 0;
   // Collection acquisition progress uses only committed practice, not an
-  // optimistic rating that may fail to save.
+  // optimistic check that may fail to save.
   const committedTotalPoints = growth.totalPoints;
   const savedMilestone = useMemo(() => app.snapshot ? storedCollectionPeak(app.snapshot.state) : 0, [app.snapshot]);
   const pendingMilestone = committedTotalPoints < COLLECTION_FIRST_CHOICE_POINTS ? 0 :
@@ -1955,15 +1826,15 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
     return registerWidgetPractice?.((command, deadline, background) => {
       // The home-screen widget is a separate entry point. A read-only
       // screen left behind in a stopped WebView must not block local practice.
-      // Pending edits/ratings/import remain protected even when hidden.
+      // Pending edits/checks/import remain protected even when hidden.
       const visible = !background;
-      if (editing || detailId || sampleCleanupOpen || app.busy || ratingOverrides.size ||
+      if (editing || detailId || sampleCleanupOpen || app.busy || completionOverrides.size ||
           (visible && (accountOpen || constellationOpen || pastDate || document.querySelector("dialog[open]"))))
         return Promise.resolve("not-ready");
       return app.applyWidgetPractice(command, deadline, onAccountSnapshot);
     });
   }, [registerWidgetPractice, app.applyWidgetPractice, onAccountSnapshot, editing, detailId, accountOpen, constellationOpen,
-    pastDate, sampleCleanupOpen, app.busy, ratingOverrides]);
+    pastDate, sampleCleanupOpen, app.busy, completionOverrides]);
   // Native taps are navigation-only. Resolve against the actual hydrated
   // account/day, never the notification payload or a stale guest placeholder.
   useEffect(() => {
@@ -2017,7 +1888,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
     app.snapshot && startupDataReady(!!app.user, app.snapshot) &&
     !editing && !detailId && !accountOpen && !constellationOpen && !firstCollectionOpen && !reflectionOpen &&
     !pastDate && !sampleCleanupOpen && !celebration && !firstPractice &&
-    !ratingOverrides.size && activeTab !== "matrix" &&
+    !completionOverrides.size && activeTab !== "matrix" &&
     (!nativeAuthReturn || nativeAuthReturn <= handledAuthReturn.current) &&
     (!nativeHabitNavigation || nativeHabitNavigation.serial <= handledHabitNavigation.current) &&
     (!nativeReminderNavigation || nativeReminderNavigation.serial <= handledReminderNavigation.current));
@@ -2155,16 +2026,15 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
       showTimeGroup={activeTab === "all" || activeTab !== habit.timeGroup}
       isSample={firstUse?.sampleIds.has(habit.id)}
       firstPractice={firstPractice?.id === habit.id && firstPractice.scope === scope && firstPractice.day === today}
-      onRate={(id, value, fromKeyboard) => {
+      onCheck={(id, fromKeyboard) => {
         const firstCompletion = !!app.snapshot && !hasCelebratedFirstPractice(scope) &&
-          canCelebrateFirstPractice(app.snapshot, !!app.user, habit, !!value || !habit.completed);
-        handleRateHabit(id, value);
-        if (value === 0) setExpandedHabitId(null);
+          canCelebrateFirstPractice(app.snapshot, !!app.user, habit, !habit.completed);
+        toggleCompletion(id);
+        setExpandedHabitId(null);
         if (normalFocusTimer.current) clearTimeout(normalFocusTimer.current);
-        const movesGroup = (heldCompletion.get(id) ?? habit.completed) !== (!habit.completed || !!value);
+        const movesGroup = (heldCompletion.get(id) ?? habit.completed) !== !habit.completed;
         if (fromKeyboard && movesGroup) {
-          // Transfer focus before completed cards move to the collapsed group,
-          // without affecting rating edits.
+          // Transfer focus before completed cards move to the collapsed group.
           normalFocusTimer.current = setTimeout(() => {
             const activeCard = document.activeElement?.closest(".habit-card");
             if (activeCard?.getAttribute("data-habit-id") !== id) {
@@ -2172,14 +2042,14 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
               return;
             }
             const next = Array.from(document.querySelectorAll<HTMLElement>(
-              ".normal-pending-list .habit-card .card-rating button",
+              ".normal-pending-list .habit-card .card-check button",
             )).find((button) =>
               button.closest(".habit-card")?.getAttribute("data-habit-id") !== id,
             );
             // The selected tab survives after the final pending card moves.
-            const fallback = habit.completed && !value
+            const fallback = habit.completed
               ? document.getElementById("tab-" + activeTab)
-              : (document.querySelector<HTMLButtonElement>(".normal-done-toggle")
+              : (document.querySelector<HTMLButtonElement>(".normal-done-toggle:not(.wh-done-toggle)")
                 ?? document.getElementById("tab-" + activeTab));
             (next ?? fallback)?.focus();
             normalFocusTimer.current = null;
@@ -2199,15 +2069,14 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
       firstPractice={firstPractice?.id === habit.id && firstPractice.scope === scope && firstPractice.day === today}
       expanded={expandedHabitId === habit.id}
       onToggle={() => setExpandedHabitId((previous) => previous === habit.id ? null : habit.id)}
-      onRate={(value, fromKeyboard) => {
+      onCheck={(fromKeyboard) => {
         const firstCompletion = !!app.snapshot && !hasCelebratedFirstPractice(scope) &&
-          canCelebrateFirstPractice(app.snapshot, !!app.user, habit, !!value || !habit.completed);
-        handleRateHabit(habit.id, value);
-        if (value !== 0) return;
+          canCelebrateFirstPractice(app.snapshot, !!app.user, habit, !habit.completed);
+        toggleCompletion(habit.id);
         if (compactFocusTimer.current) clearTimeout(compactFocusTimer.current);
         if (fromKeyboard) {
           // Preserve keyboard navigation before the existing 700ms completion
-          // reordering can unmount the focused star/button.
+          // reordering can unmount the focused button.
           compactFocusTimer.current = setTimeout(() => {
             const rows = Array.from(document.querySelectorAll<HTMLButtonElement>(".compact-habit-row"));
             const next = rows.find((row) =>
@@ -2356,7 +2225,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
         {compactView ? (
           <section className="compact-metrics" aria-label="오늘의 통계">
             {!weeklyOnly && <span>일일 <strong>{actualScheduledCount ? summary.completed+"/"+actualScheduledCount : "—"}</strong></span>}
-            {weeks.length ? <button className="wh-link" onClick={toWeek}>주간 습관 <strong>{weeks.length}개</strong><ChevronRight size={12} aria-hidden="true" /></button> : <span><Star size={13} fill="currentColor" aria-hidden="true" /> <strong>{summary.average ? summary.average.toFixed(1) : "—"}</strong></span>}
+            {weeks.length > 0 && <button className="wh-link" onClick={toWeek}>주간 습관 <strong>{weeks.length}개</strong><ChevronRight size={12} aria-hidden="true" /></button>}
             {(!weeklyOnly || streak>0) && <span>연속 <strong>{streak}일</strong></span>}
           </section>
         ) : (
@@ -2367,14 +2236,8 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
               {actualScheduledCount ? <>{summary.completed}<span className="muted">/ {actualScheduledCount}</span></> : "—"}
             </div>
           </div>}
-          {weeks.length ? <button className="metric wh-link" onClick={toWeek}><span className="metric-label">주간 습관 <ChevronRight size={12} aria-hidden="true" /></span>
-            <span className="metric-value">{weeks.length}<span>개</span></span></button> : <div className="metric">
-            <div className="metric-label">평균 별점</div>
-            <div className="metric-value">
-              <Star className="metric-star" size={20} fill="currentColor" aria-hidden="true" />
-              {summary.average ? summary.average.toFixed(1) : "—"}
-            </div>
-          </div>}
+          {weeks.length > 0 && <button className="metric wh-link" onClick={toWeek}><span className="metric-label">주간 습관 <ChevronRight size={12} aria-hidden="true" /></span>
+            <span className="metric-value">{weeks.length}<span>개</span></span></button>}
           {(!weeklyOnly || streak>0) && <div className="metric">
             <div className="metric-label">연속 실천</div>
             <div className="metric-value">{streak}<span>일</span></div>
@@ -2800,7 +2663,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
                   const focusedCard = document.activeElement?.closest<HTMLElement>("[data-habit-id]");
                   if (focusedCard?.dataset.habitId === detail.id) {
                     const survivingControl = document.querySelector<HTMLButtonElement>(
-                      compactView ? ".compact-done-toggle" : ".normal-done-toggle",
+                      compactView ? ".compact-done-toggle:not(.wh-done-toggle)" : ".normal-done-toggle:not(.wh-done-toggle)",
                     ) ?? document.getElementById("tab-" + activeTab);
                     survivingControl?.focus();
                   }
@@ -2893,7 +2756,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
             onCompactViewChange={updateCompactView}
             nativeReminders={nativeReminders}
             nativeUpdates={nativeUpdates}
-            updateBlocked={Boolean(app.busy || ratingOverrides.size || storageWarning || !routineReady)}
+            updateBlocked={Boolean(app.busy || completionOverrides.size || storageWarning || !routineReady)}
             nativeBackup={Boolean(nativeBackupExport)}
             onInstall={installEvent ? () => {
               void (async () => {
@@ -2919,11 +2782,9 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
             <Star size={28} className="gold" />
             {(() => {
               const light = dailyStarlight(allHistory[pastDate], pastDate);
-              const average = stats(allHistory[pastDate] || [], pastDate).average;
               return light.state === "scheduled" ? (
                 <>
                   <h3>{light.completedCount}/{light.scheduledCount} 실천 · 하루 별빛 {Number(light.percent.toFixed(1))}%</h3>
-                  <p>기록한 별점 평균 {average ? `${average.toFixed(1)}★` : "—"}</p>
                 </>
               ) : (
                 <>
@@ -2936,7 +2797,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
               const row=book.daily(w.habit,pastDate);
               return row && <button className="wh-call" key={w.habit} onClick={()=>{
                 setPastDate(null);openWeekly({type:"detail",habit:w.habit,date:pastDate});
-              }}>{w.settings.icon} {w.settings.title}　{row.count}회 {row.rating ? row.rating+"★" : ""} ›</button>;
+              }}>{w.settings.icon} {w.settings.title}　{row.count}회 ›</button>;
             })}
             {(allHistory[pastDate] || []).map((h) => (
               <div className="past-row" key={h.id}>
@@ -2950,7 +2811,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
                   </div>
                 </div>
                 <b>
-                  {!isScheduled(h, pastDate) ? "쉬는 날" : h.rating ? `${h.rating}★` : h.completed ? "완료" : "미실천"}
+                  {!isScheduled(h, pastDate) ? "쉬는 날" : h.completed ? "완료" : "미실천"}
                 </b>
               </div>
             ))}

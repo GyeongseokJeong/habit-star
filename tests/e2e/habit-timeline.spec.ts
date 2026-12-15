@@ -68,7 +68,8 @@ for (const width of [320, 390, 430]) {
       const records = timeline.locator(".habit-timeline-record");
       await expect(records).toHaveCount(40);
       await expect(records.first()).toContainText("오늘의 메모");
-      await expect(records.nth(1)).toContainText("4점");
+      await expect(records.nth(1)).toContainText("실천 완료");
+      await expect(timeline.locator(".habit-timeline-rating")).toHaveCount(0);
       await expect(records.nth(1).locator(".habit-timeline-memo")).toHaveText("첫째 줄\n둘째 줄");
       await expect(records.nth(2)).toContainText("실천 완료");
       await expect(records.nth(3)).toContainText("메모 기록");

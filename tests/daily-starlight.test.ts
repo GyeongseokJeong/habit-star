@@ -31,9 +31,10 @@ describe("daily calendar starlight", () => {
     expect(dailyStarlight([habit(0, [1])], day)).toMatchObject({ state: "rest", tier: 0 });
     expect(dailyStarlight([habit(0)], day)).toMatchObject({ state: "scheduled", tier: 0 });
   });
-  it("does not invent a rating or change the recorded-only average", () => {
+  it("reports the same progress with and without legacy ratings", () => {
     const habits = [{ ...habit(0), completed: true }, habit(5), habit(0)];
     expect(dailyStarlight(habits, day)).toMatchObject({ completedCount: 2, tier: 4 });
-    expect(stats(habits, day).average).toBe(5);
+    expect(stats(habits, day)).toEqual({ completed: 2, rate: 67 });
+    expect(stats(habits.map(h => ({ ...h, rating: 0 })), day)).toEqual(stats(habits, day));
   });
 });

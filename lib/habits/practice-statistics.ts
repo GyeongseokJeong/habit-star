@@ -37,8 +37,6 @@ export function monthlyPracticeSummary(history: History, year: number, monthInde
   const monthKey = `${year}-${String(monthIndex + 1).padStart(2, "0")}`;
   const byHabit = new Map<string, MonthlyPracticeHabit & { latestDay: string }>();
   let recordedDays = 0;
-  let ratingCount = 0;
-  let ratingSum = 0;
   let totalCompleted = 0;
 
   for (const [day, habits] of Object.entries(history)) {
@@ -46,10 +44,6 @@ export function monthlyPracticeSummary(history: History, year: number, monthInde
     let completedOnDay = false;
     for (const habit of habits) {
       if (!isScheduled(habit, day)) continue;
-      if (habit.rating > 0) {
-        ratingCount++;
-        ratingSum += habit.rating;
-      }
       if (!habit.completed) continue;
       completedOnDay = true;
       totalCompleted++;
@@ -75,7 +69,6 @@ export function monthlyPracticeSummary(history: History, year: number, monthInde
   return {
     hasStarted: monthKey <= today.slice(0, 7),
     recordedDays,
-    averageRating: ratingCount ? ratingSum / ratingCount : null,
     totalCompleted,
     topHabits,
     otherCompleted: totalCompleted - topHabits.reduce((sum, habit) => sum + habit.completedCount, 0),

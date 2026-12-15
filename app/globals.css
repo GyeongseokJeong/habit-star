@@ -448,11 +448,12 @@ html[data-byeolharu-theme="dark"] .byeolharu.light {
   text-shadow: 0 2px 12px #0b1129aa;
 }
 .starlit-arrow { flex: none; color: #f5cf91; }
-/* Compact, symmetrical summary: the three values share a baseline and a fixed row. */
+/* Share the row evenly, including homes with only daily or weekly habits. */
 .metrics {
   margin-top: 14px;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   align-items: stretch;
   min-height: 80px;
   padding: 12px 8px;
@@ -501,14 +502,6 @@ html[data-byeolharu-theme="dark"] .byeolharu.light {
   color: var(--muted);
   font-size: 13px;
   font-weight: 400;
-}
-.metric-star {
-  color: var(--gold);
-  align-self: center;
-  width: 19px;
-  height: 19px;
-  flex: none;
-  stroke-width: 1.2;
 }
 /* First-use: additive only; preserve existing hero, metrics, and cards. */
 .first-habit-hint {
@@ -668,7 +661,6 @@ html[data-byeolharu-theme="dark"] .byeolharu.light {
 .habit-card {
   /* Align the visible first star with the title when the full-size touch targets fit. */
   --habit-info-gap: 12px;
-  --habit-rating-reserved: 276px;
   display: grid;
   grid-template-columns: 44px minmax(0, 1fr) auto;
   column-gap: 12px;
@@ -766,78 +758,6 @@ html[data-byeolharu-theme="dark"] .byeolharu.light {
   width: 1px;
   background: var(--line);
   margin: 0 3px;
-}
-.card-rating {
-  grid-column: 1 / -1;
-  grid-row: 2;
-  border-top: 1px solid var(--line);
-  display: flex;
-  align-items: center;
-  padding: 2px 0;
-  gap: 4px;
-  min-height: 48px;
-}
-.star-tray {
-  display: flex;
-  align-items: center;
-  width: fit-content;
-  flex-shrink: 0;
-}
-/* The divider remains full-width. Only the rating controls shift to the
-   visual start of the title/time; the first 23px star icon is inset 10.5px
-   inside its 44px touch target. Clamp the indent before controls overflow. */
-.habit-card .card-rating .star-tray {
-  margin-inline-start: clamp(
-    0px,
-    calc(44px + var(--habit-info-gap) - 10.5px),
-    calc(100% - var(--habit-rating-reserved))
-  );
-}
-.star {
-  display: grid;
-  place-items: center;
-  border: 0;
-  background: transparent;
-  padding: 5px;
-  color: var(--muted);
-  width: 44px;
-  height: 44px;
-  border-radius: 8px;
-}
-.star svg {
-  width: 23px;
-  height: 23px;
-  fill: transparent;
-  transition:
-    fill 0.15s,
-    transform 0.15s;
-}
-.star.filled {
-  color: var(--accent);
-}
-.star.filled svg {
-  fill: var(--gold);
-}
-/* Rating is conveyed by the filled star, not a persistent tap/hover tile.
-   Samsung Internet may keep :hover after touch, so only fine pointers
-   receive a subtle SVG hover transform; keyboard focus stays visible. */
-@media (hover: hover) and (pointer: fine) {
-  .star:hover svg {
-    transform: scale(1.08);
-  }
-}
-.rating-number {
-  font-size: 12px;
-  white-space: nowrap;
-  margin-left: 2px;
-}
-.rating-number b {
-  color: var(--accent);
-  font-weight: 500;
-}
-.rating-number > span {
-  color: var(--muted);
-  font-size: 11px;
 }
 /* A quiet shortcut after the selected time-group has no pending habits. */
 .earlier-pending-link {
@@ -1112,7 +1032,6 @@ html[data-byeolharu-theme="dark"] .byeolharu.light {
 }
 .calendar-summary {
   display: grid;
-  grid-template-columns: 1fr 1fr;
   border-top: 1px solid var(--line);
   margin: 18px 6px 0;
   padding-top: 16px;
@@ -1122,9 +1041,6 @@ html[data-byeolharu-theme="dark"] .byeolharu.light {
   flex-direction: column;
   align-items: center;
   gap: 5px;
-}
-.calendar-summary > div + div {
-  border-left: 1px solid var(--line);
 }
 .calendar-summary span {
   font-size: 12px;
@@ -1431,7 +1347,6 @@ html[data-byeolharu-theme="dark"] .byeolharu.light .closing-copy p { color: #e1d
   border-left: 1px solid var(--line);
 }
 .compact-metrics strong { color: var(--ink); font-variant-numeric: tabular-nums; }
-.compact-metrics span svg { color: var(--gold); }
 .compact-metrics .wh-link svg { margin-left: -4px; }
 .compact-view .dashboard-layout { margin-top: 13px; }
 .compact-view .routine-heading { margin-bottom: 8px; }
@@ -1491,20 +1406,6 @@ html[data-byeolharu-theme="dark"] .byeolharu.light .closing-copy p { color: #e1d
 }
 .compact-habit-card.is-completed .compact-habit-title,
 .compact-habit-card.is-completed .compact-habit-emoji { opacity: .72; }
-.compact-habit-status {
-  display: flex;
-  flex: 0 0 auto;
-  align-items: center;
-  gap: 3px;
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-.compact-habit-card.is-completed .compact-habit-status { color: var(--sage); }
-.compact-habit-status svg:nth-child(2),
-.compact-habit-status svg:first-child:not(:only-child) { flex: none; }
-.compact-habit-status svg[fill="currentColor"] { color: var(--gold); }
 .compact-habit-chevron { flex: 0 0 17px; color: var(--muted); }
 .compact-habit-detail {
   display: grid;
@@ -1512,7 +1413,6 @@ html[data-byeolharu-theme="dark"] .byeolharu.light .closing-copy p { color: #e1d
   padding: 6px 10px 9px;
   border-top: 1px solid var(--line);
 }
-.compact-habit-rating { display: flex; min-height: 44px; align-items: center; }
 .compact-habit-extras {
   display: flex;
   align-items: center;
@@ -2098,25 +1998,7 @@ html[data-byeolharu-theme="dark"] .byeolharu.light .closing-copy p { color: #e1d
   color: var(--muted);
   font-size: 13px;
 }
-.star-tray.large {
-  margin: 0 auto;
-  gap: 8px;
-}
-.large .star {
-  width: 46px;
-  height: 48px;
-}
-.large .star svg {
-  width: 34px;
-  height: 34px;
-}
-.rating-caption {
-  color: var(--accent);
-  text-align: center;
-  font-size: 14px;
-  min-height: 24px;
-  margin: 10px 0 20px;
-}
+.detail-heading + fieldset { margin-top: 16px; }
 .keyword-chips {
   display: flex;
   flex-wrap: wrap;
@@ -2495,7 +2377,6 @@ html[data-byeolharu-theme="dark"] .byeolharu.light .closing-copy p { color: #e1d
   }
 }
 @media (max-width: 850px) {
-  .habit-card { --habit-rating-reserved: 220px; }
   .header-inner,
   .main-container {
     padding-left: 24px;
@@ -2507,9 +2388,6 @@ html[data-byeolharu-theme="dark"] .byeolharu.light .closing-copy p { color: #e1d
   .dashboard-layout { grid-template-columns: minmax(0, 1fr); }
   .habit-grid {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .rating-number {
-    display: none;
   }
   .habit-card {
     padding-left: 14px;
@@ -2612,10 +2490,6 @@ html[data-byeolharu-theme="dark"] .byeolharu.light .closing-copy p { color: #e1d
   .metric-value > span {
     font-size: 12px;
   }
-  .metric-star {
-    width: 17px;
-    height: 17px;
-  }
   .dashboard-layout {
     margin-top: 18px;
     gap: 24px;
@@ -2666,9 +2540,6 @@ html[data-byeolharu-theme="dark"] .byeolharu.light .closing-copy p { color: #e1d
   .card-content h3 {
     font-size: 15px;
   }
-  .card-rating {
-    gap: 4px;
-  }
   /* B4.4: tighten only the normal-view mobile rhythm. Preserve compact view,
      all touch targets, card internals, and the approved closing landscape. */
   .byeolharu:not(.compact-view) .dashboard-layout {
@@ -2717,9 +2588,6 @@ html[data-byeolharu-theme="dark"] .byeolharu.light .closing-copy p { color: #e1d
   .modal-top h2 {
     font-size: 19px;
   }
-  .star-tray.large {
-    gap: 5px;
-  }
   .emoji-picker {
     gap: 4px;
   }
@@ -2750,12 +2618,6 @@ html[data-byeolharu-theme="dark"] .byeolharu.light .closing-copy p { color: #e1d
   .habit-card {
     padding-left: 12px;
     padding-right: 12px;
-  }
-  .star {
-    width: 44px;
-  }
-  .card-rating {
-    gap: 0;
   }
   .modal {
     padding-left: 16px;
@@ -5501,14 +5363,13 @@ html[data-byeolharu-theme="dark"] .byeolharu.light .closing-copy p { color: #e1d
   font-size: 14px;
 }
 .habit-timeline-record-line time { font-weight: 600; font-variant-numeric: tabular-nums; }
-.habit-timeline-rating, .habit-timeline-completed {
+.habit-timeline-completed {
   display: inline-flex;
   gap: 5px;
   align-items: center;
   color: var(--body);
   font-size: 13px;
 }
-.habit-timeline-rating svg { color: var(--gold); }
 .habit-timeline-completed svg { color: var(--sage); }
 .habit-timeline-memo-label { color: var(--muted); font-size: 13px; }
 .habit-timeline-memo {
@@ -5797,11 +5658,11 @@ html[data-byeolharu-theme="dark"] .byeolharu.light .closing-copy p { color: #e1d
   .constellation-acquisition-options { max-height: 180px; }
 }
 
-/* A single check is always reachable. Optional ratings live in detail. */
+/* A single check is always reachable. */
 .habit-card:has(.daily-check) { grid-template-columns: auto minmax(0, 1fr) auto auto; align-items:center; padding:10px; column-gap:6px; }
-.habit-card .card-rating:has(.daily-check) { grid-column:4; grid-row:1; min-height:44px; padding:0; border:0; }
+.habit-card .card-check:has(.daily-check) { grid-column:4; grid-row:1; min-height:44px; padding:0; border:0; }
 .daily-check { border:0; background:transparent; color:var(--muted); width:44px; height:44px; border-radius:12px; display:grid; place-items:center; }
-.daily-check span {
+.daily-check span, .wh-check span {
   display: grid;
   place-items: center;
   width: 23px;
@@ -5809,19 +5670,13 @@ html[data-byeolharu-theme="dark"] .byeolharu.light .closing-copy p { color: #e1d
   border-radius: 50%;
   border: 1.5px solid currentColor;
 }
-.daily-check[aria-pressed=true] span { background: var(--sage); color: var(--bg); border-color: var(--sage); }
-.compact-habit-card .daily-check span { width: 22px; height: 22px; }
-.home-rating { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; color: var(--body); }
-.home-rating svg { color: var(--gold); }
+.daily-check[aria-pressed=true] span, .wh-check[aria-pressed=true] span { background: var(--sage); color: var(--bg); border-color: var(--sage); }
+.compact-habit-card .daily-check span, .compact .wh-check span { width: 22px; height: 22px; }
 .compact-habit-card { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; }
 .compact-habit-card .daily-check { margin-right:6px; }
 .habit-card .compact-habit-detail, .compact-habit-card .compact-habit-detail,
 .compact-habit-card .habit-first-practice { grid-column: 1/-1; }
 .habit-card:has(.compact-habit-detail) { align-self: start; }
-.compact-habit-detail p { margin: 4px 0; font-size: 13px; color: var(--muted); }
-.optional-rating { display: flex; justify-content: space-between; align-items: center; font-weight: 600; min-height: 44px; }
-.optional-rating small { color: var(--muted); }
-.optional-rating button { color: var(--home-link); background: none; border: 0; min-height: 44px; font-size: 12px; }
 .compact-habit-actions button { color: var(--home-link); }
 .normal-done-toggle, .compact-done-toggle { gap: 8px; min-width: 0; }
 .normal-done-toggle > span, .compact-done-toggle > span { flex-shrink: 0; }
@@ -5843,7 +5698,6 @@ html[data-byeolharu-theme="dark"] .byeolharu.light .closing-copy p { color: #e1d
 
 .wh-link { background:transparent; color:inherit; border:0; min-height:44px; }
 .metric.wh-link { display:flex; flex-direction:column; align-items:center; justify-content:center; }
-.metrics:has(.wh-link) { grid-auto-flow:column; grid-template-columns:none; grid-auto-columns:1fr; }
 .wh-section,.wh-panel,.wh-mode { display:grid; min-width:0; gap:10px; color:var(--ink); overflow-wrap:anywhere; }
 .wh-section { margin:14px 0 12px; scroll-margin:80px; }
 .wh-section.compact { gap:6px; }
@@ -5854,12 +5708,12 @@ html[data-byeolharu-theme="dark"] .byeolharu.light .closing-copy p { color: #e1d
 .wh-row,.wh-step,.wh-call,.wh-dates button { display:flex; align-items:center; justify-content:space-between; gap:8px; min-width:0; }
 .wh-card { padding:10px 12px; border-radius:15px; background:var(--surface); border:1px solid var(--line); min-width:0; }
 .compact .wh-card { padding:9px; }
-.wh-heading button,.wh-row button,.wh-stars button,.wh-step button,.wh-panel button:not(.primary,.secondary),.wh-call {
+.wh-heading button,.wh-row button,.wh-step button,.wh-panel button:not(.primary,.secondary),.wh-call {
   color:inherit; background:none; border:0; display:inline-flex; align-items:center; justify-content:center; gap:4px; min-height:44px; min-width:44px;
   font:inherit; font-size:.88rem; font-weight:650; padding:0; cursor:pointer; overflow-wrap:anywhere;
 }
 .wh-row button.wh-name { flex:1; text-align:left; justify-content:flex-start; gap:10px; min-width:0; }
-.wh-name > span:last-child { min-width:0; flex:1; }
+.wh-name .wh-info { min-width:0; flex:1; }
 .wh-name strong,.wh-name small,.wh-series small { display:block; }
 /* Separate the weekly outcome from today's record on the right. */
 .wh-title, .wh-count, .wh-count em {
@@ -5888,7 +5742,7 @@ html[data-byeolharu-theme="dark"] .byeolharu.light .closing-copy p { color: #e1d
   border: 0;
   border-radius: 4px;
   overflow: hidden;
-  width: min(155px, 100%);
+  width: min(116px, 100%);
   height: 4px;
   margin: 6px 0 1px;
   background: var(--goal-bg);
@@ -5909,19 +5763,14 @@ html[data-byeolharu-theme="dark"] .byeolharu.light .closing-copy p { color: #e1d
   font: 22px/1 var(--font-emoji), sans-serif;
   background: var(--soft);
 }
-[data-mode="goal"] .wh-icon { background: var(--gold-soft); }
-.wh-row .wh-action {
-  border: 1px solid var(--control-border);
-  color: var(--body);
-  border-radius: 12px;
-  width: 90px;
-  padding: 0 4px;
-  font-size: 13px;
-  word-break: keep-all;
-}
-.wh-action svg { flex: none; }
-.wh-action[aria-pressed=true] { background: var(--control-bg); border-color: transparent; }
-[data-mode="goal"] .wh-action[aria-pressed=true] { background: var(--sage-soft); color: var(--sage); }
+.wh-section .wh-card { gap: 2px; min-height: 68px; padding: 10px 8px 10px 12px; }
+.wh-section.compact .wh-card { min-height: 64px; padding: 8px 6px 8px 10px; }
+.wh-row .wh-check { width: 44px; color: var(--muted); border-radius: 12px; }
+.wh-row .wh-log { color: var(--limit-fg); font-size: 13px; padding: 0 5px; white-space: nowrap; }
+.wh-detail-arrow { flex: none; color: var(--muted); margin-inline: 10px; }
+.wh-done-toggle { flex-wrap: wrap; }
+.wh-done-toggle > span:last-child { margin-left: auto; }
+.wh-row .wh-action[aria-disabled=true] { cursor: wait; }
 .wh-card[data-status="achieved"] em { color: var(--sage); font-weight: 650; }
 .wh-card[data-status="over"] em { color: var(--danger); font-weight: 650; }
 .wh-panel .wh-series [data-status="achieved"],.wh-panel .wh-series [data-status="confirmed"] { background:color-mix(in srgb,var(--sage) 15%,var(--surface)); color:var(--sage); }
@@ -5935,8 +5784,7 @@ html[data-byeolharu-theme="dark"] .byeolharu.light .closing-copy p { color: #e1d
 .wh-panel input[type=checkbox],.wh-mode input[type=checkbox] { width:21px; height:21px; accent-color:var(--sage); }
 .wh-step,.wh-summary { background:var(--control-bg); border-radius:14px; }
 .wh-step input { width:62px; background:var(--surface); border:1px solid var(--line); border-radius:8px; min-height:44px; font:inherit; text-align:center; color:var(--ink); }
-.wh-panel .wh-step button,.wh-step button,.wh-panel .wh-stars button { font-size:1.4rem; }
-.wh-stars { color:var(--accent); }
+.wh-panel .wh-step button,.wh-step button { font-size:1.4rem; }
 .wh-panel .wh-dates button { width:100%; justify-content:space-between; padding:0 10px; border-bottom:1px solid var(--line); }
 .wh-panel .wh-dates button[aria-pressed=true],.wh-panel .segmented .selected { background:var(--selection-bg); color:var(--selection-fg); border-radius:10px; }
 .wh-panel button:disabled { opacity:.55; cursor:default; }
@@ -5983,7 +5831,6 @@ html[data-byeolharu-theme="dark"] .byeolharu.light .closing-copy p { color: #e1d
 .wh-heading small { font-size: 12px; }
 .wh-section.compact { margin-top: 8px; }
 .compact .wh-title strong { font-size: 14px; }
-.compact .wh-action { width: 87px; }
 .compact .wh-icon, .compact-habit-emoji {
   flex: none;
   min-width: 33px;
@@ -6063,10 +5910,64 @@ html[data-byeolharu-theme="dark"] .byeolharu.light .closing-copy p { color: #e1d
 }
 @media (max-width: 360px) {
   .home-date { font-size: 11px; margin-left: 6px; padding-left: 6px; }
-  .wh-card, .compact .wh-card { padding: 9px 6px; gap: 4px; }
+  .wh-section .wh-card, .wh-section.compact .wh-card { padding: 9px 4px 9px 9px; gap: 0; }
   .wh-row button.wh-name { gap: 6px; }
   .wh-icon { min-width: 32px; height: 32px; font-size: 19px; }
-  .wh-card .wh-action { width: 81px; font-size: 12px; }
+  .wh-section .wh-done-toggle .completed-preview { display: none; }
+  .wh-detail-arrow { margin-inline: 3px; }
   .wh-count, .wh-title { column-gap: 4px; }
   .wh-name small.wh-count { font-size: 11px; }
 }
+
+/* Templates keep the three shortcuts until the user opens the category picker. */
+.template-categories button, .template-picker.by-category button { transition: none; }
+.template-categories {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+  margin-bottom: 10px;
+}
+.template-categories button {
+  min-height: 44px;
+  padding: 5px 2px;
+  font: inherit;
+  font-size: 13px;
+  border-radius: 12px;
+  background: var(--control-bg);
+  border: 1px solid var(--control-border);
+  color: var(--body);
+}
+.template-categories button[aria-pressed="true"] {
+  font-weight: 700;
+  border-color: var(--selection-bg);
+  background: var(--selection-bg);
+  color: var(--selection-fg);
+}
+.habit-editor-creation-b2 .template-picker.by-category {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.habit-editor-creation-b2 .template-picker.by-category button {
+  min-width: 0;
+  justify-content: flex-start;
+  border-radius: 12px;
+  gap: 7px;
+}
+.habit-editor-creation-b2 .template-picker.by-category button > span:last-child {
+  font-size: 13px;
+  white-space: normal;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+}
+.habit-editor-creation-b2 .template-picker.by-category:has(small) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.template-picker.by-category button small {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted);
+}
+.template-picker.by-category button[aria-pressed="true"] small { color: inherit; }

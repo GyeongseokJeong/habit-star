@@ -73,7 +73,7 @@ describe("widget practice transaction", () => {
       expect(await r.applyWidgetPractice(first)).toBe("saved");
       const after = await r.load();
       expect(after.habits[0]).toMatchObject({ completed: true, rating: 0, memo: "보존할 메모" });
-      expect(stats(after.habits, after.day)).toMatchObject({ completed: 1, average: 0 });
+      expect(stats(after.habits, after.day)).toMatchObject({ completed: 1 });
       expect(after.state.entities[key]).toEqual(before.state.entities[key]);
       expect(after.state.outbox).toEqual([]);
       expect(calculateConstellationGrowth(after).totalPoints).toBe(3);
@@ -82,7 +82,7 @@ describe("widget practice transaction", () => {
       const cancelled = await r.load();
       expect(cancelled.habits[0]).toMatchObject({ completed: false, rating: 0, memo: "보존할 메모" });
       expect(calculateConstellationGrowth(cancelled).totalPoints).toBe(0);
-      expect(stats(cancelled.habits, cancelled.day)).toMatchObject({ completed: 0, average: 0 });
+      expect(stats(cancelled.habits, cancelled.day)).toMatchObject({ completed: 0 });
       expect(await r.applyWidgetPractice(first)).toBe("stale");
     } finally { r.close(); }
   });
@@ -155,7 +155,7 @@ describe("widget practice transaction", () => {
         const cancelled = await r.load(), key = entityKey("habits", habit.id);
         expect(cancelled.habits[0]).toMatchObject({ completed: false, rating: 0, memo: "기존 메모" });
         expect(cancelled.state.entities[key]).toEqual(before.state.entities[key]);
-        expect(stats(cancelled.habits, cancelled.day)).toMatchObject({ completed: 0, average: 0 });
+        expect(stats(cancelled.habits, cancelled.day)).toMatchObject({ completed: 0 });
         expect(calculateConstellationGrowth(cancelled).totalPoints).toBe(0);
         expect(cancelled.state.outbox).toHaveLength(before.state.outbox.length + (member ? 1 : 0));
         if (member) {

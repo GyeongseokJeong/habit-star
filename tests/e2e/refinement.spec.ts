@@ -54,7 +54,7 @@ for (const viewport of [
     await expect(page.locator(".emoji-picker button")).toHaveCount(5);
     // The remaining presets are still accessible without disturbing fixed order.
     await page.getByRole("button", { name: "아이콘 더 보기" }).click();
-    await expect(page.locator(".emoji-picker button")).toHaveCount(36);
+    await expect(page.locator(".emoji-picker button")).toHaveCount(66);
     await page.getByRole("button", { name: "🌱 아이콘", exact: true }).click();
     await expect(
       page.getByRole("button", { name: "🌱 아이콘", exact: true }),
@@ -116,7 +116,7 @@ test("normal view groups completed habits below pending and preserves their orde
   await expect(page.locator(".normal-done-toggle")).toHaveCount(0);
 });
 
-test("the three home metrics reflect rating, completion and undo without changing the stage teaser", async ({ page }) => {
+test("daily home metrics reflect completion and undo without changing the stage teaser", async ({ page }) => {
   await page.setViewportSize({ width: 395, height: 595 });
   await seedLegacyFiveHabits(page);
   await openHome(page);
@@ -124,7 +124,7 @@ test("the three home metrics reflect rating, completion and undo without changin
   const hero = page.getByRole("region", { name: "나의 별자리 미리보기" });
   const metrics = page.getByRole("region", { name: "오늘의 통계" });
   await expect(hero).toContainText("첫 번째 별빛");
-  await expect(metrics.locator(".metric")).toHaveCount(3);
+  await expect(metrics.locator(".metric")).toHaveCount(2);
   await expect(metrics.locator(".completion-metric .metric-value")).toHaveText("3/ 5");
   await expect(metrics).not.toContainText("실천율");
 
@@ -134,7 +134,8 @@ test("the three home metrics reflect rating, completion and undo without changin
   await page.getByRole("button", { name: "취침 전 스트레칭 10분 실천하기" }).click();
   await expect(metrics.locator(".completion-metric .metric-value")).toHaveText("5/ 5");
   await page.locator(".normal-done-toggle").click();
-  await page.getByRole("button", { name: "독서 30분 & TOP 50 책장 실천 취소" }).click();
+  // Wait until the checked card has actually moved past the double-tap guard.
+  await page.locator(".normal-completed-list").getByRole("button", { name: "독서 30분 & TOP 50 책장 실천 취소" }).click();
   await expect(metrics.locator(".completion-metric .metric-value")).toHaveText("4/ 5");
   await page.getByRole("button", { name: "새 습관 추가", exact: true }).click();
   await page.getByPlaceholder("예: 하루 10분 책 읽기").fill("새로운 작은 습관");

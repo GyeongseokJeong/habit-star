@@ -161,12 +161,7 @@ test("settings and reflection preserve each other's fields offline", async ({
   await expect(detail.getByRole("switch", { name: "루틴 알림" })).toHaveCount(
     0,
   );
-  for (const rating of [1, 2, 3, 4, 5, 4]) {
-    await detail.getByRole("button", { name: `상세 ${rating}점` }).click();
-    await expect(
-      detail.getByRole("button", { name: `상세 ${rating}점` }),
-    ).toHaveAttribute("aria-pressed", "true");
-  }
+  await expect(detail.locator(".star-tray")).toHaveCount(0);
   await detail
     .getByRole("textbox", { name: "나에게 남기는 한 줄" })
     .fill("오늘의 뿌듯함");
@@ -201,11 +196,7 @@ test("settings and reflection preserve each other's fields offline", async ({
   await detail
     .getByRole("textbox", { name: "나에게 남기는 한 줄" })
     .fill("오늘의 뿌듯함 수정");
-  await expect(detail.getByRole("button",{name:"상세 4점"})).toHaveAttribute("aria-pressed","true");
-  await detail.getByRole("button", { name: "상세 4점" }).click();
-  await expect(
-    detail.getByRole("button", { name: "상세 4점" }),
-  ).toHaveAttribute("aria-pressed", "false");
+  await expect(detail.getByRole("button", { name: /상세 [1-5]점/ })).toHaveCount(0);
   await detail.getByRole("button", {name:"기록 저장",exact:true}).click();
   await expect(updated.locator(".home-rating")).toHaveCount(0);
   await expect(updated.locator(".daily-check")).toHaveAttribute("aria-pressed","true");
@@ -252,11 +243,14 @@ test("direct entry remains available without selecting a template", async ({
   ).toBeVisible();
 });
 
-test("rapid stars update immediately, keep the card steady, and persist the last value offline", async ({
+test("rapid memo keywords update immediately, keep the card steady, and persist the last value offline", async ({
   page,
   context,
 }) => {
   await openHome(page);
+  // The two completions can be in different time groups after startup.
+  const all = page.getByRole("tab", { name: "전체", exact: true });
+  await all.click();
   await expect(
     page.getByRole("button", { name: "새 습관 추가", exact: true }),
   ).toBeEnabled();
@@ -276,16 +270,15 @@ test("rapid stars update immediately, keep the card steady, and persist the last
   await context.setOffline(true);
   await card.locator(".card-content").click();
   const detail=page.getByRole("dialog");
-  for (const rating of [1,2,3,4,5]) {
-    await detail.getByRole("button",{name:"상세 "+rating+"점"}).click();
-    await expect(detail.locator(".star.filled")).toHaveCount(rating);
+  const keyword = detail.locator(".keyword-chips button");
+  for (let i = 0; i < 5; i++) {
+    await keyword.nth(i).click();
+    await expect(keyword.nth(i)).toHaveAttribute("aria-pressed", "true");
   }
-  await detail.getByRole("button",{name:"상세 5점"}).click();
-  await expect(detail.locator(".star.filled")).toHaveCount(0);
-  await detail.getByRole("button",{name:"상세 3점"}).click();
-  await detail.getByRole("button",{name:"상세 4점"}).click();
-  await expect(detail.getByRole("button",{name:"상세 4점"})).toHaveAttribute("aria-pressed","true");
-
+  await keyword.last().click();
+  const memo = await detail.getByRole("textbox").inputValue();
+  expect(memo).toContain("피로 극복");
+  expect(memo).not.toContain("조금 지침");
   expect(
     await card.evaluate((element) =>
       Array.from(element.parentElement!.children).indexOf(element),
@@ -301,30 +294,30 @@ test("rapid stars update immediately, keep the card steady, and persist the last
   );
   await context.setOffline(false);
   await page.reload();
+  await all.click();
   await page.locator(".normal-done-toggle").click();
   await card.locator(".card-content").click();
-  await expect(detail.getByRole("button",{name:"상세 4점"})).toHaveAttribute("aria-pressed","true");
-  await detail.getByRole("button",{name:"상세 4점"}).click();
+  await expect(detail.getByRole("textbox")).toHaveValue(memo);
+  await detail.getByRole("textbox").fill("");
   await detail.getByRole("button",{name:"기록 저장",exact:true}).click();
-  // The check is already true before the asynchronous rating-only commit.
   await expect(detail).toHaveCount(0);
-  await expect(card).toHaveAttribute("data-rating","0");
+  await expect(card.locator(".card-content p")).toHaveCount(0);
   await expect(card.locator(".daily-check")).toHaveAttribute("aria-pressed","true");
   await page.reload();
+  await all.click();
   await page.locator(".normal-done-toggle").click();
   await card.locator(".card-content").click();
-  await expect(detail.locator(".star.filled")).toHaveCount(0);
-
+  await expect(detail.getByRole("textbox")).toHaveValue("");
 });
 
-test.describe("mobile touch stars", () => {
+test.describe("mobile touch keywords", () => {
   test.use({
     hasTouch: true,
     isMobile: true,
     viewport: { width: 390, height: 844 },
   });
 
-  test("touching an already rated star clears its fill and keeps completion", async ({ page }) => {
+  test("toggling a keyword preserves the original memo and completion", async ({ page }) => {
     await openHome(page);
     await page.getByRole("tab", { name: "전체", exact: true }).click();
     await expect(page.locator(".single-completed")).toBeVisible();
@@ -332,24 +325,21 @@ test.describe("mobile touch stars", () => {
       has: page.getByRole("heading", { name: "미온수 한 잔 & 영양제" }),
     });
     await card.locator(".card-content").tap();
-    const star=page.getByRole("button",{name:"상세 3점"});
-    await star.tap();
-    await expect(page.getByRole("dialog").locator(".star.filled")).toHaveCount(3);
-    await expect(star).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-    await star.tap();
-    await expect(card.locator(".daily-check")).toHaveAttribute("aria-pressed", "true");
-    await expect(page.getByRole("dialog").locator(".star.filled")).toHaveCount(0);
-    await expect(star).toHaveAttribute("aria-pressed", "false");
-    // Samsung Internet can keep :hover after a tap. The CSS background
-    // must stay transparent regardless of selected/focused/hovered state.
-    await expect(star).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    const chip = page.getByRole("button", { name: /뿌듯함/ });
+    const memo = page.getByRole("dialog").getByRole("textbox");
+    const original = await memo.inputValue();
+    await chip.tap();
+    await expect(chip).toHaveAttribute("aria-pressed", "true");
+    await chip.tap();
+    await expect(chip).toHaveAttribute("aria-pressed", "false");
+    await expect(memo).toHaveValue(original);
     await page.getByRole("button",{name:"기록 저장",exact:true}).tap();
     await expect(card.locator(".daily-check")).toHaveAttribute("aria-pressed","true");
-    await expect(card).toHaveAttribute("data-rating","0");
+    await expect(card).not.toHaveAttribute("data-rating");
   });
 });
 
-test("keyboard star focus stays accessible without a filled background tile", async ({ page }) => {
+test("keyboard keyword focus and activation stay accessible", async ({ page }) => {
   await openHome(page);
   // Wait for the hydrated guest snapshot and initial time-based tab selection.
   // Otherwise startup effects can move the completed card out of the active tab
@@ -359,14 +349,14 @@ test("keyboard star focus stays accessible without a filled background tile", as
   await page.getByRole("tab", { name: "전체", exact: true }).click();
   await expect(page.locator(".single-completed")).toBeVisible();
   await page.getByRole("heading",{name:"미온수 한 잔 & 영양제"}).click();
-  const star = page.getByRole("button",{name:"상세 3점"});
-  await expect(star).toBeVisible();
-  await star.focus();
+  const chip = page.getByRole("button", { name: /뿌듯함/ });
+  await chip.focus();
   await page.keyboard.press("Tab");
   await page.keyboard.press("Shift+Tab");
-  await expect(star).toBeFocused();
-  await expect(star).toHaveCSS("outline-style", "solid");
-  await expect(star).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(chip).toBeFocused();
+  await expect(chip).toHaveCSS("outline-style", "solid");
+  await page.keyboard.press("Space");
+  await expect(chip).toHaveAttribute("aria-pressed", "true");
 });
 
 test("guest storage failure clears after a successful retry without losing the record", async ({ page }) => {
@@ -389,19 +379,19 @@ test("guest storage failure clears after a successful retry without losing the r
     Object.defineProperty(IDBObjectStore.prototype, "put", {
       configurable: true,
       value: function (...args: Parameters<IDBObjectStore["put"]>) {
-        // Only fail the intended 2-star record write. Failing an unrelated
+        // Only fail the intended memo write. Failing an unrelated
         // ensureDay/initialization write would hide the entire guest habit list.
         const state = args[0] as {
           entities?: Record<string, {
             kind?: string;
-            data?: { title?: string; rating?: number };
+            data?: { title?: string; memo?: string };
           }>;
         } | undefined;
         const isTargetWrite = Object.values(state?.entities ?? {}).some(
           (entry) =>
             entry.kind === "habit_entries" &&
             entry.data?.title === "미온수 한 잔 & 영양제" &&
-            entry.data.rating === 2,
+            entry.data.memo === "다시 저장한 메모",
         );
         if (!failed && this.name === "scopes" && isTargetWrite) {
           failed = true;
@@ -417,8 +407,7 @@ test("guest storage failure clears after a successful retry without losing the r
   });
   const submit=async()=>{
     if(!await page.getByRole("dialog").isVisible()) await card.locator(".card-content").click();
-    const star=page.getByRole("button",{name:"상세 2점"});
-    if(await star.getAttribute("aria-pressed")!=="true") await star.click();
+    await page.getByRole("dialog").getByRole("textbox").fill("다시 저장한 메모");
     await page.getByRole("button",{name:"기록 저장",exact:true}).click();
   };
   await submit();
@@ -427,7 +416,7 @@ test("guest storage failure clears after a successful retry without losing the r
 
   await expect(page.locator(".sync-notice")).toHaveCount(0);
 
-  // Confirm persistence, not only the optimistic star fill.
+  // Confirm persistence, not only the optimistic update.
   await expect.poll(async () => {
     return page.evaluate(async () => {
       const db = await new Promise<IDBDatabase>((resolve, reject) => {
@@ -437,24 +426,23 @@ test("guest storage failure clears after a successful retry without losing the r
       });
       try {
         const request = db.transaction("scopes", "readonly").objectStore("scopes").get("guest");
-        const state = await new Promise<{ entities: Record<string, { kind: string; data: { title?: string; rating?: number } }> }>((resolve, reject) => {
+        const state = await new Promise<{ entities: Record<string, { kind: string; data: { title?: string; memo?: string } }> }>((resolve, reject) => {
           request.onsuccess = () => resolve(request.result);
           request.onerror = () => reject(request.error);
         });
         return Object.values(state.entities)
           .filter((entry) => entry.kind === "habit_entries")
-          .find((entry) => entry.data.title === "미온수 한 잔 & 영양제")?.data.rating;
+          .find((entry) => entry.data.title === "미온수 한 잔 & 영양제")?.data.memo;
       } finally {
         db.close();
       }
     });
-  }).toBe(2);
+  }).toBe("다시 저장한 메모");
   await page.reload();
   await page.getByRole("tab", { name: "전체", exact: true }).click();
   await expect(page.locator(".single-completed")).toBeVisible();
   await page.getByRole("heading",{name:"미온수 한 잔 & 영양제"}).click();
-  await expect(page.getByRole("button",{name:"상세 2점"}))
-    .toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("dialog").getByRole("textbox")).toHaveValue("다시 저장한 메모");
   await expect(page.locator(".sync-notice")).toHaveCount(0);
 });
 
@@ -538,7 +526,7 @@ test("editing keeps uncommon icon visible without expanding the entire icon pale
   await expect(edit.getByRole("button", { name: "🙏 아이콘" })).toHaveAttribute("aria-pressed", "true");
   await expect(edit.getByRole("button", { name: "아이콘 더 보기" })).toHaveAttribute("aria-expanded", "false");
   await edit.getByRole("button", { name: "아이콘 더 보기" }).click();
-  await expect(icons).toHaveCount(36);
+  await expect(icons).toHaveCount(66);
   await expect(edit.getByRole("button", { name: "🙏 아이콘" })).toHaveAttribute("aria-pressed", "true");
 });
 

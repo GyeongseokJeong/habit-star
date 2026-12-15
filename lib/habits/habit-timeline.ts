@@ -1,4 +1,5 @@
 import type { WeeklyBook } from "./weekly";
+import { ruleUnit } from "./weekly-labels";
 import { weekStart } from "./weekly-policy";
 import { validDay, type Habit, type History } from "./domain";
 
@@ -40,7 +41,7 @@ export function buildHabitTimelines(history: History, currentHabits: Habit[], to
       const row = book.daily(habit,day);
       if (!row) continue;
       const week = book.confirmationDays.has(day) && book.week(habit,weekStart(day),today);
-      const confirmed = week && week.eligible ? " · 주 "+week.count+"회 확인 완료" : "";
+      const confirmed = week && week.eligible ? " · 주 "+week.count+ruleUnit(week.rule)+" 확인 완료" : "";
       if (!row.count && !row.memo.trim() && !confirmed) continue;
       timeline.records.push({day, completed:false, rating:row.rating, memo:row.memo,
         weekly:row.count+"회 기록"+confirmed});
