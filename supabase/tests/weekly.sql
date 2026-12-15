@@ -88,4 +88,54 @@ begin
  perform public.apply_weekly_operation(deferred);
  if private.weekly_total(u)<>5 then raise exception 'outdated bonus persisted'; end if;
 end $$;
+-- A guest crosses 600 with 175 distinct goal days plus 25 weekly caps,
+-- then undoes the last goal before their very first account import.
+do $$
+declare u uuid:='f1000000-0000-4000-8000-000000000002';
+ g uuid:=gen_random_uuid(); limits uuid[]:=array[gen_random_uuid(),gen_random_uuid(),gen_random_uuid()];
+ h uuid; d date; k uuid; last_add uuid; seq int:=0; f jsonb; common jsonb; items jsonb:='[]';
+ payload jsonb; content text; b uuid; result jsonb;
+begin
+ perform set_config('request.jwt.claim.sub',u::text,true);
+ for i in 0..174 loop
+  d:=date '2026-12-14'+i;
+  common:=jsonb_build_object('zone','UTC','day',d,'at',d::text||'T10:00:00.000Z');
+  f:='{}';
+  if i=0 then
+   foreach h in array array_prepend(g,limits) loop
+    seq:=seq+1; k:=gen_random_uuid();
+    f:=f||jsonb_build_object(k,common||jsonb_build_object('id',k,'habit',h,'seq',seq,'type','define',
+      'rule',jsonb_build_object('mode',case when h=g then 'goal' else 'limit' end,'n',2,'once',true),
+      'settings',jsonb_build_object('id',h,'icon','S','title','test','timeGroup','day','alarmEnabled',false)));
+   end loop;
+  end if;
+  seq:=seq+1; last_add:=gen_random_uuid();
+  f:=f||jsonb_build_object(last_add,common||jsonb_build_object('id',last_add,'habit',g,'seq',seq,
+     'type','practice','add',true,'remove','[]'::jsonb));
+  if i%7=6 then
+   foreach h in array limits loop
+    seq:=seq+1; k:=gen_random_uuid();
+    f:=f||jsonb_build_object(k,common||jsonb_build_object('id',k,'habit',h,'seq',seq,'type','confirm',
+       'at',(d+1)::text||'T11:00:00.000Z','proof',(d-6)::text||'|limit|2|1|||||||'));
+   end loop;
+  end if;
+  payload:='{"timezone":"UTC"}';
+  if i=174 then
+   payload:=payload||jsonb_build_object('constellationPeak',600,'guestPeakInputs',jsonb_build_object('seq',seq,'daily','{}'::jsonb));
+   k:=gen_random_uuid();
+   f:=f||jsonb_build_object(k,common||jsonb_build_object('id',k,'habit',g,'seq',seq+1,
+      'at',(d+1)::text||'T12:00:00.000Z','type','practice','add',false,'remove',jsonb_build_array(last_add)));
+  end if;
+  items:=items||jsonb_build_array(jsonb_build_object('key','days:'||d||':'||d,'kind','days','id',d,
+    'day',d,'deleted',false,'version',0,'data',payload||jsonb_build_object('weeklyV1',f)));
+ end loop;
+ content:=items::text;
+ b:=public.begin_import('weekly-guest',encode(sha256(convert_to(content,'UTF8')),'hex'),175);
+ perform public.stage_import(b,0,items);
+ result:=public.commit_import(b,content);
+ perform public.commit_import(b,content);
+ if result->>'status'<>'applied' or private.weekly_total(u)<>597 or private.collection_peak(u)<>600
+    or exists(select from public.days where user_id=u and data ? 'guestPeakInputs')
+ then raise exception 'verified historical milestone lost on import'; end if;
+end $$;
 rollback;

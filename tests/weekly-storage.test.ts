@@ -183,6 +183,22 @@ it("reaches 600 with 175 practice days and 25 capped bonuses", async () => {
     };
   }
   expect(committedCollectionMilestone(state)).toBe(600);
+  const today = addCalendarDays(next, 175);
+  const sunday = addCalendarDays(next, 174);
+  setDay(today);
+  await repo.mutate((s) => {
+    s.entities = state.entities;
+  });
+  await repo.ensureDay();
+  await repo.observeCollectionMilestone();
+  const prior = (await read()).daily(habits[0], sunday)!;
+  await repo.weekly({ type: "undo", habit: habits[0], day: sunday, target: prior.active[0] }, today);
+  const restored = parseRestorableState(await repo.exportBackup(), repo.scope);
+  expect(restored.entities[entityKey("days", today, today)].data).toMatchObject({
+    constellationPeak: 600,
+    guestPeakInputs: { seq, daily: {} },
+  });
+  expect(committedCollectionMilestone(restored)).toBe(0);
 });
 
 it("issues scoped widget handles, withholds limits by default and rejects reused handles", async () => {
@@ -359,3 +375,54 @@ it("round-trips canonical outbox requests through JSON and rejects an incomplete
     member.close();
   }
 });
+
+it.each([goal, limit])("plans only the effective days when daily becomes $mode", async (target) => {
+  const { weeklyAlarms } = await import("@/lib/habits/weekly-reminders");
+  const { buildScopedReminderPlan } = await import("../mobile/notifications/scoped-reminder-runtime.js");
+  const id = crypto.randomUUID();
+  const daily = { ...settings(id), alarmEnabled: true, scheduledTime: "13:00", repeatDays: [2, 4] };
+  await repo.create({ ...daily, rating: 0, completed: false, memo: "" });
+  await repo.weekly(
+    { type: "save", fromDaily: true, settings: { ...daily, repeatDays: [1] }, rule: target },
+    start,
+  );
+  const s = await repo.load();
+  const plan = buildScopedReminderPlan({ ...s, weeklyReminders: weeklyAlarms(s) }, { scope: "guest" });
+  expect(plan.notifications.filter((n) => n.habitId === id).map((n) => n.day)).toEqual([
+    "2026-12-08",
+    "2026-12-10",
+    ...(target.mode === "goal" ? [next] : []),
+  ]);
+});
+
+it.each([goal, null])(
+  "keeps last week's anonymous close across a limit conversion to %o",
+  async (target) => {
+    const { weeklyAlarms } = await import("@/lib/habits/weekly-reminders");
+    const { buildScopedReminderPlan } =
+      await import("../mobile/notifications/scoped-reminder-runtime.js");
+    const id = crypto.randomUUID();
+    const data = { ...settings(id), scheduledTime: "17:00", repeatDays: [1], alarmEnabled: true };
+    await repo.weekly({ type: "save", settings: data, rule: limit }, start);
+    const revision = (await read()).definition(id, start)!.id;
+    await repo.weekly({ type: "save", settings: data, rule: target, revision }, start);
+    for (const day of [start, next]) {
+      setDay(day);
+      await repo.ensureDay();
+      const s = await repo.load();
+      const { notifications } = buildScopedReminderPlan(
+        { ...s, weeklyReminders: weeklyAlarms(s) },
+        { scope: "guest" },
+      );
+      const closes = notifications.filter((n) => n.weeklyClose && n.day === next);
+      expect(closes).toHaveLength(1);
+      expect(closes[0].title).toBe("지난주 기록 확인");
+      expect(notifications.filter((n) => n.habitId === id && n.day === next)).toHaveLength(1);
+    }
+    const proof = (await read()).week(id, start, next)!.proof;
+    await repo.weekly({ type: "confirm", week: start, selected: [{ habit: id, proof }] }, next);
+    expect(
+      weeklyAlarms(await repo.load()).some((a) => a.weeklyClose && a.eligibleDays.includes(next)),
+    ).toBe(false);
+  },
+);

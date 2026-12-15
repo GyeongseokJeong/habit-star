@@ -25,6 +25,8 @@ function validEntity(value: unknown): value is Entity {
   if (e.kind === "days") return validDay(e.day) && e.id === e.day && optional(e.data[WEEKLY], v => validFacts(v, e.day)) &&
     ["constellationSelection", "constellationOwner"].every(key => optional(e.data[key], v =>
       typeof v === "string" && /^[a-z][a-z0-9-]{0,63}$/.test(v))) &&
+    optional(e.data.guestPeakInputs, v => record(v) && nonnegative(v.seq) && record(v.daily) &&
+      Object.entries(v.daily).every(([k, n]) => /^habit_entries:\d{4}-\d{2}-\d{2}:/.test(k) && nonnegative(n) && (n as number) <= 3)) &&
     optional(e.data[COLLECTION_OWNED], validOwnedIds) &&
     optional(e.data.constellationPeak, v => nonnegative(v) && (v as number) >= 600 && (v as number) % 200 === 0);
   if (!uuid(e.id) || (e.kind === "habits" ? e.day !== "" : !validDay(e.day)) ||

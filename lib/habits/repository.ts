@@ -22,6 +22,20 @@ import { COLLECTION_OWNER, COLLECTION_SELECTION, COLLECTION_PEAK, COLLECTION_OWN
 import { isOwnedCollectionId, RELEASED_EARNED_COLLECTION_IDS } from "../constellation/collections";
 import { claimReleasedCollection, mergeOwnedCollectionIds } from "../constellation/collection-choice-policy";
 import { isFreshGuestDemo } from "../constellation/growth";
+// Capture the guest's last earned boundary before any later corrections. The
+// server can replay the immutable weekly prefix and the daily inputs without
+// copying titles, notes or ratings. Each two-bit value is scheduled + completed.
+function guestPeakInputs(s: State) {
+  const daily: Record<string, number> = {};
+  for (const row of Object.values(s.entities)) {
+    if (row.kind !== "habit_entries" || row.deleted) continue;
+    const repeat = row.data.repeatDays as number[] | undefined;
+    const scheduled = !repeat || repeat.includes(new Date(row.day + "T12:00Z").getUTCDay());
+    daily[row.key] = Number(scheduled) * 2 + Number(row.data.completed === true);
+  }
+  return { guestPeakInputs: { seq: new WeeklyBook(s).seq, daily } };
+}
+
 export type State = {
   entities: Record<string, Entity>;
   outbox: Operation[];
@@ -204,6 +218,7 @@ export class LocalRepository implements HabitRepository {
     if (changes.some((c) => !c.seed && c.kind !== "days")) s.hasUserEdits = true;
     const affectedDays = [...new Set(changes.filter(c => !c.seed && (c.kind === "habit_entries" || (c.kind === "days" && c.data[WEEKLY] !== c.base?.data[WEEKLY] && !!c.data[WEEKLY]))).map(c => c.day))];
     const priorMilestone = affectedDays.length && !conflictId ? committedCollectionMilestone(s) : 0;
+    const priorProof = !this.member && priorMilestone > 0 && priorMilestone > storedCollectionPeak(s) ? guestPeakInputs(s) : undefined;
     const beforeOwners = new Map(affectedDays.filter(day => !lockedCollectionId(s, day))
       .map(day => [day, { id: selectedCollectionId(s, day), points: dayGrowth(s, day) }]));
     // The fresh guest introduction includes three pre-completed example habits.
@@ -266,7 +281,8 @@ export class LocalRepository implements HabitRepository {
         const key = entityKey("days", day, day);
         const base = s.entities[key];
         if (base && !base.deleted) {
-          const data = { ...base.data, [COLLECTION_PEAK]: milestone };
+          const data = { ...base.data, [COLLECTION_PEAK]: milestone,
+            ...(!this.member && (milestone === priorMilestone && priorProof ? priorProof : guestPeakInputs(s))) };
           const index = changes.findIndex(c => c.key === key);
           if (index >= 0) changes[index] = { ...changes[index], data };
           else changes.push({ key, kind: "days", id: day, day, base: structuredClone(base), data, deleted: false });
@@ -419,7 +435,8 @@ export class LocalRepository implements HabitRepository {
       if (result.status !== "claimed") return;
       s.collectionOwnedIds = [...result.state.ownedEarnedIds];
       this.apply(s, [{ key, kind: "days", id: day, day, base: structuredClone(base),
-        data: { ...base.data, [COLLECTION_PEAK]: peak, [COLLECTION_OWNED]: s.collectionOwnedIds }, deleted: false }]);
+        data: { ...base.data, [COLLECTION_PEAK]: peak, [COLLECTION_OWNED]: s.collectionOwnedIds,
+          ...(peak > storedCollectionPeak(s) && guestPeakInputs(s)) }, deleted: false }]);
       s.hasUserEdits = true;
     });
     return status;
@@ -442,7 +459,7 @@ export class LocalRepository implements HabitRepository {
       const base = s.entities[key];
       if (!base || base.deleted) throw Error("storage_unavailable");
       this.apply(s, [{ key, kind: "days", id: day, day, base: structuredClone(base),
-        data: { ...base.data, [COLLECTION_PEAK]: peak }, deleted: false }]);
+        data: { ...base.data, [COLLECTION_PEAK]: peak, ...(!this.member && guestPeakInputs(s)) }, deleted: false }]);
     });
   }
   async create(h: Habit) {

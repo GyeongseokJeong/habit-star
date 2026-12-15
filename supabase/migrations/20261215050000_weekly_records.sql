@@ -81,13 +81,23 @@ end $$;
 -- A weekly client reports observations, never an authoritative reward balance.
 -- Verify a NEW permanent milestone from committed inputs under the existing owner lock.
 -- Existing peak receipts and acquired rights remain valid after a correction.
-create function private.weekly_total(u uuid) returns bigint
+-- Only the verified import path supplies a frozen batch and checkpoint. Live
+-- member totals never consume the guest's historical values.
+create function private.weekly_total(u uuid, batch uuid default null, inputs jsonb default null) returns bigint
 language sql stable set search_path='' as $$
-with facts as materialized (
+with source as materialized (
+  select item from public.import_items i cross join lateral jsonb_array_elements(i.items) item
+  where batch is not null and i.user_id=u and i.batch_id=batch
+), day_rows as (
+  select local_date,data from public.days where batch is null and user_id=u and not deleted
+  union all
+  select (item->>'day')::date,item->'data' from source
+  where item->>'kind'='days' and item->'deleted'='false'
+), facts as materialized (
   select d.local_date as day, e.key as id, e.value as f, e.value->>'habit' as habit,
          (e.value->>'seq')::bigint as seq
-  from public.days d cross join lateral jsonb_each(d.data->'weeklyV1') e
-  where d.user_id=u and not d.deleted
+  from day_rows d cross join lateral jsonb_each(d.data->'weeklyV1') e
+  where batch is null or (e.value->>'seq')::bigint <= (inputs->>'seq')::bigint
 ), rules as (
   select day,id,habit,seq, f->'rule' as r,f->'next' as change, f->'archived'='true' as archived
   from facts where f->>'type'='define'
@@ -125,11 +135,18 @@ with facts as materialized (
       string_agg(coalesce(c.proof,''),'|' order by i))
 ), bonuses as (
   select day,least(3,count(distinct habit)) points from valid group by day
-), daily as (
-  select local_date as day, data->'completed'='true' as done,
+), daily_rows as (
+  select local_date,habit_id::text as habit_key,data->'completed'='true' as done,
       not(data ? 'repeatDays') or data->'repeatDays' @> jsonb_build_array(extract(dow from local_date)::int) as scheduled
-  from public.habit_entries h where user_id=u and not deleted and not exists
-    (select 1 from goals where day=h.local_date and habit=h.habit_id::text)
+  from public.habit_entries where batch is null and user_id=u and not deleted
+  union all
+  -- Only rows actually present in the owner's frozen import can contribute.
+  select (item->>'day')::date,item->>'id',bits in ('1','3'),bits in ('2','3')
+  from source cross join lateral (select inputs->'daily'->>(item->>'key') as bits) flags
+  where item->>'kind'='habit_entries' and bits in ('0','1','2','3')
+), daily as (
+  select local_date as day,done,scheduled from daily_rows h where not exists
+    (select 1 from goals where day=h.local_date and habit=h.habit_key)
   union all select day,true,true from goals
 ), measures as (
   select day,count(*) filter(where done) a,count(*) filter(where scheduled) s,
@@ -139,11 +156,11 @@ select (coalesce((select sum(case when day<date '2026-12-08' then least(3,a) whe
   when a>=5 or (s>0 and 10*c>=7*s) then 3 when a>=3 or (s>0 and 2*c>=s) then 2 else 1 end) from measures),0)
   +coalesce((select sum(points) from bonuses),0))::bigint
 $$;
-revoke all on function private.weekly_total(uuid) from public,anon,authenticated;
+revoke all on function private.weekly_total(uuid,uuid,jsonb) from public,anon,authenticated;
 
 
 create or replace function private.apply(p jsonb,u uuid)returns jsonb language plpgsql set search_path='' as $$
-declare prior_peak bigint; verified bigint; prior record;c jsonb;r jsonb;m jsonb;outrows jsonb:='[]';writes jsonb:='[]';bad boolean:=false;v bigint;result jsonb;oid uuid:=(p->>'id')::uuid;cid uuid;prior_selection text;keys text[]:='{}';
+declare prior_peak bigint; verified bigint; checkpoint jsonb; prior record;c jsonb;r jsonb;m jsonb;outrows jsonb:='[]';writes jsonb:='[]';bad boolean:=false;v bigint;result jsonb;oid uuid:=(p->>'id')::uuid;cid uuid;prior_selection text;keys text[]:='{}';
 begin
  if not(select writes_enabled from private.sync_controls where singleton)then raise exception 'sync_paused';end if;
  insert into public.sync_state(user_id)values(u)on conflict do nothing;
@@ -158,6 +175,8 @@ begin
  for c in select value from jsonb_array_elements(p->'changes')loop
  if c->>'kind'='days' and c->>'id'<>c->>'day'then raise exception 'invalid_day_key';end if;
  if c->>'key'<> (c->>'kind')||':'||(c->>'day')||':'||(c->>'id')or (c->>'key')=any(keys)then raise exception 'invalid_key';end if;keys:=array_append(keys,c->>'key');
+ -- Guest-only proof lives in the frozen batch, never in the member's day.
+ if c->>'kind'='days' then c:=c #- '{data,guestPeakInputs}'; end if;
  perform private.validate(c->>'kind',c->'data');
  r:=private.entity(c->>'kind',c->>'id',c->>'day',u);
  if r is not null then outrows:=outrows||jsonb_build_array(r);end if;
@@ -242,6 +261,19 @@ begin
  if prior_peak is not null and private.collection_peak(u)>prior_peak and exists(
     select from public.days where user_id=u and not deleted and data ? 'weeklyV1') then
    verified:=private.weekly_total(u);
+   if verified < private.collection_peak(u) then
+     -- Rebuild the milestone at its original guest revision. A later
+     -- correction must not erase an unused choice on first member import.
+     select item->'data'->'guestPeakInputs' into checkpoint
+       from public.import_items i cross join lateral jsonb_array_elements(i.items) item
+       where i.user_id=u and i.batch_id=oid and item->>'kind'='days' and item->'deleted'='false'
+         and item->'data' ? 'guestPeakInputs'
+         and item->'data'->>'constellationPeak' ~ '^[0-9]{1,15}$'
+       order by (item->'data'->>'constellationPeak')::bigint desc limit 1;
+     if checkpoint->>'seq' ~ '^[0-9]{1,15}$' and jsonb_typeof(checkpoint->'daily')='object' then
+       verified:=greatest(verified,private.weekly_total(u,oid,checkpoint));
+     end if;
+   end if;
    verified:=greatest(prior_peak,case when verified<600 then 0 else 600+200*((verified-600)/200) end);
    update public.days set data=case when verified=0 then data-'constellationPeak'
      else jsonb_set(data,'{constellationPeak}',to_jsonb(verified)) end

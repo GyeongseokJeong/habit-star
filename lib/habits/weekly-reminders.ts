@@ -11,6 +11,10 @@ export type WeeklyAlarm = {
   scheduledTime: string;
   eligibleDays: string[];
   weeklyClose?: boolean;
+  dailyUntil?: string;
+  dailyFrom?: string;
+  timeGroup?: string;
+  repeatDays?: number[];
 };
 
 /** Separate sources keep weekly goals out of daily wrap-ups. One anonymous close per week. */
@@ -18,10 +22,39 @@ export function weeklyAlarms({ state, day }: Pick<Snapshot, "state" | "day">): W
   const book = new WeeklyBook(state);
   const alarms = new Map<string, WeeklyAlarm>();
   if (!book.complete || !day || !book.definitions.size) return [];
+  // Keep one source per id even when an eight-day plan crosses a mode change.
+  for (const id of book.definitions.keys()) {
+    const def = book.definition(id, day);
+    if (!def?.next || def.archived || !!def.rule === !!def.next.rule) continue;
+    const { scheduledTime, alarmEnabled, title, timeGroup, repeatDays } = def.settings;
+    if (!alarmEnabled || !scheduledTime) continue;
+    alarms.set(id, {
+      id,
+      title,
+      scheduledTime,
+      alarmEnabled: true,
+      eligibleDays: [],
+      timeGroup,
+      ...(def.rule ? { dailyFrom: def.next.from, repeatDays } : { dailyUntil: def.next.from }),
+    });
+  }
   const closes = new Map<string, string>();
   for (let offset = 0; offset < 8; offset++) {
     const date = shift(day, offset);
     const start = weekStart(date);
+    if (date === start) {
+      // A close belongs to the prior week, even if this Monday is daily or a goal.
+      for (const previous of book.weeks(shift(start, -7), date)) {
+        if (previous.status !== "pending") continue;
+        const active = book.definition(previous.habit, date);
+        if (!active || active.archived || !active.settings.alarmEnabled) continue;
+        const time = active.settings.scheduledTime;
+        if (!time) continue;
+        const earliest = closes.get(start);
+        const order = (s: string) => (s < "05:00" ? "1" + s : "0" + s);
+        if (!earliest || order(time) < order(earliest)) closes.set(start, time);
+      }
+    }
     for (const w of book.weeks(start, date)) {
       const { alarmEnabled, scheduledTime, repeatDays, title, id } = w.settings;
       if (!alarmEnabled || !scheduledTime) continue;
@@ -41,12 +74,6 @@ export function weeklyAlarms({ state, day }: Pick<Snapshot, "state" | "day">): W
         };
         item.eligibleDays.push(date);
         alarms.set(id, item);
-      } else if (date === start) {
-        const previous = book.week(id, shift(start, -7), date);
-        if (previous?.status !== "pending") continue;
-        const time = closes.get(start);
-        const order = (s: string) => (s < "05:00" ? "1" + s : "0" + s);
-        if (!time || order(scheduledTime) < order(time)) closes.set(start, scheduledTime);
       }
     }
   }

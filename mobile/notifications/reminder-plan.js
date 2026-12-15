@@ -123,8 +123,10 @@ export function buildReminderPlan(
     const day = calendar.toISOString().slice(0,10);
     for (const habit of habits) {
       if (!habit.alarmEnabled || !habit.scheduledTime) continue;
-      if (habit.eligibleDays && !habit.eligibleDays.includes(day)) continue;
-      if (!validDays(habit.repeatDays).includes(calendar.getUTCDay())) continue;
+      const useDaily = habit.dailyUntil ? day < habit.dailyUntil :
+        habit.dailyFrom ? day >= habit.dailyFrom : !habit.eligibleDays;
+      if (useDaily ? !validDays(habit.repeatDays).includes(calendar.getUTCDay()) :
+        !habit.eligibleDays.includes(day)) continue;
       if (day === today && completed.has(habit.id)) continue;
       const [, hh, mm] = TIME_PATTERN.exec(habit.scheduledTime);
       const hour = Number(hh);
