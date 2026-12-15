@@ -320,7 +320,7 @@ test.describe("mobile touch keywords", () => {
   test("toggling a keyword preserves the original memo and completion", async ({ page }) => {
     await openHome(page);
     await page.getByRole("tab", { name: "전체", exact: true }).click();
-    await expect(page.locator(".single-completed")).toBeVisible();
+    await page.getByRole("button", { name: "완료한 습관 1개", exact: true }).click();
     const card = page.locator(".habit-card").filter({
       has: page.getByRole("heading", { name: "미온수 한 잔 & 영양제" }),
     });
@@ -347,7 +347,7 @@ test("keyboard keyword focus and activation stay accessible", async ({ page }) =
   // Either an unfinished card or the collapsed toggle proves the guest habits are hydrated.
   await expect(page.locator(".habit-card:visible, .normal-done-toggle:visible").first()).toBeVisible();
   await page.getByRole("tab", { name: "전체", exact: true }).click();
-  await expect(page.locator(".single-completed")).toBeVisible();
+  await page.getByRole("button", { name: "완료한 습관 1개", exact: true }).click();
   await page.getByRole("heading",{name:"미온수 한 잔 & 영양제"}).click();
   const chip = page.getByRole("button", { name: /뿌듯함/ });
   await chip.focus();
@@ -366,7 +366,7 @@ test("guest storage failure clears after a successful retry without losing the r
   // Either an unfinished card or the collapsed toggle proves the guest habits are hydrated.
   await expect(page.locator(".habit-card:visible, .normal-done-toggle:visible").first()).toBeVisible();
   await page.getByRole("tab", { name: "전체", exact: true }).click();
-  await expect(page.locator(".single-completed")).toBeVisible();
+  await page.getByRole("button", { name: "완료한 습관 1개", exact: true }).click();
   const readyCard = page.locator(".habit-card").filter({
     has: page.getByRole("heading", { name: "미온수 한 잔 & 영양제" }),
   });
@@ -440,7 +440,7 @@ test("guest storage failure clears after a successful retry without losing the r
   }).toBe("다시 저장한 메모");
   await page.reload();
   await page.getByRole("tab", { name: "전체", exact: true }).click();
-  await expect(page.locator(".single-completed")).toBeVisible();
+  await page.getByRole("button", { name: "완료한 습관 1개", exact: true }).click();
   await page.getByRole("heading",{name:"미온수 한 잔 & 영양제"}).click();
   await expect(page.getByRole("dialog").getByRole("textbox")).toHaveValue("다시 저장한 메모");
   await expect(page.locator(".sync-notice")).toHaveCount(0);

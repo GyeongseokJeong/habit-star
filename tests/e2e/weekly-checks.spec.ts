@@ -40,25 +40,35 @@ for (const compact of [false, true]) {
       .first();
     const baseline = (await daily.textContent())!;
     await check("근력 운동").click();
-    await expect(week.locator(".wh-card").last()).toContainText("근력 운동");
-    await expect(fold).toHaveCount(0);
+    await expect(fold).toHaveText("오늘 실천한 습관 1개");
+    await expect(fold).toHaveAttribute("aria-expanded", "false");
+    await expect(check("근력 운동")).toHaveCount(0);
     await check("점심 산책").focus();
     await page.keyboard.press("Space");
     await expect(fold).toContainText("오늘 실천한 습관 2개");
     await expect(fold).toBeFocused();
     await expect(week.locator(".wh-card")).toHaveCount(1);
     await undo.click();
-    await expect(fold).toHaveCount(0);
+    await expect(fold).toHaveText("오늘 실천한 습관 1개");
     await expect(check("점심 산책")).toHaveAttribute("aria-pressed", "false");
     await check("점심 산책").click();
-    await expect(fold).toBeVisible();
+    await expect(fold).toHaveText("오늘 실천한 습관 2개");
     await check("물 마시기").click();
     await expect(week).toContainText("목표 달성");
     const achieved = week.locator(".wh-achieved-toggle");
     await expect(achieved).toHaveText("이번 주 달성 1개");
     await expect(fold).toHaveText("오늘 실천한 습관 2개");
     await expect(week.locator(".wh-detail-arrow, .completed-preview")).toHaveCount(0);
+    const groups = page.locator(".done-toggle");
+    await expect(groups).toHaveCount(3);
+    const sizes = await groups.evaluateAll(buttons => buttons.map(button => {
+      const { width, height } = button.getBoundingClientRect();
+      return [width, height];
+    }));
+    expect(sizes).toEqual(Array(3).fill([sizes[0][0], 48]));
     await achieved.click();
+    await expect(fold).toHaveAttribute("aria-expanded", "false");
+    await expect(groups.first()).toHaveAttribute("aria-expanded", "false");
     await expect(check("물 마시기")).toHaveCount(0);
     await expect(week.locator(".wh-finished")).toHaveCount(1);
     await week.locator(".wh-name").filter({ hasText: "물 마시기" }).click();
@@ -75,7 +85,9 @@ for (const compact of [false, true]) {
     await fold.click();
     await expect(check("근력 운동")).toHaveAttribute("aria-pressed", "true");
     await check("근력 운동").click();
-    await expect(fold).toHaveCount(0);
+    await expect(fold).toHaveText("오늘 실천한 습관 1개");
+    await expect(fold).toHaveAttribute("aria-expanded", "true");
+    await fold.click();
     await expect(check("근력 운동")).toHaveAttribute("aria-pressed", "false");
     await undo.click();
     await expect(fold).toHaveAttribute("aria-expanded", "false");
@@ -103,3 +115,34 @@ for (const compact of [false, true]) {
     await expect(check("물 마시기")).toBeVisible();
   });
 }
+
+test("a weekly check sparkles locally when the artwork is offscreen", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 780 });
+  await page.clock.setFixedTime(new Date("2026-12-15T22:00:00+09:00"));
+  await openHome(page);
+  await addGoal(page, "근력 운동");
+  await page.setViewportSize({ width: 390, height: 420 });
+  const button = page.locator("#weekly-habits .wh-action");
+  await button.evaluate(b => b.scrollIntoView({ block: "center" }));
+  await expect(page.locator(".practice-lights")).not.toBeInViewport();
+  await page.evaluate(() => {
+    const original = Element.prototype.animate;
+    Element.prototype.animate = function (...args) {
+      const root = document.documentElement;
+      if (this.closest(".check-sparkles")) {
+        root.dataset.twinkles = String(1 + Number(root.dataset.twinkles ?? 0));
+      }
+      if (this.closest(".practice-lights")) root.dataset.pulse = "true";
+      return original.apply(this, args);
+    };
+  });
+  await button.click();
+  const fold = page.locator(".wh-today-toggle");
+  await expect(fold).toHaveAttribute("aria-expanded", "false");
+  await expect(page.locator("html")).toHaveAttribute("data-twinkles", "3");
+  await expect(page.locator("html")).not.toHaveAttribute("data-pulse", "true");
+  await fold.click();
+  await button.click();
+  await expect(fold).toHaveCount(0);
+  await expect(page.locator("html")).toHaveAttribute("data-twinkles", "3");
+});

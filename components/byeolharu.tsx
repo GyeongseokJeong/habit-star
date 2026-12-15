@@ -5,6 +5,8 @@ import { WeeklyBook, canConfirm, type WeeklyCommand } from "@/lib/habits/weekly"
 import { validRule, weekStart, type Rule } from "@/lib/habits/weekly-policy";
 import { same } from "@/lib/habits/domain";
 import { addCalendarDays as shift } from "@/lib/habits/record-day";
+import { CompletedGroup } from "./completed-group";
+import { CheckSparkles, playCheckSparkles } from "./check-sparkles";
 import { useHomeNotice } from "./home-notice";
 import { HABIT_ICONS, QUICK_HABIT_ICONS, QUICK_TEMPLATES, TEMPLATE_GROUPS } from "@/lib/habits/habit-templates";
 import { ruleLabel, ruleUnit, limitActivity } from "@/lib/habits/weekly-labels";
@@ -26,9 +28,7 @@ import {
   Check,
   CalendarDays,
   BellRing,
-  CheckCircle2,
   ChevronDown,
-  ChevronUp,
   ChevronLeft,
   ChevronRight,
   Clock3,
@@ -885,16 +885,17 @@ function HabitTimeMeta({
   );
 }
 
-function DailyCheck({ habit, onChange }: { habit: Habit; onChange: (keyboard: boolean) => void }) {
+function DailyCheck({ habit, onChange }: { habit: Habit; onChange: (keyboard: boolean, button: HTMLButtonElement) => void }) {
   const guard = useRef(0);
   return <button type="button" className="daily-check" data-home-record={habit.id} aria-pressed={habit.completed}
     aria-label={habit.title + (habit.completed ? " 실천 취소" : " 실천하기")}
     onClick={(event) => {
       if (event.detail > 1 || (event.detail && performance.now() < guard.current)) return;
       guard.current = performance.now() + 350;
-      onChange(event.detail === 0);
+      onChange(event.detail === 0, event.currentTarget);
     }}>
     <span aria-hidden="true">{habit.completed && <Check size={16} strokeWidth={2.7} />}</span>
+    <CheckSparkles />
   </button>;
 }
 
@@ -906,7 +907,7 @@ function HabitCard({
   compact?: boolean;
   isSample?: boolean;
   firstPractice?: boolean;
-  onCheck: (keyboard: boolean) => void;
+  onCheck: (keyboard: boolean, button: HTMLButtonElement) => void;
   onOpen: () => void;
 }) {
   const check = <DailyCheck habit={habit} onChange={onCheck} />;
@@ -1160,7 +1161,6 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
   const theme = resolveTheme(themeMode, systemDark);
   const [compactView, setCompactView] = useState(false);
   const [compactPreferenceLoaded, setCompactPreferenceLoaded] = useState(false);
-  const [completedOpen, setCompletedOpen] = useState(false);
   // Alternate two identical CSS animations to restart on rapid completions.
   const [completedGroupNudge, setCompletedGroupNudge] = useState<0 | 1 | 2>(0);
   const completedGroupNudgeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -1323,10 +1323,6 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
     }
   }, [compactView, compactPreferenceLoaded]);
 
-  const updateCompactView = (enabled: boolean) => {
-    setCompactView(enabled);
-    setCompletedOpen(false);
-  };
 
   // Keep the current-day rollover for scheduled habits and history.
   // In-app reminder notifications are intentionally deferred until a
@@ -1365,7 +1361,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
     firstPracticeTimer.current = setTimeout(() => setFirstPractice(null), FIRST_PRACTICE_FEEDBACK_MS);
   };
 
-  const toggleCompletion = (id: string) => {
+  const toggleCompletion = (id: string, button: HTMLButtonElement) => {
     const habit = habits.find((item) => item.id === id);
     const day = app.snapshot?.day;
     if (!habit || !day) return;
@@ -1444,6 +1440,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
             setFirstPractice(null);
           }, id);
         }
+        if (completed && completionOverridesRef.current.get(id) === override) playCheckSparkles(button);
         if (earnedStage && completionOverridesRef.current.get(id) === override) {
           showStageCelebration(earnedStage, scope, day, collection.id);
         } else if (completed && completionOverridesRef.current.get(id) === override) {
@@ -1845,9 +1842,6 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
   const compactCompleted = filtered.filter(
     (habit) => heldCompletion.get(habit.id) ?? habit.completed,
   );
-  useEffect(() => {
-    if (compactCompleted.length < 2) setCompletedOpen(false);
-  }, [compactCompleted.length]);
   // Emphasize only a rise in the rendered completed-group count.
   // Isolate the baseline by date, account, tab and display mode so initial
   // hydration, reloads and navigation never look like new achievements.
@@ -1866,7 +1860,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
     }
     if (previous?.key !== completedGroupKey ||
         !previous.ready || !completionDataReady ||
-        compactCompleted.length < 2 || compactCompleted.length <= previous.count || activeTab === "matrix") {
+        compactCompleted.length <= previous.count || activeTab === "matrix") {
       setCompletedGroupNudge(0);
       return;
     }
@@ -1910,9 +1904,6 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
       )}
     </div>
   );
-  useEffect(() => {
-    setCompletedOpen(false);
-  }, [activeTab, today, scope]);
   // The reflection belongs to one local day and one account scope only.
   useEffect(() => {
     setReflectionOpen(false);
@@ -1953,11 +1944,11 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
       showTimeGroup={activeTab === "all" || activeTab !== habit.timeGroup}
       isSample={firstUse?.sampleIds.has(habit.id)}
       firstPractice={firstPractice?.id === habit.id && firstPractice.scope === scope && firstPractice.day === today}
-      onCheck={(fromKeyboard) => {
+      onCheck={(fromKeyboard, button) => {
         const id = habit.id;
         const firstCompletion = !!app.snapshot && !hasCelebratedFirstPractice(scope) &&
           canCelebrateFirstPractice(app.snapshot, !!app.user, habit, !habit.completed);
-        toggleCompletion(id);
+        toggleCompletion(id, button);
         if (normalFocusTimer.current) clearTimeout(normalFocusTimer.current);
         const movesGroup = (heldCompletion.get(id) ?? habit.completed) !== !habit.completed;
         if (fromKeyboard && movesGroup) {
@@ -1993,10 +1984,10 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
       showTimeGroup={activeTab === "all" || activeTab !== habit.timeGroup}
       isSample={firstUse?.sampleIds.has(habit.id)}
       firstPractice={firstPractice?.id === habit.id && firstPractice.scope === scope && firstPractice.day === today}
-      onCheck={(fromKeyboard) => {
+      onCheck={(fromKeyboard, button) => {
         const firstCompletion = !!app.snapshot && !hasCelebratedFirstPractice(scope) &&
           canCelebrateFirstPractice(app.snapshot, !!app.user, habit, !habit.completed);
-        toggleCompletion(habit.id);
+        toggleCompletion(habit.id, button);
         if (compactFocusTimer.current) clearTimeout(compactFocusTimer.current);
         if (fromKeyboard) {
           // Preserve keyboard navigation before the existing 700ms completion
@@ -2007,7 +1998,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
               row.closest(".compact-habit-group") &&
               row.closest("[data-habit-id]")?.getAttribute("data-habit-id") !== habit.id,
             );
-            // A single completed neighbor may itself disappear into the fold.
+            // Keep focus on a control that survives the move.
             const fallback = document.getElementById("tab-" + activeTab);
             (next ?? fallback)?.focus();
             compactFocusTimer.current = null;
@@ -2016,6 +2007,12 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
       }}
       onOpen={() => openDetail(habit.id)}
     />
+  );
+
+  const completedGroup = compactCompleted.length > 0 && (
+    <CompletedGroup key={completedGroupKey} kind="daily" compact={compactView}
+      items={compactCompleted} renderItem={compactView ? renderCompactCard : renderCard}
+      nudge={completedGroupNudge} />
   );
 
   return (
@@ -2295,30 +2292,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
                             </div>
                           )}
                           {compactPending.length === 0 && completionFeedback}
-                          {compactCompleted.length === 1 && (
-                            <div className="compact-completed-list single-completed" aria-label="완료한 습관">
-                              {renderCompactCard(compactCompleted[0])}
-                            </div>
-                          )}
-                          {compactCompleted.length > 1 && (
-                            <section className="compact-done-group" aria-label="완료한 습관">
-                              <button
-                                type="button"
-                                className={`compact-done-toggle ${completedGroupNudge ? `completion-nudge completion-nudge-${completedGroupNudge}` : ""}`}
-                                aria-expanded={completedOpen}
-                                aria-controls="compact-completed-list"
-                                onClick={() => setCompletedOpen((value) => !value)}
-                              >
-                                <span>{<CheckCircle2 size={17} aria-hidden="true" />} 완료한 습관 {compactCompleted.length}개</span>
-                                <span>{completedOpen ? <ChevronUp size={16} aria-hidden="true" /> : <ChevronDown size={16} aria-hidden="true" />}</span>
-                              </button>
-                              {completedOpen && (
-                                <div id="compact-completed-list" className="compact-completed-list">
-                                  {compactCompleted.map(renderCompactCard)}
-                                </div>
-                              )}
-                            </section>
-                          )}
+                          {completedGroup}
                         </>
                       )}
                       {filteredRestingHabits.length > 0 && (
@@ -2352,30 +2326,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
                         </div>
                       )}
                       {filtered.length > 0 && compactPending.length === 0 && completionFeedback}
-                      {compactCompleted.length === 1 && (
-                        <div className="habit-grid normal-completed-list single-completed" aria-label="완료한 습관">
-                          {renderCard(compactCompleted[0])}
-                        </div>
-                      )}
-                      {compactCompleted.length > 1 && (
-                        <section className="normal-completed-group" aria-label="완료한 습관">
-                          <button
-                            type="button"
-                            className={`normal-done-toggle ${completedGroupNudge ? `completion-nudge completion-nudge-${completedGroupNudge}` : ""}`}
-                            aria-expanded={completedOpen}
-                            aria-controls="normal-completed-list"
-                            onClick={() => setCompletedOpen((value) => !value)}
-                          >
-                            <span>{<CheckCircle2 size={18} aria-hidden="true" />} 완료한 습관 {compactCompleted.length}개</span>
-                            <span>{completedOpen ? <ChevronUp size={17} aria-hidden="true" /> : <ChevronDown size={17} aria-hidden="true" />}</span>
-                          </button>
-                          {completedOpen && (
-                            <div id="normal-completed-list" className="habit-grid normal-completed-list">
-                              {compactCompleted.map((habit) => renderCard(habit))}
-                            </div>
-                          )}
-                        </section>
-                      )}
+                      {completedGroup}
                       {!filtered.length && (
                         <div className={`empty-state ${isRestDay ? "is-resting" : ready && isTimeRoutine && scheduledHabits.length > 0 ? "empty-time-routine" : ""}`}>
                           <Leaf size={25} />
@@ -2677,7 +2628,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
             theme={themeMode}
             onThemeChange={setThemeMode}
             compactView={compactView}
-            onCompactViewChange={updateCompactView}
+            onCompactViewChange={setCompactView}
             nativeReminders={nativeReminders}
             nativeUpdates={nativeUpdates}
             updateBlocked={Boolean(app.busy || completionOverrides.size || storageWarning || !routineReady)}

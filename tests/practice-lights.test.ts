@@ -8,7 +8,7 @@ for (const collection of CONSTELLATION_COLLECTIONS) {
       const lights = practiceLights(collection.id, stage);
       expect(lights.length).toBeGreaterThan(0);
       expect(lights.length).toBeLessThanOrEqual(6);
-      if (stage === 1) expect(lights).toHaveLength(1);
+      if (stage === 1) expect(lights).toHaveLength(3);
       lights.forEach(([x, y, radius], index) => {
         expect(x - radius).toBeGreaterThan(homeWidth * 0.44);
         expect(x + radius).toBeLessThan(homeWidth);

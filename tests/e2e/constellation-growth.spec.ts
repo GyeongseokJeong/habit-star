@@ -175,7 +175,7 @@ test("earned Stage 2 appears once, then undo and reload do not celebrate", async
   await page.reload();
   await expect(page.getByRole("button", { name: /나의 별자리 STAGE 2/ })).toBeVisible();
   await expect(page.locator(".constellation-stage-celebration")).toHaveCount(0);
-  await expect(page.locator(".single-completed")).toBeVisible();
+  await page.getByRole("button", { name: "완료한 습관 1개", exact: true }).click();
   await page.getByRole("heading", { name: "독서 30분 & TOP 50 책장", exact: true }).click();
   // The 0-star save button is intentionally disabled in C3; use the
   // explicit cancellation action to undo a previously check-only habit.

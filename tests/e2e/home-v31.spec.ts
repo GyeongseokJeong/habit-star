@@ -27,10 +27,14 @@ for (const compact of [false, true]) {
     await expect(page.locator(".routine-heading h2 > span")).toHaveCount(0);
     await expect(page.locator(".add-button")).toHaveAccessibleName("새 습관 추가");
     await expect(page.locator(".add-button svg")).toBeVisible();
-    const daily = page.locator(".single-completed");
-    await expect(daily).toHaveCount(1);
+    const daily = page.locator(".completed-list");
+    const dailyToggle = page.getByRole("button", { name: "완료한 습관 1개" });
+    await expect(dailyToggle).toHaveAttribute("aria-expanded", "false");
+    await dailyToggle.click();
     await daily.locator(".daily-check").click();
+    await expect(dailyToggle).toHaveCount(0);
     await page.getByRole("button", { name: "실행 취소" }).click();
+    await dailyToggle.click();
     await expect(daily.locator(".daily-check")).toHaveAttribute(
       "aria-pressed",
       "true",
@@ -38,6 +42,7 @@ for (const compact of [false, true]) {
     await expect(
       daily.locator(compact ? ".compact-habit-status" : ".home-rating"),
     ).toHaveCount(0);
+    await dailyToggle.click();
     for (const [title, mode] of [
       ["운동하기", "주간 목표"],
       ["음주 줄이기", "주간 제한"],
@@ -84,6 +89,7 @@ for (const compact of [false, true]) {
     const button = (await limit.boundingBox())!;
     expect(bar.y).toBeGreaterThanOrEqual(button.y + button.height);
     expect(bar.y).toBeGreaterThan(500);
+    await section.locator(".wh-today-toggle").click();
     await expect(goalRow.locator("em")).toHaveText("2회 남음");
     await expect(limitRow.locator("em")).toHaveText("최대 2일");
     await limitRow.locator(".wh-name").click();
@@ -99,6 +105,7 @@ for (const compact of [false, true]) {
     await goal.click();
     await expect(goal).toHaveAttribute("aria-pressed", "false");
     await page.getByRole("button", { name: "실행 취소" }).click();
+    await section.locator(".wh-today-toggle").click();
     await expect(goal).toHaveAttribute("aria-pressed", "true");
     await goalRow.locator(".wh-name").click();
     await expect(page.getByRole("button", { name: /^[1-5]점$/ })).toHaveCount(0);
@@ -116,7 +123,7 @@ for (const compact of [false, true]) {
       } else {
         await goal.click();
         await limit.click();
-        if (day === 17) await section.locator(".wh-achieved-toggle").click();
+        await section.locator(day === 17 ? ".wh-achieved-toggle" : ".wh-today-toggle").click();
         await expect(goalRow.locator("em")).toHaveText(day === 16 ? "1회 남음" : "목표 달성");
         await expect(limitRow.locator("em")).toHaveText(day === 16 ? "한도 도달" : "1일 초과");
       }
@@ -159,6 +166,7 @@ test("a failed recheck keeps the prior rating and memo for the next save", async
   });
   await openHome(page);
   await page.getByRole("tab", { name: "전체", exact: true }).click();
+  await page.getByRole("button", { name: "완료한 습관 1개", exact: true }).click();
   const card = page
     .locator(".habit-card")
     .filter({ hasText: "미온수 한 잔 & 영양제" });
@@ -171,7 +179,7 @@ test("a failed recheck keeps the prior rating and memo for the next save", async
   await expect(card.locator(".card-content p")).toHaveText(memo);
   await expect.poll(savedRating).toBe(5);
   await check.click();
-  await expect(page.locator(".single-completed")).toHaveCount(0);
+  await expect(page.locator(".normal-done-toggle")).toHaveCount(0);
   await expect(check).toHaveAttribute("aria-pressed", "false");
   await page.evaluate(() => {
     const original = IDBObjectStore.prototype.put;
@@ -221,5 +229,6 @@ test("a failed recheck keeps the prior rating and memo for the next save", async
   await page.reload();
   await page.getByRole("tab", { name: "전체", exact: true }).click();
   await expect.poll(savedRating).toBe(5);
+  await page.getByRole("button", { name: "완료한 습관 1개", exact: true }).click();
   await expect(card.locator(".card-content p")).toHaveText(memo);
 });
