@@ -11,6 +11,7 @@ import {
 } from "../lib/habits/domain";
 import {
   acknowledge,
+  overlay,
   SyncEngine,
   type CloudTransport,
 } from "../lib/habits/sync";
@@ -243,6 +244,42 @@ it("ack rebases later local edits without dropping a merged remote field", async
     s.outbox.at(-1)?.changes.find((c) => c.kind === "habit_entries")?.data,
   ).toMatchObject({ memo: "next", title: "remote title" });
   r.close();
+});
+it.each(["pull", "ack"] as const)("keeps a queued anytime switch atomic during %s", async (stage) => {
+  const r = new LocalRepository(`member:${crypto.randomUUID()}`);
+  const h = { ...sample(), timeGroup: "day" as const, anytime: true };
+  try {
+    await r.initialize();
+    await r.ensureDay();
+    await r.create(h);
+    // Both devices read revision 1. This device renames the habit, then
+    // switches to morning. The other sets an evening reminder in the meantime.
+    await r.mutate(s => {
+      s.outbox = [];
+      for (const row of Object.values(s.entities)) row.version = 1;
+    });
+    await r.update(h.id, { title: "아침 독서" });
+    await r.update(h.id, { timeGroup: "morning", anytime: false });
+    await r.update(h.id, { memo: "메모" });
+    const state = await r.state();
+    const [rename, change, note] = state.outbox;
+    const queued = structuredClone([change, note]);
+    const rows = rename.changes.map(c => ({
+      ...c.base!, version: stage === "pull" ? 2 : 3,
+      data: { ...(stage === "pull" ? c.base!.data : c.data), scheduledTime: "21:00", alarmEnabled: true },
+    }));
+    if (stage === "pull") overlay(state, rows);
+    else acknowledge(state, rename, { status: "applied", entities: rows, revision: 3 });
+    expect(state.outbox.slice(-2)).toEqual(queued);
+    for (const row of rows) {
+      expect(state.entities[row.key].data).toMatchObject({
+        title: "아침 독서", timeGroup: "morning", anytime: false, scheduledTime: null, alarmEnabled: false,
+      });
+    }
+    expect(state.entities[note.changes[0].key].data.memo).toBe("메모");
+  } finally {
+    r.close();
+  }
 });
 it("retry uses the same operation ID after a lost response", async () => {
   const r = new LocalRepository(`member:${crypto.randomUUID()}`);

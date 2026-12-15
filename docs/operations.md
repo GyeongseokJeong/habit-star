@@ -89,3 +89,19 @@ select count(*) as operations from public.sync_operations;
 ### V4.5 컬렉션 소장권 복구 범위
 
 신규 `private.collection_release`(실제 출시 ID와 상태) 및 `private.collection_ownership`(계정별 영구 소장권)은 서버 전체 백업 및 격리 복구 인수 대상에 포함한다. 기존 day JSON 최고 달성 임계값과 독립 성장 메타데이터를 함께 보존한다. 회원 소장권은 클라이언트 파일의 ID 목록만으로 재생성하지 않고 서버 권한 데이터에서 복구한다. 신규 작품 승인 이전에는 서버 release 표를 비워둔다. 복구/운영 마이그레이션 실행은 별도 승인과 검증 절차를 따른다.
+
+### 주간 기록과 언제든 일정 점검
+
+[운영 이력](MIGRATION_HISTORY.md)과 대상 커밋의 마이그레이션을 대조한 뒤 아래 읽기 전용 검사로 주간 버전 1, 쓰기 상태, 일정 충돌 처리를 확인한다. 승인된 쓰기 중지 기간에는 해당 플래그가 꺼져 있을 수 있다.
+
+```sql
+select public.weekly_version() as weekly_version, writes_enabled, weekly_enabled,
+       private.merge(
+         '{"timeGroup":"day","anytime":true}'::jsonb,
+         '{"timeGroup":"morning","anytime":false}'::jsonb,
+         '{"timeGroup":"day","anytime":true,"scheduledTime":"21:00","alarmEnabled":true}'::jsonb
+       ) is null as conflict_detected
+from private.sync_controls where singleton;
+```
+
+이력이 빠졌거나 함수 동작이 다르면 추가 배포를 중지한다. [주간 기록 복구 절차](WEEKLY_HABITS.md#저장과-복구)에 따라 기존 원본과 대기열을 유지하고, 재전송과 충돌 해소는 격리 환경에서 검증한다.

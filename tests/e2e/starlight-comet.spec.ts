@@ -34,6 +34,9 @@ for (const theme of ["light", "dark"] as const) {
           const animation = comet.getAnimations()[0];
           animation.pause();
           await animation.ready;
+          // Measure at the same keyframe before sampling. Pausing at an
+          // arbitrary fractional translation can turn 13px into 12.999996px.
+          animation.currentTime = 0;
           const track = comet.parentElement!;
           const star = comet.querySelector("svg")!;
           const trackRect = track.getBoundingClientRect();

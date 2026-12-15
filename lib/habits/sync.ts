@@ -6,7 +6,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { canUseOfflineVerifiedSession } from "../supabase/offline-auth";
 import { LocalRepository, type State } from "./repository";
 import { WEEKLY, mergeFacts, validFacts } from "./weekly";
-import { type Entity, type Operation, type Conflict, same, type Payload } from "./domain";
+import { type Entity, type Operation, type Conflict, same, type Payload, anytimeScheduleConflict, scheduleFields } from "./domain";
 import { mergeOwnedCollectionIds } from "../constellation/collection-choice-policy";
 import { COLLECTION_OWNER, COLLECTION_PEAK, COLLECTION_OWNED } from "../constellation/collection-attribution";
 
@@ -138,6 +138,14 @@ export function overlay(state: State, rows: Entity[]) {
       if (c.base && remote) {
         for (const k of Object.keys(c.base.data))
           if (same(c.base.data[k], c.data[k])) data[k] = remote.data[k];
+        // During a failed or interrupted pull, render the complete local
+        // schedule until the server can resolve the original operation.
+        if (c.kind !== "days" && anytimeScheduleConflict(c.base.data, c.data, remote.data)) {
+          for (const key of scheduleFields) {
+            if (Object.hasOwn(c.data, key)) data[key] = c.data[key];
+            else delete data[key];
+          }
+        }
       }
       state.entities[c.key] = {
         key: c.key,
@@ -187,6 +195,13 @@ export function acknowledge(state: State, op: Operation, result: SyncResult) {
     for (const c of pending.changes) {
       const row = current.get(c.key);
       if (!row) continue;
+      if (c.kind !== "days" && c.base && anytimeScheduleConflict(c.base.data, c.data, row.data)) {
+        // A previous edit's ACK may already contain another device's change.
+        // Keep this change and its successors based on the original version
+        // so apply_operation can detect the conflict instead of overwriting it.
+        current.delete(c.key);
+        continue;
+      }
       const data = { ...row.data };
       for (const k of Object.keys(c.data))
         if (!c.base || !same(c.base.data[k], c.data[k])) data[k] = c.data[k];

@@ -208,20 +208,27 @@ export function same(a: unknown, b: unknown): boolean {
     Object.keys(x).every((k) => same(x[k], y[k]))
   );
 }
+export const scheduleFields = ["timeGroup", "anytime", "scheduledTime", "alarmEnabled"] as const;
+
+/** A reminder clock on an anytime habit must not become a fixed appointment
+ * when two devices submit different schedules based on the same revision. */
+export function anytimeScheduleConflict(base: Payload, local: Payload, remote: Payload): boolean {
+  if (base.anytime !== true && local.anytime !== true && remote.anytime !== true) return false;
+  const differs = (a: Payload, b: Payload) => scheduleFields.some(k => !same(a[k], b[k]));
+  return differs(base, local) && differs(base, remote) && differs(local, remote);
+}
+
 // Mirror private.merge in PostgreSQL. The RPC is authoritative for sync.
 export function merge(
   base: Payload,
   local: Payload,
   remote: Payload,
 ): Payload | null {
+  if (anytimeScheduleConflict(base, local, remote)) return null;
   const result = { ...remote };
   for (const k of new Set([...Object.keys(base), ...Object.keys(local)])) {
     if (same(base[k], local[k])) continue;
-    const group =
-      k === "completed" || k === "rating" ? ["completed", "rating"] :
-      (base.anytime || local.anytime || remote.anytime) &&
-      ["timeGroup", "anytime", "scheduledTime", "alarmEnabled"].includes(k)
-        ? ["timeGroup", "anytime", "scheduledTime", "alarmEnabled"] : [k];
+    const group = k === "completed" || k === "rating" ? ["completed", "rating"] : [k];
     if (
       group.some((f) => !same(base[f], remote[f])) &&
       group.some((f) => !same(local[f], remote[f]))
