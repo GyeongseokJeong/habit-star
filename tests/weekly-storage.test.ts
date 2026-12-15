@@ -37,6 +37,26 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+it("restores an unchecked one-a-day goal only at the original revision", async () => {
+  const habit = crypto.randomUUID();
+  await make(habit, { ...goal, once: true });
+  const day = start;
+  const daily = async () => (await read()).daily(habit, day)!;
+  const revision = (await daily()).revision;
+  await repo.weekly({ type: "edit", habit, day, revision, rating: 4, count: 1, memo: "산책" }, day);
+  await repo.weekly({ type: "undo", habit, day, target: (await daily()).active[0] }, day);
+  const removed = await daily();
+  expect(removed).toMatchObject({ count: 0, rating: 0, memo: "산책" });
+  const restore = { revision: removed.revision, rating: 4 };
+  const cmd = { ...add(habit), restore };
+  await repo.weekly(cmd, day);
+  await repo.weekly(cmd, day);
+  expect(await daily()).toMatchObject({ count: 1, active: [cmd.id], rating: 4, memo: "산책" });
+  await repo.weekly({ type: "undo", habit, day, target: cmd.id }, day);
+  await expect(repo.weekly({ ...add(habit), restore }, day)).rejects.toThrow("weekly_stale");
+  expect(await daily()).toMatchObject({ count: 0, rating: 0, memo: "산책" });
+});
+
 it("adds once per command, undoes its own unit, restores without a fake daily entry", async () => {
   const habit = crypto.randomUUID();
   await make(habit);

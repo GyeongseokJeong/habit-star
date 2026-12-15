@@ -16,7 +16,7 @@ html, body, #byeolharu-root {
 
 /* Android has already inset the WebView viewport. */
 .site-header {
-  height: 76px;
+  /* The shared home layout owns the header height in both views. */
   padding: 0;
 }
 .byeolharu {
@@ -35,8 +35,6 @@ html, body, #byeolharu-root {
 /* Bottom sheet body scrolls; its opaque surface always reaches the bottom
  * edge of the safe WebView viewport, even when the form's actions are sticky. */
 @media (max-width: 620px) {
-  .site-header { height: 68px; }
-
   dialog.modal:has(.habit-editor-form)[open] {
     position: fixed;
     inset: auto 0 0;

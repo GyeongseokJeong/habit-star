@@ -201,7 +201,7 @@ test("settings whole-row switch is accessible and preserves its state between sc
   const control = page.getByRole("switch", { name: "간편 보기" });
   const current = await control.getAttribute("aria-checked");
   expect(current === "true" || current === "false").toBe(true);
-  await control.getByText("습관을 한 줄로 보고, 완료한 습관은 접어요").click();
+  await control.getByText("습관을 한 줄로 간결하게 보여줘요").click();
   await expect(control).toHaveAttribute("aria-checked", current === "true" ? "false" : "true");
   await page.getByRole("button", { name: "내 계정으로" }).click();
   await expect(page.getByRole("button", { name: "계정 관리", exact: true })).toHaveCount(0);

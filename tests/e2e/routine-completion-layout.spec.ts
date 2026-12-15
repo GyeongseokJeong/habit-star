@@ -25,8 +25,7 @@ test("all time tabs and calendar keep each view’s approved content gap", async
         const panel = document.querySelector("#routine-panel")!.getBoundingClientRect();
         return panel.top - tabs.bottom;
       });
-      // B4.4 tightens only the normal mobile view; compact keeps its 16px rhythm.
-      const expected = mode === "normal" ? 12 : 16;
+      const expected = mode === "normal" ? 12 : 8;
       expect(distance, `${mode} / ${label} spacing`).toBeGreaterThanOrEqual(expected - 0.5);
       expect(distance, `${mode} / ${label} spacing`).toBeLessThanOrEqual(expected + 0.5);
     }
@@ -61,7 +60,7 @@ test("morning and day completion copy does not claim the whole day is finished",
 
   await page.getByRole("tab", { name: "낮", exact: true }).click();
   await expect(page.locator(".routine-completion-card")).toContainText("낮 루틴을 모두 마쳤어요");
-  await expect(page.locator(".normal-done-toggle")).toContainText("완료한 습관 1개");
+  await expect(page.locator(".single-completed")).toBeVisible();
   await page.getByRole("tab", { name: "전체", exact: true }).click();
   await expect(page.locator(".routine-completion-card")).toHaveCount(0);
 
@@ -86,7 +85,7 @@ test("other-period cards stay hidden while their records remain in day and all f
   await openHome(page);
   await expect(page.getByRole("button", { name: "새 습관 추가", exact: true })).toBeEnabled();
   await page.getByRole("tab", { name: "낮", exact: true }).click();
-  await page.locator(".normal-done-toggle").click();
+  await expect(page.locator(".normal-done-toggle")).toHaveCount(0);
   const completed = page.locator(".normal-completed-list .habit-card").first();
   const title = (await completed.locator("h3").innerText()).trim();
   await completed.getByRole("button", { name: title + " 실천 취소" }).click();
@@ -102,7 +101,7 @@ test("other-period cards stay hidden while their records remain in day and all f
   await expect(dayCard).toBeVisible();
   await dayCard.getByRole("button", { name: title + " 실천하기" }).click();
   await expect(pending).toHaveCount(0, { timeout: 5000 });
-  await page.locator(".normal-done-toggle").click();
+  await expect(page.locator(".normal-done-toggle")).toHaveCount(0);
   await expect(page.locator(".normal-completed-list .habit-card").filter({ hasText: title })).toBeVisible();
 
   await page.getByRole("tab", { name: "전체", exact: true }).click();
@@ -123,7 +122,7 @@ test("compact view uses scoped completion copy and keeps completed items folded"
   await expect(page.locator(".compact-completed-list")).toHaveCount(0);
   await page.getByRole("tab", { name: "낮", exact: true }).click();
   await expect(page.locator(".routine-completion-card")).toContainText("낮 루틴을 모두 마쳤어요");
-  await expect(page.locator(".compact-done-toggle")).toContainText("완료한 습관 1개");
+  await expect(page.locator(".single-completed")).toBeVisible();
   await page.getByRole("tab", { name: "전체", exact: true }).click();
   await expect(page.locator(".routine-completion-card")).toHaveCount(0);
 });

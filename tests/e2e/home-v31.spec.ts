@@ -1,0 +1,194 @@
+import { expect, test } from "@playwright/test";
+import { openHome } from "./fixtures/open-home";
+
+test.use({ timezoneId: "Asia/Seoul" });
+
+for (const compact of [false, true]) {
+  test(`V3.1 ${compact ? "compact" : "normal"} keeps weekly progress separate from today's check`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: compact ? 320 : 390, height: 740 });
+    await page.clock.setFixedTime(new Date("2026-12-15T12:00:00+09:00"));
+    if (compact)
+      await page.addInitScript(() =>
+        localStorage.setItem("byeolharu_compact_view_v1", "1"),
+      );
+    await openHome(page);
+    if (compact)
+      await page.getByRole("button", { name: "다크 모드로 전환" }).click();
+    const all = page.getByRole("tab", { name: "전체", exact: true });
+    await all.click();
+    const art = page.locator("img.starlit-art");
+    await expect(art).toHaveCSS("object-fit", "contain");
+    const size = (await page.locator(".starlit-card").boundingBox())!;
+    expect(
+      Math.abs(size.height - size.width * (compact ? 4 / 13 : 17 / 39)),
+    ).toBeLessThan(1);
+    await expect(page.locator(".routine-heading h2 > span")).toHaveCount(0);
+    await expect(page.locator(".add-button")).toHaveText("추가");
+    const daily = page.locator(".single-completed");
+    await expect(daily).toHaveCount(1);
+    await daily.locator(".daily-check").click();
+    await page.getByRole("button", { name: "실행 취소" }).click();
+    await expect(daily.locator(".daily-check")).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await expect(
+      daily.locator(compact ? ".compact-habit-status" : ".home-rating"),
+    ).toHaveText("5");
+    for (const [title, mode] of [
+      ["운동하기", "주간 목표"],
+      ["음주 줄이기", "주간 제한"],
+    ]) {
+      await page.locator(".add-button").click();
+      const form = page.getByRole("dialog");
+      await form.getByPlaceholder("예: 하루 10분 책 읽기").fill(title);
+      await form.getByRole("button", { name: mode, exact: true }).click();
+      await form.getByRole("button", { name: "새 습관 추가하기" }).click();
+      await expect(form).toHaveCount(0);
+    }
+    const section = page.locator(".wh-section");
+    const cards = section.locator(".wh-card");
+    const buttons = cards.locator(".wh-action");
+    const goal = buttons.first(),
+      limit = buttons.last();
+    await expect(section).not.toContainText("평가해요");
+    await expect(cards.locator(".wh-badge")).toHaveText(["목표", "제한"]);
+    await expect(buttons).toHaveText(["실천", "기록"]);
+    await expect(cards.locator("progress")).toHaveCount(compact ? 0 : 1);
+    expect(
+      await buttons.evaluateAll((nodes) =>
+        nodes.every((node) => {
+          const rect = node.getBoundingClientRect();
+          return (
+            rect.height >= 44 &&
+            rect.width === nodes[0].getBoundingClientRect().width &&
+            getComputedStyle(node).backgroundColor ===
+              getComputedStyle(nodes[0]).backgroundColor
+          );
+        }),
+      ),
+    ).toBe(true);
+    await goal.click();
+    await expect(goal).toHaveText("오늘 실천");
+    await limit.click();
+    await expect(limit).toHaveText("오늘 기록");
+    const notice = page.locator(".home-undo");
+    await expect(notice).toBeVisible();
+    const bar = (await notice.boundingBox())!;
+    const button = (await limit.boundingBox())!;
+    expect(bar.y).toBeGreaterThanOrEqual(button.y + button.height);
+    expect(bar.y).toBeGreaterThan(500);
+    await expect(cards.first().locator("em")).toHaveText("2회 남음");
+    await expect(cards.last().locator("em")).toHaveText("최대 2회");
+    await cards.last().locator(".wh-name").click();
+    await expect(page.getByRole("dialog")).toContainText(
+      "12.21(월) 오전 5시부터 평가해요",
+    );
+    await page.getByRole("button", { name: "닫기", exact: true }).click();
+    await cards.first().locator(".wh-name").click();
+    await page.getByRole("button", { name: "4점", exact: true }).click();
+    await page.getByRole("dialog").getByRole("textbox").fill("걷기");
+    await page.getByRole("button", { name: "수정한 기록 저장" }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await goal.click();
+    await expect(goal).toHaveText("실천");
+    await page.getByRole("button", { name: "실행 취소" }).click();
+    await expect(goal).toHaveText("오늘 실천");
+    await cards.first().locator(".wh-name").click();
+    await expect(
+      page.getByRole("button", { name: "4점", exact: true }),
+    ).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("dialog").getByRole("textbox")).toHaveValue(
+      "걷기",
+    );
+    for (const day of [16, 17, 21]) {
+      await page.clock.setFixedTime(new Date(`2026-12-${day}T05:00:00+09:00`));
+      await page.reload();
+      await all.click();
+      await expect(buttons).toHaveText(["실천", "기록"]);
+      if (day === 21) {
+        await expect(cards.locator("b")).toHaveText(["0", "0"]);
+        await expect(section.locator(".wh-call")).toHaveCount(0);
+      } else {
+        await goal.click();
+        await limit.click();
+        await expect(cards.locator("em")).toHaveText(
+          day === 16 ? ["1회 남음", "한도 도달"] : ["목표 달성", "1회 초과"],
+        );
+      }
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      ).toBe(true);
+    }
+  });
+}
+
+test("a failed recheck keeps the prior rating and memo for the next save", async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(new Date("2026-12-15T12:00:00+09:00"));
+  await openHome(page);
+  await page.getByRole("tab", { name: "전체", exact: true }).click();
+  const card = page
+    .locator(".habit-card")
+    .filter({ hasText: "미온수 한 잔 & 영양제" });
+  const check = card.locator(".daily-check");
+  const memo = await card.locator(".card-content p").innerText();
+  await expect(card).toHaveAttribute("data-rating", "5");
+  await check.click();
+  await expect(page.locator(".single-completed")).toHaveCount(0);
+  await expect(check).toHaveAttribute("aria-pressed", "false");
+  await page.evaluate(() => {
+    const original = IDBObjectStore.prototype.put;
+    Object.defineProperty(IDBObjectStore.prototype, "put", {
+      configurable: true,
+      value: function (...args: Parameters<IDBObjectStore["put"]>) {
+        const entities = args[0]?.entities as
+          | Record<
+              string,
+              {
+                kind: string;
+                data: { title?: string; rating?: number; completed?: boolean };
+              }
+            >
+          | undefined;
+        if (
+          this.name === "scopes" &&
+          Object.values(entities ?? {}).some(
+            (e) =>
+              e.kind === "habit_entries" &&
+              e.data.title === "미온수 한 잔 & 영양제" &&
+              e.data.completed &&
+              e.data.rating === 5,
+          )
+        ) {
+          Object.defineProperty(IDBObjectStore.prototype, "put", {
+            configurable: true,
+            writable: true,
+            value: original,
+          });
+          throw new DOMException(
+            "Simulated quota failure",
+            "QuotaExceededError",
+          );
+        }
+        return Reflect.apply(original, this, args);
+      },
+    });
+  });
+  await check.click();
+  await expect(page.locator('.sync-notice[role="alert"]')).toBeVisible();
+  await expect(check).toHaveAttribute("aria-pressed", "false");
+  await page.waitForTimeout(400);
+  await check.click();
+  await expect(page.locator(".sync-notice")).toHaveCount(0);
+  await expect(card).toHaveAttribute("data-rating", "5");
+  await page.reload();
+  await page.getByRole("tab", { name: "전체", exact: true }).click();
+  await expect(card).toHaveAttribute("data-rating", "5");
+  await expect(card.locator(".card-content p")).toHaveText(memo);
+});

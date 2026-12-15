@@ -134,6 +134,7 @@ test("repeat presets and weekdays update today's list and rate without losing ed
   const rateWithHabit = await page
     .locator(".completion-metric .metric-value")
     .innerText();
+  await page.getByRole("button", { name: "요일 반복 습관 기록 옵션", exact: true }).click();
   await page
     .getByRole("button", { name: "요일 반복 습관 수정", exact: true })
     .click();
@@ -241,6 +242,7 @@ test("editing, star cancellation, plain completion, deferred reminders, theme an
   await page
     .getByRole("button", { name: "새 습관 추가하기", exact: true })
     .click();
+  await page.getByRole("button", { name: "기능 회귀 습관 기록 옵션", exact: true }).click();
   await page
     .getByRole("button", { name: "기능 회귀 습관 수정", exact: true })
     .click();
@@ -250,7 +252,10 @@ test("editing, star cancellation, plain completion, deferred reminders, theme an
   await page.getByRole("button", { name: "수정 완료", exact: true }).click();
   await page
     .getByRole("button", { name: "수정된 습관 실천하기", exact: true })
-    .click();
+    .dblclick({ delay: 45 });
+  // A double tap counts once. A separate, intentional uncheck is valid
+  // after the 350ms duplicate-tap guard and before the first-practice fold.
+  await page.waitForTimeout(400);
   await expect(
     page.getByRole("button", { name: "수정된 습관 실천 취소", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
@@ -277,11 +282,12 @@ test("editing, star cancellation, plain completion, deferred reminders, theme an
     has: page.getByRole("heading", { name: "수정된 습관", exact: true }),
   });
   await expect(card).toContainText("회귀 확인 메모");
-  await expect(card).toContainText("실천 완료");
+  await expect(card.locator(".daily-check")).toHaveAttribute("aria-pressed","true");
   await expect(card).toContainText("23:59");
   await expect(
     page.getByRole("button", { name: "라이트 모드로 전환", exact: true }),
   ).toBeVisible();
+  await page.getByRole("button", { name: "수정된 습관 기록 옵션", exact: true }).click();
   await page
     .getByRole("button", { name: "수정된 습관 수정", exact: true })
     .click();
@@ -402,7 +408,7 @@ test.describe("05:00 record-day boundary", () => {
     },habit);
     await page.clock.setFixedTime(new Date("2026-11-30T23:59:00+09:00"));
     await openHome(page);
-    const date = page.locator(".page-intro .eyebrow");
+    const date = page.locator(".home-date");
     await expect(date).toContainText("11월 30일");
     await expect(page.getByRole("heading",{name:"늦은 독서",exact:true})).toBeVisible();
     await page.clock.setFixedTime(new Date("2026-12-01T01:00:00+09:00"));

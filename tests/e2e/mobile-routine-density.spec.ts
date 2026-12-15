@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 
 for (const width of [320, 390, 430]) {
   for (const theme of ["light", "dark"] as const) {
-    test(`B4.4 normal mobile spacing ${width}px / ${theme}`, async ({ page }) => {
+    test(`V3.1 normal mobile spacing ${width}px / ${theme}`, async ({ page }) => {
       await page.setViewportSize({ width, height: 844 });
       await openHome(page);
       await expect(page.getByRole("button", { name: "새 습관 추가", exact: true })).toBeEnabled();
@@ -14,8 +14,8 @@ for (const width of [320, 390, 430]) {
       await page.getByRole("tab", { name: "전체", exact: true }).click();
       const root = page.locator(".byeolharu");
       await expect(root).not.toHaveClass(/compact-view/);
-      await expect(page.locator(".dashboard-layout")).toHaveCSS("margin-top", "16px");
-      await expect(page.locator(".routine-heading")).toHaveCSS("margin-bottom", "12px");
+      await expect(page.locator(".dashboard-layout")).toHaveCSS("margin-top", "12px");
+      await expect(page.locator(".routine-heading")).toHaveCSS("margin-bottom", "6px");
       await expect(page.locator(".tabs + #routine-panel")).toHaveCSS("margin-top", "12px");
       await expect(page.locator(".normal-habit-list")).toHaveCSS("row-gap", "10px");
       await expect(page.locator(".normal-pending-list")).toHaveCSS("row-gap", "10px");
@@ -38,16 +38,16 @@ for (const width of [320, 390, 430]) {
   }
 }
 
-test("B4.4 leaves the existing compact view density untouched", async ({ page }) => {
+test("V3.1 compact view spacing", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.addInitScript(() => localStorage.setItem("byeolharu_compact_view_v1", "1"));
   await openHome(page);
   await expect(page.locator(".compact-habit-list")).toBeVisible();
   await expect(page.locator(".byeolharu")).toHaveClass(/compact-view/);
-  await expect(page.locator(".dashboard-layout")).toHaveCSS("margin-top", "13px");
-  await expect(page.locator(".routine-heading")).toHaveCSS("margin-bottom", "8px");
-  await expect(page.locator(".compact-habit-list")).toHaveCSS("row-gap", "7px");
-  await expect(page.locator(".tabs + #routine-panel")).toHaveCSS("margin-top", "16px");
+  await expect(page.locator(".dashboard-layout")).toHaveCSS("margin-top", "6px");
+  await expect(page.locator(".routine-heading")).toHaveCSS("margin-bottom", "3px");
+  await expect(page.locator(".compact-habit-list")).toHaveCSS("row-gap", "6px");
+  await expect(page.locator(".tabs + #routine-panel")).toHaveCSS("margin-top", "8px");
   await expect(page.locator(".closing-footer")).toBeHidden();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });

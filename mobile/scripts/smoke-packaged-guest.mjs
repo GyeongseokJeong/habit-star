@@ -69,7 +69,7 @@ try {
       bottomPadding: parseFloat(getComputedStyle(root).paddingBottom)
     };
   });
-  assert.equal(header.height,68,"Packaged Android header uses safe-viewport height");
+  assert.equal(header.height,58,"Packaged Android uses the shared mobile header in its safe viewport");
   assert.equal(header.topPadding,0,"Native inset must not be added again via CSS");
   assert.ok(header.brandTop>=0,"Logo must remain inside the safe WebView viewport");
   assert.ok(header.bottomPadding>=16,"Scroll content needs footer breathing room");

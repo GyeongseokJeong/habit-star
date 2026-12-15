@@ -98,10 +98,7 @@ test("normal view groups completed habits below pending and preserves their orde
   await page.getByRole("button", { name: `${book} 실천하기` }).click();
   await expect.poll(pendingTitles).toEqual([stretch]);
   const fold = page.locator(".normal-done-toggle");
-  await expect(fold).toContainText("완료한 습관 1개");
-  await expect(fold).toHaveAttribute("aria-expanded", "false");
-  await expect(page.locator(".normal-completed-list")).toHaveCount(0);
-  await fold.click();
+  await expect(fold).toHaveCount(0);
   await expect.poll(completedTitles).toEqual([book]);
 
   await page.getByRole("tab", { name: "전체", exact: true }).click();
@@ -113,8 +110,7 @@ test("normal view groups completed habits below pending and preserves their orde
   await page.reload();
   await page.getByRole("tab", { name: "밤", exact: true }).click();
   await expect.poll(pendingTitles).toEqual([stretch]);
-  await expect(page.locator(".normal-done-toggle")).toBeVisible();
-  await page.locator(".normal-done-toggle").click();
+  await expect(page.locator(".single-completed")).toBeVisible();
   await page.getByRole("button", { name: `${book} 실천 취소` }).click();
   await expect.poll(pendingTitles).toEqual([book, stretch]);
   await expect(page.locator(".normal-done-toggle")).toHaveCount(0);
@@ -170,7 +166,7 @@ for (const width of [320, 395]) {
       }
       await page.getByRole("tab", { name: "달력" }).click();
       await expect(
-        page.getByRole("heading", { name: "차곡차곡 쌓인 나의 별 5" }),
+        page.getByRole("heading", { name: "차곡차곡 쌓인 나의 별" }),
       ).toBeVisible();
       const dimensions = await page.evaluate(() => {
         const grid = document.querySelector(".expanded .calendar-grid.days")!;
@@ -222,7 +218,10 @@ test("time-of-day tabs update their heading and visible habit count", async ({
   ]) {
     await page.getByRole("tab", { name: tab, exact: true }).click();
     await expect(page.locator(".routine-heading h2")).toContainText(heading);
-    await expect(page.locator(".routine-heading h2 > span")).toHaveText(count);
+    await expect(page.locator(".routine-heading h2 > span")).toHaveCount(0);
+    const toggle = page.locator(".normal-done-toggle");
+    if (await toggle.isVisible()) await toggle.click();
+    await expect(page.locator(".normal-habit-list .habit-card")).toHaveCount(Number(count));
     await expect(page.locator(".matrix-panel")).toHaveCount(0);
     await expect(
       page.getByRole("tab", { name: tab, exact: true }),
@@ -250,6 +249,7 @@ test("legacy custom emoji remains selected without changing the original", async
     localStorage.setItem("byeolharu_v1_day", "2026-01-01");
   }, raw);
   await openHome(page);
+  await page.getByRole("button", { name: "나만의 이모지 기록 옵션", exact: true }).click();
   await page
     .getByRole("button", { name: "나만의 이모지 수정", exact: true })
     .click();
@@ -268,7 +268,7 @@ test("install action is only in settings when a real prompt is available", async
 }) => {
   await openHome(page);
   await page.getByRole("tab", { name: "전체", exact: true }).click();
-  await page.locator(".normal-done-toggle").click();
+  await expect(page.locator(".single-completed")).toBeVisible();
   await expect(
     page.getByRole("heading", { name: "미온수 한 잔 & 영양제", exact: true }),
   ).toBeVisible();

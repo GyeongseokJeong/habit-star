@@ -89,7 +89,7 @@ test("normal-view keyboard rating keeps focus when the completed card moves", as
   }))).toEqual({ focused: true, connected: true });
 });
 
-test("completed reflection restores focus to the stable tab when its card folds", async ({ page }) => {
+test("completed reflection restores focus to the stable tab when its card moves", async ({ page }) => {
   await openHome(page);
   await page.getByRole("tab", { name: "밤", exact: true }).click();
   const opener = page.locator(".normal-pending-list .habit-card .card-content").first();
@@ -100,7 +100,7 @@ test("completed reflection restores focus to the stable tab when its card folds"
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: "실천 완료" }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(page.locator(".normal-done-toggle")).toBeVisible();
+  await expect(page.locator(".single-completed")).toBeVisible();
   await expect(page.getByRole("tab", { name: "밤", exact: true })).toBeFocused();
 });
 
@@ -109,7 +109,7 @@ test("keyboard completing the last current-period habit keeps focus on the stabl
   await openHome(page);
   await expect(page.getByRole("button", { name: "새 습관 추가", exact: true })).toBeEnabled();
   await page.getByRole("tab", { name: "낮", exact: true }).click();
-  await page.locator(".normal-done-toggle").click();
+  await expect(page.locator(".normal-done-toggle")).toHaveCount(0);
   const completed = page.locator(".normal-completed-list .habit-card").first();
   const title = (await completed.locator("h3").innerText()).trim();
   await completed.getByRole("button", { name: title + " 실천 취소" }).click();
@@ -125,7 +125,7 @@ test("keyboard completing the last current-period habit keeps focus on the stabl
 });
 
 for (const width of [320, 390, 430]) {
-  test(`completed habit status stays with its metadata at ${width}px without stealing title space`, async ({ page }) => {
+  test(`completed habit has a single checked control at ${width}px without stealing title space`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
     await openHome(page);
     await page.getByRole("tab", { name: "전체", exact: true }).click();
@@ -137,7 +137,7 @@ for (const width of [320, 390, 430]) {
     const completed = page.locator(".normal-completed-list .habit-card").filter({ has: page.getByRole("heading", { name: title, exact: true }) });
     await expect(completed).toBeVisible();
     await expect(completed.locator(".card-actions .status-pill")).toHaveCount(0);
-    await expect(completed.locator(".card-meta-row .status-pill.done")).toHaveText(/실천 완료/);
+    await expect(completed.locator(".daily-check")).toHaveAttribute("aria-pressed", "true");
     await expect(completed.locator(".card-meta-row .time-badge")).toBeVisible();
     const layout = await completed.evaluate((card) => {
       const title = card.querySelector(".card-content")!.getBoundingClientRect();
@@ -158,9 +158,9 @@ for (const width of [320, 390, 430]) {
     await expect(completed.locator(".card-content")).toBeFocused();
     await expect(completed.locator(".card-content")).toHaveCSS("outline-style", "solid");
     await page.keyboard.press("Tab");
-    await completed.getByRole("button", { name: title + " 수정" }).focus();
-    await expect(completed.getByRole("button", { name: title + " 수정" })).toBeFocused();
-    await expect(completed.getByRole("button", { name: title + " 수정" })).toHaveCSS("outline-style", "solid");
+    await completed.getByRole("button", { name: title + " 기록 옵션" }).focus();
+    await expect(completed.getByRole("button", { name: title + " 기록 옵션" })).toBeFocused();
+    await expect(completed.getByRole("button", { name: title + " 기록 옵션" })).toHaveCSS("outline-style", "solid");
   });
 }
 
