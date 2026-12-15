@@ -8,6 +8,8 @@ for (const width of [320, 390, 430]) {
     await page.getByRole("button", { name: "새 습관 추가", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "나를 위한 새로운 습관" });
     const days = dialog.getByRole("group", { name: "반복할 요일" });
+    await expect(days).toHaveCount(0);
+    await dialog.getByRole("button",{name:"직접 선택"}).click();
     const dayButtons = days.getByRole("button");
     await expect(dayButtons).toHaveCount(7);
 

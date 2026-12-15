@@ -48,6 +48,14 @@ public final class Vectors {
       check(ByeolharuWidgetCompletionDisplay.resolve(mode.value,true,true)==mode,"stored mode wins");
       check(ByeolharuWidgetCompletionDisplay.resolve(mode.value,false,false)==mode,"restored draft wins");
     }
+    Row flexible=new Row("x","anytime","reading",false);
+    Row fixed=new Row("z","night","reading",false);
+    for(String tab:List.of("all","morning","day","night")) {
+      List<Row> filtered=ByeolharuWidgetCompletionDisplay.forPeriod(List.of(flexible,fixed),tab,row->row.group);
+      check(keys(filtered).equals(tab.equals("all") || tab.equals("night") ? "z,x" : "x"),"period ordering");
+      check(filtered.get(filtered.size()-1)==flexible,"same command across tabs");
+    }
+    check(view(ByeolharuWidgetCompletionDisplay.forPeriod(List.of(new Row("x","anytime","r",true)),"day",r->r.group),HIDE).isEmpty(),"completed flexible row hidden");
     // Identical titles are intentionally irrelevant to click identity.
     Row a=new Row("a","morning","same title",true);
     Row b=new Row("b","night","same title",false);

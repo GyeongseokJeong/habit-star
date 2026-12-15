@@ -52,7 +52,7 @@ export function buildWrapupCandidates(snapshot, { now = new Date(), daysAhead = 
     if (!cfg[group].enabled) continue;
     const atTime = cfg[group].time;
     const eligible = snapshot.habits.filter((habit) =>
-      habit && habit.timeGroup === group &&
+      habit && !habit.anytime && habit.timeGroup === group &&
       habit.alarmEnabled === true &&
       typeof habit.scheduledTime === "string" &&
       recordClockMinutes(habit.scheduledTime) < recordClockMinutes(atTime)

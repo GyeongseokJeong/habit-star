@@ -35,7 +35,7 @@ export function StarlitHero({
     if (!layer.getAnimations || layer.getAnimations({ subtree: true }).some(a => a.playState === "running" || a.pending)) return;
     layer.querySelectorAll("g").forEach((star, index) => {
       star.animate(
-        [{ opacity: 0 }, { opacity: 0.85, offset: 0.42 }, { opacity: 0 }],
+        [{ opacity: 0 }, { opacity: 0.98, offset: 0.42 }, { opacity: 0 }],
         pulseTiming(index, lights.length),
       );
     });

@@ -1,5 +1,15 @@
 import type { TimeGroup } from "./domain";
 
+type Routine = { timeGroup: TimeGroup; anytime?: boolean };
+export type RoutinePeriod = TimeGroup | "anytime";
+export function routinePeriod(habit: Routine): RoutinePeriod {
+  return habit.anytime ? "anytime" : habit.timeGroup;
+}
+
+export function visibleInRoutine(habit: Routine, tab: string): boolean {
+  return tab === "all" || tab === "matrix" || habit.anytime === true || habit.timeGroup === tab;
+}
+
 /** The user's configured time zone takes priority over the device time zone. */
 export function currentTimeGroup(now: Date, timezone?: string): TimeGroup {
   const hour = timezone
@@ -20,11 +30,11 @@ export function currentTimeGroup(now: Date, timezone?: string): TimeGroup {
 /** Prefer a useful list on launch; never strand the user in an empty time tab. */
 export function initialRoutineTab(
   now: Date,
-  scheduledHabits: ReadonlyArray<{ timeGroup: TimeGroup }>,
+  scheduledHabits: ReadonlyArray<Routine>,
   timezone?: string,
 ): "all" | TimeGroup {
   const current = currentTimeGroup(now, timezone);
-  return scheduledHabits.some((habit) => habit.timeGroup === current)
+  return scheduledHabits.some((habit) => routinePeriod(habit) === current)
     ? current
     : "all";
 }
@@ -45,7 +55,7 @@ export function startupDataReady(
  * Night spans midnight: from 00:00–04:59, the record day's morning/day have ended.
  * Callers pass today's scheduled habits only; no stored records are changed.
  */
-export function countEarlierPendingHabits<T extends { timeGroup: TimeGroup; completed: boolean }>(
+export function countEarlierPendingHabits<T extends Routine & { completed: boolean }>(
   tab: "all" | TimeGroup | "matrix",
   scheduledHabits: ReadonlyArray<T>,
   localHour: number,
@@ -58,7 +68,7 @@ export function countEarlierPendingHabits<T extends { timeGroup: TimeGroup; comp
   if (!includeMorning && !includeDay) return 0;
 
   return scheduledHabits.filter((habit) =>
-    ((includeMorning && habit.timeGroup === "morning") ||
+    !habit.anytime && ((includeMorning && habit.timeGroup === "morning") ||
       (includeDay && habit.timeGroup === "day")) &&
     !isCompleted(habit)
   ).length;
@@ -68,11 +78,11 @@ export function countEarlierPendingHabits<T extends { timeGroup: TimeGroup; comp
  * Count other time groups' still-scheduled habits after this tab is complete.
  * Includes upcoming periods, but never previews their habit cards here.
  */
-export function countOtherPendingHabits<T extends { timeGroup: TimeGroup; completed: boolean }>(
+export function countOtherPendingHabits<T extends Routine & { completed: boolean }>(
   tab: "all" | TimeGroup | "matrix",
   scheduledHabits: ReadonlyArray<T>,
   isCompleted: (habit: T) => boolean = (habit) => habit.completed,
 ): number {
   if (tab === "all" || tab === "matrix") return 0;
-  return scheduledHabits.filter((habit) => habit.timeGroup !== tab && !isCompleted(habit)).length;
+  return scheduledHabits.filter((habit) => !visibleInRoutine(habit, tab) && !isCompleted(habit)).length;
 }

@@ -3,7 +3,10 @@ export type Habit = {
   id: string;
   title: string;
   icon: string;
+  // Keep the legacy period for older clients. With anytime, scheduledTime
+  // is only a reminder clock and never determines which tab owns the habit.
   timeGroup: TimeGroup;
+  anytime?: boolean;
   scheduledTime?: string;
   repeatDays?: number[];
   alarmEnabled: boolean;
@@ -16,6 +19,7 @@ export type HabitSettingsPatch = Pick<
   | "title"
   | "icon"
   | "timeGroup"
+  | "anytime"
   | "repeatDays"
   | "scheduledTime"
   | "alarmEnabled"
@@ -31,6 +35,7 @@ export function applyHabitSettings(
     title: patch.title,
     icon: patch.icon,
     timeGroup: patch.timeGroup,
+    anytime: patch.anytime,
     repeatDays: patch.repeatDays,
     scheduledTime: patch.scheduledTime,
     alarmEnabled: patch.alarmEnabled,
@@ -116,6 +121,7 @@ export function isHabit(v: unknown): v is Habit {
     typeof h.title === "string" &&
     typeof h.icon === "string" &&
     ["morning", "day", "night"].includes(h.timeGroup) &&
+    (h.anytime === undefined || typeof h.anytime === "boolean") &&
     Number.isInteger(h.rating) &&
     h.rating >= 0 &&
     h.rating <= 5 &&
@@ -158,6 +164,9 @@ export function definition(h: Habit, position: number): Payload {
     title: h.title,
     icon: h.icon,
     timeGroup: h.timeGroup,
+    // Explicit false is required for a pending switch back to a fixed period:
+    // an omitted key would let an older pull resurrect the previous true.
+    ...(h.anytime !== undefined && { anytime: h.anytime }),
     scheduledTime: h.scheduledTime ?? null,
     ...(h.repeatDays === undefined ? {} : { repeatDays: h.repeatDays }),
     alarmEnabled: h.alarmEnabled,
@@ -199,7 +208,7 @@ export function same(a: unknown, b: unknown): boolean {
     Object.keys(x).every((k) => same(x[k], y[k]))
   );
 }
-// Returns null instead of choosing a winner for overlapping edits.
+// Mirror private.merge in PostgreSQL. The RPC is authoritative for sync.
 export function merge(
   base: Payload,
   local: Payload,
@@ -209,12 +218,17 @@ export function merge(
   for (const k of new Set([...Object.keys(base), ...Object.keys(local)])) {
     if (same(base[k], local[k])) continue;
     const group =
-      k === "completed" || k === "rating" ? ["completed", "rating"] : [k];
+      k === "completed" || k === "rating" ? ["completed", "rating"] :
+      (base.anytime || local.anytime || remote.anytime) &&
+      ["timeGroup", "anytime", "scheduledTime", "alarmEnabled"].includes(k)
+        ? ["timeGroup", "anytime", "scheduledTime", "alarmEnabled"] : [k];
     if (
-      group.some((f) => !same(base[f], remote[f]) && !same(local[f], remote[f]))
+      group.some((f) => !same(base[f], remote[f])) &&
+      group.some((f) => !same(local[f], remote[f]))
     )
       return null;
-    result[k] = local[k];
+    if (k === "anytime" && !(k in local)) delete result[k];
+    else result[k] = local[k];
   }
   return result;
 }

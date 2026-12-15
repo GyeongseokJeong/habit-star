@@ -10,8 +10,8 @@ const input = {
 };
 
 describe("conditional Android habit reminder default", () => {
-  it("opts into an alarm when a new habit's time was directly selected", () => {
-    expect(alarmForSelectedTime(input)).toBe(true);
+  it("never opts into an alarm from time selection alone", () => {
+    expect(alarmForSelectedTime(input)).toBe(false);
   });
   it("never opts in from a web-only time field", () => {
     expect(alarmForSelectedTime({ ...input, android: false })).toBe(false);

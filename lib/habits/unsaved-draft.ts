@@ -8,7 +8,7 @@ export function hasUnsavedHabitSettings(
   const days = (value: number[] | undefined) => [...(value ?? [])].sort((a, b) => a - b).join(",");
   return initial.title !== draft.title ||
     initial.icon !== draft.icon ||
-    initial.timeGroup !== draft.timeGroup ||
+    initial.timeGroup !== draft.timeGroup || Boolean(initial.anytime) !== Boolean(draft.anytime) ||
     (initial.scheduledTime ?? "") !== (draft.scheduledTime ?? "") ||
     Boolean(initial.alarmEnabled) !== Boolean(draft.alarmEnabled) ||
     days(initial.repeatDays) !== days(draft.repeatDays);

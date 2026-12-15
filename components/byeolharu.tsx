@@ -8,7 +8,7 @@ import { addCalendarDays as shift } from "@/lib/habits/record-day";
 import { CompletedGroup } from "./completed-group";
 import { CheckSparkles, playCheckSparkles } from "./check-sparkles";
 import { useHomeNotice } from "./home-notice";
-import { HABIT_ICONS, QUICK_HABIT_ICONS, QUICK_TEMPLATES, TEMPLATE_GROUPS } from "@/lib/habits/habit-templates";
+import { HABIT_ICONS, QUICK_HABIT_ICONS, QUICK_TEMPLATES, TEMPLATE_GROUPS, type HabitTemplate } from "@/lib/habits/habit-templates";
 import { ruleLabel, ruleUnit, limitActivity } from "@/lib/habits/weekly-labels";
 import { WeeklySection, WeeklyConfirmation, WeeklyReview, WeeklyDetail, dateLabel, type WeeklyPage } from "./weekly-habits";
 import type { NativeStarlightSave } from "@/lib/constellation/starlight-png";
@@ -68,10 +68,10 @@ import type { NativeUpdateControls } from "@/lib/habits/native-app-update";
 import type { NativeReminderControls } from "@/lib/habits/native-reminder-controls";
 import { resolveHabitReminder, type HabitReminderNavigation } from "@/lib/habits/reminder-navigation";
 import { alarmForSelectedTime } from "@/lib/habits/alarm-default-policy";
-import { scheduledTimeGroup, templateGroupForTime, timeForSelectedGroup } from "@/lib/habits/habit-editor-time";
+import { scheduledTimeGroup, timeForSelectedGroup } from "@/lib/habits/habit-editor-time";
 import { AccountPanel, type AccountPage } from "@/components/account/account-panel";
 import { ConfirmDialog } from "@/components/confirm-dialog";
-import { ReminderPermissionDialog, useReminderPermissionGuide } from "@/components/reminder-permission-dialog";
+import { useReminderPermissionGuide } from "@/components/reminder-permission-dialog";
 import { THEME_PREFERENCE_KEY, parseThemePreference, resolveTheme, type ThemePreference } from "@/lib/theme-preference";
 import { allocateCollectionGrowth, lockedCollectionId, needsFirstCollectionChoice, storedCollectionPeak } from "@/lib/constellation/collection-growth";
 import { COLLECTION_FIRST_CHOICE_POINTS, COLLECTION_CHOICE_INTERVAL } from "@/lib/constellation/collection-choice-policy";
@@ -79,7 +79,7 @@ import { BASE_COLLECTIONS, DEFAULT_COLLECTION, resolveCollection, collectionAcce
 import { FirstCollectionDialog } from "@/components/constellation-collection-selector";
 import { StarlitHero } from "@/components/starlit-hero";
 import { calendarDayKey, recordDayKey, zonedParts } from "@/lib/habits/record-day.js";
-import { countEarlierPendingHabits, countOtherPendingHabits, currentTimeGroup, initialRoutineTab, startupDataReady } from "@/lib/habits/time-tab";
+import { countEarlierPendingHabits, countOtherPendingHabits, initialRoutineTab, startupDataReady, visibleInRoutine, type RoutinePeriod } from "@/lib/habits/time-tab";
 import { getFirstUseState, canCelebrateFirstPractice } from "@/lib/habits/onboarding";
 import { sortHabitsForDisplay } from "@/lib/habits/display-order";
 import { ConstellationGrowthView } from "@/components/constellation-growth-view";
@@ -93,10 +93,9 @@ import { SyncNotice } from "@/components/sync-notice";
 import { StarlightLoading, StarlightSyncProgress } from "@/components/starlight-loading";
 import { startupLoadingView } from "@/lib/habits/starlight-loading";
 export type { Habit, TimeGroup } from "@/lib/habits/domain";
-const FIRST_PRACTICE_FEEDBACK_MS = 3400;
-const FIRST_PRACTICE_HOLD_MS = 3600;
+const COMPLETION_HOLD_MS = 900;
+const FIRST_PRACTICE_MESSAGE = "첫 실천이에요! 작은 시작이 빛나요.";
 const FIRST_PRACTICE_SEEN_KEY = "byeolharu_first_practice_celebrated_v1:";
-const FIRST_HINT_DISMISS_KEY = "byeolharu_first_habit_hint_dismissed_v1:";
 type Tab = "all" | TimeGroup | "matrix";
 type InstallEvent = Event & {
   prompt: () => Promise<void>;
@@ -129,31 +128,9 @@ const REPEAT_PRESETS = [
   { label: "주말", days: WEEKDAYS.slice(5) },
 ];
 const uid = () => crypto.randomUUID();
-const initialHabits = (): Habit[] =>
-  [
-    // One completed and one pending example are enough to demonstrate both
-    // states without asking a new user to clean up five sample routines.
-    {
-      title: "미온수 한 잔 & 영양제",
-      icon: "💧",
-      timeGroup: "morning",
-      scheduledTime: "07:00",
-      alarmEnabled: true,
-      completed: true,
-      rating: 0,
-      memo: "일어나자마자 상쾌하게 비타민 충전",
-    },
-    {
-      title: "독서 30분 & TOP 50 책장",
-      icon: "📚",
-      timeGroup: "night",
-      scheduledTime: "21:30",
-      alarmEnabled: true,
-      completed: false,
-      rating: 0,
-      memo: "",
-    },
-  ].map((h) => ({ ...h, id: uid() }) as Habit);
+// Do not seed new installations. Legacy examples keep their original IDs and
+// remain removable through the existing explicit cleanup flow.
+const initialHabits = (): Habit[] => [];
 
 function Modal({
   title,
@@ -261,6 +238,7 @@ function UnsavedChangesPrompt({ onContinue, onDiscard }: {
 function HabitEditor({
   habit, weekly, today,
   defaultGroup,
+  initialTemplate,
   onSave,
   onDelete,
   onClose,
@@ -278,7 +256,8 @@ function HabitEditor({
   habit?: Habit;
   weekly?: ReturnType<WeeklyBook["definition"]>;
   today: string;
-  defaultGroup: TimeGroup;
+  defaultGroup: RoutinePeriod;
+  initialTemplate?: HabitTemplate;
   onSave: (draft: HabitSettingsPatch, meta?: { alarmPermissionDenied: boolean; alarmPermissionDeferred?: boolean; rule: Rule | null; widget: boolean; revision?: string }) => Promise<void>;
   onDelete?: () => void;
   onClose: () => void;
@@ -329,10 +308,12 @@ function HabitEditor({
   const [templateNotice, setTemplateNotice] = useState("");
   const [moreIcons, setMoreIcons] = useState(false);
   const [timeEdited, setTimeEdited] = useState(false);
+  const [periodChosen, setPeriodChosen] = useState(false);
   const [draft, setDraft] = useState<HabitSettingsPatch>(() => ({
-    title: habit?.title ?? "",
-    icon: habit?.icon ?? "🌱",
-    timeGroup: habit?.timeGroup ?? defaultGroup,
+    title: habit?.title ?? initialTemplate?.title ?? "",
+    icon: habit?.icon ?? initialTemplate?.icon ?? "🌱",
+    timeGroup: habit?.timeGroup ?? (defaultGroup === "anytime" ? initialTemplate?.timeGroup ?? "day" : defaultGroup),
+    anytime: habit ? !!habit.anytime : defaultGroup === "anytime",
     scheduledTime: habit?.scheduledTime,
     repeatDays: habit?.repeatDays ?? [...WEEKDAYS],
     alarmEnabled: habit?.alarmEnabled ?? false,
@@ -371,12 +352,44 @@ function HabitEditor({
   const matchesPreset = (days: number[]) =>
     WEEKDAYS.filter((day) => selectedDays.includes(day)).join() === days.join();
 
+  const [customDays, setCustomDays] = useState(() => !REPEAT_PRESETS.some(({days}) => matchesPreset(days)));
+  const templateToggle = useRef<HTMLButtonElement>(null);
+  const templateChosen = (template: HabitTemplate) => {
+    const next = template.rule;
+    setMode(next?.mode ?? "daily");
+    if (next) setTargets(prev => ({...prev,[next.mode]:next}));
+    setWidget(false);
+    const preserveName = nameEdited && Boolean(draft.title.trim());
+    setTemplateNotice(preserveName ? "작성한 이름은 유지하고 추천 설정만 적용했어요." : "");
+    setDraft(prev => {
+      // Preserve an explicitly selected period, including a reminder clock
+      // that must not reclassify an anytime habit.
+      const keepPeriod = timeEdited || periodChosen || (defaultGroup !== "anytime" && !next && template.anytime);
+      const anytime = keepPeriod ? prev.anytime : !!template.anytime;
+      const timeGroup = keepPeriod ? prev.timeGroup : template.timeGroup;
+      const scheduledTime = timeEdited ? prev.scheduledTime :
+        anytime ? (prev.alarmEnabled ? prev.scheduledTime : undefined) :
+        timeGroup === template.timeGroup ? template.scheduledTime : undefined;
+      return {
+        ...prev, title: preserveName ? prev.title : template.title, icon: template.icon,
+        timeGroup, anytime, scheduledTime,
+        alarmEnabled: !!scheduledTime && next?.mode !== "limit" && prev.alarmEnabled,
+      };
+    });
+    if (moreTemplates) {
+      setMoreTemplates(false);
+      requestAnimationFrame(() => {
+        templateToggle.current?.focus({preventScroll:true});
+        templateToggle.current?.scrollIntoView({block:"nearest"});
+      });
+    }
+  };
   const scheduledTimeField = (
     <label className="field habit-editor-time-field">
-      <span>예정 시간 <small id="habit-editor-time-optional">(선택)</small></span>
+      <span>{draft.anytime ? "알림 시간" : "예정 시간"} <small id="habit-editor-time-optional">{draft.anytime ? "" : "(선택)"}</small></span>
       <input
         type="time"
-        aria-label="예정 시간"
+        aria-label={draft.anytime ? "알림 시간" : "예정 시간"}
         aria-describedby="habit-editor-time-optional"
         value={draft.scheduledTime || ""}
         onChange={(e) => {
@@ -386,7 +399,7 @@ function HabitEditor({
           setDraft((prev) => ({
             ...prev,
             scheduledTime: time,
-            timeGroup: scheduledTimeGroup(time) ?? prev.timeGroup,
+            timeGroup: prev.anytime ? prev.timeGroup : scheduledTimeGroup(time) ?? prev.timeGroup,
             alarmEnabled: alarmForSelectedTime({
               isNewHabit: !habit,
               android: nativeAlarmEditor,
@@ -452,6 +465,7 @@ function HabitEditor({
                 title: draft.title.trim(),
                 icon: draft.icon,
                 timeGroup: draft.timeGroup,
+                ...(draft.anytime || habit?.anytime !== undefined ? {anytime: !!draft.anytime} : {}),
                 repeatDays: draft.repeatDays,
                 scheduledTime: draft.scheduledTime || undefined,
                 alarmEnabled: nativeAlarmEditor ? alarmEnabled : draft.alarmEnabled,
@@ -475,6 +489,7 @@ function HabitEditor({
               <button
                 type="button"
                 className="habit-editor-more"
+                ref={templateToggle}
                 aria-expanded={moreTemplates}
                 aria-controls="habit-editor-templates"
                 onClick={() => setMoreTemplates((prev) => !prev)}
@@ -504,31 +519,15 @@ function HabitEditor({
                     same(rule, template.rule ?? null) &&
                     draft.title === template.title &&
                     draft.icon === template.icon &&
-                    draft.timeGroup === template.timeGroup &&
+                    !!draft.anytime === !!template.anytime && (draft.anytime || draft.timeGroup === template.timeGroup) &&
                     draft.scheduledTime === template.scheduledTime
                   }
-                  onClick={() => {
-                    const next = template.rule;
-                    setMode(next?.mode ?? "daily");
-                    if (next) setTargets(prev => ({...prev, [next.mode]: next}));
-                    setWidget(false);
-                    const preserveName = nameEdited && Boolean(draft.title.trim());
-                    setTemplateNotice(preserveName ? "작성한 이름은 유지하고 추천 설정만 적용했어요." : "");
-                    setDraft((prev) => ({
-                      ...prev,
-                      title: preserveName ? prev.title : template.title,
-                      icon: template.icon,
-                      alarmEnabled: next?.mode === "limit" ? false : prev.alarmEnabled,
-                      // Preserve a manually chosen time and its matching group.
-                      timeGroup: templateGroupForTime(prev.scheduledTime, template.timeGroup, timeEdited),
-                      scheduledTime: timeEdited ? prev.scheduledTime : template.scheduledTime,
-                    }));
-                  }}
+                  onClick={() => templateChosen(template)}
                 >
                   <span aria-hidden="true">{template.icon}</span>
                   <span>{template.title}
                     {moreTemplates && templateGroup !== "기본" && (
-                      <small>{template.rule ? ruleLabel(template.rule, template.title) : "요일 지정 · " + template.scheduledTime}</small>
+                      <small>{template.rule ? ruleLabel(template.rule, template.title) : template.anytime ? "매일 · 언제든" : "요일 지정 · " + template.scheduledTime}</small>
                     )}
                   </span>
                 </button>
@@ -589,38 +588,39 @@ function HabitEditor({
             <fieldset className="habit-editor-time-group">
               <legend>시간대</legend>
               <div className="segmented">
-                {(Object.keys(GROUPS) as TimeGroup[]).map((group) => {
-                  const Icon = GROUPS[group].icon;
+                {(["anytime", "morning", "day", "night"] as const).map((group) => {
+                  const Icon = group === "anytime" ? Sparkles : GROUPS[group].icon;
+                  const selected = group === "anytime" ? !!draft.anytime : !draft.anytime && draft.timeGroup === group;
                   return (
-                    <button
-                      type="button"
-                      key={group}
-                      className={draft.timeGroup === group ? "selected" : ""}
-                      aria-pressed={draft.timeGroup === group}
-                      onClick={() => {
-                        if (draft.scheduledTime && scheduledTimeGroup(draft.scheduledTime) !== group) {
-                          setTimeEdited(true);
-                        }
-                        setDraft((prev) => ({
-                          ...prev,
-                          timeGroup: group,
+                    <button type="button" key={group} className={selected ? "selected" : ""}
+                      aria-pressed={selected} onClick={() => {
+                        if (selected) { setPeriodChosen(true); return; }
+                        setPeriodChosen(true);
+                        setTimeEdited(false);
+                        setDraft(prev => group === "anytime" ? {
+                          ...prev, anytime:true, scheduledTime:prev.alarmEnabled ? prev.scheduledTime : undefined,
+                        } : {
+                          ...prev, anytime:false, timeGroup:group,
                           scheduledTime: timeForSelectedGroup(prev.scheduledTime, group),
-                        }));
-                      }}
-                    >
-                      <Icon size={15} aria-hidden="true" /> {GROUPS[group].name}
+                        });
+                      }}>
+                      <Icon size={15} aria-hidden="true" /> {group === "anytime" ? "언제든" : GROUPS[group].name}
                     </button>
                   );
                 })}
               </div>
             </fieldset>
-            {habit && scheduledTimeField}
+            {habit && !draft.anytime && scheduledTimeField}
           </div>
           <fieldset className="wh-mode">
             <legend>반복 방식</legend>
             <div className="segmented">{(["daily","goal","limit"] as const).map((key,i)=>
               <button key={key} type="button" aria-pressed={mode===key} className={mode===key?"selected":""}
-                onClick={()=>setMode(key)}>{["요일 지정","주간 목표","주간 제한"][i]}</button>)}</div>
+                onClick={()=>{
+                  setMode(key);
+                  if (!habit && !periodChosen && !timeEdited && key !== "daily")
+                    setDraft(prev=>({...prev, anytime:true, scheduledTime:prev.alarmEnabled ? prev.scheduledTime : undefined}));
+                }}>{["요일 지정","주간 목표","주간 제한"][i]}</button>)}</div>
             {rule && <>
               <div className="wh-step">
                 <button type="button" aria-label="횟수 줄이기" disabled={rule.n<=min} onClick={()=>updateRule({n:rule.n-1})}>−</button>
@@ -651,18 +651,17 @@ function HabitEditor({
                 <button
                   type="button"
                   key={label}
-                  className={matchesPreset(days) ? "selected" : ""}
-                  aria-pressed={matchesPreset(days)}
-                  onClick={() => setDraft((prev) => ({ ...prev, repeatDays: [...days] }))}
+                  className={!customDays && matchesPreset(days) ? "selected" : ""}
+                  aria-pressed={!customDays && matchesPreset(days)}
+                  onClick={() => { setCustomDays(false); setDraft((prev) => ({ ...prev, repeatDays: [...days] })); }}
                 >
                   {label}
                 </button>
               ))}
+              <button type="button" className={customDays ? "selected" : ""} aria-pressed={customDays}
+                aria-expanded={customDays} onClick={()=>setCustomDays(true)}>직접 선택</button>
             </div>
-            {!REPEAT_PRESETS.some(({ days }) => matchesPreset(days)) && (
-              <span className="habit-editor-custom-days">직접 선택</span>
-            )}
-            <div className="repeat-weekdays" role="group" aria-label="반복할 요일">
+            {customDays && <div className="repeat-weekdays" role="group" aria-label="반복할 요일">
               {WEEKDAYS.map((day, index) => (
                 <button
                   type="button"
@@ -681,15 +680,15 @@ function HabitEditor({
                   {["월", "화", "수", "목", "금", "토", "일"][index]}
                 </button>
               ))}
-            </div>
+            </div>}
           </fieldset>}
-          {!habit && <div className="habit-editor-optional-time">{scheduledTimeField}</div>}
+          {!habit && !draft.anytime && <div className="habit-editor-optional-time">{scheduledTimeField}</div>}
           {nativeAlarmEditor && (
             <div className="habit-editor-alarm-row">
               <div className="compact-setting-row">
                 <span className="account-setting-heading">
                   <span>{mode==="limit"?"지난주 확인 알림":"이 습관 알림"}</span>
-                  <small>{!draft.scheduledTime ? "예정 시간을 먼저 선택해 주세요" :
+                  <small>{!draft.anytime && !draft.scheduledTime ? "예정 시간을 먼저 선택해 주세요" :
                     draft.alarmEnabled ? (nativeAlarmActive ? "설정한 시간에 알려드려요" : habit?.alarmEnabled
                       ? "저장된 알림 설정을 유지해요. 기기 권한을 확인해 주세요." : "저장할 때 알림 권한을 확인해요") :
                     "알림 없이 습관만 기록해요"}</small>
@@ -700,13 +699,13 @@ function HabitEditor({
                   role="switch"
                   aria-label="이 습관 알림"
                   aria-checked={Boolean(draft.alarmEnabled)}
-                  disabled={alarmChecking || (!draft.scheduledTime && !draft.alarmEnabled)}
+                  disabled={alarmChecking || (!draft.anytime && !draft.scheduledTime && !draft.alarmEnabled)}
                   onClick={() => {
                     if (alarmCheckingRef.current) return;
                     setAlarmTouched(true);
                     if (draft.alarmEnabled) {
                       alarmCheckedTime.current = undefined;
-                      setDraft((prev) => ({ ...prev, alarmEnabled: false }));
+                      setDraft((prev) => ({ ...prev, alarmEnabled: false, scheduledTime: prev.anytime ? undefined : prev.scheduledTime }));
                       setAlarmNotice("");
                       return;
                     }
@@ -717,8 +716,9 @@ function HabitEditor({
                       try {
                         const enabled = await enableNativeAlarm(true);
                         if (enabled && isCurrentEditorScope()) {
-                          alarmCheckedTime.current = draft.scheduledTime;
-                          setDraft((prev) => ({ ...prev, alarmEnabled: true }));
+                          const reminderTime = draft.scheduledTime || "09:00";
+                          alarmCheckedTime.current = reminderTime;
+                          setDraft((prev) => ({ ...prev, alarmEnabled: true, scheduledTime:reminderTime }));
                         }
                         else setAlarmNotice("Android 알림 사용을 허용한 뒤 다시 켜주세요.");
                       } catch {
@@ -731,6 +731,7 @@ function HabitEditor({
                   }}
                 ><span className="compact-switch-track" aria-hidden="true"><span className="compact-switch-thumb" /></span></button>
               </div>
+              {draft.anytime && draft.alarmEnabled && scheduledTimeField}
               {alarmNotice && <p className="account-note" role="status">{alarmNotice}</p>}
             </div>
           )}
@@ -741,7 +742,7 @@ function HabitEditor({
           </button>
         )}
         <div className="habit-editor-footer">
-          <button type="submit" className="primary full" disabled={alarmChecking}>
+          <button type="submit" className="primary full" disabled={alarmChecking || !draft.title.trim() || !!(rule && !validRule(rule))}>
             <Check size={18} />
             {alarmChecking ? "저장 중…" : habit ? "수정 완료" : "새 습관 추가하기"}
           </button>
@@ -769,6 +770,7 @@ function HabitDetail({
   fallbackFocusId: string;
   guardUnsaved?: boolean;
 }) {
+  const [periodChosen, setPeriodChosen] = useState(false);
   const [draft, setDraft] = useState<DailyRecordPatch>({
     rating: habit.rating,
     completed: habit.completed,
@@ -865,6 +867,7 @@ function HabitTimeMeta({
   habit: Habit;
   showTimeGroup: boolean;
 }) {
+  if (habit.anytime) return <span className="time-badge">언제든</span>;
   return (
     <span className="time-badge">
       {habit.scheduledTime ? (
@@ -900,13 +903,12 @@ function DailyCheck({ habit, onChange }: { habit: Habit; onChange: (keyboard: bo
 }
 
 function HabitCard({
-  habit, showTimeGroup, compact = false, onCheck, onOpen, isSample, firstPractice,
+  habit, showTimeGroup, compact = false, onCheck, onOpen, isSample,
 }: {
   habit: Habit;
   showTimeGroup: boolean;
   compact?: boolean;
   isSample?: boolean;
-  firstPractice?: boolean;
   onCheck: (keyboard: boolean, button: HTMLButtonElement) => void;
   onOpen: () => void;
 }) {
@@ -936,9 +938,6 @@ function HabitCard({
         )}
       </button>
       {compact ? check : <div className="card-check">{check}</div>}
-      {firstPractice && <p className={"habit-first-practice" + (compact ? " compact-first-practice" : "")} role="status">
-        <Sparkles size={14} aria-hidden="true" /> 첫 실천이에요! 작은 시작이 빛나요.
-      </p>}
     </article>
   );
 }
@@ -1148,10 +1147,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
   } | null>(null);
   const timelineReturn = useRef<{ control: string; scroll: number } | null>(null);
   const [celebration, setCelebration] = useState<{ stage: number; scope: string; day: string; collectionId: string } | null>(null);
-  const [firstPractice, setFirstPractice] = useState<{ id: string; scope: string; day: string } | null>(null);
-  const firstPracticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const firstPracticeSeen = useRef(new Set<string>());
-  const [hintDismissal, setHintDismissal] = useState<{ scope: string; dismissed: boolean } | null>(null);
   const [sampleCleanupOpen, setSampleCleanupOpen] = useState(false);
   const [sampleCleanupBusy, setSampleCleanupBusy] = useState(false);
   const celebrationTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -1185,9 +1181,11 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
     setTimelineNav(null);
   }, [ready, nativeReminderNavigation]);
   const [month, setMonth] = useState(new Date(2026, 10, 1));
+  const [initialTemplate, setInitialTemplate] = useState<HabitTemplate>();
   const [editing, setEditingState] = useState<Habit | "new" | null>(null);
   const editorDay = useRef("");
-  const setEditing = (value: Habit | "new" | null) => {
+  const setEditing = (value: Habit | "new" | null, template?: HabitTemplate) => {
+    setInitialTemplate(template);
     if (value) editorDay.current = app.snapshot?.day ?? "";
     setEditingState(value);
   };
@@ -1197,8 +1195,6 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
   const [pastDate, setPastDate] = useState<string | null>(null);
   const [installEvent, setInstallEvent] = useState<InstallEvent | null>(null);
   const [storageWarning, setStorageWarning] = useState(false);
-  const [startupPermissionBusy, setStartupPermissionBusy] = useState(false);
-  const startupPermissionBusyRef = useRef(false);
   const [completionOverrides, setCompletionOverrides] = useState<
     Map<string, { rating: number; completed: boolean; scope: string; day: string }>
   >(new Map());
@@ -1222,24 +1218,6 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
       setEditingState(null);
     }
   }, [scope]);
-  // A dismissed first-use hint stays dismissed for this local account scope.
-  useEffect(() => {
-    let dismissed = false;
-    try {
-      dismissed = localStorage.getItem(FIRST_HINT_DISMISS_KEY + scope) === "1";
-    } catch {
-      // A blocked display preference must not affect habit data.
-    }
-    setHintDismissal({ scope, dismissed });
-  }, [scope]);
-  const dismissFirstHint = () => {
-    setHintDismissal({ scope, dismissed: true });
-    try {
-      localStorage.setItem(FIRST_HINT_DISMISS_KEY + scope, "1");
-    } catch {
-      // Still dismissed for this session.
-    }
-  };
   const hasCelebratedFirstPractice = (actionScope: string) => {
     if (firstPracticeSeen.current.has(actionScope)) return true;
     try {
@@ -1288,7 +1266,6 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
       window.removeEventListener("beforeinstallprompt", install);
       appearance.removeEventListener("change", onAppearanceChange);
       if (celebrationTimer.current) clearTimeout(celebrationTimer.current);
-      if (firstPracticeTimer.current) clearTimeout(firstPracticeTimer.current);
       if (compactFocusTimer.current) clearTimeout(compactFocusTimer.current);
       if (normalFocusTimer.current) clearTimeout(normalFocusTimer.current);
       if (completedGroupNudgeTimer.current) clearTimeout(completedGroupNudgeTimer.current);
@@ -1346,7 +1323,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
   };
 
   // Transient UI acknowledgement only; an existing completed history never replays it.
-  const celebrateFirstPractice = (id: string, actionScope: string, actionDay: string) => {
+  const markFirstPractice = (actionScope: string) => {
     if (activeScope.current !== actionScope || hasCelebratedFirstPractice(actionScope)) return;
     // Set only after a successful persisted completion; a later undo/retry must
     // not celebrate again, even when the current completed entry is removed.
@@ -1356,9 +1333,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
     } catch {
       // The in-memory gate still prevents duplicates this session.
     }
-    setFirstPractice({ id, scope: actionScope, day: actionDay });
-    if (firstPracticeTimer.current) clearTimeout(firstPracticeTimer.current);
-    firstPracticeTimer.current = setTimeout(() => setFirstPractice(null), FIRST_PRACTICE_FEEDBACK_MS);
+    return true;
   };
 
   const toggleCompletion = (id: string, button: HTMLButtonElement) => {
@@ -1373,7 +1348,6 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
     const rating = completed ? (uncheckedRatings.get(id) ?? pending.rating) : 0;
     if (!completed) {
       setCelebration(null);
-      if (firstPractice?.id === id) setFirstPractice(null);
     }
     const earnedStage = app.snapshot && earnedStageFromCompletion(
       app.snapshot, visibleHabits,
@@ -1403,7 +1377,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
         heldCompletionRef.current = nextHeld;
         setHeldCompletion(nextHeld);
         reorderTimers.current.delete(id);
-      }, firstCompletion ? FIRST_PRACTICE_HOLD_MS : 700),
+      }, COMPLETION_HOLD_MS),
     );
 
     const previousWrite = completionWrites.current.get(id) ?? Promise.resolve();
@@ -1425,7 +1399,8 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
         // A failed or superseded write must leave the rating available for retry.
         if (completed && completionOverridesRef.current.get(id) === override) uncheckedRatings.delete(id);
         if (completionOverridesRef.current.get(id) === override) {
-          showToast(habit.title + (completed ? " · 실천 완료" : " · 실천 취소"), async () => {
+          const first = firstCompletion && markFirstPractice(scope);
+          showToast(first ? FIRST_PRACTICE_MESSAGE : habit.title + (completed ? " 완료" : " 실천 취소"), async () => {
             if (completionOverridesRef.current.has(id)) throw Error("stale_record");
             await setHabits((prev) => prev.map((item) => {
               if (item.id !== id) return item;
@@ -1437,7 +1412,6 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
             if (pending.completed) uncheckedRatings.delete(id);
             else uncheckedRatings.set(id, rating);
             setCelebration(null);
-            setFirstPractice(null);
           }, id);
         }
         if (completed && completionOverridesRef.current.get(id) === override) playCheckSparkles(button);
@@ -1445,9 +1419,6 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
           showStageCelebration(earnedStage, scope, day, collection.id);
         } else if (completed && completionOverridesRef.current.get(id) === override) {
           pulse.current?.();
-        }
-        if (firstCompletion && completionOverridesRef.current.get(id) === override) {
-          celebrateFirstPractice(id, scope, day);
         }
       });
     completionWrites.current.set(id, write);
@@ -1484,6 +1455,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
         title: data.title,
         icon: data.icon,
         timeGroup: data.timeGroup,
+        anytime: data.anytime,
         repeatDays: data.repeatDays,
         scheduledTime: data.scheduledTime,
         alarmEnabled: data.alarmEnabled,
@@ -1502,8 +1474,8 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
       showToast(meta?.alarmPermissionDenied
         ? "✦ 습관은 저장했어요. 알림 권한이 없어 알림은 꺼졌어요."
         : scheduledToday
-          ? `✦ '${newHabit.title}' 습관이 추가되었습니다!`
-          : `✦ '${newHabit.title}' 추가 완료! 선택한 반복 요일에 표시돼요.`);
+          ? `${newHabit.title} 추가 완료`
+          : `${newHabit.title} 추가 완료! 선택한 반복 요일에 표시돼요.`);
     } else if (editing) {
       const id = editing.id;
       await setHabits((prev) =>
@@ -1581,8 +1553,6 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
   const firstUse = useMemo(() => app.snapshot
     ? getFirstUseState(app.snapshot, !!app.user) : null,
     [app.snapshot, app.user]);
-  const showFirstHint = !weeks.length && !!firstUse?.showHint &&
-    hintDismissal?.scope === scope && !hintDismissal.dismissed;
   // IDs come from the original local-demo migration, never from title
   // matching. User-created habits and member records must remain untouched.
   const sampleHabits = !app.user
@@ -1619,7 +1589,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
     ? visibleHabits.filter((h) => !isScheduled(h, today))
     : [];
   const filteredRestingHabits = restingHabits.filter(
-    (habit) => activeTab === "all" || habit.timeGroup === activeTab,
+    (habit) => visibleInRoutine(habit, activeTab),
   );
   // Keep the existing routine view but distinguish "no registered habits"
   // from a genuine rest day and from an empty time-of-day tab.
@@ -1730,7 +1700,6 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
     return calculateWeeklyReflection({ ...app.snapshot, habits: visibleHabits });
   }, [app.snapshot, app.user, visibleHabits]);
   const displayHour = now ? zonedParts(now, recordTimezone).hour : null;
-  const group = now ? currentTimeGroup(now, recordTimezone) : "day";
   // A newly signed-in member may publish an empty, unhydrated local snapshot
   // before the initial cloud pull. Wait for hydrated member data so that
   // both the actual routines and the account timezone decide the first tab.
@@ -1790,7 +1759,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
     tabChosenManually.current = true;
     setReflectionOpen(false);
     setTimelineNav(null);
-    setActiveTab(result.habit.timeGroup);
+    setActiveTab(result.habit.anytime ? "all" : result.habit.timeGroup);
     setNativeDetailOrigin({ scope, day: today });
     setDetailId(result.habit.id);
   }, [nativeHabitNavigation, app.snapshot, app.user, visibleHabits, editing,
@@ -1809,31 +1778,20 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
     }
   }, [nativeDetailValid]);
   const detail = nativeDetailValid ? visibleHabits.find((h) => h.id === detailId) : undefined;
-  // A restored reminder invitation never interrupts account/login screens,
+  // Keep the app update notice off account/login screens,
   // an editor, an active record action, or a pending native navigation tap.
-  const startupPermissionContext = Boolean(
+  const homeIdle = Boolean(
     app.snapshot && startupDataReady(!!app.user, app.snapshot) &&
     !editing && !detailId && !accountOpen && !constellationOpen && !firstCollectionOpen && !reflectionOpen &&
-    !pastDate && !sampleCleanupOpen && !celebration && !firstPractice &&
+    !pastDate && !sampleCleanupOpen && !celebration && !feedback &&
     !completionOverrides.size && activeTab !== "matrix" &&
     (!nativeAuthReturn || nativeAuthReturn <= handledAuthReturn.current) &&
     (!nativeHabitNavigation || nativeHabitNavigation.serial <= handledHabitNavigation.current) &&
     (!nativeReminderNavigation || nativeReminderNavigation.serial <= handledReminderNavigation.current));
-  const startupPermissionContextRef = useRef({ current: startupPermissionContext, revision: 0 });
-  if (startupPermissionContextRef.current.current !== startupPermissionContext) {
-    startupPermissionContextRef.current = { current: startupPermissionContext, revision: startupPermissionContextRef.current.revision + 1 };
-  }
-  const startupPermissionOpen = Boolean(nativeReminders?.startupPermissionOffer && startupPermissionContext && !app.busy &&
-    typeof document !== "undefined" && document.visibilityState === "visible");
-  // Only visual order changes. Keep the held-completion period (700ms),
+  // Only visual order changes. Keep the held-completion period (900ms),
   // then sort each group by scheduled HH:mm; unscheduled routines come last.
   const filtered = sortHabitsForDisplay(
-    scheduledHabits.filter(
-      (h) =>
-        activeTab === "all" ||
-        activeTab === "matrix" ||
-        h.timeGroup === activeTab,
-    ),
+    scheduledHabits.filter(h => visibleInRoutine(h, activeTab)),
     (habit) => heldCompletion.get(habit.id) ?? habit.completed,
   );
   const compactPending = filtered.filter(
@@ -1877,11 +1835,27 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
   // Completion feedback is scoped to the selected tab, not the entire day.
   // A finished time tab may still have scheduled habits in other periods today.
   const isTimeRoutine = activeTab !== "all" && activeTab !== "matrix";
-  const showRoutineCompletion = isTimeRoutine && filtered.length > 0 && compactPending.length === 0;
+  const hasPeriodHabits = isTimeRoutine && filtered.some(h => !h.anytime);
+  const showRoutineCompletion = hasPeriodHabits && !compactPending.some(h => !h.anytime);
+  const doneHere = showRoutineCompletion || (activeTab === "all" && filtered.length > 0 && !compactPending.length);
   const otherPendingCount = showRoutineCompletion && completionDataReady
     ? countOtherPendingHabits(activeTab, scheduledHabits,
         (habit) => heldCompletion.get(habit.id) ?? habit.completed)
     : 0;
+  const firstHabitChoices = ready && !habits.length && !weeks.length ? (
+    <div className="first-habit-choices">
+      <div role="group" aria-label="첫 습관 추천">
+        {QUICK_TEMPLATES.map(template => (
+          <button type="button" key={template.title} onClick={()=>setEditing("new",template)}>
+            <span aria-hidden="true">{template.icon}</span>{template.title}
+          </button>
+        ))}
+      </div>
+      <button type="button" className="text-button" onClick={()=>setEditing("new")}>
+        <Plus size={16} />직접 추가하기
+      </button>
+    </div>
+  ) : null;
   const completionFeedback = (
     <div className="routine-completion-card">
       <Check size={22} aria-hidden="true" />
@@ -1907,13 +1881,11 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
   // The reflection belongs to one local day and one account scope only.
   useEffect(() => {
     setReflectionOpen(false);
-    setFirstPractice(null);
-    if (firstPracticeTimer.current) clearTimeout(firstPracticeTimer.current);
   }, [today, scope]);
 
   // Only after this time group is clear, gently surface earlier pending habits.
   // The active account's day and timezone are already reflected in scheduledHabits/displayHour.
-  const earlierPendingCount = completionDataReady && compactPending.length === 0 && displayHour !== null
+  const earlierPendingCount = completionDataReady && !compactPending.some(h=>!h.anytime) && displayHour !== null
     ? countEarlierPendingHabits(activeTab, scheduledHabits, displayHour,
         (habit) => heldCompletion.get(habit.id) ?? habit.completed)
     : 0;
@@ -1943,11 +1915,8 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
       habit={habit}
       showTimeGroup={activeTab === "all" || activeTab !== habit.timeGroup}
       isSample={firstUse?.sampleIds.has(habit.id)}
-      firstPractice={firstPractice?.id === habit.id && firstPractice.scope === scope && firstPractice.day === today}
       onCheck={(fromKeyboard, button) => {
         const id = habit.id;
-        const firstCompletion = !!app.snapshot && !hasCelebratedFirstPractice(scope) &&
-          canCelebrateFirstPractice(app.snapshot, !!app.user, habit, !habit.completed);
         toggleCompletion(id, button);
         if (normalFocusTimer.current) clearTimeout(normalFocusTimer.current);
         const movesGroup = (heldCompletion.get(id) ?? habit.completed) !== !habit.completed;
@@ -1971,7 +1940,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
                 ?? document.getElementById("tab-" + activeTab));
             (next ?? fallback)?.focus();
             normalFocusTimer.current = null;
-          }, firstCompletion ? FIRST_PRACTICE_HOLD_MS - 100 : 600);
+          }, COMPLETION_HOLD_MS - 100);
         }
       }}
       onOpen={() => openDetail(habit.id)}
@@ -1983,14 +1952,11 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
       habit={habit}
       showTimeGroup={activeTab === "all" || activeTab !== habit.timeGroup}
       isSample={firstUse?.sampleIds.has(habit.id)}
-      firstPractice={firstPractice?.id === habit.id && firstPractice.scope === scope && firstPractice.day === today}
       onCheck={(fromKeyboard, button) => {
-        const firstCompletion = !!app.snapshot && !hasCelebratedFirstPractice(scope) &&
-          canCelebrateFirstPractice(app.snapshot, !!app.user, habit, !habit.completed);
         toggleCompletion(habit.id, button);
         if (compactFocusTimer.current) clearTimeout(compactFocusTimer.current);
         if (fromKeyboard) {
-          // Preserve keyboard navigation before the existing 700ms completion
+          // Preserve keyboard navigation before the existing 900ms completion
           // reordering can unmount the focused button.
           compactFocusTimer.current = setTimeout(() => {
             const rows = Array.from(document.querySelectorAll<HTMLButtonElement>(".compact-habit-row"));
@@ -2002,7 +1968,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
             const fallback = document.getElementById("tab-" + activeTab);
             (next ?? fallback)?.focus();
             compactFocusTimer.current = null;
-          }, firstCompletion ? FIRST_PRACTICE_HOLD_MS - 100 : 600);
+          }, COMPLETION_HOLD_MS - 100);
         }
       }}
       onOpen={() => openDetail(habit.id)}
@@ -2095,7 +2061,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
         {app.online && app.syncPhase && !reflectionOpen && activeTab !== "matrix" && !storageWarning && app.errorSource !== "storage" && (
           <StarlightSyncProgress phase={app.syncPhase} />
         )}
-        {nativeUpdates?.notice && startupPermissionContext && !startupPermissionOpen && !app.busy && !storageWarning && (
+        {nativeUpdates?.notice && homeIdle && !app.busy && !storageWarning && (
           <AppUpdateNotice update={nativeUpdates} />
         )}
         {timelineOpen && timeline ? (
@@ -2163,15 +2129,6 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
         )}
         <div className="dashboard-layout">
           <section className="routine-section" aria-label="습관 목록">
-            {showFirstHint && (
-              <div className="first-habit-hint" role="note">
-                <Leaf size={16} aria-hidden="true" />
-                <span className="first-habit-hint-copy">나만의 첫 습관을 만들어볼까요? <span>‘＋ 추가’에서 시작해요.</span></span>
-                <button type="button" className="first-habit-hint-close" onClick={dismissFirstHint} aria-label="시작 안내 숨기기">
-                  <X size={16} aria-hidden="true" />
-                </button>
-              </div>
-            )}
             <div className="routine-heading">
               <h2>
                 {activeTab === "matrix"
@@ -2242,7 +2199,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
                     <span className="tab-count">
                       {id === "all"
                         ? scheduledHabits.length
-                        : scheduledHabits.filter((h) => h.timeGroup === id)
+                        : scheduledHabits.filter((h) => visibleInRoutine(h,id))
                             .length}
                     </span>
                   )}
@@ -2284,6 +2241,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
                       {filtered.length === 0 && (
                         <p className="compact-all-done">{emptyRoutineTitle}{isRestDay ? " · 선택한 요일에 다시 만나요." : ""}</p>
                       )}
+                      {firstHabitChoices}
                       {filtered.length > 0 && (
                         <>
                           {compactPending.length > 0 && (
@@ -2291,7 +2249,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
                               {compactPending.map(renderCompactCard)}
                             </div>
                           )}
-                          {compactPending.length === 0 && completionFeedback}
+                          {doneHere && completionFeedback}
                           {completedGroup}
                         </>
                       )}
@@ -2325,18 +2283,13 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
                           {compactPending.map((habit) => renderCard(habit))}
                         </div>
                       )}
-                      {filtered.length > 0 && compactPending.length === 0 && completionFeedback}
+                      {doneHere && completionFeedback}
                       {completedGroup}
                       {!filtered.length && (
                         <div className={`empty-state ${isRestDay ? "is-resting" : ready && isTimeRoutine && scheduledHabits.length > 0 ? "empty-time-routine" : ""}`}>
                           <Leaf size={25} />
                           <h3>{emptyRoutineTitle}</h3>
-                          <p>{emptyRoutineDescription}</p>
-                          {ready && !habits.length && (
-                            <button className="text-button" onClick={() => setEditing("new")}>
-                              <Plus size={15} />첫 습관 추가하기
-                            </button>
-                          )}
+                          {firstHabitChoices ?? <p>{emptyRoutineDescription}</p>}
                           {ready && habits.length > 0 && !isRestDay && activeTab !== "all" && earlierPendingCount === 0 && (
                             <button className="text-button" onClick={() => {
                               tabChosenManually.current = true;
@@ -2350,7 +2303,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
                     </div>
                   ))}
                   <WeeklySection notify={showToast} key={scope+today} {...weeklyActions} group={activeTab} compact={compactView}/>
-                  {weeklyOnly && activeTab!=="all" && !weeks.some(w=>w.settings.timeGroup===activeTab) &&
+                  {weeklyOnly && activeTab!=="all" && !weeks.some(w=>visibleInRoutine(w.settings,activeTab)) &&
                     <button className="secondary full" onClick={toWeek}>이번 주 전체 보기</button>}
                   {!compactView && filteredRestingHabits.length > 0 && (
                     <section
@@ -2421,26 +2374,6 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
           onChoose={app.chooseCollection}
           onRestore={() => { setAccountPage("home"); setAccountOpen(true); }} />
       )}
-      {startupPermissionOpen && nativeReminders?.startupPermissionOffer && (
-        <ReminderPermissionDialog
-          permissionState={nativeReminders.permissionState}
-          exactPermission={nativeReminders.exactPermission}
-          busy={startupPermissionBusy || nativeReminders.busy}
-          onCancel={() => {
-            if (!startupPermissionBusyRef.current) nativeReminders.onDismissStartupPermissionOffer();
-          }}
-          onConfirm={() => {
-            if (startupPermissionBusyRef.current || nativeReminders.busy) return;
-            startupPermissionBusyRef.current = true;
-            setStartupPermissionBusy(true);
-            const context = startupPermissionContextRef.current;
-            void nativeReminders.onRequestStartupPermission(() => scope === activeScope.current && context.current && startupPermissionContextRef.current === context).catch(() => false).finally(() => {
-              startupPermissionBusyRef.current = false;
-              setStartupPermissionBusy(false);
-            });
-          }}
-        />
-      )}
       {sampleCleanupOpen && (
         <ConfirmDialog
           title={`예시 습관 ${sampleHabits.length}개를 정리할까요?`}
@@ -2465,12 +2398,13 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
           }
           today={today}
           weekly={editing==="new" ? undefined : book.definition(editing.id,today)}
+          initialTemplate={initialTemplate}
           defaultGroup={
             activeTab === "morning" ||
             activeTab === "day" ||
             activeTab === "night"
               ? activeTab
-              : group
+              : "anytime"
           }
           onSave={(data, meta) => handleSave(data, meta)}
           onDelete={
@@ -2523,7 +2457,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
             const firstCompletion = app.snapshot && !hasCelebratedFirstPractice(actionScope) &&
               canCelebrateFirstPractice(app.snapshot, !!app.user, detail, data.completed);
             void (async () => {
-              if (firstCompletion) {
+              if (!detail.completed && data.completed) {
                 const held = new Map(heldCompletionRef.current);
                 held.set(detail.id, false);
                 heldCompletionRef.current = held;
@@ -2546,7 +2480,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
                   heldCompletionRef.current = next;
                   setHeldCompletion(next);
                   reorderTimers.current.delete(detail.id);
-                }, FIRST_PRACTICE_HOLD_MS));
+                }, COMPLETION_HOLD_MS));
               }
               await setHabits((prev) =>
                 prev.map((h) =>
@@ -2556,7 +2490,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
               uncheckedRatings.delete(detail.id);
               if (earnedStage) showStageCelebration(earnedStage, actionScope, actionDay, collection.id);
               else if (data.completed && !detail.completed) pulse.current?.();
-              if (firstCompletion) celebrateFirstPractice(detail.id, actionScope, actionDay);
+              if (firstCompletion && markFirstPractice(actionScope)) showToast(FIRST_PRACTICE_MESSAGE);
               setDetailId(null);
               setNativeDetailOrigin(null);
             })().catch(() => {});

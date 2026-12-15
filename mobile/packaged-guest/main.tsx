@@ -37,7 +37,7 @@ import { repairGuestReminders } from "../notifications/guest-reminder-repair.js"
 import { reminderPermissionPresentation } from "../notifications/guest-reminder-permission-view.js";
 import { reminderSwitchChecked, canManuallyRepairGuestReminders } from "../notifications/guest-reminder-switch-state.js";
 import { effectiveHabitReminderOptIn, hasConfiguredHabitReminders } from "../notifications/habit-reminder-intent.js";
-import { PERMISSION_OFFER_SEEN_KEY, startupPermissionOffer, readDeviceReminderPermissions, runReminderPermissionSetup } from "../notifications/notification-permission-onboarding.js";
+import { PERMISSION_OFFER_SEEN_KEY, readDeviceReminderPermissions, runReminderPermissionSetup } from "../notifications/notification-permission-onboarding.js";
 
 
 // This module is bundled into the isolated Android guest APK only.
@@ -116,8 +116,6 @@ function GuestNativeApp() {
   const [permissionState, setPermissionState] = useState<"unknown" | "prompt" | "granted" | "denied">("unknown");
   const [exactPermission, setExactPermission] = useState<"unknown" | "granted" | "denied">("unknown");
   const [latencyStatus, setLatencyStatus] = useState("");
-  const [permissionOfferSeen, setPermissionOfferSeen] = useState(true);
-  const [snapshotReady, setSnapshotReady] = useState(false);
   const preferencesReady = useRef(false);
   const wrapupScope = useRef<string | null>(null);
   const permissionRevision = useRef(0);
@@ -244,10 +242,7 @@ function GuestNativeApp() {
     try {
       const preference = localStorage.getItem(OPT_IN_KEY);
       const saved = preference === "1" ? true : preference === "0" ? false : null;
-      // A one-time invitation is consumed only via an actual user choice.
-      // Empty launches and an already-stored habit opt-in are not consent
-      // to notification permission on this installation.
-      setPermissionOfferSeen(localStorage.getItem(PERMISSION_OFFER_SEEN_KEY) === "1");
+      // Restoring reminder intent may reconcile schedules, never request access.
       if (preference !== null && preference !== "1" && preference !== "0") throw Error("invalid reminder preference");
       const configured = readWrapupSettings(reminderIdentityKey(identityRef.current));
       preferencesReady.current = true;
@@ -383,7 +378,6 @@ function GuestNativeApp() {
     if (!next && !memberUserId) {
       ++permissionScopeRevision.current;
       snapshot.current = null; // never allow old account data to be rescheduled during auth hydration
-      setSnapshotReady(false);
       setHasHabitIntent(false);
       return;
     }
@@ -399,7 +393,6 @@ function GuestNativeApp() {
       // for the incoming verified account until its fresh snapshot is ready.
       snapshot.current = null;
       wrapupScope.current = null;
-      setSnapshotReady(false);
       setHasHabitIntent(false);
       if (lifecycle) {
         const incomingScope = reminderIdentityKey(nextIdentity);
@@ -424,7 +417,6 @@ function GuestNativeApp() {
       } catch {
         // Do not reuse another account’s settings or erase old reservations.
         snapshot.current = null;
-        setSnapshotReady(false);
         setHasHabitIntent(false);
         setStatus("마무리 알림 설정을 읽지 못했어요. 기기 저장소를 확인해 주세요.");
         return;
@@ -437,7 +429,6 @@ function GuestNativeApp() {
     if (ready && next) next = {...next,weeklyReminders:weeklyAlarms(next)};
     if (!ready && snapshot.current) ++permissionScopeRevision.current;
     snapshot.current = ready ? next : null;
-    setSnapshotReady(ready);
     setHasHabitIntent(ready && hasConfiguredHabitReminders(next));
     auditRevision.current += 1;
     setRepairAvailable(false);
@@ -450,7 +441,6 @@ function GuestNativeApp() {
   }, [schedule]);
 
   const dismissPermissionOffer = useCallback(() => {
-    setPermissionOfferSeen(true);
     try { localStorage.setItem(PERMISSION_OFFER_SEEN_KEY, "1"); }
     catch { setStatus("알림 안내 선택을 기기에 저장하지 못했어요."); }
   }, []);
@@ -801,24 +791,11 @@ function GuestNativeApp() {
     }
   }, [repairAvailable]);
 
-  const startupOffer = startupPermissionOffer({
-    permission: permissionState, exactPermission, seen: permissionOfferSeen,
-    ready: preferencesReady.current && snapshotReady && wrapupScope.current === reminderIdentityKey(identityRef.current),
-    habitIntent: hasHabitIntent, explicitlyDisabled: enabled === false,
-    wrapupEnabled: hasEnabledWrapup(wrapupSettings),
-  });
-  const onRequestStartupPermission = async (isUiCurrent: ReminderPermissionScope): Promise<boolean> => {
-    if (!startupOffer || !snapshot.current || !preferencesReady.current || wrapupScope.current !== reminderIdentityKey(identityRef.current) ||
-        !isReminderSnapshotReady(snapshot.current, identityRef.current.kind === "member" ? identityRef.current.userId : null) ||
-        !(effectiveHabitReminderOptIn(enabledRef.current, snapshot.current) && hasConfiguredHabitReminders(snapshot.current) ||
-          hasEnabledWrapup(wrapupRef.current))) return false;
-    return onRequestPermission(isUiCurrent);
-  };
   const nativeReminders: NativeReminderControls | undefined = isAndroid
     ? { exactPermission, latencyStatus, onInspectLatency,
         enabled: enabled === true || (enabled === null && hasHabitIntent), active: reminderSwitchChecked(enabled === true || (enabled === null && hasHabitIntent), permissionState),
         busy, status, permissionState,
-        startupPermissionOffer: startupOffer, onDismissStartupPermissionOffer: dismissPermissionOffer, onRequestStartupPermission, onCheckPermissions,
+        onCheckPermissions,
         onRequestPermission, onDismissPermissionOffer: dismissPermissionOffer, diagnostic, auditStatus, repairAvailable, repairStatus, wrapupSettings, onWrapupChange,
         onInspectPending, onAuditPending, onRepairPending, onEnabledChange, onSnapshot,
         registerWidgetPractice: widgetDirectPractice ? registerWidgetPractice : undefined }

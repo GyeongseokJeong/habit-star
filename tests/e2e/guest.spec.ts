@@ -113,6 +113,7 @@ test("repeat presets and weekdays update today's list and rate without losing ed
   await page
     .getByRole("button", { name: "요일 반복 습관 반복 요일 수정" })
     .click();
+  await page.getByRole("button",{name:"직접 선택"}).click();
   const todayLabel = [
     "일요일",
     "월요일",
@@ -243,6 +244,7 @@ test("editing, star cancellation, plain completion, deferred reminders, theme an
   await page.getByRole("button", { name: /^기능 회귀 습관, .*기록 상세 열기$/ }).click();
   await page.getByRole("dialog").getByRole("button", { name: "습관 수정", exact: true }).click();
   await page.getByPlaceholder("예: 하루 10분 책 읽기").fill("수정된 습관");
+  await page.getByRole("button",{name:"밤",exact:true}).click();
   await page.getByLabel("예정 시간", { exact: true }).fill("23:59");
   await expect(page.getByRole("switch", { name: "루틴 알림" })).toHaveCount(0);
   await page.getByRole("button", { name: "수정 완료", exact: true }).click();

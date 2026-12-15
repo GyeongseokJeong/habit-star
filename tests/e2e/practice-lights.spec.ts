@@ -1,5 +1,5 @@
+import { previousInstall } from "./fixtures/previous-install";
 import { expect, test } from "@playwright/test";
-import { openHome } from "./fixtures/open-home";
 import { seedConstellationPoints } from "./fixtures/constellation-points";
 
 test.use({ timezoneId: "Asia/Seoul" });
@@ -9,7 +9,7 @@ for (const compact of [false, true]) {
     await page.setViewportSize({ width: compact ? 320 : 390, height: 920 });
     await page.clock.setFixedTime(new Date("2026-12-15T21:00:00+09:00"));
     if (compact) await page.addInitScript(() => localStorage.setItem("byeolharu_compact_view_v1", "1"));
-    await openHome(page);
+    await previousInstall(page);
     await expect(page.locator(".practice-lights g")).toHaveCount(3);
     await seedConstellationPoints(page, 55);
     await page.getByRole("tab", {name: "전체", exact: true}).click();
@@ -50,7 +50,7 @@ for (const compact of [false, true]) {
     const peak = await sky.locator("g").first().evaluate(el =>
       (el.getAnimations()[0].effect as KeyframeEffect).getKeyframes()[1].opacity,
     );
-    expect(Number(peak)).toBeCloseTo(0.85);
+    expect(Number(peak)).toBeCloseTo(0.98);
     const undo = page.getByRole("button", { name: "실행 취소" });
     // Wait for the row to actually move before undo and recheck. A pending
     // row still guards against duplicate pointer taps during the transition.

@@ -1,3 +1,4 @@
+import { previousInstall } from "./fixtures/previous-install";
 import { openHome } from "./fixtures/open-home";
 import { expect, test } from "@playwright/test";
 
@@ -43,7 +44,7 @@ test("calendar intensity reflects scheduled habits, not only recorded ratings", 
 
 test("actual home, streak and calendar exclude prefilled demo completion without deleting it", async ({ page }) => {
   await page.clock.setFixedTime(new Date("2026-12-08T09:00:00+09:00"));
-  await openHome(page);
+  await previousInstall(page);
   await page.getByRole("tab", { name: "전체", exact: true }).click();
   const metrics = page.getByRole("region", { name: "오늘의 통계" });
   const completion = metrics.locator(".completion-metric .metric-value");

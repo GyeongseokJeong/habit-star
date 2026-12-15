@@ -388,6 +388,7 @@ export class LocalRepository implements HabitRepository {
           if (s.conflicts.some(c=>!c.resolved && c.operation.changes.some(change=>change.key===key))) throw Error("conflict");
           const data = cmd.type==="archive" ? base.data : {
             ...base.data,title:cmd.settings.title,icon:cmd.settings.icon,timeGroup:cmd.settings.timeGroup,
+            ...((base.data.anytime || cmd.settings.anytime) && { anytime: !!cmd.settings.anytime }),
             scheduledTime:cmd.settings.scheduledTime??null,alarmEnabled:cmd.settings.alarmEnabled,
             ...(!cmd.rule && cmd.settings.repeatDays && {repeatDays:cmd.settings.repeatDays}),
           };
@@ -511,6 +512,7 @@ export class LocalRepository implements HabitRepository {
         "title",
         "icon",
         "timeGroup",
+        "anytime",
         "scheduledTime",
         "repeatDays",
         "alarmEnabled",

@@ -1,3 +1,4 @@
+import { previousInstall } from "./fixtures/previous-install";
 import { openHome } from "./fixtures/open-home";
 import { expect, test } from "@playwright/test";
 import { seedLegacyFiveHabits } from "./fixtures/legacy-five-habits";
@@ -34,7 +35,7 @@ test("all time tabs and calendar keep each view’s approved content gap", async
 
 test("the normal completion message and its folded list fit in the original empty state height", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await openHome(page);
+  await previousInstall(page);
   await page.getByRole("tab", { name: "낮", exact: true }).click();
   const empty = page.locator(".empty-time-routine");
   await expect(empty).toBeVisible();

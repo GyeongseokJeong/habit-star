@@ -239,7 +239,7 @@ export function FirstCollectionDialog({ collections, onChoose, onRestore }: {
           );
         })}
       </div>
-      <p id={captionId} className="constellation-first-caption">이미지는 성장한 모습의 예시예요.<br />처음에는 작은 별빛부터 시작해요.<br />모두 무료이며, 나중에 변경할 수 있어요.</p>
+      <p id={captionId} className="constellation-first-caption">작은 별빛에서 그림처럼 자라요.<br />모두 무료이고 나중에 바꿀 수 있어요.</p>
       {error && <p role="alert" className="constellation-collection-error">저장하지 못했어요. 다시 시도해 주세요.</p>}
       <button type="button" className="primary full constellation-first-start" disabled={!choice || busy}
         onClick={() => {

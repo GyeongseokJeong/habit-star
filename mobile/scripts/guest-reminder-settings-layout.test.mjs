@@ -112,7 +112,7 @@ test("account screens share design elements and no settings-only landscape",()=>
 });
 
 
-test("Android restored and deliberate alarm actions use the shared confirmation, not a home banner", () => {
+test("Only deliberate alarm actions use the shared confirmation", () => {
  const app=readFileSync(resolve(root,"components/byeolharu.tsx"),"utf8");
  const guide=readFileSync(resolve(root,"components/reminder-permission-dialog.tsx"),"utf8");
  const confirm=readFileSync(resolve(root,"components/confirm-dialog.tsx"),"utf8");
@@ -126,11 +126,11 @@ test("Android restored and deliberate alarm actions use the shared confirmation,
  assert.match(guide,/나중에 해도 알림은 받을 수 있어요/);
  assert.match(guide,/기기 설정 화면이 이어질 수 있어요/);
  assert.match(guide,/pending\.current\?\.dismiss\?\.\(\)/);
- assert.match(app,/const startupPermissionOpen = Boolean\(nativeReminders\?\.startupPermissionOffer/);
+ assert.doesNotMatch(app,/startupPermissionOpen|startupPermissionOffer/);
  assert.match(app,/startupDataReady\(!!app.user, app.snapshot\)/);
  assert.match(app,/!editing && !detailId && !accountOpen && !constellationOpen && !firstCollectionOpen && !reflectionOpen/);
- assert.match(app,/onDismissStartupPermissionOffer\(\)/);
- assert.match(app,/onRequestStartupPermission\(\(\) => scope === activeScope.current/);
+ assert.doesNotMatch(app,/onDismissStartupPermissionOffer/);
+ assert.doesNotMatch(app,/onRequestStartupPermission/);
  assert.match(app,/onCheckNativePermissions=\{nativeReminders\?\.onCheckPermissions\}/);
  assert.match(app,/onRequestPermission=\{nativeReminders\?\.onRequestPermission\}/);
  assert.doesNotMatch(app,/onRequestNativeExactPermission/);
@@ -144,13 +144,13 @@ test("Android restored and deliberate alarm actions use the shared confirmation,
  assert.match(app,/if \(!isCurrentEditorScope\(\) \|\| \(needsDisplay && !accepted\)\) return false/);
  assert.match(app,/editorScope.current === scope/);
  assert.match(app,/editorMounted.current && isParentEditorScope\(\)/);
- assert.match(app,/startupPermissionContextRef.current === context/);
+ assert.match(app,/onRequestPermission\(\(\) => isCurrent\(\) && isCurrentEditorScope\(\)\)/);
  assert.match(confirm,/primaryAction === "confirm"/);
  assert.match(confirm,/data-confirm-cancel/);
  assert.match(confirm,/initialFocus = "cancel"/);
  assert.match(confirm,/initialFocus === "heading" \? headingRef : cancelRef/);
  assert.match(css,/\.byeolharu-confirm-dialog\.is-permission-opt-in \.byeolharu-confirm-dialog-actions \{ gap: 10px; \}/);
- assert.match(native,/startupPermissionOffer/);
+ assert.doesNotMatch(native,/startupPermissionOffer/);
  assert.match(native,/onCheckPermissions/);
  assert.match(native,/onDismissPermissionOffer: dismissPermissionOffer/);
  assert.doesNotMatch(css,/\.android-permission-invite\s*\{/);

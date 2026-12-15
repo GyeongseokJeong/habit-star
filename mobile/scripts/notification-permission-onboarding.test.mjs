@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   permissionStateFromAndroid, exactPermissionStateFromAndroid, shouldShowPermissionOffer,
-  startupPermissionOffer, readDeviceReminderPermissions, requestHabitReminderPermission, runReminderPermissionSetup,
+  readDeviceReminderPermissions, requestHabitReminderPermission, runReminderPermissionSetup,
 } from "../notifications/notification-permission-onboarding.js";
 
 test("Android permission states keep prompts, known blocks, grants and unknown separate", () => {
@@ -43,24 +43,11 @@ test("initial empty-install check reads both permissions independently and never
   }
 });
 
-const restored = {
-  permission: "prompt", exactPermission: "denied", seen: false, ready: true,
-  habitIntent: true, explicitlyDisabled: false, wrapupEnabled: false,
-};
-test("restored timed habit ON triggers one startup offer regardless of legacy device preference", () => {
-  assert.equal(startupPermissionOffer(restored), "setup");
-  assert.equal(startupPermissionOffer({ ...restored, permission: "denied" }), "setup");
-  assert.equal(startupPermissionOffer({ ...restored, permission: "granted" }), "setup");
-  assert.equal(startupPermissionOffer({ ...restored, permission: "granted", exactPermission: "granted" }), null);
-  assert.equal(startupPermissionOffer({ ...restored, permission: "granted", exactPermission: "unknown" }), null);
-  assert.equal(startupPermissionOffer({ ...restored, permission: "unknown" }), null);
-  for (const patch of [
-    { seen: true }, { seen: undefined }, { ready: false },
-    { habitIntent: false }, { explicitlyDisabled: true },
-  ]) assert.equal(startupPermissionOffer({ ...restored, ...patch }), null);
-  assert.equal(startupPermissionOffer({
-    ...restored, habitIntent: false, explicitlyDisabled: true, wrapupEnabled: true,
-  }), "setup");
+test("even a restored opt-in cannot start a permission dialog automatically", () => {
+  const entry = readFileSync(new URL("../packaged-guest/main.tsx", import.meta.url), "utf8");
+  assert.doesNotMatch(entry, /startupPermissionOffer|onRequestStartupPermission/);
+  assert.match(entry, /void refreshPermission\(\)/);
+  assert.match(entry, /onRequestPermission, onDismissPermissionOffer/);
 });
 
 test("later related actions offer POST permission recovery even after dismissal or device OFF", () => {
@@ -131,7 +118,7 @@ test("unknown permissions and bridge errors do not trigger settings", async () =
   }
 });
 
-test("native permission checks, startup offer, scope readiness and later recovery stay in the Android entrypoint", () => {
+test("native permission checks, explicit opt-in, scope readiness and later recovery stay in the Android entrypoint", () => {
   const native = readFileSync(new URL("../packaged-guest/main.tsx", import.meta.url), "utf8");
   const website = readFileSync(new URL("../../app/page.tsx", import.meta.url), "utf8");
   const ui = readFileSync(new URL("../../components/byeolharu.tsx", import.meta.url), "utf8");
@@ -139,8 +126,8 @@ test("native permission checks, startup offer, scope readiness and later recover
   assert.match(native, /void refreshPermission\(\)/);
   assert.match(native, /isReminderSnapshotReady\(next, memberUserId\)/);
   assert.match(native, /snapshot\.current = ready \? next : null/);
-  assert.match(native, /startupPermissionOffer: startupOffer/);
-  assert.match(native, /onDismissStartupPermissionOffer: dismissPermissionOffer/);
+  assert.doesNotMatch(native, /startupPermissionOffer/);
+  assert.match(native, /onDismissPermissionOffer: dismissPermissionOffer/);
   assert.match(native, /localStorage\.setItem\(PERMISSION_OFFER_SEEN_KEY, "1"\)/);
   assert.match(native, /permissionRevision\.current === revision/);
   assert.match(native, /runReminderPermissionSetup/);
@@ -148,7 +135,7 @@ test("native permission checks, startup offer, scope readiness and later recover
   assert.match(native, /App\.getState\(\)/);
   assert.doesNotMatch(native, /onRequestExactPermission/);
   assert.match(ui, /onCheckNativePermissions=/);
-  assert.match(ui, /startupPermissionOffer/);
+  assert.doesNotMatch(ui, /startupPermissionOffer/);
   assert.doesNotMatch(website, /notification-permission-onboarding|LocalNotifications/);
   assert.doesNotMatch(ui, /className="android-permission-invite"/);
 });

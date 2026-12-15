@@ -1,4 +1,4 @@
-import { openHome } from "./fixtures/open-home";
+import { previousInstall } from "./fixtures/previous-install";
 import { expect, test } from "@playwright/test";
 
 async function setCompact(page: import("@playwright/test").Page) {
@@ -13,7 +13,7 @@ async function setCompact(page: import("@playwright/test").Page) {
 for (const width of [320, 390, 430]) {
   test(`compact view reduces card height and persists settings at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 820 });
-    await openHome(page);
+    await previousInstall(page);
     await expect(page.getByRole("button", { name: "새 습관 추가", exact: true })).toBeEnabled();
     await page.getByRole("tab", { name: "전체", exact: true }).click();
     const oldCard = page.locator(".habit-card").first();
@@ -51,7 +51,7 @@ for (const width of [320, 390, 430]) {
 }
 
 test("compact check reuses existing optimistic save, completion fold and cancel", async ({ page }) => {
-  await openHome(page);
+  await previousInstall(page);
   await expect(page.getByRole("button", { name: "새 습관 추가", exact: true })).toBeEnabled();
   await page.getByRole("tab", { name: "전체", exact: true }).click();
   await setCompact(page);
@@ -82,7 +82,7 @@ test("compact check reuses existing optimistic save, completion fold and cancel"
 });
 
 test("keyboard focus survives compact check and completed-row move", async ({ page }) => {
-  await openHome(page);
+  await previousInstall(page);
   await expect(page.getByRole("button", { name: "새 습관 추가", exact: true })).toBeEnabled();
   await page.getByRole("tab", { name: "전체", exact: true }).click();
   await setCompact(page);

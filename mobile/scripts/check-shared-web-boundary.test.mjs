@@ -32,7 +32,7 @@ test("shared account settings render native reminder actions only when provided 
  assert.doesNotMatch(native,/import.*@capacitor/);
 });
 
-test("web time edits preserve reminders; Android alone conditionally opts in after direct time choice",()=>{
+test("web time edits preserve reminders; Android requires an explicit switch action",()=>{
  const app=read("components/byeolharu.tsx");
  const policy=read("lib/habits/alarm-default-policy.ts");
  assert.match(app,/alarmForSelectedTime\(\{/);
@@ -40,9 +40,9 @@ test("web time edits preserve reminders; Android alone conditionally opts in aft
  assert.match(app,/android: nativeAlarmEditor/);
  assert.match(app,/userToggledAlarm: alarmTouched/);
  assert.match(app,/alarmEnabled: nativeAlarmEditor \? alarmEnabled : draft.alarmEnabled/);
- assert.match(policy,/if \(android && isNewHabit && !userToggledAlarm\) return true/);
+ assert.doesNotMatch(policy,/return true/);
  assert.match(policy,/if \(!time\) return false/);
- assert.match(app,/disabled=\{alarmChecking \|\| \(!draft\.scheduledTime && !draft\.alarmEnabled\)\}/);
+ assert.match(app,/disabled=\{alarmChecking \|\| \(!draft\.anytime && !draft\.scheduledTime && !draft\.alarmEnabled\)\}/);
 });
 
 test("native resume listener is removed during cleanup and ordinary online refresh remains separate",()=>{
@@ -71,7 +71,7 @@ test("Play app update is packaged-native only and its restart is a user action",
  const account=read("components/account/account-panel.tsx");
  const native=read("mobile/native/ByeolharuAppUpdatePlugin.java.template");
  assert.match(app,/nativeUpdates\?: NativeUpdateControls/);
- assert.match(app,/nativeUpdates\?\.notice && startupPermissionContext && !startupPermissionOpen && !app\.busy && !storageWarning/);
+ assert.match(app,/nativeUpdates\?\.notice && homeIdle && !app\.busy && !storageWarning/);
  assert.match(app,/updateBlocked=\{Boolean\(app\.busy \|\| completionOverrides\.size \|\| storageWarning \|\| !routineReady\)\}/);
  assert.match(account,/nativeUpdates && <AppUpdateSettings/);
  assert.match(notice,/onClick=\{update\.act\}/);

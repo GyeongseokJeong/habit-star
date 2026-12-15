@@ -26,7 +26,8 @@ describe("habit catalog", () => {
   it("uses valid schedules and goals, with no reminder time for limits", () => {
     for (const t of templates) {
       if (t.rule) expect(validRule(t.rule)).toBe(true);
-      if (t.rule?.mode === "limit") expect(t.scheduledTime).toBeUndefined();
+      if (t.rule) expect(t.anytime).toBe(true);
+      if (t.anytime) expect(t.scheduledTime).toBeUndefined();
       else expect(scheduledTimeGroup(t.scheduledTime)).toBe(t.timeGroup);
     }
   });
@@ -40,7 +41,7 @@ describe("habit catalog", () => {
       "담배 없이 보낸 하루",
       "술 없이 보낸 하루",
     ]);
-    expect(days.every((t) => !t.rule && t.scheduledTime === "22:00")).toBe(
+    expect(days.every((t) => !t.rule && t.anytime && !t.scheduledTime)).toBe(
       true,
     );
   });

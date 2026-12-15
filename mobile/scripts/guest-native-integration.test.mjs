@@ -35,7 +35,7 @@ test("guest opt-in UI is passed only as an optional prop", () => {
   // Habit editor still routes per-habit opt-in to the native permission flow.
   assert.match(ui, /onEnsureNativeAlarm=\{nativeReminders \? \(\) => scope === activeScope\.current\s*\? nativeReminders\.onEnabledChange\(true\) : Promise\.resolve\(false\)/);
   assert.match(ui, /isCurrentEditorScope=\{\(\) => scope === activeScope\.current\}/);
-  assert.match(ui, /disabled=\{alarmChecking \|\| \(!draft\.scheduledTime && !draft\.alarmEnabled\)\}/);
+  assert.match(ui, /disabled=\{alarmChecking \|\| \(!draft\.anytime && !draft\.scheduledTime && !draft\.alarmEnabled\)\}/);
 });
 test("STEP 10 respects existing per-habit opt-in without requesting OS permissions on startup", () => {
   const app = read("mobile/packaged-guest/main.tsx");

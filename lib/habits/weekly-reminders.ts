@@ -34,7 +34,7 @@ export function weeklyAlarms({ state, day }: Pick<Snapshot, "state" | "day">): W
       scheduledTime,
       alarmEnabled: true,
       eligibleDays: [],
-      timeGroup,
+      timeGroup: def.settings.anytime ? "anytime" : timeGroup,
       ...(def.rule ? { dailyFrom: def.next.from, repeatDays } : { dailyUntil: def.next.from }),
     });
   }

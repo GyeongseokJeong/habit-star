@@ -299,7 +299,7 @@ for (const width of [320, 390, 430]) for (const theme of ["light", "dark"] as co
     const first = page.getByRole("dialog", { name: "나만의 별자리를 선택해요" });
     await expect(first).toBeVisible();
     await expect(page.locator("html")).toHaveAttribute("data-byeolharu-theme", theme);
-    await expect(first).toHaveAccessibleDescription(/이미지는 성장한 모습의 예시예요.*처음에는 작은 별빛부터 시작해요/);
+    await expect(first).toHaveAccessibleDescription(/작은 별빛에서 그림처럼 자라요.*모두 무료이고 나중에 바꿀 수 있어요/);
     await expect(first.getByText(/STAGE\s*[1-6]|\d+점/)).toHaveCount(0);
     await expect(first.getByRole("button", { name: "선택한 별자리로 시작하기" })).toBeDisabled();
     for (const item of BASE_COLLECTIONS) {

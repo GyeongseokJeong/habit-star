@@ -1,14 +1,14 @@
 import { recordDayKey } from "./record-day.js";
 import { WeeklyBook } from "./weekly";
 import { weekStart } from "./weekly-policy";
-import { entityKey, isScheduled, type TimeGroup } from "./domain";
-import { startupDataReady } from "./time-tab";
+import { entityKey, isScheduled } from "./domain";
+import { startupDataReady, routinePeriod, type RoutinePeriod } from "./time-tab";
 import type { Snapshot } from "./repository";
 import { getFirstUseState } from "./onboarding";
 import { sortHabitsForDisplay } from "./display-order";
 import { createWidgetPracticeCommand, widgetPracticeTargetRating, type WidgetPracticeCommand } from "./widget-practice";
 
-export type WidgetRow = { title: string; icon: string; group: TimeGroup; completed: boolean; actionKey?: string };
+export type WidgetRow = { title: string; icon: string; group: RoutinePeriod; completed: boolean; actionKey?: string };
 export type WidgetSummary = { ready: true; day: string; expiresAt: number; timezone: string; rows: WidgetRow[] };
 
 /** First millisecond of next local record day (05:00), including DST. */
@@ -33,7 +33,7 @@ export function buildWidgetSummary(snapshot: Snapshot | null, memberId: string |
   // Canonical time order: Android applies each widget's display mode after
   // publication, without altering the shared projection or command mapping.
   return { ready: true, day: snapshot.day, expiresAt: widgetExpiry(now, timezone), timezone,
-    rows: [...scheduled.map(h => ({ title: h.title, icon: h.icon, group: h.timeGroup, completed: h.completed })), ...weeklyRows(snapshot).map(item=>item.row)] };
+    rows: [...scheduled.map(h => ({ title: h.title, icon: h.icon, group: routinePeriod(h), completed: h.completed })), ...weeklyRows(snapshot).map(item=>item.row)] };
 }
 
 function weeklyRows(snapshot: Snapshot) {
@@ -42,7 +42,8 @@ function weeklyRows(snapshot: Snapshot) {
   const results: {row: WidgetRow; habit: string; revision: string; readOnly?: boolean}[] = [];
   if (!book.complete) return results;
   for (const w of book.weeks(weekStart(day),day)) {
-    const {title,icon,timeGroup:group,widget} = w.settings;
+    const {title,icon,widget} = w.settings;
+    const group = routinePeriod(w.settings);
     if (w.rule.mode==="limit" && !widget) continue;
     const current = book.daily(w.habit,day);
     if (!current) continue;

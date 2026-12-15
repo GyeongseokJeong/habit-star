@@ -1,3 +1,4 @@
+import { previousInstall } from "./fixtures/previous-install";
 import { openHome } from "./fixtures/open-home";
 import { expect, test } from "@playwright/test";
 import { seedLegacyFiveHabits } from "./fixtures/legacy-five-habits";
@@ -6,7 +7,7 @@ test.use({ timezoneId: "Asia/Seoul" });
 
 test("normal view highlights only when a newly completed habit enters its fold", async ({ page }) => {
   await page.clock.setFixedTime(new Date("2026-11-20T22:00:00+09:00"));
-  await openHome(page);
+  await previousInstall(page);
   await expect(page.getByRole("button", { name: "새 습관 추가", exact: true })).toBeEnabled();
   await page.getByRole("tab", { name: "전체", exact: true }).click();
 
@@ -49,7 +50,7 @@ test("normal view highlights only when a newly completed habit enters its fold",
 test("compact view reuses the same short cue, with no forced expansion", async ({ page }) => {
   await page.clock.setFixedTime(new Date("2026-11-20T22:00:00+09:00"));
   await page.addInitScript(() => localStorage.setItem("byeolharu_compact_view_v1", "1"));
-  await openHome(page);
+  await previousInstall(page);
   await expect(page.locator(".compact-habit-list")).toBeVisible();
   await page.getByRole("tab", { name: "전체", exact: true }).click();
 
