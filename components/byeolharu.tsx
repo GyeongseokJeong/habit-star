@@ -1586,7 +1586,6 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
     const rating = !completed ? 0 : value === 0
       ? uncheckedRatings.get(id) ?? 0
       : pending.rating === value ? 0 : value;
-    if (completed) uncheckedRatings.delete(id);
     if (!completed) {
       setCelebration(null);
       if (firstPractice?.id === id) setFirstPractice(null);
@@ -1638,6 +1637,8 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
               : item,
           ),
         );
+        // A failed or superseded write must leave the rating available for retry.
+        if (completed && ratingOverridesRef.current.get(id) === override) uncheckedRatings.delete(id);
         if (value === 0 && ratingOverridesRef.current.get(id) === override) {
           showToast(habit.title + (completed ? " · 실천 완료" : " · 실천 취소"), async () => {
             if (ratingOverridesRef.current.has(id)) throw Error("stale_record");
@@ -2778,7 +2779,6 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
             }
             const actionDay = today;
             const actionScope = scope;
-            uncheckedRatings.delete(detail.id);
             if (!data.completed) setCelebration(null);
             const earnedStage = app.snapshot && earnedStageFromCompletion(
               app.snapshot, visibleHabits, applyDailyRecord(detail, data),
@@ -2816,6 +2816,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
                   h.id === detail.id ? applyDailyRecord(h, data) : h,
                 ),
               );
+              uncheckedRatings.delete(detail.id);
               if (earnedStage) showStageCelebration(earnedStage, actionScope, actionDay, collection.id);
               if (firstCompletion) celebrateFirstPractice(detail.id, actionScope, actionDay);
               setDetailId(null);

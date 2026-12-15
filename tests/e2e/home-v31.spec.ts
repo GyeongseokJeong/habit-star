@@ -126,3 +126,69 @@ for (const compact of [false, true]) {
     }
   });
 }
+
+test("a failed recheck keeps the prior rating and memo for the next save", async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(new Date("2026-12-15T12:00:00+09:00"));
+  await openHome(page);
+  await page.getByRole("tab", { name: "전체", exact: true }).click();
+  const card = page
+    .locator(".habit-card")
+    .filter({ hasText: "미온수 한 잔 & 영양제" });
+  const check = card.locator(".daily-check");
+  const memo = await card.locator(".card-content p").innerText();
+  await expect(card).toHaveAttribute("data-rating", "5");
+  await check.click();
+  await expect(page.locator(".single-completed")).toHaveCount(0);
+  await expect(check).toHaveAttribute("aria-pressed", "false");
+  await page.evaluate(() => {
+    const original = IDBObjectStore.prototype.put;
+    Object.defineProperty(IDBObjectStore.prototype, "put", {
+      configurable: true,
+      value: function (...args: Parameters<IDBObjectStore["put"]>) {
+        const entities = args[0]?.entities as
+          | Record<
+              string,
+              {
+                kind: string;
+                data: { title?: string; rating?: number; completed?: boolean };
+              }
+            >
+          | undefined;
+        if (
+          this.name === "scopes" &&
+          Object.values(entities ?? {}).some(
+            (e) =>
+              e.kind === "habit_entries" &&
+              e.data.title === "미온수 한 잔 & 영양제" &&
+              e.data.completed &&
+              e.data.rating === 5,
+          )
+        ) {
+          Object.defineProperty(IDBObjectStore.prototype, "put", {
+            configurable: true,
+            writable: true,
+            value: original,
+          });
+          throw new DOMException(
+            "Simulated quota failure",
+            "QuotaExceededError",
+          );
+        }
+        return Reflect.apply(original, this, args);
+      },
+    });
+  });
+  await check.click();
+  await expect(page.locator('.sync-notice[role="alert"]')).toBeVisible();
+  await expect(check).toHaveAttribute("aria-pressed", "false");
+  await page.waitForTimeout(400);
+  await check.click();
+  await expect(page.locator(".sync-notice")).toHaveCount(0);
+  await expect(card).toHaveAttribute("data-rating", "5");
+  await page.reload();
+  await page.getByRole("tab", { name: "전체", exact: true }).click();
+  await expect(card).toHaveAttribute("data-rating", "5");
+  await expect(card.locator(".card-content p")).toHaveText(memo);
+});
