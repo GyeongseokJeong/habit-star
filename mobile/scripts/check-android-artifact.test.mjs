@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { buildInfoFor } from "./build-info.mjs";
-import { validateWidgetManifest } from "./check-guest-boot-manifest.mjs";
+import { validateAuthReturnManifest, validateWidgetManifest } from "./check-guest-boot-manifest.mjs";
 import { parseApkBadging, parseBundleDebuggable, parseApkWidgetPractice, parseBundleWidgetPractice, verifyArtifactMetadata, verifyPackagedAssetBytes, validateBackgroundManifest, validateBackgroundBundleManifest, verifyNotificationIcon } from "./check-android-artifact.mjs";
 
 import { WIDGET_RELEASE_META, WIDGET_LEGACY_CANDIDATE_META } from "./widget-practice-mode.mjs";
@@ -207,7 +207,8 @@ test("compiled practice metadata is a literal application boolean and cannot be 
 });
 
 test("normal Release artifacts are the only Play signing inputs; old candidate path is retired", () => {
-  const workflow=readFileSync(new URL("../../.github/workflows/android-poc.yml",import.meta.url),"utf8");
+  const workflow=["android-poc.yml", "android-play.yml"].map(name =>
+    readFileSync(new URL("../../.github/workflows/" + name,import.meta.url),"utf8")).join("\n");
   const signing=workflow.indexOf("\n  sign-internal:");
   assert.ok(signing>0);
   const ordinary=workflow.slice(0,signing), play=workflow.slice(signing);
@@ -217,7 +218,7 @@ test("normal Release artifacts are the only Play signing inputs; old candidate p
   assert.match(ordinary,/check-android-artifact\.mjs aab/);
   assert.match(ordinary,/assembleRelease/);
   assert.match(ordinary,/name: byeolharu-android-release-unsigned/);
-  assert.match(play,/if: github\.event_name == 'workflow_dispatch' && github\.ref == 'refs\/heads\/main' && inputs.sign_internal/);
+  assert.match(play,/if: github\.event_name == 'workflow_dispatch' && github\.ref == 'refs\/heads\/main' && inputs\.background_device_acceptance/);
   assert.match(play,/environment: play-internal/);
   assert.match(play,/name: byeolharu-android-release-unsigned/);
   assert.match(play,/assertNewPlayVersion/);
@@ -279,13 +280,14 @@ test("background job is protected in normal Release APK/AAB and absent in rollba
 });
 
 test("standard Release artifacts enable background backup and Play signing requires device acceptance", () => {
-  const workflow=readFileSync(new URL("../../.github/workflows/android-poc.yml",import.meta.url),"utf8");
+  const workflow=["android-poc.yml", "android-play.yml"].map(name =>
+    readFileSync(new URL("../../.github/workflows/" + name,import.meta.url),"utf8")).join("\n");
   const start=workflow.indexOf("  release-bundle:");
   const end=workflow.indexOf("\n  sign-internal:");
   const normal=workflow.slice(start,end), play=workflow.slice(end);
   assert.ok(start>=0 && end>start);
   assert.match(normal,/BYEOLHARU_BACKGROUND_RELEASE_ENABLED: "1"/);
-  assert.match(normal,/\.\/gradlew bundleRelease/);
+  assert.match(normal,/gradle-ci\.sh bundleRelease/);
   assert.match(normal,/check-android-artifact\.mjs aab/);
   assert.match(normal,/check-android-artifact\.mjs apk/);
   assert.match(normal,/node mobile\/scripts\/smoke-offline-maintenance\.mjs/);
@@ -293,4 +295,25 @@ test("standard Release artifacts enable background backup and Play signing requi
   assert.match(play,/BYEOLHARU_BACKGROUND_RELEASE_ENABLED: "1"/);
   assert.match(workflow,/background_device_acceptance:[\s\S]*?default: false/);
   assert.match(play,/test "\$BACKGROUND_DEVICE_ACCEPTANCE" = "true"[\s\S]*?secrets\.ANDROID_UPLOAD_KEYSTORE_BASE64/);
+});
+
+test("QA must not intercept auth links, while debug and Play must retain them", () => {
+  const parts = ["byeolharu-return", "android.intent.category.BROWSABLE", "/return"];
+  validateAuthReturnManifest(parts.join(" "), false);
+  for (const missing of parts)
+    assert.throws(() => validateAuthReturnManifest(parts.filter(x => x !== missing).join(" "), false));
+  validateAuthReturnManifest("app.byeolharu.android.qa", true);
+  assert.throws(() => validateAuthReturnManifest(parts.join(" "), true));
+});
+
+test("only non-debuggable QA APKs may claim the QA application ID", () => {
+  const apk = fixture("release", "apk");
+  apk.expected = { ...apk.expected, applicationId: "app.byeolharu.android.qa" };
+  apk.embedded = { ...apk.expected };
+  apk.metadata = { ...apk.metadata, applicationId: apk.expected.applicationId, label: "별하루 QA" };
+  verifyArtifactMetadata(apk);
+  assert.throws(() => verifyArtifactMetadata({ ...apk, kind: "aab" }), /QA cannot/);
+  for (const wrong of [{label:"별하루"}, {debuggable:true}, {applicationId:"app.byeolharu.android"}]) {
+    assert.throws(() => verifyArtifactMetadata({...apk, metadata:{...apk.metadata, ...wrong}}));
+  }
 });

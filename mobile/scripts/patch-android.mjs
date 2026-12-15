@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
 import { applyLauncherIcons } from "./generate-launcher-icons.mjs";
 import { applyLaunchScreen } from "./patch-launch-screen.mjs";
-import { androidVariant, patchGradleVersion, readAndroidVersion } from "./android-release-version.mjs";
+import { androidPackage, isQa, androidVariant, patchGradleVersion, readAndroidVersion } from "./android-release-version.mjs";
 import { backgroundBackupMode } from "./background-backup-mode.mjs";
 import { patchWidgetPracticeManifest, widgetPracticeMode } from "./widget-practice-mode.mjs";
 
@@ -36,13 +36,17 @@ assert.ok(current.includes("extends BridgeActivity"), "Unexpected activity templ
 const targetPackage = match[1];
 assert.equal(
   targetPackage,
-  process.env.BYEOLHARU_ANDROID_RELEASE === "1"
-    ? "app.byeolharu.android"
-    : "io.github.gyeongseokjeong.byeolharu.packagedgueststep9",
+  androidPackage(androidVariant()),
   "Refusing to patch another Android package",
 );
 assert.ok(template.includes("__PACKAGE__"), "Missing package placeholder in native template");
-const patched = template
+// Keep the native allowlist scoped to the compiled package. The Play update plugin
+// intentionally retains its production-only guard, even in a QA build.
+const qa = isQa(androidVariant());
+const withPackageGuard = source => qa
+  ? source.replaceAll('"app.byeolharu.android"', JSON.stringify(targetPackage))
+  : source;
+const patched = withPackageGuard(template)
   .replace("__PACKAGE__", targetPackage)
   .replace("__GUEST_SETTINGS_PLUGIN_REGISTER__", "registerPlugin(ByeolharuDeviceSettingsPlugin.class);\n        registerPlugin(ByeolharuAppUpdatePlugin.class);\n        registerPlugin(ByeolharuStarlightSavePlugin.class);");
 assert.ok(!patched.includes("__PACKAGE__"));
@@ -79,7 +83,7 @@ const activityPattern = /(<activity\b[^>]*android:name="\.MainActivity"[^>]*>)([
 const activity = returnManifest.match(activityPattern);
 assert.ok(activity, "Missing MainActivity in generated Android manifest");
 assert.ok(activity[1].includes('android:exported="true"'), "Return activity must be exported");
-if (!activity[2].includes('android:scheme="byeolharu-return"')) {
+if (!qa && !activity[2].includes('android:scheme="byeolharu-return"')) {
   returnManifest = returnManifest.replace(activityPattern, (_, start, body, end) => start + body + "\n" + returnFilter + end);
 }
 // User-controlled exact-alarm special access, never the restricted USE_EXACT_ALARM.
@@ -94,14 +98,14 @@ const widgetNative = resolve(mobileRoot, "native/widgets");
 const mainRoot = resolve(mobileRoot, "android/app/src/main");
 for (const name of ["ByeolharuWidgetProvider", "ByeolharuWidgetCompletionDisplay", "ByeolharuWidgetPreview", "ByeolharuWidgetConfigActivity", "ByeolharuWidgetListService", "ByeolharuWidgetApplication", "ByeolharuWidgetRuntimeProbe", "ByeolharuWidgetColdPractice", "ByeolharuColdReminder", "ByeolharuColdReminderKey", "ByeolharuWidgetBridgeLease", "ByeolharuOfflineMaintenance", "ByeolharuMaintenanceReminders"]) {
   writeFileSync(join(dirname(path), name + ".java"),
-    readFileSync(join(widgetNative, name + ".java.template"), "utf8").replaceAll("__PACKAGE__", targetPackage));
+    withPackageGuard(readFileSync(join(widgetNative, name + ".java.template"), "utf8")).replaceAll("__PACKAGE__", targetPackage));
 }
 // Debug and standard Release use the same bounded job; disabled is the rollback build.
 const backgroundMode = backgroundBackupMode(androidVariant());
 const cloudOrigin = JSON.parse(readFileSync(resolve(mobileRoot, "public-auth-config.json"), "utf8")).supabaseUrl;
 assert.match(cloudOrigin, /^https:\/\/[a-z0-9-]+\.supabase\.co$/);
 writeFileSync(join(dirname(path), "ByeolharuBackgroundSync.java"),
-  readFileSync(join(widgetNative, "ByeolharuBackgroundSync.java.template"), "utf8")
+  withPackageGuard(readFileSync(join(widgetNative, "ByeolharuBackgroundSync.java.template"), "utf8"))
     .replaceAll("__PACKAGE__", targetPackage).replaceAll("__CLOUD_ORIGIN__", cloudOrigin)
     .replaceAll("__BACKGROUND_RELEASE_ENABLED__", String(backgroundMode === "release-enabled")));
 mkdirSync(join(mainRoot, "assets"), { recursive: true });
