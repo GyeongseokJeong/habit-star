@@ -23,6 +23,10 @@ const config: CapacitorConfig = {
     appId: "app.byeolharu.android",
     appName: "별하루",
   }),
+  ...(process.env.BYEOLHARU_ANDROID_RELEASE === "1" && process.env.BYEOLHARU_ANDROID_QA === "1" && {
+    appId: "app.byeolharu.android.qa",
+    appName: "별하루 QA",
+  }),
   webDir: "www-packaged-guest",
   // MainActivity handles physical insets. Never double-apply system-bar insets.
   plugins: {

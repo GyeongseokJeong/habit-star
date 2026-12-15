@@ -45,7 +45,11 @@ assert.match(settingsJava, /Settings\.ACTION_APP_NOTIFICATION_SETTINGS/);
 assert.match(settingsJava, /Settings\.EXTRA_APP_PACKAGE/);
 assert.match(settingsJava, /getContext\(\)\.getPackageName\(\)/);
 assert.match(settingsJava, /call\.resolve\(\)/);
-assert.match(patcher, /"io\.github\.gyeongseokjeong\.byeolharu\.packagedgueststep9"/);
+const packagePolicy = readFileSync(new URL("./android-release-version.mjs",import.meta.url),"utf8");
+assert.match(patcher, /androidPackage\(androidVariant\(\)\)/);
+assert.ok(packagePolicy.includes('debug: "io.github.gyeongseokjeong.byeolharu.packagedgueststep9"'));
+assert.ok(packagePolicy.includes('release: "app.byeolharu.android"'));
+assert.ok(packagePolicy.includes('QA_PACKAGE = "app.byeolharu.android.qa"'));
 assert.match(patcher, /ByeolharuDeviceSettingsPlugin\.java\.template/);
 
 

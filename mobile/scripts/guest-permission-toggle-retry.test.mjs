@@ -36,7 +36,7 @@ test("turning visible switch ON checks permission and opens settings only for pr
   assert.match(native,/Settings\.ACTION_APP_NOTIFICATION_SETTINGS/);
   assert.match(native,/Settings\.EXTRA_APP_PACKAGE/);
   assert.match(native,/getContext\(\)\.getPackageName\(\)/);
-  assert.match(patcher, /assert\.equal\(\s*targetPackage,\s*process\.env\.BYEOLHARU_ANDROID_RELEASE === "1"\s*\? "app\.byeolharu\.android"\s*: "io\.github\.gyeongseokjeong\.byeolharu\.packagedgueststep9",\s*"Refusing to patch another Android package"/);
+  assert.match(patcher, /assert\.equal\(\s*targetPackage,\s*androidPackage\(androidVariant\(\)\),\s*"Refusing to patch another Android package"/);
   assert.doesNotMatch(publicWeb,/ByeolharuDeviceSettings|nativeReminders|onEnabledChange/);
 });
 test("internal repair remains gated behind a real mismatch without public settings controls",()=>{

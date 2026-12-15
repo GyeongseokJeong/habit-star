@@ -5,6 +5,7 @@
  * merging. The job must fail if a future plugin/update/manifest merge drops
  * that receiver or notification-related permissions.
  */
+import { androidVariant, isQa } from "./android-release-version.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -94,6 +95,16 @@ export function validateWidgetManifest(tree) {
   return true;
 }
 
+export function validateAuthReturnManifest(dump, qa) {
+  if (qa) {
+    assert.ok(!dump.includes("byeolharu-return"), "QA must not intercept Play or Debug sign-in links");
+    return;
+  }
+  for (const token of ["byeolharu-return", "android.intent.category.BROWSABLE", "/return"]) {
+    assert.ok(dump.includes(token), "Compiled APK missing Android return intent: " + token);
+  }
+}
+
 function main(filename) {
   const sdk = process.env.ANDROID_HOME || process.env.ANDROID_SDK_ROOT;
   assert.ok(sdk, "ANDROID_HOME/ANDROID_SDK_ROOT is required for APK inspection");
@@ -105,9 +116,7 @@ function main(filename) {
   validateNotificationManifest(dump);
   validateColdReminderProcessManifest(dump);
   validateWidgetManifest(dump);
-  for (const token of ["byeolharu-return", "android.intent.category.BROWSABLE", "/return"]) {
-    assert.ok(dump.includes(token), "Compiled APK missing Android return intent: " + token);
-  }
+  validateAuthReturnManifest(dump, isQa(androidVariant()));
   console.log("PASS: compiled APK contains boot receiver, notification permissions, same-process widget/alarm components and expected widget exposure");
 }
 
