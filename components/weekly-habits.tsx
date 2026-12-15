@@ -44,14 +44,17 @@ const errorLabel = (e: unknown) =>
     ? "기록일이 바뀌었어요. 다시 열어 주세요."
     : "기록을 저장하지 못했어요. 최신 기록을 확인해 주세요.";
 
+function resultLabel(rule: Week["rule"], status: Week["status"]) {
+  return status === "atLimit" && rule.n === 0 ? "유지 중" : statusLabel[status];
+}
+
 function homeWeekStatus(w: Week) {
   if (w.rule.mode === "goal")
     return w.status === "progress"
       ? `${w.rule.n - w.count}회 남음`
       : statusLabel[w.status];
-  if (!w.count && !w.rule.n) return "유지 중";
   if (w.status === "over") return `${w.count - w.rule.n}${ruleUnit(w.rule)} 초과`;
-  return w.status === "within" ? `최대 ${w.rule.n}${ruleUnit(w.rule)}` : statusLabel[w.status];
+  return w.status === "within" ? `최대 ${w.rule.n}${ruleUnit(w.rule)}` : resultLabel(w.rule, w.status);
 }
 
 export function WeeklySection({
@@ -353,7 +356,7 @@ export function WeeklyReview({
                     <>
                       <small>{statusLabel[w.status]}</small>
                       <small>
-                        {w.rule.n}{ruleUnit(w.rule)} {w.rule.mode === "goal" ? "이상" : "이하"}
+                        {w.rule.n}{ruleUnit(w.rule)} {w.rule.mode === "goal" ? "이상" : w.rule.n === 0 ? "" : "이하"}
                       </small>
                     </>
                   )}
@@ -515,7 +518,7 @@ export function WeeklyDetail({
           </button>
         )}
       </div>
-      <small>{ruleLabel(week.rule)}</small>
+      <small>{ruleLabel(week.rule, week.settings.title)}</small>
       {week.partial && week.rule.mode === "limit" && (
         <small>첫 주에는 기록만 해요. {dateLabel(shift(start, 7))}(월) 오전 5시부터 평가해요.</small>
       )}
@@ -544,7 +547,7 @@ export function WeeklyDetail({
       </div>
       <div className="wh-row">
         <b>
-          {total}{ruleUnit(week.rule)} · {statusLabel[preview.status]}
+          {total}{ruleUnit(week.rule)} · {resultLabel(week.rule, preview.status)}
         </b>
         <small>
           {dateLabel(start)} – {dateLabel(week.end)}
@@ -553,6 +556,13 @@ export function WeeklyDetail({
       <div className="wh-dates">
         {week.days.map((d, i) => {
           const key = shift(start, i);
+          const amount = date === key ? count : d?.count;
+          let dayText = "—";
+          if (d && key <= today) {
+            dayText = week.rule.once && activity
+              ? (amount ? activity + " 기록" : "기록 없음")
+              : amount + "회";
+          }
           return (
             <button
               key={key}
@@ -564,7 +574,7 @@ export function WeeklyDetail({
               <span>
                 {dateLabel(key)}　{"월화수목금토일"[i]}
               </span>
-              <span>{d && key <= today ? (date === key ? count : d.count) + "회" : "—"}</span>
+              <span>{dayText}</span>
             </button>
           );
         })}

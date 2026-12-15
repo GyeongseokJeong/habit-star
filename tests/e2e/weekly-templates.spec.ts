@@ -49,6 +49,16 @@ test("zero limits always log occurrences, retain undo and stay visible", async (
     await expect(form).toHaveCount(0);
     const card = page.locator(".wh-card").filter({ hasText: title });
     await expect(card).toContainText("유지 중");
+    await card.locator(".wh-name").click();
+    const detail = page.getByRole("dialog", { name: "날짜별 기록" });
+    await expect(detail).toContainText("0일 · 유지 중");
+    const occurrence = detail.getByLabel(activity + "한 날 기록");
+    await occurrence.check();
+    await expect(detail).toContainText("1일 · 초과");
+    await expect(detail.locator(".wh-dates")).toContainText(activity + " 기록");
+    await occurrence.uncheck();
+    await expect(detail).toContainText("0일 · 유지 중");
+    await detail.getByRole("button", { name: "닫기", exact: true }).click();
     const button = card.locator(".wh-action");
     await expect(button).toHaveText(activity + " 기록");
     await button.click();
