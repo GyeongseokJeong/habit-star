@@ -851,11 +851,12 @@ html[data-byeolharu-theme="dark"] .byeolharu.light {
   outline: 2px solid var(--sage);
   outline-offset: 2px;
 }
-.normal-habit-list > .routine-completion-card { min-height: 140px; }
-.normal-habit-list > .empty-time-routine {
-  min-height: 204px;
+.normal-habit-list > .routine-completion-card {
+  min-height: 140px;
+  padding-block: 14px;
 }
 .normal-habit-list > .empty-time-routine {
+  min-height: 204px;
   padding-block: 24px;
   align-content: center;
 }
@@ -5921,7 +5922,7 @@ html[data-byeolharu-theme="dark"] .byeolharu.light .closing-copy p { color: #e1d
   gap: 0;
   margin: 0;
 }
-.byeolharu .completed-list > article {
+.byeolharu .completed-group .completed-list > article {
   min-height: 0;
   border: 0;
   border-top: 1px solid var(--done-line);
@@ -5937,10 +5938,8 @@ html[data-byeolharu-theme="dark"] .byeolharu.light .closing-copy p { color: #e1d
 .daily-check, .wh-action.wh-check { position: relative; }
 .check-sparkles {
   position: absolute;
-  inset: 50% auto auto 50%;
-  transform: translate(-50%, -50%);
-  width: 56px;
-  height: 56px;
+  inset: 50% 50% auto auto;
+  transform: translateY(-50%);
   pointer-events: none;
   overflow: visible;
   fill: color-mix(in srgb, var(--gold) 70%, #fff5bd);

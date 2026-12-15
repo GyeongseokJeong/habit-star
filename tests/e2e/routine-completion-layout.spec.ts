@@ -32,7 +32,7 @@ test("all time tabs and calendar keep each view’s approved content gap", async
   }
 });
 
-test("empty and completed time tabs share the normal card height", async ({ page }) => {
+test("the normal completion message and its folded list fit in the original empty state height", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await openHome(page);
   await page.getByRole("tab", { name: "낮", exact: true }).click();
@@ -42,8 +42,14 @@ test("empty and completed time tabs share the normal card height", async ({ page
   await page.getByRole("tab", { name: "아침", exact: true }).click();
   const completed = page.locator(".routine-completion-card");
   await expect(completed).toBeVisible();
+  const toggle = page.locator(".normal-habit-list .done-toggle");
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
   const completedHeight = await completed.evaluate((card) => card.getBoundingClientRect().height);
-  expect(Math.abs(completedHeight - emptyHeight)).toBeLessThanOrEqual(1);
+  expect(completedHeight).toBe(140);
+  const total = await toggle.evaluate(button => button.getBoundingClientRect().bottom) -
+    await completed.evaluate(card => card.getBoundingClientRect().top);
+  expect(total).toBe(140 + 10 + 48);
+  expect(total).toBeLessThanOrEqual(emptyHeight);
 });
 
 test("morning and day completion copy does not claim the whole day is finished", async ({ page }) => {

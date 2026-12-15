@@ -1,7 +1,7 @@
 // Centre the light on the check itself, even when the hero is scrolled away.
 export function CheckSparkles() {
   return (
-    <svg className="check-sparkles" width="56" height="56" viewBox="0 0 56 56" aria-hidden="true" focusable="false">
+    <svg className="check-sparkles" width="28" height="56" viewBox="0 0 28 56" aria-hidden="true" focusable="false">
       <path d="M5 9Q6 18 13 19Q6 20 5 29Q4 20 -3 19Q4 18 5 9Z" />
       <path d="M19 1Q20 7 25 8Q20 9 19 15Q18 9 13 8Q18 7 19 1Z" />
       <path d="M8 32Q9 37 13 38Q9 39 8 44Q7 39 3 38Q7 37 8 32Z" />
