@@ -181,3 +181,24 @@ for (const compact of [false, true]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   });
 }
+
+test("focus follows a weekly title during delayed folding without stealing focus elsewhere", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.clock.setFixedTime(new Date("2026-12-15T22:00:00+09:00"));
+  await openHome(page);
+  await addGoal(page, "주간 걷기");
+  await addGoal(page, "저녁 독서");
+  const week = page.locator("#weekly-habits");
+  const first = week.locator(".wh-card").filter({ hasText: "주간 걷기" });
+  const fold = week.locator(".wh-today-toggle");
+  await first.locator(".wh-action").press("Space");
+  await page.keyboard.press("Shift+Tab");
+  await expect(first.locator(".wh-name")).toBeFocused();
+  await expect(fold).toHaveText("오늘 실천한 습관 1개");
+  await expect(fold).toBeFocused();
+  await week.locator(".wh-action").press("Space");
+  const review = week.getByRole("button", { name: "주간 돌아보기" });
+  await review.focus();
+  await expect(fold).toHaveText("오늘 실천한 습관 2개");
+  await expect(review).toBeFocused();
+});

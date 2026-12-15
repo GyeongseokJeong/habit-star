@@ -130,8 +130,9 @@ export function WeeklySection({
     if (!before || before.isConnected) return;
     focusAfterMove.current = null;
     if (document.activeElement !== document.body) return;
-    const habit = before.dataset.homeRecord!;
-    movedTarget(habit, "data-home-record")?.focus();
+    const detail = before.dataset.weeklyDetail;
+    if (detail) movedTarget(detail, "data-weekly-detail")?.focus();
+    else if (before.dataset.homeRecord) movedTarget(before.dataset.homeRecord, "data-home-record")?.focus();
   });
   const latest = useRef(book);
   latest.current = book;
@@ -225,7 +226,12 @@ export function WeeklySection({
       activity ? activity + (rule.once ? "한 날 기록" : " 1회 기록") : "1회 기록";
     return (
       <article key={habit} className={"wh-card wh-row" + (goal && checked ? " is-completed" : "")} data-mode={rule.mode}
-        data-status={rule.n === 0 && !w.count ? "within" : w.status}>
+        data-status={rule.n === 0 && !w.count ? "within" : w.status}
+        onFocus={event => {
+          // Shift+Tab can move to the detail button during the feedback delay.
+          if (event.target instanceof HTMLButtonElement) focusAfterMove.current = event.target;
+        }}
+        onBlur={event => { if (event.relatedTarget) focusAfterMove.current = null; }}>
         <button type="button" className="wh-name" data-weekly-detail={habit}
           aria-label={`${settings.title}, ${ruleLabel(rule)}, 현재 ${w.count}${ruleUnit(rule)}, ${state}, 오늘 ${daily}회, 날짜별 기록 보기`}
           onClick={() => open({ type: "detail", habit, date: today })}>
@@ -255,8 +261,6 @@ export function WeeklySection({
         {readOnly && !held.has(habit) ? (
           <span className="wh-check wh-finished" aria-hidden="true"><span><Check size={16} strokeWidth={2.7} /></span></span>
         ) : <button type="button" className={"wh-action " + (goal ? "wh-check" : "wh-log")}
-          onFocus={event => { focusAfterMove.current = event.currentTarget; }}
-          onBlur={event => { if (event.relatedTarget) focusAfterMove.current = null; }}
           data-home-record={habit} aria-describedby={statusId} aria-pressed={rule.once ? checked : undefined}
           aria-disabled={busy || readOnly} aria-label={settings.title + (activity && !checked ? ", " : " ") + label}
           onClick={event => {
