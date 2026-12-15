@@ -1,0 +1,5 @@
+# Request the repository owner for changes to the signing boundary.
+/.github/ @GyeongseokJeong
+/.gitignore @GyeongseokJeong
+/mobile/ @GyeongseokJeong
+/scripts/check-signing-policy.mjs @GyeongseokJeong

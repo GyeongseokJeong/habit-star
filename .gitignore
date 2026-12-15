@@ -8,3 +8,22 @@ next-env.d.ts
 .vercel/
 test-results/
 playwright-report/
+
+# Android signing material and local delivery keys
+*.[jJ][kK][sS]
+*.[pP]12
+*.[pP][fF][xX]
+*.keystore
+*.jceks
+*.key
+*.pem
+*.der
+*.aab
+*.apk
+key.properties
+keystore.properties
+*.p12.*
+*.jks.*
+*.keystore.*
+*upload-key-password*
+*signing-password*

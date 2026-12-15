@@ -7,6 +7,8 @@ concurrency:
   # Keep the full quality gate for main, but cancel superseded PR checks.
   group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+permissions:
+  contents: read
 jobs:
   verify:
     # Pin the Playwright/apt environment; ubuntu-latest moved to 26.04.
@@ -14,7 +16,7 @@ jobs:
     outputs:
       cloud_required: ${{ steps.cloud_scope.outputs.required }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       # On PRs with only CSS/layout tests, run the full browser quality gate
       # but skip redundant Supabase integration startup after it passes.
       - name: Determine cloud integration scope
@@ -54,10 +56,10 @@ jobs:
             esac
           done <<< "$changed"
           echo "required=$required" >> "$GITHUB_OUTPUT"
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
         with:
           version: 11.25.0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 24.22.1
           cache: pnpm
@@ -76,7 +78,7 @@ jobs:
       - run: pnpm test:e2e
         env:
           NEXT_TELEMETRY_DISABLED: "1"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: failure()
         with:
           name: test-results
@@ -88,11 +90,11 @@ jobs:
     # Full cloud test remains mandatory for main and PRs changing runtime/DB.
     if: needs.verify.outputs.cloud_required == 'true'
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
         with:
           version: 11.25.0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 24.22.1
           cache: pnpm
@@ -103,7 +105,7 @@ jobs:
       - run: pnpm test:e2e:cloud
       - if: always()
         run: pnpm exec supabase stop --no-backup
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: failure()
         with:
           name: cloud-test-results
