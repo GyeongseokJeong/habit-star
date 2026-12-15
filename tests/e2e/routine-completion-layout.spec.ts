@@ -53,14 +53,14 @@ test("morning and day completion copy does not claim the whole day is finished",
   await page.getByRole("tab", { name: "아침", exact: true }).click();
   await expect(page.locator(".routine-completion-card")).toContainText("아침 루틴을 모두 마쳤어요");
   await expect(page.locator(".routine-completion-card")).toHaveCSS("border-top-style", "solid");
-  await expect(page.locator(".routine-completion-card")).toHaveCSS("min-height", "204px");
+  await expect(page.locator(".routine-completion-card")).toHaveCSS("min-height", "140px");
   await expect(page.locator(".normal-done-toggle")).toContainText("완료한 습관 2개");
   // The only seeded daytime habit is already completed: no duplicate preview.
   await expect(page.locator(".upcoming-heading")).toHaveCount(0);
 
   await page.getByRole("tab", { name: "낮", exact: true }).click();
   await expect(page.locator(".routine-completion-card")).toContainText("낮 루틴을 모두 마쳤어요");
-  await expect(page.locator(".single-completed")).toBeVisible();
+  await expect(page.getByRole("button", { name: "완료한 습관 1개", exact: true })).toHaveAttribute("aria-expanded", "false");
   await page.getByRole("tab", { name: "전체", exact: true }).click();
   await expect(page.locator(".routine-completion-card")).toHaveCount(0);
 
@@ -75,7 +75,7 @@ test("morning and day completion copy does not claim the whole day is finished",
   await expect(page.locator(".routine-completion-card")).toContainText("밤 루틴을 모두 마쳤어요");
   await page.getByRole("tab", { name: "전체", exact: true }).click();
   await expect(page.locator(".routine-completion-card")).toContainText("오늘의 실천을 모두 마쳤어요 ✨");
-  await expect(page.locator(".routine-completion-card")).toHaveCSS("min-height", "204px");
+  await expect(page.locator(".routine-completion-card")).toHaveCSS("min-height", "140px");
   await expect(page.locator(".routine-completion-card")).toHaveCSS("border-top-style", "solid");
   await expect(page.locator(".routine-completion-link")).toHaveCount(0);
 });
@@ -85,7 +85,8 @@ test("other-period cards stay hidden while their records remain in day and all f
   await openHome(page);
   await expect(page.getByRole("button", { name: "새 습관 추가", exact: true })).toBeEnabled();
   await page.getByRole("tab", { name: "낮", exact: true }).click();
-  await expect(page.locator(".normal-done-toggle")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "완료한 습관 1개", exact: true })).toHaveAttribute("aria-expanded", "false");
+  await page.getByRole("button", { name: "완료한 습관 1개", exact: true }).click();
   const completed = page.locator(".normal-completed-list .habit-card").first();
   const title = (await completed.locator("h3").innerText()).trim();
   await completed.getByRole("button", { name: title + " 실천 취소" }).click();
@@ -101,7 +102,8 @@ test("other-period cards stay hidden while their records remain in day and all f
   await expect(dayCard).toBeVisible();
   await dayCard.getByRole("button", { name: title + " 실천하기" }).click();
   await expect(pending).toHaveCount(0, { timeout: 5000 });
-  await expect(page.locator(".normal-done-toggle")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "완료한 습관 1개", exact: true })).toHaveAttribute("aria-expanded", "false");
+  await page.getByRole("button", { name: "완료한 습관 1개", exact: true }).click();
   await expect(page.locator(".normal-completed-list .habit-card").filter({ hasText: title })).toBeVisible();
 
   await page.getByRole("tab", { name: "전체", exact: true }).click();
@@ -122,7 +124,7 @@ test("compact view uses scoped completion copy and keeps completed items folded"
   await expect(page.locator(".compact-completed-list")).toHaveCount(0);
   await page.getByRole("tab", { name: "낮", exact: true }).click();
   await expect(page.locator(".routine-completion-card")).toContainText("낮 루틴을 모두 마쳤어요");
-  await expect(page.locator(".single-completed")).toBeVisible();
+  await expect(page.getByRole("button", { name: "완료한 습관 1개", exact: true })).toHaveAttribute("aria-expanded", "false");
   await page.getByRole("tab", { name: "전체", exact: true }).click();
   await expect(page.locator(".routine-completion-card")).toHaveCount(0);
 });

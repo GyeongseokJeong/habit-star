@@ -851,7 +851,7 @@ html[data-byeolharu-theme="dark"] .byeolharu.light {
   outline: 2px solid var(--sage);
   outline-offset: 2px;
 }
-.normal-habit-list > .routine-completion-card,
+.normal-habit-list > .routine-completion-card { min-height: 140px; }
 .normal-habit-list > .empty-time-routine {
   min-height: 204px;
 }
@@ -1371,7 +1371,6 @@ html[data-byeolharu-theme="dark"] .byeolharu.light .closing-copy p { color: #e1d
   cursor: pointer;
 }
 .compact-habit-row:focus-visible,
-.compact-done-toggle:focus-visible,
 .compact-setting-toggle:focus-visible {
   outline: 2px solid var(--sage);
   outline-offset: -2px;
@@ -1395,29 +1394,6 @@ html[data-byeolharu-theme="dark"] .byeolharu.light .closing-copy p { color: #e1d
   font-size: 14px;
   font-weight: 600;
 }
-.compact-done-toggle {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  width: 100%;
-  min-height: 48px;
-  padding: 8px 11px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--surface);
-  color: var(--ink);
-  cursor: pointer;
-}
-.compact-done-toggle > span {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  font-size: 12px;
-  font-weight: 600;
-}
-.compact-done-toggle > span:last-child { color: var(--muted); font-weight: 400; }
-.compact-done-toggle > span:first-child svg { color: var(--sage); }
 .compact-all-done {
   margin: 0;
   padding: 8px;
@@ -1524,17 +1500,13 @@ html[data-byeolharu-theme="dark"] .byeolharu.light .closing-copy p { color: #e1d
 
 .normal-habit-list { display: grid; gap: 12px; }
 .normal-habit-list .habit-grid { margin-top: 0; }
-.normal-habit-list .normal-completed-group {
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-.normal-done-toggle {
+.completed-group { min-width: 0; }
+.done-toggle {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  min-width: 0;
   width: 100%;
   min-height: 48px;
   padding: 10px 12px;
@@ -1544,16 +1516,19 @@ html[data-byeolharu-theme="dark"] .byeolharu.light .closing-copy p { color: #e1d
   color: var(--ink);
   cursor: pointer;
 }
-.normal-done-toggle > span {
+.done-toggle > span {
   display: inline-flex;
   align-items: center;
   gap: 7px;
+  text-align: left;
   font-size: 13px;
   font-weight: 600;
+  word-break: keep-all;
 }
-.normal-done-toggle > span:first-child svg { color: var(--sage); }
-.normal-done-toggle > span:last-child { color: var(--muted); font-size: 12px; font-weight: 400; }
-.normal-done-toggle:focus-visible { outline: 2px solid var(--sage); outline-offset: 2px; }
+.done-toggle svg { flex: none; }
+.done-toggle > span svg { color: var(--sage); }
+.done-toggle > svg { color: var(--muted); }
+.done-toggle:focus-visible { outline: 2px solid var(--sage); outline-offset: 2px; }
 /* Small, one-time destination cue after a habit moves into the completed fold.
    Use the existing sage tokens, without changing layout, height or focus. */
 /* Distinct animation names ensure a second completion restarts the pulse.
@@ -5625,9 +5600,7 @@ html[data-byeolharu-theme="dark"] .byeolharu.light .closing-copy p { color: #e1d
 .compact-habit-card { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; }
 .compact-habit-card .daily-check { margin-right:6px; }
 .habit-card .habit-first-practice, .compact-habit-card .habit-first-practice { grid-column: 1/-1; }
-.normal-done-toggle, .compact-done-toggle { gap: 8px; min-width: 0; }
-.normal-done-toggle > span, .compact-done-toggle > span { flex-shrink: 0; }
-.normal-completed-group, .compact-done-group, .normal-habit-list, .compact-habit-list { min-width: 0; grid-template-columns: minmax(0, 1fr); }
+.normal-habit-list, .compact-habit-list { min-width: 0; grid-template-columns: minmax(0, 1fr); }
 
 
 
@@ -5702,8 +5675,6 @@ html[data-byeolharu-theme="dark"] .byeolharu.light .closing-copy p { color: #e1d
 .wh-section.compact .wh-card { min-height: 64px; padding: 8px 6px 8px 10px; }
 .wh-row .wh-check { width: 44px; color: var(--muted); border-radius: 12px; }
 .wh-row .wh-log { color: var(--limit-fg); font-size: 13px; padding: 0 5px; white-space: nowrap; }
-.wh-done-toggle { flex-wrap: wrap; }
-.wh-done-toggle > span:last-child { margin-left: auto; }
 .wh-row .wh-action[aria-disabled=true] { cursor: wait; }
 .wh-card[data-status="achieved"] em { color: var(--sage); font-weight: 650; }
 .wh-card[data-status="over"] em { color: var(--danger); font-weight: 650; }
@@ -5934,24 +5905,23 @@ html[data-byeolharu-theme="dark"] .byeolharu.light .closing-copy p { color: #e1d
 .habit-card .card-content:active, .compact-habit-row:active, .wh-section .wh-name:active {
   background: color-mix(in srgb, var(--home-link) 10%, transparent);
 }
-.wh-done-group, .compact-done-group { min-width: 0; }
 .byeolharu :is(.habit-card,.compact-habit-card,.wh-card).is-completed,
-.byeolharu :is(.wh-done-group,.compact-done-group,.normal-completed-group):has(> [aria-expanded=true]) {
+.byeolharu .completed-group:has(> [aria-expanded=true]) {
   background: var(--done-surface);
   border: 1px solid var(--done-line);
   border-radius: 14px;
 }
-.byeolharu :is(.wh-done-group,.compact-done-group,.normal-completed-group) > [aria-expanded=true] {
+.byeolharu .completed-group > [aria-expanded=true] {
   background: transparent;
   border: 0;
 }
-.byeolharu :is(#normal-completed-list,#compact-completed-list) {
+.byeolharu .completed-list {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 0;
   margin: 0;
 }
-.byeolharu :is(#normal-completed-list,#compact-completed-list,.wh-done-group) > article {
+.byeolharu .completed-list > article {
   min-height: 0;
   border: 0;
   border-top: 1px solid var(--done-line);
@@ -5964,6 +5934,24 @@ html[data-byeolharu-theme="dark"] .byeolharu.light .closing-copy p { color: #e1d
   .habit-card .card-content, .wh-section .wh-row .wh-name { padding-left: 9px; gap: 7px; }
   .habit-card .daily-check, .wh-section .wh-check { width: 52px; }
 }
+.daily-check, .wh-action.wh-check { position: relative; }
+.check-sparkles {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  width: 56px;
+  height: 56px;
+  pointer-events: none;
+  overflow: visible;
+  fill: color-mix(in srgb, var(--gold) 70%, #fff5bd);
+}
+.byeolharu.light .check-sparkles { fill: #bc7510; }
+.check-sparkles path {
+  opacity: 0;
+  filter: drop-shadow(0 0 3px var(--gold));
+  transform-box: fill-box;
+  transform-origin: center;
+}
 .practice-lights {
   position: absolute;
   inset: 0;
@@ -5972,5 +5960,5 @@ html[data-byeolharu-theme="dark"] .byeolharu.light .closing-copy p { color: #e1d
   pointer-events: none;
 }
 @media (prefers-reduced-motion: reduce) {
-  .practice-lights { display: none; }
+  .practice-lights, .check-sparkles { display: none; }
 }

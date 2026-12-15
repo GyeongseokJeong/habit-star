@@ -28,8 +28,7 @@ for (const width of [320, 390, 430]) {
     await expect(rows.first()).toBeVisible();
     expect((await rows.first().boundingBox())!.height).toBeLessThan(oldHeight);
     expect((await rows.first().boundingBox())!.height).toBeGreaterThanOrEqual(44);
-    await expect(page.locator(".compact-done-toggle")).toHaveCount(0);
-    await expect(page.locator(".single-completed")).toBeVisible();
+    await expect(page.getByRole("button", { name: "완료한 습관 1개", exact: true })).toHaveAttribute("aria-expanded", "false");
     await page.reload();
     await expect(page.locator(".compact-metrics")).toBeVisible();
     // A reload resets the manually chosen tab; startup may select the current
@@ -38,9 +37,9 @@ for (const width of [320, 390, 430]) {
     await page.getByRole("tab", { name: "전체", exact: true }).click();
     await expect(page.getByRole("tab", { name: "전체", exact: true })).toHaveAttribute("aria-selected", "true");
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-    await expect(page.locator(".single-completed")).toBeVisible();
+    await page.getByRole("button", { name: "완료한 습관 1개", exact: true }).click();
     await expect(page.locator(".compact-completed-list .compact-habit-card").first()).toBeVisible();
-    await expect(page.locator(".compact-done-toggle")).toHaveCount(0);
+    await expect(page.locator(".compact-done-toggle")).toHaveAttribute("aria-expanded", "true");
     await page.getByRole("button", { name: "계정 및 데이터 관리" }).click();
     await page.getByRole("button", { name: "앱 설정", exact: true }).click();
     const toggle = page.getByRole("switch", { name: "간편 보기" });
@@ -65,7 +64,7 @@ test("compact check reuses existing optimistic save, completion fold and cancel"
   await expect(pending.locator(".star-tray")).toHaveCount(0);
   await pending.locator(".daily-check").click();
   await expect(page.locator(".compact-habit-detail")).toHaveCount(0, { timeout: 5000 });
-  await expect(page.locator(".compact-done-toggle")).toContainText("완료한 습관");
+  await expect(page.locator(".compact-done-toggle")).toContainText("완료한 습관 2개");
   await page.locator(".compact-done-toggle").click();
   const finished = page.locator(".compact-completed-list .compact-habit-card").filter({
     has: page.locator(".compact-habit-title", { hasText: title }),

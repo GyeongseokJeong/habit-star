@@ -2,7 +2,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ruleLabel, ruleUnit, limitActivity } from "@/lib/habits/weekly-labels";
 import type { Notify } from "./home-notice";
-import { ChartColumn, Check, CheckCircle2, ChevronDown, ChevronUp, ChevronRight, CircleAlert, Pencil, Plus } from "lucide-react";
+import { CompletedGroup } from "./completed-group";
+import { CheckSparkles, playCheckSparkles } from "./check-sparkles";
+import { ChartColumn, Check, ChevronRight, CircleAlert, Pencil, Plus } from "lucide-react";
 import { addCalendarDays as shift } from "@/lib/habits/record-day";
 import {
   weekStart,
@@ -80,8 +82,6 @@ export function WeeklySection({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const guard = useRef(new Map<string, number>());
-  const [expanded, setExpanded] = useState(false);
-  const [achievedOpen, setAchievedOpen] = useState(false);
   const [held, setHeld] = useState<Set<string>>(() => new Set());
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   const focusAfterMove = useRef<HTMLButtonElement | null>(null);
@@ -110,10 +110,6 @@ export function WeeklySection({
     else if (w.rule.once && book.daily(w.habit, today)?.count) completedRows.push(w);
     else activeRows.push(w);
   }
-  const foldable = completedRows.length >= 2;
-  const hasAchieved = achievedRows.length > 0;
-  useEffect(() => { setExpanded(false); }, [group, compact, foldable]);
-  useEffect(() => { setAchievedOpen(false); }, [group, compact, hasAchieved]);
   useLayoutEffect(() => {
     const before = focusAfterMove.current;
     if (!before || before.isConnected) return;
@@ -152,7 +148,7 @@ export function WeeklySection({
     });
     removed.current.delete(habit);
   }
-  async function record(w: Week) {
+  async function record(w: Week, button: HTMLButtonElement) {
     const habit = w.habit;
     if (busy || performance.now() < (guard.current.get(habit) ?? 0)) return;
     guard.current.set(habit, performance.now() + 350);
@@ -179,7 +175,10 @@ export function WeeklySection({
         notify(w.settings.title + " · 오늘 기록 취소", () => add(habit, id, true), habit);
       } else {
         await add(habit, id);
-        if (moves) timers.current.set(habit, setTimeout(() => release(habit), 700));
+        if (moves) {
+          timers.current.set(habit, setTimeout(() => release(habit), 700));
+          playCheckSparkles(button);
+        }
         const activity = w.rule.mode === "limit" ? limitActivity(w.settings.title) : "";
         const message = reachesGoal ? " · 이번 주 달성" : moves ? " · 오늘 실천" : activity ? " · " + activity + " 기록" : " · 1회 기록";
         notify(w.settings.title + message, async () => {
@@ -247,8 +246,9 @@ export function WeeklySection({
           data-home-record={habit} aria-pressed={rule.once ? checked : undefined}
           aria-disabled={busy || readOnly} aria-label={settings.title + (activity && !checked ? ", " : " ") + label}
           onClick={event => {
-            if (!readOnly && event.detail <= 1) void record(w);
+            if (!readOnly && event.detail <= 1) void record(w, event.currentTarget);
           }}>
+          {goal && <CheckSparkles />}
           {goal ? (
             <span aria-hidden="true">
               {checked ? <Check size={16} strokeWidth={2.7} /> : !rule.once && <Plus size={16} />}
@@ -256,20 +256,6 @@ export function WeeklySection({
           ) : checked ? "기록 취소" : activity ? activity + " 기록" : rule.once ? "기록" : "+1회 기록"}
         </button>}
       </article>
-    );
-  }
-  function renderGroup(rows: Week[], kind: "today" | "achieved", label: string, shown: boolean, toggle: (next: boolean) => void) {
-    return (
-      <div className="wh-done-group">
-        <button type="button"
-          className={`wh-done-toggle wh-${kind}-toggle ${compact ? "compact" : "normal"}-done-toggle`}
-          aria-expanded={shown}
-          onClick={() => toggle(!shown)}>
-          <span><CheckCircle2 size={17} aria-hidden="true" />{label} {rows.length}개</span>
-          <span>{shown ? <ChevronUp size={16} aria-hidden="true" /> : <ChevronDown size={16} aria-hidden="true" />}</span>
-        </button>
-        {shown && rows.map(renderRow)}
-      </div>
     );
   }
   if (!weeks.length && (!pending.length || group !== "all")) return null;
@@ -293,8 +279,14 @@ export function WeeklySection({
         </button>
       </div>
       {activeRows.map(renderRow)}
-      {foldable ? renderGroup(completedRows, "today", "오늘 실천한 습관", expanded, setExpanded) : completedRows.map(renderRow)}
-      {hasAchieved && renderGroup(achievedRows, "achieved", "이번 주 달성", achievedOpen, setAchievedOpen)}
+      {completedRows.length > 0 && (
+        <CompletedGroup key={`today-${group}-${compact}`} kind="today" compact={compact}
+          items={completedRows} renderItem={renderRow} />
+      )}
+      {achievedRows.length > 0 && (
+        <CompletedGroup key={`achieved-${group}-${compact}`} kind="achieved" compact={compact}
+          items={achievedRows} renderItem={renderRow} />
+      )}
       {group === "all" && pending.length > 0 && (
         <button className="wh-call" onClick={() => open({ type: "confirm" })}>
           ✧　지난주 기록 {pending.length}개 확인하기 <ChevronRight size={16} />

@@ -264,9 +264,15 @@ try {
   await page.getByRole("tab",{name:"전체",exact:true}).click();
   await page.getByRole("button",{name:"산책 연습 실천하기",exact:true}).click();
   const undo=page.getByRole("button",{name:"산책 연습 오늘 기록 취소",exact:true});
-  await undo.waitFor({timeout:8000});
+  const fold=page.getByRole("button",{name:"오늘 실천한 습관 1개",exact:true});
+  await fold.waitFor({timeout:8000});
+  assert.equal(await fold.getAttribute("aria-expanded"),"false");
   await page.reload({waitUntil:"domcontentloaded"});
   await page.getByRole("tab",{name:"전체",exact:true}).click();
+  await fold.waitFor({timeout:8000});
+  assert.equal(await fold.getAttribute("aria-expanded"),"false");
+  assert.equal(await undo.count(),0);
+  await fold.click();
   await undo.waitFor({timeout:8000});
   assert.equal(await page.locator(".wh-card .wh-name b").innerText(),"1");
   // The native alarm switch only exists with a Capacitor bridge. Verify the

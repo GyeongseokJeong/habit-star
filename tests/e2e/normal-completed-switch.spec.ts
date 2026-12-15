@@ -52,8 +52,8 @@ test("normal and compact views share completed group behavior without changing r
   await expect(pending).toBeVisible();
   const name = (await pending.locator("h3").innerText()).trim();
   await pending.getByRole("button", { name: name + " 실천하기" }).click();
-  const group = page.locator(".normal-completed-group");
-  await expect(group).toBeVisible();
+  const group = page.getByRole("region", { name: "완료한 습관", exact: true });
+  await expect(group).toContainText("완료한 습관 2개");
   await expect(group.locator(".normal-done-toggle")).toHaveAttribute("aria-expanded", "false");
   await expect(page.locator(".normal-completed-list")).toHaveCount(0);
   await group.locator(".normal-done-toggle").click();
@@ -99,7 +99,7 @@ test("completed reflection restores focus to the stable tab when its card moves"
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: "실천 완료" }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(page.locator(".single-completed")).toBeVisible();
+  await expect(page.getByRole("button", { name: "완료한 습관 1개", exact: true })).toHaveAttribute("aria-expanded", "false");
   await expect(page.getByRole("tab", { name: "밤", exact: true })).toBeFocused();
 });
 
@@ -108,7 +108,7 @@ test("keyboard completing the last current-period habit keeps focus on the stabl
   await openHome(page);
   await expect(page.getByRole("button", { name: "새 습관 추가", exact: true })).toBeEnabled();
   await page.getByRole("tab", { name: "낮", exact: true }).click();
-  await expect(page.locator(".normal-done-toggle")).toHaveCount(0);
+  await page.getByRole("button", { name: "완료한 습관 1개", exact: true }).click();
   const completed = page.locator(".normal-completed-list .habit-card").first();
   const title = (await completed.locator("h3").innerText()).trim();
   await completed.getByRole("button", { name: title + " 실천 취소" }).click();

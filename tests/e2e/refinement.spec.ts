@@ -98,7 +98,8 @@ test("normal view groups completed habits below pending and preserves their orde
   await page.getByRole("button", { name: `${book} 실천하기` }).click();
   await expect.poll(pendingTitles).toEqual([stretch]);
   const fold = page.locator(".normal-done-toggle");
-  await expect(fold).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "완료한 습관 1개", exact: true })).toHaveAttribute("aria-expanded", "false");
+  await fold.click();
   await expect.poll(completedTitles).toEqual([book]);
 
   await page.getByRole("tab", { name: "전체", exact: true }).click();
@@ -110,7 +111,7 @@ test("normal view groups completed habits below pending and preserves their orde
   await page.reload();
   await page.getByRole("tab", { name: "밤", exact: true }).click();
   await expect.poll(pendingTitles).toEqual([stretch]);
-  await expect(page.locator(".single-completed")).toBeVisible();
+  await page.getByRole("button", { name: "완료한 습관 1개", exact: true }).click();
   await page.getByRole("button", { name: `${book} 실천 취소` }).click();
   await expect.poll(pendingTitles).toEqual([book, stretch]);
   await expect(page.locator(".normal-done-toggle")).toHaveCount(0);
@@ -267,7 +268,7 @@ test("install action is only in settings when a real prompt is available", async
 }) => {
   await openHome(page);
   await page.getByRole("tab", { name: "전체", exact: true }).click();
-  await expect(page.locator(".single-completed")).toBeVisible();
+  await page.getByRole("button", { name: "완료한 습관 1개", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "미온수 한 잔 & 영양제", exact: true }),
   ).toBeVisible();

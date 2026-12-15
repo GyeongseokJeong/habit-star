@@ -80,10 +80,8 @@ async function openImport(page: Page) {
 // Completed habits remain accessible in normal view, but are collapsed by default.
  // Open the group before asserting or editing an already-completed cloud record.
 async function expandNormalCompleted(page: Page) {
-  const toggle = page.locator(".normal-done-toggle");
-  const single = page.locator(".normal-completed-list.single-completed");
-  await expect(toggle.or(single)).toBeVisible({ timeout: 30000 });
-  if (await single.isVisible()) return;
+  const toggle = page.locator(".normal-habit-list .done-toggle");
+  await expect(toggle).toBeVisible({ timeout: 30000 });
   if (await toggle.getAttribute("aria-expanded") !== "true") await toggle.click();
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
 }

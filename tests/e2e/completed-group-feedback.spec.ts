@@ -11,8 +11,8 @@ test("normal view highlights only when a newly completed habit enters its fold",
   await page.getByRole("tab", { name: "전체", exact: true }).click();
 
   const toggle = page.locator(".normal-done-toggle");
-  await expect(page.locator(".single-completed")).toBeVisible();
-  await expect(toggle).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "완료한 습관 1개", exact: true })).toHaveAttribute("aria-expanded", "false");
+  await expect(toggle).not.toHaveClass(/completion-nudge/);
 
   const card = page.locator(".normal-pending-list .habit-card").filter({
     has: page.getByRole("heading", { name: "독서 30분 & TOP 50 책장" }),
@@ -21,7 +21,8 @@ test("normal view highlights only when a newly completed habit enters its fold",
 
   // Feedback waits until the existing 700 ms held-completion period ends.
   await expect(card).toBeVisible();
-  await expect(toggle).toHaveCount(0);
+  await expect(toggle).toHaveText("완료한 습관 1개");
+  await expect(toggle).not.toHaveClass(/completion-nudge/);
   await expect(toggle).toHaveClass(/completion-nudge/, { timeout: 5000 });
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
   await expect(toggle).not.toHaveClass(/completion-nudge/, { timeout: 4000 });
@@ -41,7 +42,8 @@ test("normal view highlights only when a newly completed habit enters its fold",
   });
   await completedCard.getByRole("button", { name: "독서 30분 & TOP 50 책장 실천 취소" }).click();
   await expect(completedCard).toHaveCount(0, { timeout: 5000 });
-  await expect(toggle).toHaveCount(0);
+  await expect(toggle).toHaveText("완료한 습관 1개");
+  await expect(toggle).not.toHaveClass(/completion-nudge/);
 });
 
 test("compact view reuses the same short cue, with no forced expansion", async ({ page }) => {
@@ -52,8 +54,8 @@ test("compact view reuses the same short cue, with no forced expansion", async (
   await page.getByRole("tab", { name: "전체", exact: true }).click();
 
   const toggle = page.locator(".compact-done-toggle");
-  await expect(page.locator(".single-completed")).toBeVisible();
-  await expect(toggle).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "완료한 습관 1개", exact: true })).toHaveAttribute("aria-expanded", "false");
+  await expect(toggle).not.toHaveClass(/completion-nudge/);
 
   const row = page.locator(".compact-habit-group .compact-habit-card").filter({
     hasText: "독서 30분 & TOP 50 책장",

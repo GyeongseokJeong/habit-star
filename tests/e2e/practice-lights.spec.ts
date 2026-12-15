@@ -10,6 +10,7 @@ for (const compact of [false, true]) {
     await page.clock.setFixedTime(new Date("2026-12-15T21:00:00+09:00"));
     if (compact) await page.addInitScript(() => localStorage.setItem("byeolharu_compact_view_v1", "1"));
     await openHome(page);
+    await expect(page.locator(".practice-lights g")).toHaveCount(3);
     await seedConstellationPoints(page, 55);
     await page.getByRole("tab", {name: "전체", exact: true}).click();
     const sky = page.locator(".practice-lights");
@@ -28,8 +29,11 @@ for (const compact of [false, true]) {
       const original = Element.prototype.animate;
       Element.prototype.animate = function (...args) {
         const a = original.apply(this, args);
+        const root = document.documentElement;
+        if (this.closest(".check-sparkles")) {
+          root.dataset.twinkles = String(1 + Number(root.dataset.twinkles ?? 0));
+        }
         if (this.closest(".practice-lights")) {
-          const root = document.documentElement;
           root.dataset.started = String(1 + Number(root.dataset.started ?? 0));
           a.playbackRate = 0;
         }
@@ -37,10 +41,16 @@ for (const compact of [false, true]) {
       };
     });
     const calls = () => page.evaluate(() => Number(document.documentElement.dataset.started ?? 0));
+    const twinkles = () => page.evaluate(() => Number(document.documentElement.dataset.twinkles ?? 0));
     const first = page.locator(".daily-check[aria-pressed=false]").first();
     expect(await calls()).toBe(0);
     await first.click();
     await expect.poll(calls).toBe(6);
+    await expect.poll(twinkles).toBe(3);
+    const peak = await sky.locator("g").first().evaluate(el =>
+      (el.getAnimations()[0].effect as KeyframeEffect).getKeyframes()[1].opacity,
+    );
+    expect(Number(peak)).toBeCloseTo(0.85);
     const undo = page.getByRole("button", { name: "실행 취소" });
     // Wait for the row to actually move before undo and recheck. A pending
     // row still guards against duplicate pointer taps during the transition.
@@ -52,6 +62,7 @@ for (const compact of [false, true]) {
     await expect(folded).toBeVisible();
     await undo.click();
     expect(await calls()).toBe(6);
+    expect(await twinkles()).toBe(6);
     await page.emulateMedia({ reducedMotion: "reduce" });
     await sky.evaluate(el => el.getAnimations({subtree:true}).forEach(a => a.cancel()));
     await expect(sky).toBeHidden();
@@ -60,5 +71,6 @@ for (const compact of [false, true]) {
     await expect(folded).toBeVisible();
     await expect(undo).toBeVisible();
     expect(await calls()).toBe(6);
+    expect(await twinkles()).toBe(6);
   });
 }
