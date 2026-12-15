@@ -533,6 +533,17 @@ test("editing keeps uncommon icon visible without expanding the entire icon pale
   await edit.getByRole("button", { name: "아이콘 더 보기" }).click();
   await expect(icons).toHaveCount(66);
   await expect(edit.getByRole("button", { name: "🙏 아이콘" })).toHaveAttribute("aria-pressed", "true");
+  const lastIcon = edit.getByRole("button", { name: "🎓 아이콘" });
+  await lastIcon.press("Space");
+  const more = edit.getByRole("button", { name: "아이콘 더 보기" });
+  await expect(more).toBeFocused();
+  await expect(more).toHaveAttribute("aria-expanded", "false");
+  await expect(icons).toHaveCount(6);
+  await expect(lastIcon).toHaveAttribute("aria-pressed", "true");
+  await expect(edit.getByRole("button", { name: "🙏 아이콘" })).toHaveCount(0);
+  await edit.getByRole("button", { name: "수정 완료" }).click();
+  const card = page.locator(".habit-card").filter({ hasText: "나의 명상" });
+  await expect(card.locator(".habit-emoji")).toHaveText("🎓");
 });
 
 test("manually selected time clears a template selection indicator", async ({ page }) => {

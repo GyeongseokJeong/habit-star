@@ -358,6 +358,21 @@ function HabitEditor({
 
   const [customDays, setCustomDays] = useState(() => !REPEAT_PRESETS.some(({days}) => matchesPreset(days)));
   const templateToggle = useRef<HTMLButtonElement>(null);
+  const iconToggle = useRef<HTMLButtonElement>(null);
+  const restorePickerFocus = (toggle: HTMLButtonElement | null) => {
+    requestAnimationFrame(() => {
+      if (!toggle?.isConnected) return;
+      toggle.focus({ preventScroll: true });
+      toggle.scrollIntoView({ block: "nearest" });
+    });
+  };
+  const iconChosen = (icon: string) => {
+    setDraft(prev => ({ ...prev, icon }));
+    if (moreIcons) {
+      setMoreIcons(false);
+      restorePickerFocus(iconToggle.current);
+    }
+  };
   const templateChosen = (template: HabitTemplate) => {
     const next = template.rule;
     setMode(next?.mode ?? "daily");
@@ -382,10 +397,7 @@ function HabitEditor({
     });
     if (moreTemplates) {
       setMoreTemplates(false);
-      requestAnimationFrame(() => {
-        templateToggle.current?.focus({preventScroll:true});
-        templateToggle.current?.scrollIntoView({block:"nearest"});
-      });
+      restorePickerFocus(templateToggle.current);
     }
   };
   const scheduledTimeField = (
@@ -561,6 +573,7 @@ function HabitEditor({
             <button
               type="button"
               className="habit-editor-more"
+              ref={iconToggle}
               aria-expanded={moreIcons}
               aria-controls="habit-editor-icons"
               onClick={() => setMoreIcons((prev) => !prev)}
@@ -577,7 +590,7 @@ function HabitEditor({
                 aria-label={icon + " 아이콘"}
                 aria-pressed={draft.icon === icon}
                 className={draft.icon === icon ? "selected" : ""}
-                onClick={() => setDraft((prev) => ({ ...prev, icon }))}
+                onClick={() => iconChosen(icon)}
               >
                 {icon}
               </button>
