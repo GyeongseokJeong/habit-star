@@ -5840,3 +5840,14 @@ html[data-byeolharu-theme="dark"] .byeolharu.light .closing-copy p { color: #e1d
   .constellation-acquisition-dialog-content { max-height: none; }
   .constellation-acquisition-options { max-height: 180px; }
 }
+
+/* A single check is always reachable. Optional ratings live in detail. */
+.habit-card:has(.daily-check) { grid-template-columns: auto minmax(0, 1fr) auto auto; align-items:center; padding:10px; column-gap:6px; }
+.habit-card .card-rating:has(.daily-check) { grid-column:4; grid-row:1; min-height:44px; padding:0; border:0; }
+.daily-check { border:0; background:transparent; color:var(--muted); width:44px; height:44px; border-radius:12px; display:grid; place-items:center; }
+.daily-check span { width:21px; height:21px; border-radius:50%; border:1.7px solid currentColor; }
+.daily-check[aria-pressed=true] { background:color-mix(in srgb,var(--sage) 14%,var(--surface)); color:var(--sage); }
+.compact-habit-card { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; }
+.compact-habit-card .daily-check { margin-right:6px; }
+.compact-habit-card .compact-habit-detail,.compact-habit-card .habit-first-practice { grid-column:1/-1; }
+

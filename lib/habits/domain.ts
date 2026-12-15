@@ -141,6 +141,11 @@ export function isScheduled(habit: Habit, day: string): boolean {
     habit.repeatDays.includes(new Date(`${day}T12:00:00Z`).getUTCDay())
   );
 }
+export function averageRating(ratings: number[]) {
+  const real = ratings.filter(value => Number.isInteger(value) && value >= 1 && value <= 5);
+  return real.length ? real.reduce((sum, value) => sum + value, 0) / real.length : null;
+}
+
 export function stats(habits: Habit[], day?: string) {
   const scheduled = day ? habits.filter((h) => isScheduled(h, day)) : habits;
   const rated = scheduled.filter((h) => h.rating > 0),
@@ -150,9 +155,7 @@ export function stats(habits: Habit[], day?: string) {
     rate: scheduled.length
       ? Math.round((completed / scheduled.length) * 100)
       : 0,
-    average: rated.length
-      ? rated.reduce((n, h) => n + h.rating, 0) / rated.length
-      : 0,
+    average: averageRating(rated.map(h => h.rating)) ?? 0,
   };
 }
 export const entityKey = (kind: Kind, id: string, day = "") =>

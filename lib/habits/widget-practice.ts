@@ -32,7 +32,7 @@ export type WidgetPracticeCommand = {
 export type WidgetPracticeResult = "saved" | "invalid" | "wrong-scope" | "stale" |
   "not-ready" | "unavailable" | "conflict" | "requires-detail";
 
-type Validation = { kind: "ready"; base: Entity; rating: 0 | 5 } | { kind: Exclude<WidgetPracticeResult, "saved"> };
+type Validation = { kind: "ready"; base: Entity; rating: 0 } | { kind: Exclude<WidgetPracticeResult, "saved"> };
 
 function validCommand(c: WidgetPracticeCommand): boolean {
   return !!c && typeof c.scope === "string" && !!c.scope &&
@@ -50,8 +50,8 @@ function validCommand(c: WidgetPracticeCommand): boolean {
  * of where they were recorded. Inconsistent incomplete rated records
  * still require the editor.
  */
-export function widgetPracticeTargetRating(command: WidgetPracticeCommand): 0 | 5 | null {
-  if (command.completed && !command.expectedCompleted && command.expectedRating === 0) return 5;
+export function widgetPracticeTargetRating(command: WidgetPracticeCommand): 0 | null {
+  if (command.completed && !command.expectedCompleted && command.expectedRating === 0) return 0;
   if (!command.completed && command.expectedCompleted &&
       Number.isInteger(command.expectedRating) && command.expectedRating >= 0 && command.expectedRating <= 5) return 0;
   return null;

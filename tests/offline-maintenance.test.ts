@@ -89,7 +89,7 @@ describe("Android detached offline maintenance",()=>{
       expect((await runColdWidgetPractice(tap)).status).not.toBe("saved");
       const pressed=await runColdWidgetPractice({...tap,actionKey:result.summary.rows[0].actionKey!});
       expect(pressed.status).toBe("saved");
-      expect((await repo.loadToday()).habits[0]).toMatchObject({completed:true,rating:5,memo:""});
+      expect((await repo.loadToday()).habits[0]).toMatchObject({completed:true,rating:0,memo:""});
       expect((await repo.state()).outbox).toHaveLength(seeded.outbox.length+(member?1:0));
       // Returning the clock to yesterday must not reset a prior record.
       vi.setSystemTime(new Date(cutoff.getTime()-60000));

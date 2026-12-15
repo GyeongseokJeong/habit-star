@@ -13,7 +13,7 @@ describe("daily calendar starlight", () => {
   it.each([
     [[5, 0, 0, 0, 0, 0, 0, 0], 12.5, 1],
     [[5, 5, 5, 5, 0, 0, 0, 0], 50, 3],
-    [[3, 3, 3, 3, 3, 3, 3, 3], 60, 3],
+    [[3, 3, 3, 3, 3, 3, 3, 3], 100, 5],
     [[5, 5, 5, 5, 5, 5, 5, 5], 100, 5],
     [[5], 100, 5],
     [[0, 0], 0, 0],
@@ -33,7 +33,7 @@ describe("daily calendar starlight", () => {
   });
   it("does not invent a rating or change the recorded-only average", () => {
     const habits = [{ ...habit(0), completed: true }, habit(5), habit(0)];
-    expect(dailyStarlight(habits, day)).toMatchObject({ completedCount: 2, tier: 2 });
+    expect(dailyStarlight(habits, day)).toMatchObject({ completedCount: 2, tier: 4 });
     expect(stats(habits, day).average).toBe(5);
   });
 });

@@ -1,0 +1,1352 @@
+{
+  "project": "별하루",
+  "purpose": "주간 습관 개발 인수 예시. 사용자 데이터가 없는 합성 입력과 기대값. 제품 실행 결과가 아님.",
+  "baseCommit": "dde28548b33d5b4dddbc349688368367aae3bfe2",
+  "schemaVersion": 1,
+  "groups": {
+    "D": "새 정책 적용일 이후의 정상 기록일. scheduled·completed는 일일 예정·완료 수, offSchedule은 예정 외 일반 실천 수, goalCounts는 서로 다른 주간 목표별 당일 인정 횟수, ratings는 직접 입력한 일일 별점, limitActions는 당일 제한 행동 수. 비율은 [분자, 분모]이며 해당 없음은 null.",
+    "V": "생성·수정 시 유효 범위. once는 하루 한 번만 인정.",
+    "W": "일별 중복 정리 후 주 누계. open은 진행 중, firstClosed는 화~일에 시작해 처음 마감한 주, closed는 확인 기간의 지난주, expired는 기한 종료. confirmed는 현재 버전에 대한 유효 확인, eligible은 제한 보상 집계 대상 0 또는 1.",
+    "B": "사용자 한 명의 동일한 주. 유효 확인 ID 집합으로 주 전체 보상 및 증감 재계산. 순서와 중복에 무관.",
+    "M": "total은 모든 컬렉션 현재 합계. highestMilestone은 기존 영구 최고 구간. lifetimeChoices는 이미 사용한 기회까지 합친 총 획득 기회.",
+    "T": "instant는 UTC, zone은 해당 계정 또는 비회원 기기의 유효 시간대. 기록일과 주 시작은 현지 날짜 키."
+  },
+  "cases": [
+    {
+      "id": "D01",
+      "label": "실천 없음",
+      "input": {
+        "scheduled": 4,
+        "completed": 0,
+        "offSchedule": 0,
+        "goalCounts": [],
+        "ratings": [],
+        "limitActions": 0
+      },
+      "expected": {
+        "growthPoints": 0,
+        "uniquePractices": 0,
+        "growthFraction": [
+          0,
+          4
+        ],
+        "calendarFraction": [
+          0,
+          4
+        ],
+        "averageRating": null
+      }
+    },
+    {
+      "id": "D02",
+      "label": "체크만 한 하루",
+      "input": {
+        "scheduled": 1,
+        "completed": 1,
+        "offSchedule": 0,
+        "goalCounts": [],
+        "ratings": [],
+        "limitActions": 0
+      },
+      "expected": {
+        "growthPoints": 3,
+        "uniquePractices": 1,
+        "growthFraction": [
+          1,
+          1
+        ],
+        "calendarFraction": [
+          1,
+          1
+        ],
+        "averageRating": null
+      }
+    },
+    {
+      "id": "D03",
+      "label": "같은 완료에 별점 1",
+      "input": {
+        "scheduled": 1,
+        "completed": 1,
+        "offSchedule": 0,
+        "goalCounts": [],
+        "ratings": [
+          1
+        ],
+        "limitActions": 0
+      },
+      "expected": {
+        "growthPoints": 3,
+        "uniquePractices": 1,
+        "growthFraction": [
+          1,
+          1
+        ],
+        "calendarFraction": [
+          1,
+          1
+        ],
+        "averageRating": 1
+      }
+    },
+    {
+      "id": "D04",
+      "label": "같은 완료에 별점 5",
+      "input": {
+        "scheduled": 1,
+        "completed": 1,
+        "offSchedule": 0,
+        "goalCounts": [],
+        "ratings": [
+          5
+        ],
+        "limitActions": 0
+      },
+      "expected": {
+        "growthPoints": 3,
+        "uniquePractices": 1,
+        "growthFraction": [
+          1,
+          1
+        ],
+        "calendarFraction": [
+          1,
+          1
+        ],
+        "averageRating": 5
+      }
+    },
+    {
+      "id": "D05",
+      "label": "50% 경계",
+      "input": {
+        "scheduled": 2,
+        "completed": 1,
+        "offSchedule": 0,
+        "goalCounts": [],
+        "ratings": [],
+        "limitActions": 0
+      },
+      "expected": {
+        "growthPoints": 2,
+        "uniquePractices": 1,
+        "growthFraction": [
+          1,
+          2
+        ],
+        "calendarFraction": [
+          1,
+          2
+        ],
+        "averageRating": null
+      }
+    },
+    {
+      "id": "D06",
+      "label": "66.7%는 70% 미만",
+      "input": {
+        "scheduled": 3,
+        "completed": 2,
+        "offSchedule": 0,
+        "goalCounts": [],
+        "ratings": [],
+        "limitActions": 0
+      },
+      "expected": {
+        "growthPoints": 2,
+        "uniquePractices": 2,
+        "growthFraction": [
+          2,
+          3
+        ],
+        "calendarFraction": [
+          2,
+          3
+        ],
+        "averageRating": null
+      }
+    },
+    {
+      "id": "D07",
+      "label": "70% 달성",
+      "input": {
+        "scheduled": 4,
+        "completed": 3,
+        "offSchedule": 0,
+        "goalCounts": [],
+        "ratings": [
+          1,
+          5
+        ],
+        "limitActions": 0
+      },
+      "expected": {
+        "growthPoints": 3,
+        "uniquePractices": 3,
+        "growthFraction": [
+          3,
+          4
+        ],
+        "calendarFraction": [
+          3,
+          4
+        ],
+        "averageRating": 3
+      }
+    },
+    {
+      "id": "D08",
+      "label": "예정 10개 중 1개",
+      "input": {
+        "scheduled": 10,
+        "completed": 1,
+        "offSchedule": 0,
+        "goalCounts": [],
+        "ratings": [
+          3
+        ],
+        "limitActions": 0
+      },
+      "expected": {
+        "growthPoints": 1,
+        "uniquePractices": 1,
+        "growthFraction": [
+          1,
+          10
+        ],
+        "calendarFraction": [
+          1,
+          10
+        ],
+        "averageRating": 3
+      }
+    },
+    {
+      "id": "D09",
+      "label": "절대량 3개",
+      "input": {
+        "scheduled": 10,
+        "completed": 3,
+        "offSchedule": 0,
+        "goalCounts": [],
+        "ratings": [],
+        "limitActions": 0
+      },
+      "expected": {
+        "growthPoints": 2,
+        "uniquePractices": 3,
+        "growthFraction": [
+          3,
+          10
+        ],
+        "calendarFraction": [
+          3,
+          10
+        ],
+        "averageRating": null
+      }
+    },
+    {
+      "id": "D10",
+      "label": "절대량 5개",
+      "input": {
+        "scheduled": 20,
+        "completed": 5,
+        "offSchedule": 0,
+        "goalCounts": [],
+        "ratings": [],
+        "limitActions": 0
+      },
+      "expected": {
+        "growthPoints": 3,
+        "uniquePractices": 5,
+        "growthFraction": [
+          5,
+          20
+        ],
+        "calendarFraction": [
+          5,
+          20
+        ],
+        "averageRating": null
+      }
+    },
+    {
+      "id": "D11",
+      "label": "비예정 실천만 존재",
+      "input": {
+        "scheduled": 0,
+        "completed": 0,
+        "offSchedule": 1,
+        "goalCounts": [],
+        "ratings": [],
+        "limitActions": 0
+      },
+      "expected": {
+        "growthPoints": 1,
+        "uniquePractices": 1,
+        "growthFraction": null,
+        "calendarFraction": null,
+        "averageRating": null
+      }
+    },
+    {
+      "id": "D12",
+      "label": "주간 목표 운동만 실천",
+      "input": {
+        "scheduled": 0,
+        "completed": 0,
+        "offSchedule": 0,
+        "goalCounts": [
+          1
+        ],
+        "ratings": [],
+        "limitActions": 0
+      },
+      "expected": {
+        "growthPoints": 3,
+        "uniquePractices": 1,
+        "growthFraction": [
+          1,
+          1
+        ],
+        "calendarFraction": null,
+        "averageRating": null
+      }
+    },
+    {
+      "id": "D13",
+      "label": "한 날 여러 번 기록해도 운동 1종",
+      "input": {
+        "scheduled": 0,
+        "completed": 0,
+        "offSchedule": 0,
+        "goalCounts": [
+          3
+        ],
+        "ratings": [],
+        "limitActions": 0
+      },
+      "expected": {
+        "growthPoints": 3,
+        "uniquePractices": 1,
+        "growthFraction": [
+          1,
+          1
+        ],
+        "calendarFraction": null,
+        "averageRating": null
+      }
+    },
+    {
+      "id": "D14",
+      "label": "한 날 3회, 예정 3개 미완료",
+      "input": {
+        "scheduled": 3,
+        "completed": 0,
+        "offSchedule": 0,
+        "goalCounts": [
+          3
+        ],
+        "ratings": [],
+        "limitActions": 0
+      },
+      "expected": {
+        "growthPoints": 1,
+        "uniquePractices": 1,
+        "growthFraction": [
+          1,
+          4
+        ],
+        "calendarFraction": [
+          0,
+          3
+        ],
+        "averageRating": null
+      }
+    },
+    {
+      "id": "D15",
+      "label": "서로 다른 목표를 같은 날 실천",
+      "input": {
+        "scheduled": 3,
+        "completed": 0,
+        "offSchedule": 0,
+        "goalCounts": [
+          1,
+          2,
+          1
+        ],
+        "ratings": [],
+        "limitActions": 0
+      },
+      "expected": {
+        "growthPoints": 2,
+        "uniquePractices": 3,
+        "growthFraction": [
+          3,
+          6
+        ],
+        "calendarFraction": [
+          0,
+          3
+        ],
+        "averageRating": null
+      }
+    },
+    {
+      "id": "D16",
+      "label": "홈 2/3, 성장 계산만 3/4",
+      "input": {
+        "scheduled": 3,
+        "completed": 2,
+        "offSchedule": 0,
+        "goalCounts": [
+          1,
+          0
+        ],
+        "ratings": [
+          4
+        ],
+        "limitActions": 1
+      },
+      "expected": {
+        "growthPoints": 3,
+        "uniquePractices": 3,
+        "growthFraction": [
+          3,
+          4
+        ],
+        "calendarFraction": [
+          2,
+          3
+        ],
+        "averageRating": 4
+      }
+    },
+    {
+      "id": "D17",
+      "label": "제한 행동만 기록",
+      "input": {
+        "scheduled": 0,
+        "completed": 0,
+        "offSchedule": 0,
+        "goalCounts": [],
+        "ratings": [],
+        "limitActions": 3
+      },
+      "expected": {
+        "growthPoints": 0,
+        "uniquePractices": 0,
+        "growthFraction": null,
+        "calendarFraction": null,
+        "averageRating": null
+      }
+    },
+    {
+      "id": "D18",
+      "label": "제한 행동은 실천 개수에 포함하지 않음",
+      "input": {
+        "scheduled": 10,
+        "completed": 2,
+        "offSchedule": 0,
+        "goalCounts": [],
+        "ratings": [
+          2
+        ],
+        "limitActions": 5
+      },
+      "expected": {
+        "growthPoints": 1,
+        "uniquePractices": 2,
+        "growthFraction": [
+          2,
+          10
+        ],
+        "calendarFraction": [
+          2,
+          10
+        ],
+        "averageRating": 2
+      }
+    },
+    {
+      "id": "D19",
+      "label": "예정 외 실천을 분자에 추가하지 않음",
+      "input": {
+        "scheduled": 3,
+        "completed": 1,
+        "offSchedule": 1,
+        "goalCounts": [],
+        "ratings": [],
+        "limitActions": 0
+      },
+      "expected": {
+        "growthPoints": 1,
+        "uniquePractices": 2,
+        "growthFraction": [
+          1,
+          3
+        ],
+        "calendarFraction": [
+          1,
+          3
+        ],
+        "averageRating": null
+      }
+    },
+    {
+      "id": "D20",
+      "label": "주간 목표 1종으로 성장 50% 진입",
+      "input": {
+        "scheduled": 3,
+        "completed": 1,
+        "offSchedule": 0,
+        "goalCounts": [
+          1
+        ],
+        "ratings": [],
+        "limitActions": 0
+      },
+      "expected": {
+        "growthPoints": 2,
+        "uniquePractices": 2,
+        "growthFraction": [
+          2,
+          4
+        ],
+        "calendarFraction": [
+          1,
+          3
+        ],
+        "averageRating": null
+      }
+    },
+    {
+      "id": "D21",
+      "label": "일일 완료 시 미실천 주간 목표로 희석 금지",
+      "input": {
+        "scheduled": 1,
+        "completed": 1,
+        "offSchedule": 0,
+        "goalCounts": [
+          0,
+          0
+        ],
+        "ratings": [],
+        "limitActions": 0
+      },
+      "expected": {
+        "growthPoints": 3,
+        "uniquePractices": 1,
+        "growthFraction": [
+          1,
+          1
+        ],
+        "calendarFraction": [
+          1,
+          1
+        ],
+        "averageRating": null
+      }
+    },
+    {
+      "id": "D22",
+      "label": "별점 미입력 4개 모두 완료",
+      "input": {
+        "scheduled": 4,
+        "completed": 4,
+        "offSchedule": 0,
+        "goalCounts": [],
+        "ratings": [],
+        "limitActions": 0
+      },
+      "expected": {
+        "growthPoints": 3,
+        "uniquePractices": 4,
+        "growthFraction": [
+          4,
+          4
+        ],
+        "calendarFraction": [
+          4,
+          4
+        ],
+        "averageRating": null
+      }
+    },
+    {
+      "id": "V01",
+      "label": "목표 하루 한 번 0회",
+      "input": {
+        "mode": "goal",
+        "once": true,
+        "n": 0
+      },
+      "expected": {
+        "valid": false
+      }
+    },
+    {
+      "id": "V02",
+      "label": "목표 하루 한 번 1회",
+      "input": {
+        "mode": "goal",
+        "once": true,
+        "n": 1
+      },
+      "expected": {
+        "valid": true
+      }
+    },
+    {
+      "id": "V03",
+      "label": "목표 하루 한 번 7회",
+      "input": {
+        "mode": "goal",
+        "once": true,
+        "n": 7
+      },
+      "expected": {
+        "valid": true
+      }
+    },
+    {
+      "id": "V04",
+      "label": "목표 하루 한 번 8회",
+      "input": {
+        "mode": "goal",
+        "once": true,
+        "n": 8
+      },
+      "expected": {
+        "valid": false
+      }
+    },
+    {
+      "id": "V05",
+      "label": "제한 하루 한 번 0회",
+      "input": {
+        "mode": "limit",
+        "once": true,
+        "n": 0
+      },
+      "expected": {
+        "valid": true
+      }
+    },
+    {
+      "id": "V06",
+      "label": "제한 하루 한 번 6회",
+      "input": {
+        "mode": "limit",
+        "once": true,
+        "n": 6
+      },
+      "expected": {
+        "valid": true
+      }
+    },
+    {
+      "id": "V07",
+      "label": "제한 하루 한 번 7회",
+      "input": {
+        "mode": "limit",
+        "once": true,
+        "n": 7
+      },
+      "expected": {
+        "valid": false
+      }
+    },
+    {
+      "id": "V08",
+      "label": "제한 여러 번 7회",
+      "input": {
+        "mode": "limit",
+        "once": false,
+        "n": 7
+      },
+      "expected": {
+        "valid": true
+      }
+    },
+    {
+      "id": "V09",
+      "label": "목표 여러 번 99회",
+      "input": {
+        "mode": "goal",
+        "once": false,
+        "n": 99
+      },
+      "expected": {
+        "valid": true
+      }
+    },
+    {
+      "id": "V10",
+      "label": "제한 여러 번 99회",
+      "input": {
+        "mode": "limit",
+        "once": false,
+        "n": 99
+      },
+      "expected": {
+        "valid": true
+      }
+    },
+    {
+      "id": "V11",
+      "label": "제한 여러 번 100회",
+      "input": {
+        "mode": "limit",
+        "once": false,
+        "n": 100
+      },
+      "expected": {
+        "valid": false
+      }
+    },
+    {
+      "id": "V12",
+      "label": "목표 여러 번 1.5회",
+      "input": {
+        "mode": "goal",
+        "once": false,
+        "n": 1.5
+      },
+      "expected": {
+        "valid": false
+      }
+    },
+    {
+      "id": "V13",
+      "label": "제한 여러 번 -1회",
+      "input": {
+        "mode": "limit",
+        "once": false,
+        "n": -1
+      },
+      "expected": {
+        "valid": false
+      }
+    },
+    {
+      "id": "W01",
+      "label": "운동 진행 중",
+      "input": {
+        "mode": "goal",
+        "n": 3,
+        "count": 2,
+        "phase": "open",
+        "confirmed": false
+      },
+      "expected": {
+        "status": "progress",
+        "eligible": 0
+      }
+    },
+    {
+      "id": "W02",
+      "label": "세 번째 운동",
+      "input": {
+        "mode": "goal",
+        "n": 3,
+        "count": 3,
+        "phase": "open",
+        "confirmed": false
+      },
+      "expected": {
+        "status": "achieved",
+        "eligible": 0
+      }
+    },
+    {
+      "id": "W03",
+      "label": "네 번째 운동",
+      "input": {
+        "mode": "goal",
+        "n": 3,
+        "count": 4,
+        "phase": "open",
+        "confirmed": false
+      },
+      "expected": {
+        "status": "achieved",
+        "eligible": 0
+      }
+    },
+    {
+      "id": "W04",
+      "label": "주중 생성 미달",
+      "input": {
+        "mode": "goal",
+        "n": 3,
+        "count": 1,
+        "phase": "firstClosed",
+        "confirmed": false
+      },
+      "expected": {
+        "status": "exempt",
+        "eligible": 0
+      }
+    },
+    {
+      "id": "W05",
+      "label": "주중 생성 달성",
+      "input": {
+        "mode": "goal",
+        "n": 3,
+        "count": 3,
+        "phase": "firstClosed",
+        "confirmed": false
+      },
+      "expected": {
+        "status": "achieved",
+        "eligible": 0
+      }
+    },
+    {
+      "id": "W06",
+      "label": "정상 주 미달",
+      "input": {
+        "mode": "goal",
+        "n": 3,
+        "count": 1,
+        "phase": "closed",
+        "confirmed": false
+      },
+      "expected": {
+        "status": "missed",
+        "eligible": 0
+      }
+    },
+    {
+      "id": "W07",
+      "label": "한도까지 허용",
+      "input": {
+        "mode": "limit",
+        "n": 2,
+        "count": 2,
+        "phase": "open",
+        "confirmed": false
+      },
+      "expected": {
+        "status": "atLimit",
+        "eligible": 0
+      }
+    },
+    {
+      "id": "W08",
+      "label": "한도 초과",
+      "input": {
+        "mode": "limit",
+        "n": 2,
+        "count": 3,
+        "phase": "open",
+        "confirmed": false
+      },
+      "expected": {
+        "status": "over",
+        "eligible": 0
+      }
+    },
+    {
+      "id": "W09",
+      "label": "주 1회 중 2회",
+      "input": {
+        "mode": "limit",
+        "n": 1,
+        "count": 2,
+        "phase": "closed",
+        "confirmed": false
+      },
+      "expected": {
+        "status": "over",
+        "eligible": 0
+      }
+    },
+    {
+      "id": "W10",
+      "label": "주중 등록 제한",
+      "input": {
+        "mode": "limit",
+        "n": 2,
+        "count": 1,
+        "phase": "firstClosed",
+        "confirmed": false
+      },
+      "expected": {
+        "status": "exempt",
+        "eligible": 0
+      }
+    },
+    {
+      "id": "W11",
+      "label": "무기록 직접 확인 전",
+      "input": {
+        "mode": "limit",
+        "n": 0,
+        "count": 0,
+        "phase": "closed",
+        "confirmed": false
+      },
+      "expected": {
+        "status": "pending",
+        "eligible": 0
+      }
+    },
+    {
+      "id": "W12",
+      "label": "0회 확인 완료",
+      "input": {
+        "mode": "limit",
+        "n": 0,
+        "count": 0,
+        "phase": "closed",
+        "confirmed": true
+      },
+      "expected": {
+        "status": "confirmed",
+        "eligible": 1
+      }
+    },
+    {
+      "id": "W13",
+      "label": "0회 제한의 첫 기록",
+      "input": {
+        "mode": "limit",
+        "n": 0,
+        "count": 1,
+        "phase": "open",
+        "confirmed": false
+      },
+      "expected": {
+        "status": "over",
+        "eligible": 0
+      }
+    },
+    {
+      "id": "W14",
+      "label": "한도 이내 확인",
+      "input": {
+        "mode": "limit",
+        "n": 2,
+        "count": 1,
+        "phase": "closed",
+        "confirmed": true
+      },
+      "expected": {
+        "status": "confirmed",
+        "eligible": 1
+      }
+    },
+    {
+      "id": "W15",
+      "label": "한도와 동수 확인",
+      "input": {
+        "mode": "limit",
+        "n": 2,
+        "count": 2,
+        "phase": "closed",
+        "confirmed": true
+      },
+      "expected": {
+        "status": "confirmed",
+        "eligible": 1
+      }
+    },
+    {
+      "id": "W16",
+      "label": "시간 만료 후 미확인",
+      "input": {
+        "mode": "limit",
+        "n": 2,
+        "count": 1,
+        "phase": "expired",
+        "confirmed": false
+      },
+      "expected": {
+        "status": "unconfirmed",
+        "eligible": 0
+      }
+    },
+    {
+      "id": "W17",
+      "label": "확정 보상은 기한 후에도 유지",
+      "input": {
+        "mode": "limit",
+        "n": 2,
+        "count": 1,
+        "phase": "expired",
+        "confirmed": true
+      },
+      "expected": {
+        "status": "confirmed",
+        "eligible": 1
+      }
+    },
+    {
+      "id": "W18",
+      "label": "확인 후 초과 정정",
+      "input": {
+        "mode": "limit",
+        "n": 2,
+        "count": 3,
+        "phase": "closed",
+        "confirmed": false
+      },
+      "expected": {
+        "status": "over",
+        "eligible": 0
+      }
+    },
+    {
+      "id": "W19",
+      "label": "한도 안으로 정정, 재확인 전",
+      "input": {
+        "mode": "limit",
+        "n": 2,
+        "count": 1,
+        "phase": "closed",
+        "confirmed": false
+      },
+      "expected": {
+        "status": "pending",
+        "eligible": 0
+      }
+    },
+    {
+      "id": "B01",
+      "label": "첫 확인",
+      "input": {
+        "beforeValidIds": [],
+        "afterValidIds": [
+          "a"
+        ]
+      },
+      "expected": {
+        "bonus": 1,
+        "delta": 1
+      }
+    },
+    {
+      "id": "B02",
+      "label": "같은 확인 재요청",
+      "input": {
+        "beforeValidIds": [
+          "a"
+        ],
+        "afterValidIds": [
+          "a",
+          "a"
+        ]
+      },
+      "expected": {
+        "bonus": 1,
+        "delta": 0
+      }
+    },
+    {
+      "id": "B03",
+      "label": "네 항목 일괄 확인",
+      "input": {
+        "beforeValidIds": [],
+        "afterValidIds": [
+          "a",
+          "b",
+          "c",
+          "d"
+        ]
+      },
+      "expected": {
+        "bonus": 3,
+        "delta": 3
+      }
+    },
+    {
+      "id": "B04",
+      "label": "네 번째 추가",
+      "input": {
+        "beforeValidIds": [
+          "a",
+          "b",
+          "c"
+        ],
+        "afterValidIds": [
+          "a",
+          "b",
+          "c",
+          "d"
+        ]
+      },
+      "expected": {
+        "bonus": 3,
+        "delta": 0
+      }
+    },
+    {
+      "id": "B05",
+      "label": "네 개 중 하나 정정",
+      "input": {
+        "beforeValidIds": [
+          "a",
+          "b",
+          "c",
+          "d"
+        ],
+        "afterValidIds": [
+          "b",
+          "c",
+          "d"
+        ]
+      },
+      "expected": {
+        "bonus": 3,
+        "delta": 0
+      }
+    },
+    {
+      "id": "B06",
+      "label": "세 개 중 하나 정정",
+      "input": {
+        "beforeValidIds": [
+          "b",
+          "c",
+          "d"
+        ],
+        "afterValidIds": [
+          "c",
+          "d"
+        ]
+      },
+      "expected": {
+        "bonus": 2,
+        "delta": -1
+      }
+    },
+    {
+      "id": "B07",
+      "label": "재확인",
+      "input": {
+        "beforeValidIds": [
+          "c",
+          "d"
+        ],
+        "afterValidIds": [
+          "b",
+          "c",
+          "d"
+        ]
+      },
+      "expected": {
+        "bonus": 3,
+        "delta": 1
+      }
+    },
+    {
+      "id": "B08",
+      "label": "동시 확인 순서 무관",
+      "input": {
+        "beforeValidIds": [
+          "b",
+          "a"
+        ],
+        "afterValidIds": [
+          "d",
+          "c",
+          "a",
+          "b"
+        ]
+      },
+      "expected": {
+        "bonus": 3,
+        "delta": 1
+      }
+    },
+    {
+      "id": "M01",
+      "label": "599점, 기존 최고 구간 0",
+      "input": {
+        "total": 599,
+        "highestMilestone": 0
+      },
+      "expected": {
+        "lifetimeChoices": 0
+      }
+    },
+    {
+      "id": "M02",
+      "label": "600점, 기존 최고 구간 0",
+      "input": {
+        "total": 600,
+        "highestMilestone": 0
+      },
+      "expected": {
+        "lifetimeChoices": 1
+      }
+    },
+    {
+      "id": "M03",
+      "label": "599점, 기존 최고 구간 600",
+      "input": {
+        "total": 599,
+        "highestMilestone": 600
+      },
+      "expected": {
+        "lifetimeChoices": 1
+      }
+    },
+    {
+      "id": "M04",
+      "label": "600점, 기존 최고 구간 600",
+      "input": {
+        "total": 600,
+        "highestMilestone": 600
+      },
+      "expected": {
+        "lifetimeChoices": 1
+      }
+    },
+    {
+      "id": "M05",
+      "label": "799점, 기존 최고 구간 600",
+      "input": {
+        "total": 799,
+        "highestMilestone": 600
+      },
+      "expected": {
+        "lifetimeChoices": 1
+      }
+    },
+    {
+      "id": "M06",
+      "label": "800점, 기존 최고 구간 600",
+      "input": {
+        "total": 800,
+        "highestMilestone": 600
+      },
+      "expected": {
+        "lifetimeChoices": 2
+      }
+    },
+    {
+      "id": "M07",
+      "label": "799점, 기존 최고 구간 800",
+      "input": {
+        "total": 799,
+        "highestMilestone": 800
+      },
+      "expected": {
+        "lifetimeChoices": 2
+      }
+    },
+    {
+      "id": "M08",
+      "label": "1000점, 기존 최고 구간 800",
+      "input": {
+        "total": 1000,
+        "highestMilestone": 800
+      },
+      "expected": {
+        "lifetimeChoices": 3
+      }
+    },
+    {
+      "id": "T01",
+      "label": "Asia/Seoul의 기록일과 월요일",
+      "input": {
+        "instant": "2026-12-13T19:59:59Z",
+        "zone": "Asia/Seoul"
+      },
+      "expected": {
+        "recordDay": "2026-12-13",
+        "weekStart": "2026-12-07"
+      }
+    },
+    {
+      "id": "T02",
+      "label": "Asia/Seoul의 기록일과 월요일",
+      "input": {
+        "instant": "2026-12-13T20:00:00Z",
+        "zone": "Asia/Seoul"
+      },
+      "expected": {
+        "recordDay": "2026-12-14",
+        "weekStart": "2026-12-14"
+      }
+    },
+    {
+      "id": "T03",
+      "label": "Asia/Seoul의 기록일과 월요일",
+      "input": {
+        "instant": "2026-12-13T15:00:00Z",
+        "zone": "Asia/Seoul"
+      },
+      "expected": {
+        "recordDay": "2026-12-13",
+        "weekStart": "2026-12-07"
+      }
+    },
+    {
+      "id": "T04",
+      "label": "Asia/Seoul의 기록일과 월요일",
+      "input": {
+        "instant": "2026-12-31T20:00:00Z",
+        "zone": "Asia/Seoul"
+      },
+      "expected": {
+        "recordDay": "2027-01-01",
+        "weekStart": "2026-12-28"
+      }
+    },
+    {
+      "id": "T05",
+      "label": "Asia/Seoul의 기록일과 월요일",
+      "input": {
+        "instant": "2028-02-29T18:00:00Z",
+        "zone": "Asia/Seoul"
+      },
+      "expected": {
+        "recordDay": "2028-02-29",
+        "weekStart": "2028-02-28"
+      }
+    },
+    {
+      "id": "T06",
+      "label": "America/New_York의 기록일과 월요일",
+      "input": {
+        "instant": "2026-03-08T08:30:00Z",
+        "zone": "America/New_York"
+      },
+      "expected": {
+        "recordDay": "2026-03-07",
+        "weekStart": "2026-03-02"
+      }
+    },
+    {
+      "id": "T07",
+      "label": "America/New_York의 기록일과 월요일",
+      "input": {
+        "instant": "2026-11-01T06:30:00Z",
+        "zone": "America/New_York"
+      },
+      "expected": {
+        "recordDay": "2026-10-31",
+        "weekStart": "2026-10-26"
+      }
+    },
+    {
+      "id": "T08",
+      "label": "America/New_York의 기록일과 월요일",
+      "input": {
+        "instant": "2026-12-13T20:00:00Z",
+        "zone": "America/New_York"
+      },
+      "expected": {
+        "recordDay": "2026-12-13",
+        "weekStart": "2026-12-07"
+      }
+    }
+  ]
+}

@@ -122,7 +122,7 @@ export function planColdWidgetReminder({ snapshot, command, memberId, optInRaw, 
     const matching = snapshot.habits.filter(h => h.id === command.habitId);
     const entries = Object.values(state.entities).filter(e =>
       e.kind === "habit_entries" && e.id === command.habitId && e.day === day && !e.deleted);
-    const rating = command.completed ? 5 : 0;
+    const rating = 0;
     // Match widgetPracticeTargetRating: explicit undo of any valid completed
     // rating is allowed; incomplete rated records still require the editor.
     const previousRatingValid = command.completed ? command.expectedRating === 0
