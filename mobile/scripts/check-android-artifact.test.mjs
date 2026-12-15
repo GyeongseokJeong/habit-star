@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { buildInfoFor } from "./build-info.mjs";
-import { validateWidgetManifest } from "./check-guest-boot-manifest.mjs";
+import { validateAuthReturnManifest, validateWidgetManifest } from "./check-guest-boot-manifest.mjs";
 import { parseApkBadging, parseBundleDebuggable, parseApkWidgetPractice, parseBundleWidgetPractice, verifyArtifactMetadata, verifyPackagedAssetBytes, validateBackgroundManifest, validateBackgroundBundleManifest, verifyNotificationIcon } from "./check-android-artifact.mjs";
 
 import { WIDGET_RELEASE_META, WIDGET_LEGACY_CANDIDATE_META } from "./widget-practice-mode.mjs";
@@ -293,4 +293,25 @@ test("standard Release artifacts enable background backup and Play signing requi
   assert.match(play,/BYEOLHARU_BACKGROUND_RELEASE_ENABLED: "1"/);
   assert.match(workflow,/background_device_acceptance:[\s\S]*?default: false/);
   assert.match(play,/test "\$BACKGROUND_DEVICE_ACCEPTANCE" = "true"[\s\S]*?secrets\.ANDROID_UPLOAD_KEYSTORE_BASE64/);
+});
+
+test("QA must not intercept auth links, while debug and Play must retain them", () => {
+  const parts = ["byeolharu-return", "android.intent.category.BROWSABLE", "/return"];
+  validateAuthReturnManifest(parts.join(" "), false);
+  for (const missing of parts)
+    assert.throws(() => validateAuthReturnManifest(parts.filter(x => x !== missing).join(" "), false));
+  validateAuthReturnManifest("app.byeolharu.android.qa", true);
+  assert.throws(() => validateAuthReturnManifest(parts.join(" "), true));
+});
+
+test("only non-debuggable QA APKs may claim the QA application ID", () => {
+  const apk = fixture("release", "apk");
+  apk.expected = { ...apk.expected, applicationId: "app.byeolharu.android.qa" };
+  apk.embedded = { ...apk.expected };
+  apk.metadata = { ...apk.metadata, applicationId: apk.expected.applicationId, label: "별하루 QA" };
+  verifyArtifactMetadata(apk);
+  assert.throws(() => verifyArtifactMetadata({ ...apk, kind: "aab" }), /QA cannot/);
+  for (const wrong of [{label:"별하루"}, {debuggable:true}, {applicationId:"app.byeolharu.android"}]) {
+    assert.throws(() => verifyArtifactMetadata({...apk, metadata:{...apk.metadata, ...wrong}}));
+  }
 });
