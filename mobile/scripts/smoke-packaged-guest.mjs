@@ -253,7 +253,12 @@ try {
     "Sticky action footer cannot be transparent");
   // Use the shipping bundle and the same guest database across a cold reload.
   await dialog.getByPlaceholder("예: 하루 10분 책 읽기").fill("산책 연습");
-  await dialog.getByRole("button",{name:"주간 목표",exact:true}).click();
+  await dialog.getByRole("button",{name:"더 많은 템플릿 보기",exact:true}).click();
+  await dialog.getByRole("button",{name:"운동",exact:true}).click();
+  await dialog.getByRole("button",{name:"러닝 20분 템플릿",exact:true}).click();
+  assert.equal(await dialog.getByRole("button",{name:"주간 목표",exact:true}).getAttribute("aria-pressed"),"true");
+  assert.equal(await dialog.getByLabel("주간 횟수").inputValue(),"3");
+  assert.equal(await dialog.getByRole("switch",{name:"이 습관 알림"}).getAttribute("aria-checked"),"false");
   await dialog.getByRole("button",{name:"새 습관 추가하기",exact:true}).click();
   await dialog.waitFor({state:"detached",timeout:8000});
   await page.getByRole("tab",{name:"전체",exact:true}).click();

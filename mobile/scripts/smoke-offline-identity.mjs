@@ -11,12 +11,13 @@ const authKey = "byeolharu_android_auth_v1";
 const marker = "byeolharu_verified_user";
 
 const memberCard = page => page.getByRole("heading", {name:title,exact:true});
-async function ratePractice(page, rating) {
+async function recordPractice(page, memo) {
   const heading=memberCard(page);
   if (!await heading.isVisible()) await page.locator(".normal-done-toggle").click();
   await heading.click();
   const detail=page.getByRole("dialog");
-  await detail.getByRole("button",{name:"상세 "+rating+"점",exact:true}).click();
+  assert.equal(await detail.getByRole("button",{name:/[1-5]점/}).count(),0);
+  await detail.getByRole("textbox",{name:"나에게 남기는 한 줄"}).fill(memo);
   await detail.getByRole("button",{name:/^(실천 완료|기록 저장)$/}).click();
   await detail.waitFor({state:"detached",timeout:8000});
 }
@@ -82,26 +83,29 @@ export async function assertOfflineIdentity(browser, origin) {
       await page.goto(origin+"/",{waitUntil:"domcontentloaded"});
       const heading=memberCard(page);
       await heading.waitFor({timeout:8000});
-      await ratePractice(page,4);
+      await recordPractice(page,"첫 실천");
       await page.waitForFunction(({scope,habitId})=>new Promise(resolve=>{
         const open=indexedDB.open("byeolharu-v2",1);
         open.onerror=()=>resolve(false);
         open.onsuccess=()=>{
           const db=open.result,tx=db.transaction("scopes","readonly"),get=tx.objectStore("scopes").get(scope);
-          get.onsuccess=()=>resolve(Object.values(get.result?.entities??{}).some(e=>e.kind==="habit_entries"&&e.id===habitId&&e.day!=="2025-01-01"&&e.data.rating===4));
+          get.onsuccess=()=>resolve(Object.values(get.result?.entities??{}).some(e=>e.kind==="habit_entries"&&e.id===habitId&&e.day!=="2025-01-01"&&e.data.memo==="첫 실천"));
           get.onerror=()=>resolve(false);tx.oncomplete=()=>db.close();
         };
       }),{scope,habitId},{timeout:8000});
       const saved=await readState(page);
       assert.equal(entries(saved)[0].data.memo,"과거 기록");
-      assert.equal(entries(saved).at(-1).data.rating,4);
+      assert.equal(entries(saved)[0].data.rating,3);
+      assert.equal(entries(saved).at(-1).data.completed,true);
+      assert.equal(entries(saved).at(-1).data.rating,0);
+      assert.equal(entries(saved).at(-1).data.memo,"첫 실천");
       assert.ok(saved.outbox.length>=2,"day and record changes are durable");
       await page.reload({waitUntil:"domcontentloaded"});
       await page.getByRole("button",{name:"계정 및 데이터 관리"}).click();
       await page.getByText("offline@example.invalid",{exact:true}).waitFor({timeout:8000});
       const reopened=await readState(page);
       assert.deepEqual(reopened.outbox,saved.outbox);
-      assert.equal(entries(reopened).at(-1).data.rating,4);
+      assert.equal(entries(reopened).at(-1).data.memo,"첫 실천");
       assert.deepEqual(errors,[]);
       assert.deepEqual(remote,[],"known offline expired session issues no cloud HTTP request");
       console.log("PASS: expired member cache opens and saves in packaged bundle offline, preserves history and Outbox after reload");
@@ -376,8 +380,8 @@ export async function assertForegroundSync(browser, origin) {
     await page.goto(origin+"/",{waitUntil:"domcontentloaded"});
     await memberCard(page).waitFor({timeout:8000});
     assert.equal(await page.locator(".starlight-sync-home").count(),0,"offline home has no running progress");
-    await ratePractice(page,4);
-    const local=await waitState(s=>entries(s).at(-1)?.data.rating===4);
+    await recordPractice(page,"첫 실천");
+    const local=await waitState(s=>entries(s).at(-1)?.data.memo==="첫 실천");
     assert.ok(local.outbox.length>=2);
     const ids=local.outbox.map(x=>x.id);
     assert.equal(rpc.length,0);
@@ -460,8 +464,10 @@ export async function assertForegroundSync(browser, origin) {
     const synced=await waitState(s=>s.outbox.length===0&&s.sync?.phase==="succeeded");
     assert.equal(count("initialize_profile"),1);
     assert.deepEqual([...applied.keys()],ids);
-    assert.equal(entries(synced).at(-1).data.rating,4);
+    assert.equal(entries(synced).at(-1).data.memo,"첫 실천");
     assert.equal(entries(synced)[0].data.memo,"과거 기록");
+    assert.equal(entries(synced)[0].data.rating,3);
+    assert.equal(entries(synced).at(-1).data.rating,0);
     const cloud=page.getByRole("region",{name:"클라우드 백업",exact:true});
     await cloud.getByText("클라우드 동기화 완료",{exact:true}).waitFor({timeout:8000});
     assert.equal(await cloud.getByText(/전송 대기 변경사항/).count(),0);
@@ -471,8 +477,8 @@ export async function assertForegroundSync(browser, origin) {
     // Simulated elapsed minute: the old 30s idle poll would have run twice.
     await page.clock.fastForward(60000);
     assert.equal(count("initialize_profile"),1);
-    await ratePractice(page,3);await waitState(s=>entries(s).at(-1)?.data.rating===3);
-    await ratePractice(page,2);await waitState(s=>entries(s).at(-1)?.data.rating===2);
+    await recordPractice(page,"첫 수정");await waitState(s=>entries(s).at(-1)?.data.memo==="첫 수정");
+    await recordPractice(page,"두 번째 수정");await waitState(s=>entries(s).at(-1)?.data.memo==="두 번째 수정");
     assert.equal(count("initialize_profile"),1,"rapid committed edits are batched");
     // Native activity can pause without a visibilitychange event. No new RPC
     // while the pending batch is due; the native active signal re-arms it.
@@ -489,7 +495,7 @@ export async function assertForegroundSync(browser, origin) {
     await page.evaluate(()=>window.dispatchEvent(new Event("byeolharu:native-active")));
     const drained=await waitState(s=>s.outbox.length===0&&s.sync?.phase==="succeeded");
     assert.equal(count("initialize_profile"),2,"one batched run after resume");
-    assert.equal(entries(drained).at(-1).data.rating,2);
+    assert.equal(entries(drained).at(-1).data.memo,"두 번째 수정");
     const pulls=count("pull_changes");
     // Explicit request bypasses the idle deadline and performs one delta pull.
     await page.getByRole("button",{name:"계정 및 데이터 관리"}).click();
@@ -518,8 +524,8 @@ export async function assertForegroundSync(browser, origin) {
     // production SDK or reviving a signed-out session: simulate a delayed
     // storage read error before the SDK removes the session.
     await page.keyboard.press("Escape");await page.keyboard.press("Escape");
-    await ratePractice(page,1);
-    const pending=await waitState(s=>entries(s).at(-1)?.data.rating===1&&s.outbox.length>0);
+    await recordPractice(page,"재연결 전 수정");
+    const pending=await waitState(s=>entries(s).at(-1)?.data.memo==="재연결 전 수정"&&s.outbox.length>0);
     const pendingIds=pending.outbox.map(x=>x.id);
     failPrepare=true;
     await page.evaluate(({authKey,marker})=>{
@@ -562,7 +568,7 @@ export async function assertForegroundSync(browser, origin) {
     assert.equal(await page.evaluate(marker=>localStorage.getItem(marker),marker),memberId);
     assert.equal(count("initialize_profile"),beforeRecovery+1);
     assert.deepEqual([...applied.keys()].slice(-pendingIds.length),pendingIds);
-    assert.equal(entries(recovered).at(-1).data.rating,1);
+    assert.equal(entries(recovered).at(-1).data.memo,"재연결 전 수정");
     assert.equal(entries(recovered)[0].data.memo,"과거 기록");
     console.log("PASS: failed sign-out before session removal re-arms expired backoff and sends the original durable IDs without another edit");
 
