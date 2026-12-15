@@ -5,6 +5,14 @@ name: Android Shell PoC
 on:
   workflow_dispatch:
     inputs:
+      build_qa:
+        description: Export the isolated QA APK for signing on the owner's device
+        type: boolean
+        default: false
+      recipient_certificate:
+        description: Public recipient DER certificate (Base64 only). Never enter a private key or password.
+        type: string
+        required: false
       sign_internal:
         description: Sign the main release bundle for Play internal testing
         type: boolean
@@ -23,6 +31,7 @@ on:
       - main
     paths:
       - "mobile/**"
+      - "scripts/check-signing-policy.mjs"
       - ".github/workflows/android-poc.yml"
       - "components/**"
       - "lib/**"
@@ -46,6 +55,18 @@ jobs:
       BYEOLHARU_POC_PACKAGED_GUEST: "1"
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Validate manual signing request
+        if: github.event_name == 'workflow_dispatch' && (inputs.sign_internal || inputs.build_qa)
+        env:
+          RECIPIENT_CERT: ${{ inputs.recipient_certificate }}
+          OWNER: ${{ github.repository_owner }}
+          SIGN: ${{ inputs.sign_internal }}
+          QA: ${{ inputs.build_qa }}
+        run: |
+          test "$GITHUB_REF" = refs/heads/main && test "$GITHUB_ACTOR" = "$OWNER" || exit 1
+          test "$SIGN" != "$QA"
+          echo "Delivery for $GITHUB_SHA" > "$RUNNER_TEMP/test.txt"
+          bash mobile/scripts/signing/delivery.sh seal "$RUNNER_TEMP/test.txt"
       - name: Verify shared web/native boundary before packaging
         run: node --test mobile/scripts/check-shared-web-boundary.test.mjs
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
@@ -59,6 +80,10 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
+      - name: Exercise signing with isolated test keys
+        run: |
+          node --test mobile/scripts/signing/security.test.mjs
+          bash mobile/scripts/signing/test-signing.sh
       - name: Test native widget completion display policy
         run: node mobile/scripts/test-widget-completion-display.mjs
       - name: Test background backup job gates and evidence contract
@@ -119,6 +144,7 @@ jobs:
           cp mobile/www-packaged-guest/build-info.json "$apk_dir/"
           (cd "$apk_dir" && sha256sum app-debug.apk build-info.json > SHA256SUMS)
       - name: Upload packaged guest APK and build provenance
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: byeolharu-android-packaged-guest-step9-debug
@@ -130,7 +156,10 @@ jobs:
           retention-days: 7
 
   release-bundle:
-    runs-on: ubuntu-latest
+    outputs:
+      bundle_hash: ${{ steps.provenance.outputs.bundle_hash }}
+    if: github.event_name == 'pull_request' || !inputs.build_qa || inputs.sign_internal
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
     timeout-minutes: 40
@@ -172,60 +201,22 @@ jobs:
         run: |
           curl --fail --location --retry 3 --output "$RUNNER_TEMP/bundletool.jar" https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar
           node mobile/scripts/check-android-artifact.mjs aab mobile/android/app/build/outputs/bundle/release/app-release.aab "$RUNNER_TEMP/bundletool.jar"
-      - name: Exercise bundle signing with a disposable certificate
-        env:
-          STORE_PASS: ci-fixture-only
-          KEY_PASS: ci-fixture-only
-        run: |
-          keytool -genkeypair -noprompt -alias fixture -keyalg RSA -validity 3650 -dname CN=CI -keystore "$RUNNER_TEMP/fixture.p12" -storepass:env STORE_PASS
-          bash mobile/scripts/sign-aab.sh mobile/android/app/build/outputs/bundle/release/app-release.aab "$RUNNER_TEMP/fixture.aab" "$RUNNER_TEMP/fixture.p12" fixture
-      # A locally installable RELEASE build, intentionally NOT signed with the
-      # Play upload key. The ephemeral certificate is created only within CI.
-      - name: Compile release APK
-        run: ./gradlew assembleRelease --no-daemon
+      - name: Check the Release APK without publishing an installable production package
         working-directory: mobile/android
-      - name: Sign installable release APK with disposable test certificate
-        env:
-          TEST_STORE_PASSWORD: ci-release-apk-test-only
+        run: ./gradlew assembleRelease --no-daemon
+      - name: Verify unsigned APK and bind the unsigned bundle to this build
         run: |
           set -euo pipefail
-          keystore="$RUNNER_TEMP/byeolharu-test-release.p12"
-          keytool -genkeypair -noprompt -alias test-release -keyalg RSA -keysize 3072 \
-            -validity 365 -dname "CN=Byeolharu TEST ONLY,OU=CI,O=Development" \
-            -storetype PKCS12 -keystore "$keystore" -storepass:env TEST_STORE_PASSWORD \
-            -keypass:env TEST_STORE_PASSWORD
-          unsigned="mobile/android/app/build/outputs/apk/release/app-release-unsigned.apk"
-          aligned="$RUNNER_TEMP/byeolharu-release-aligned.apk"
-          signed="mobile/android/app/build/outputs/apk/release/byeolharu-release-test-signed.apk"
-          test -s "$unsigned"
-          "$ANDROID_HOME/build-tools/36.0.0/zipalign" -f -v 4 "$unsigned" "$aligned"
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" sign \
-            --ks "$keystore" --ks-type PKCS12 --ks-key-alias test-release \
-            --ks-pass env:TEST_STORE_PASSWORD --key-pass env:TEST_STORE_PASSWORD \
-            --out "$signed" "$aligned"
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$signed"
-          node mobile/scripts/check-android-artifact.mjs apk "$signed" "$ANDROID_HOME/build-tools/36.0.0/aapt"
-          node mobile/scripts/check-guest-boot-manifest.mjs "$signed"
-          sha256sum "$signed"
-      - name: Record verified release artifact provenance and checksums
-        run: |
+          apk=mobile/android/app/build/outputs/apk/release/app-release-unsigned.apk
+          node mobile/scripts/check-android-artifact.mjs apk "$apk" "$ANDROID_HOME/build-tools/36.0.0/aapt"
+          node mobile/scripts/check-guest-boot-manifest.mjs "$apk"
           bundle_dir=mobile/android/app/build/outputs/bundle/release
-          apk_dir=mobile/android/app/build/outputs/apk/release
           cp mobile/www-packaged-guest/build-info.json "$bundle_dir/"
-          cp mobile/www-packaged-guest/build-info.json "$apk_dir/"
           (cd "$bundle_dir" && sha256sum app-release.aab build-info.json > SHA256SUMS)
-          (cd "$apk_dir" && sha256sum byeolharu-release-test-signed.apk build-info.json > SHA256SUMS)
-      - name: Upload installable release APK (test-signed, not Play)
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: byeolharu-android-release-apk-test-signed
-          path: |
-            mobile/android/app/build/outputs/apk/release/byeolharu-release-test-signed.apk
-            mobile/android/app/build/outputs/apk/release/build-info.json
-            mobile/android/app/build/outputs/apk/release/SHA256SUMS
-          if-no-files-found: error
-          retention-days: 7
+          echo "bundle_hash=$(sha256sum "$bundle_dir/app-release.aab" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+        id: provenance
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.sign_internal && github.actor == github.repository_owner && inputs.recipient_certificate != ''
         with:
           name: byeolharu-android-release-unsigned
           path: |
@@ -233,12 +224,72 @@ jobs:
             mobile/android/app/build/outputs/bundle/release/build-info.json
             mobile/android/app/build/outputs/bundle/release/SHA256SUMS
           if-no-files-found: error
+          retention-days: 1
+
+  qa-apk:
+    if: github.event_name == 'pull_request' || (github.ref == 'refs/heads/main' && inputs.build_qa && github.actor == github.repository_owner)
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      BYEOLHARU_POC_PACKAGED_GUEST: "1"
+      BYEOLHARU_ANDROID_RELEASE: "1"
+      BYEOLHARU_ANDROID_QA: "1"
+      BYEOLHARU_QA_CODE: ${{ github.run_number }}
+      BYEOLHARU_BACKGROUND_RELEASE_ENABLED: "1"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        with:
+          version: 11.25.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "24.22.1"
+          cache: pnpm
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Compile isolated QA APK
+        run: |
+          pnpm install --frozen-lockfile
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-36" "build-tools;36.0.0"
+          cd mobile
+          npm ci --no-audit --no-fund
+          npm run packaged-guest:build
+          npm run packaged-guest:verify
+          npm run android:init
+          npm run android:sync
+          cd android
+          ./gradlew assembleRelease --no-daemon
+      - name: Validate real QA application ID, label, build number and native features
+        run: |
+          cp mobile/android/app/build/outputs/apk/release/app-release-unsigned.apk byeolharu-qa.apk
+          node mobile/scripts/check-android-artifact.mjs apk byeolharu-qa.apk "$ANDROID_HOME/build-tools/36.0.0/aapt"
+          node mobile/scripts/check-guest-boot-manifest.mjs byeolharu-qa.apk
+      - name: Seal unsigned QA build for offline QA signing
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          RECIPIENT_CERT: ${{ inputs.recipient_certificate }}
+        run: |
+          bash mobile/scripts/signing/delivery.sh seal byeolharu-qa.apk
+          sha256sum byeolharu-qa.apk > SHA256SUMS
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          name: byeolharu-qa-sealed
+          path: |
+            byeolharu-qa.apk.cms
+            SHA256SUMS
+          if-no-files-found: error
           retention-days: 7
 
   sign-internal:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.sign_internal
-    needs: release-bundle
-    runs-on: ubuntu-latest
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.sign_internal && github.actor == github.repository_owner && inputs.recipient_certificate != ''
+    needs: [release-bundle, android-packaged-guest-step9]
+    timeout-minutes: 15
+    runs-on: ubuntu-24.04
     environment: play-internal
     permissions:
       contents: read
@@ -263,10 +314,12 @@ jobs:
         run: test "$BACKGROUND_DEVICE_ACCEPTANCE" = "true"
       - name: Verify downloaded unsigned artifact, source and Play version acknowledgement
         env:
+          EXPECTED_BUNDLE_HASH: ${{ needs.release-bundle.outputs.bundle_hash }}
           PLAY_MAX_VERSION_CODE: ${{ inputs.highest_play_version_code }}
           BYEOLHARU_BACKGROUND_RELEASE_ENABLED: "1"
         run: |
           node --input-type=module -e 'import {assertNewPlayVersion, readAndroidVersion} from "./mobile/scripts/android-release-version.mjs"; assertNewPlayVersion(readAndroidVersion("mobile"), process.env.PLAY_MAX_VERSION_CODE);'
+          test "$(sha256sum unsigned/app-release.aab | cut -d' ' -f1)" = "$EXPECTED_BUNDLE_HASH"
           (cd unsigned && sha256sum --check SHA256SUMS)
           unzip -p unsigned/app-release.aab base/assets/public/build-info.json | cmp unsigned/build-info.json -
           node --input-type=module -e 'import assert from "node:assert/strict"; import {readFileSync} from "node:fs"; import {sourceBuildInfo} from "./mobile/scripts/build-info.mjs"; assert.deepEqual(JSON.parse(readFileSync("unsigned/build-info.json","utf8")), sourceBuildInfo(process.cwd(),true,"release"));'
@@ -284,16 +337,25 @@ jobs:
           trap 'rm -f "$keyfile"' EXIT
           printf '%s' "$KEYSTORE_B64" | base64 --decode > "$keyfile"
           bash mobile/scripts/sign-aab.sh unsigned/app-release.aab byeolharu-internal.aab "$keyfile" "$UPLOAD_ALIAS"
-      - name: Record signed bundle provenance
+      - name: Verify final signature and seal delivery for the approved recipient
+        env:
+          RECIPIENT_CERT: ${{ inputs.recipient_certificate }}
         run: |
           unzip -p byeolharu-internal.aab base/assets/public/build-info.json | cmp unsigned/build-info.json -
           cp unsigned/build-info.json .
-          sha256sum byeolharu-internal.aab build-info.json > SHA256SUMS
+          bash mobile/scripts/signing/delivery.sh seal byeolharu-internal.aab
+          cp mobile/scripts/signing/play-upload.sha256 upload-certificate.sha256
+          sha256sum byeolharu-internal.aab build-info.json upload-certificate.sha256 > SHA256SUMS
+          {
+            echo "Play upload · $GITHUB_SHA · Run $GITHUB_RUN_ID/$GITHUB_RUN_ATTEMPT"
+            cat build-info.json upload-certificate.sha256 SHA256SUMS
+          } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: byeolharu-play-internal-signed
           path: |
-            byeolharu-internal.aab
+            byeolharu-internal.aab.cms
+            upload-certificate.sha256
             build-info.json
             SHA256SUMS
           if-no-files-found: error

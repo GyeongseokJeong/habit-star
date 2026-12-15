@@ -19,6 +19,8 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       # On PRs with only CSS/layout tests, run the full browser quality gate
       # but skip redundant Supabase integration startup after it passes.
+      - name: Enforce Android signing boundaries and key exclusions
+        run: node scripts/check-signing-policy.mjs
       - name: Determine cloud integration scope
         id: cloud_scope
         shell: bash

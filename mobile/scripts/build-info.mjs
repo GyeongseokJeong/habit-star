@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
 import { backgroundBackupMode, validateBackgroundBackupMode } from "./background-backup-mode.mjs";
 import { widgetPracticeMode } from "./widget-practice-mode.mjs";
-import { ANDROID_APPLICATION_IDS, androidVariant, readAndroidVersion, validateAndroidVersion } from "./android-release-version.mjs";
+import { ANDROID_APPLICATION_IDS, androidPackage, androidVariant, readAndroidVersion, validateAndroidVersion } from "./android-release-version.mjs";
 
 export function buildInfoFor(version, sourceSha, cloudEnabled, variant, mode = widgetPracticeMode(variant), background = backgroundBackupMode(variant)) {
   const { code, name } = validateAndroidVersion(version);
@@ -18,7 +18,7 @@ export function buildInfoFor(version, sourceSha, cloudEnabled, variant, mode = w
     version: name,
     versionCode: code,
     variant,
-    applicationId: ANDROID_APPLICATION_IDS[variant],
+    applicationId: androidPackage(variant),
     sourceSha,
     cloudEnabled,
     widgetPractice: mode,

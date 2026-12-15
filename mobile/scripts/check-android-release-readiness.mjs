@@ -59,9 +59,9 @@ export function inspectReleaseSources({ config, workflow, patcher, packageJson, 
   } catch {
     // npm ci verifies the full exact lock graph during CI.
   }
-  if (!lockValid || (ci.match(/npm ci --no-audit --no-fund/g) ?? []).length !== 2 ||
+  if (!lockValid || (ci.match(/npm ci --no-audit --no-fund/g) ?? []).length !== 3 ||
       /npm install --no-package-lock/.test(ci))
-    block("UNLOCKED_ANDROID_DEPENDENCIES", "Both Android jobs must use a valid committed npm lock via npm ci.");
+    block("UNLOCKED_ANDROID_DEPENDENCIES", "All three Android build jobs must use a valid committed npm lock via npm ci.");
   if (pkg.private !== true) block("UNEXPECTED_PACKAGE_BOUNDARY", "Android build tooling must remain private.");
 
   return {

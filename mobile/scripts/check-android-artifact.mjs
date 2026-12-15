@@ -1,4 +1,5 @@
 /** Validate the actual packaged artifact, not just the source staging directory. */
+import { QA_PACKAGE, ANDROID_APPLICATION_IDS } from "./android-release-version.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
@@ -90,6 +91,13 @@ export function verifyArtifactMetadata({ metadata, embedded, assets, expected, k
   assert.ok(kind === "apk" || kind === "aab");
   assert.ok(["debug", "release"].includes(expected.variant), "Invalid variant");
   assert.equal(expected.widgetPractice, expected.variant === "release" ? "release-enabled" : "debug", "Invalid expected widget practice mode");
+  const qa = expected.applicationId === QA_PACKAGE;
+  if (qa) {
+    assert.equal(kind, "apk", "QA cannot be used for a Play bundle");
+    assert.equal(expected.variant, "release", "QA must be non-debuggable");
+  } else {
+    assert.equal(expected.applicationId, ANDROID_APPLICATION_IDS[expected.variant], "Unexpected package");
+  }
   assert.equal(metadata.applicationId, expected.applicationId, "Artifact package mismatch");
   assert.equal(metadata.versionCode, String(expected.versionCode), "Artifact versionCode mismatch");
   assert.equal(metadata.versionName, expected.version, "Artifact versionName mismatch");
@@ -100,7 +108,7 @@ export function verifyArtifactMetadata({ metadata, embedded, assets, expected, k
   validateBackgroundBackupMode(expected.variant, expected.backgroundBackup);
   assert.equal(metadata.widgetReleaseDirectPractice, expected.widgetPractice === "release-enabled", "Artifact widget practice metadata mismatch");
   if (kind === "apk") {
-    assert.equal(metadata.label, expected.variant === "release" ? "별하루" : "별하루 비회원 STEP 9", "APK label mismatch");
+    assert.equal(metadata.label, qa ? "별하루 QA" : expected.variant === "release" ? "별하루" : "별하루 비회원 STEP 9", "APK label mismatch");
   }
   assert.deepEqual(embedded, expected, "Embedded build-info does not match checked-out source/variant");
   const prefix = assetPrefix(kind);

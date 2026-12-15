@@ -7,6 +7,20 @@ export const ANDROID_APPLICATION_IDS = Object.freeze({
   release: "app.byeolharu.android",
 });
 
+export const QA_PACKAGE = "app.byeolharu.android.qa";
+
+// QA is a non-debuggable release APK with its own Android sandbox and update counter.
+export function isQa(variant, flag = process.env.BYEOLHARU_ANDROID_QA) {
+  assert.ok(flag === undefined || flag === "0" || flag === "1", "Invalid QA flag");
+  if (flag !== "1") return false;
+  assert.equal(variant, "release", "QA requires a Release build");
+  return true;
+}
+
+export function androidPackage(variant) {
+  return isQa(variant) ? QA_PACKAGE : ANDROID_APPLICATION_IDS[variant];
+}
+
 export function validateAndroidVersion(value) {
   assert.ok(value && typeof value === "object" && !Array.isArray(value), "Expected Android version object");
   assert.ok(Number.isSafeInteger(value.code) && value.code > 0 && value.code <= 2100000000, "Invalid Android versionCode");
@@ -15,7 +29,11 @@ export function validateAndroidVersion(value) {
 }
 
 export function readAndroidVersion(mobileRoot) {
-  return validateAndroidVersion(JSON.parse(readFileSync(resolve(mobileRoot, "release-version.json"), "utf8")));
+  const base = validateAndroidVersion(JSON.parse(readFileSync(resolve(mobileRoot, "release-version.json"), "utf8")));
+  if (!isQa(androidVariant())) return base;
+  const code = process.env.BYEOLHARU_QA_CODE;
+  assert.match(code ?? "", /^[1-9][0-9]*$/, "QA requires its own build number");
+  return validateAndroidVersion({ name: base.name, code: Number(code) });
 }
 
 export function androidVariant(value = process.env.BYEOLHARU_ANDROID_RELEASE) {
