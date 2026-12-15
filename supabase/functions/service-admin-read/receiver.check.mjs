@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {executeRead} from './database.mjs';
 import {createReceiver,bodyHash,tokenKid} from './receiver.mjs';
 const now=1797210000, service='byeolharu', id='00000000-0000-4000-8000-000000000001',actor='00000000-0000-4000-8000-000000000002',target='00000000-0000-4000-8000-000000000003',asOf='2026-12-14T01:00:00.000000Z';
 const fixture={contractVersion:'1',service,operation:'members.detail',requestId:id,input:{targetId:target}};
@@ -44,4 +45,34 @@ test('search pages enforce service, ordering, limit, filter and cursor',async()=
   for(const patch of [{service:'insaengbook'},{limit:51},{filter:'other'},{search:'x'.repeat(129)}]){const x=await setup({body:{...body,input:{...body.input,...patch}}});assert.equal((await x.handle(x.req())).status,403);assert.equal(x.calls(),0);}
   for(const output of [{...data,members:[row,row]},{...data,nextCursor:{id:actor,createdAt:asOf}}]){const x=await setup({body,result:{asOf,data:output}});assert.equal((await x.handle(x.req())).status,503);}
   const x=await setup({body:{...body,input:{...body.input,filter:'confirmed'}},result:{asOf,data}});assert.equal((await x.handle(x.req())).status,503);
+});
+
+test('DB adapter binds the input object once after setting transaction timeouts', async () => {
+  const identity = 'byeolharu';
+  for (const [operation, input] of [
+    ['metrics', {}],
+    ['members.search', {service:identity, search:'', filter:'all', limit:2, cursor:{id, createdAt:asOf}}],
+  ]) {
+    const calls = [];
+    const tx = Object.assign((parts, ...values) => {
+      calls.push({statement:parts.join('?').trim(), values});
+      return [{result:expected}];
+    }, {json: value => ({jsonb:value})});
+    const expiry = now + 60;
+    const result = await executeRead(tx, {requestId:id, actorId:actor, expiresAt:expiry, service:identity, operation, input});
+    assert.equal(calls.length, 3);
+    assert.equal(calls[0].statement, "set local statement_timeout = '2500ms'");
+    assert.equal(calls[1].statement, "set local lock_timeout = '750ms'");
+    assert.deepEqual(calls[2].values, [id, actor, expiry, identity, operation, {jsonb:input}]);
+    assert.equal(result, expected);
+  }
+});
+
+test('DB adapter propagates a rejected timeout setting and never executes the read', async () => {
+  let calls = 0;
+  const tx = async () => {
+    if (++calls === 2) throw Error('lock_timeout failed');
+  };
+  await assert.rejects(executeRead(tx, {}), /lock_timeout failed/);
+  assert.equal(calls, 2);
 });

@@ -1,10 +1,10 @@
 import postgres from "npm:postgres@3.4.11";
+import { executeRead, type Read } from "./database.mjs";
 import { createReceiver } from "./receiver.mjs";
 import { createVerifier } from "./verify.ts";
 
 const SERVICE = "byeolharu" as const;
 const enabled = () => Deno.env.get("SERVICE_ADMIN_READ_ENABLED") === "1";
-type Read = { requestId: string; actorId: string; expiresAt: number; service: string; operation: string; input: Record<string, unknown> };
 function unavailable() {
   return new Response('{"error":"UNAVAILABLE"}', { status:503, headers:{"content-type":"application/json","cache-control":"private, no-store, max-age=0","x-content-type-options":"nosniff"} });
 }
@@ -25,12 +25,7 @@ async function init() {
   const verify = await createVerifier(SERVICE, Deno.env.get("SERVICE_ADMIN_READ_KEYRING") ?? "");
   const dsn = restrictedDsn(Deno.env.get("SERVICE_ADMIN_READ_DSN") ?? "", Deno.env.get("SUPABASE_URL") ?? "");
   const sql = postgres(dsn, { ssl: { rejectUnauthorized: true }, prepare:false, max:1, connect_timeout:3, idle_timeout:10, onnotice:()=>{} });
-  const execute = async (q: Read) => await sql.begin(async tx => {
-    await tx`set local statement_timeout = '2500ms'`;
-    await tx`set local lock_timeout = '750ms'`;
-    const rows = await tx`select admin_read_private.execute_read(${q.requestId}::uuid, ${q.actorId}::uuid, ${q.expiresAt}::bigint, ${q.service}::text, ${q.operation}::text, ${JSON.stringify(q.input)}::jsonb) as result`;
-    return rows[0]?.result ?? null;
-  });
+  const execute = (q: Read) => sql.begin(tx => executeRead(tx, q));
   return createReceiver({ service:SERVICE, enabled, verify, execute, extendedEnabled: () => Deno.env.get("SERVICE_ADMIN_EXTENDED_READ_ENABLED") === "1" });
 }
 let handler: ReturnType<typeof init> | undefined;
