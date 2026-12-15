@@ -134,7 +134,10 @@ test("the three home metrics reflect rating, completion and undo without changin
   await page.getByRole("button", { name: "취침 전 스트레칭 10분 실천하기" }).click();
   await expect(metrics.locator(".completion-metric .metric-value")).toHaveText("5/ 5");
   await page.locator(".normal-done-toggle").click();
-  await page.getByRole("button", { name: "독서 30분 & TOP 50 책장 실천 취소" }).click();
+  // The count updates before the checked card moves. Undo from the completed
+  // group so the click cannot hit the pending card's double-tap guard.
+  await page.locator(".normal-completed-list")
+    .getByRole("button", { name: "독서 30분 & TOP 50 책장 실천 취소" }).click();
   await expect(metrics.locator(".completion-metric .metric-value")).toHaveText("4/ 5");
   await page.getByRole("button", { name: "새 습관 추가", exact: true }).click();
   await page.getByPlaceholder("예: 하루 10분 책 읽기").fill("새로운 작은 습관");
