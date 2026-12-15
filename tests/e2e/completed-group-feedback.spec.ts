@@ -17,7 +17,7 @@ test("normal view highlights only when a newly completed habit enters its fold",
   const card = page.locator(".normal-pending-list .habit-card").filter({
     has: page.getByRole("heading", { name: "독서 30분 & TOP 50 책장" }),
   });
-  await card.getByRole("button", { name: "독서 30분 & TOP 50 책장 4점" }).click();
+  await card.getByRole("button", { name: "독서 30분 & TOP 50 책장 실천하기" }).click();
 
   // Feedback waits until the existing 700 ms held-completion period ends.
   await expect(card).toBeVisible();
@@ -39,7 +39,7 @@ test("normal view highlights only when a newly completed habit enters its fold",
   const completedCard = page.locator(".normal-completed-list .habit-card").filter({
     has: page.getByRole("heading", { name: "독서 30분 & TOP 50 책장" }),
   });
-  await completedCard.getByRole("button", { name: "독서 30분 & TOP 50 책장 4점" }).click();
+  await completedCard.getByRole("button", { name: "독서 30분 & TOP 50 책장 실천 취소" }).click();
   await expect(completedCard).toHaveCount(0, { timeout: 5000 });
   await expect(toggle).not.toHaveClass(/completion-nudge/);
 });
@@ -59,7 +59,7 @@ test("compact view reuses the same short cue, with no forced expansion", async (
     hasText: "독서 30분 & TOP 50 책장",
   });
   await row.locator(".compact-habit-row").click();
-  await row.getByRole("button", { name: "독서 30분 & TOP 50 책장 3점" }).click();
+  await row.getByRole("button", { name: "독서 30분 & TOP 50 책장 실천하기" }).click();
 
   await expect(toggle).toHaveClass(/completion-nudge/, { timeout: 5000 });
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
@@ -77,7 +77,7 @@ test("successive completions replay the fold cue without opening it", async ({ p
   const reading = page.locator(".normal-pending-list .habit-card").filter({
     has: page.getByRole("heading", { name: "독서 30분 & TOP 50 책장" }),
   });
-  await reading.getByRole("button", { name: "독서 30분 & TOP 50 책장 4점" }).click();
+  await reading.getByRole("button", { name: "독서 30분 & TOP 50 책장 실천하기" }).click();
   await expect(toggle).toHaveClass(/completion-nudge-1/, { timeout: 5000 });
   await expect(toggle).toHaveCSS("animation-name", "completed-group-nudge-1");
 
@@ -88,7 +88,7 @@ test("successive completions replay the fold cue without opening it", async ({ p
   const stretch = page.locator(".normal-pending-list .habit-card").filter({
     has: page.getByRole("heading", { name: "취침 전 스트레칭 10분" }),
   });
-  await stretch.getByRole("button", { name: "취침 전 스트레칭 10분 5점" }).click();
+  await stretch.getByRole("button", { name: "취침 전 스트레칭 10분 실천하기" }).click();
   await expect(toggle).toHaveClass(/completion-nudge-1/, { timeout: 5000 });
   await expect(toggle).toHaveCSS("animation-name", "completed-group-nudge-1");
   await expect(toggle).toHaveAttribute("aria-expanded", "false");

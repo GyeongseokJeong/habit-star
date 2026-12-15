@@ -1,49 +1,115 @@
 import { test, expect, type Page } from "@playwright/test";
 import { openHome } from "./fixtures/open-home";
-test.use({timezoneId:"Asia/Seoul"});
+test.use({ timezoneId: "Asia/Seoul" });
 
-async function add(page:Page, name:string, mode:string) {
-  await page.getByRole("button",{name:"새 습관 추가",exact:true}).click();
-  const form=page.getByRole("dialog",{name:"나를 위한 새로운 습관"});
+async function add(page: Page, name: string, mode: string) {
+  await page.getByRole("button", { name: "새 습관 추가", exact: true }).click();
+  const form = page.getByRole("dialog", { name: "나를 위한 새로운 습관" });
   await form.getByPlaceholder("예: 하루 10분 책 읽기").fill(name);
-  await form.getByRole("button",{name:mode,exact:true}).click();
-  if(mode==="주간 목표") await form.getByLabel("하루 한 번만 인정").uncheck();
-  await form.getByRole("button",{name:"새 습관 추가하기"}).click();
+  await form.getByRole("button", { name: mode, exact: true }).click();
+  if (mode === "주간 목표") await form.getByLabel("하루 한 번만 인정").uncheck();
+  await form.getByRole("button", { name: "새 습관 추가하기" }).click();
   await expect(form).toHaveCount(0);
 }
 
-for (const width of [320,360,390,412,430]) test("weekly goals, limits, persistence and close at "+width,async({page}, info)=>{
-  await page.setViewportSize({width,height:844});
+for (const width of [320, 360, 390, 412, 430])
+  test("weekly goals, limits, persistence and close at " + width, async ({ page }, info) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.clock.setFixedTime(new Date("2026-12-14T12:00:00+09:00"));
+    await openHome(page);
+    if (width === 360 || width === 412)
+      await page.getByRole("button", { name: "다크 모드로 전환" }).click();
+    await add(page, "운동하기", "주간 목표");
+    await add(page, "음주 줄이기", "주간 제한");
+    const goal = page.getByRole("button", { name: "운동하기 실천하기" });
+    const limit = page.getByRole("button", { name: "음주 줄이기 1회 기록" });
+    for (let i = 0; i < 2; i++) {
+      await goal.click();
+      await page.waitForTimeout(400);
+    }
+    await goal.dblclick({ delay: 75 });
+    await expect(page.locator(".wh-card").first()).toContainText("목표 달성");
+    await expect(page.locator(".wh-card").first().locator("b")).toHaveText("3");
+    await expect(page.locator(".wh-card").last().locator("b")).toHaveText("0");
+    await page.getByRole("button", { name: "실행 취소" }).click();
+    await expect(page.locator(".wh-card").first().locator("b")).toHaveText("2");
+    await page.waitForTimeout(400);
+    await limit.click();
+    await expect(page.getByRole("button", { name: "음주 줄이기 오늘 기록 취소" })).toBeVisible();
+    await page.reload();
+    await page.getByRole("tab", { name: "전체", exact: true }).click();
+    await expect(page.locator(".wh-card").last().locator("b")).toHaveText("1");
+    await page.screenshot({ path: info.outputPath("home.png"), fullPage: true });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.clock.setFixedTime(new Date("2026-12-21T05:00:00+09:00"));
+    await page.reload();
+    await page.getByRole("tab", { name: "전체", exact: true }).click();
+    await page.getByRole("button", { name: /지난주 기록 1개/ }).click();
+    const confirm = page.getByRole("dialog", { name: "지난주 확인" });
+    await expect(confirm.getByRole("checkbox")).not.toBeChecked();
+    await confirm.getByRole("checkbox").check();
+    await expect(confirm).toContainText("별빛 +1점");
+    await confirm.getByRole("button", { name: "선택한 기록 확인하기" }).click();
+    await expect(page.getByRole("dialog", { name: "주간 돌아보기" })).toContainText("1개 달성");
+  });
+
+test("explicit zero, correction and reconfirmation change the original week's bonus", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 760 });
   await page.clock.setFixedTime(new Date("2026-12-14T12:00:00+09:00"));
   await openHome(page);
-  if(width===360 || width===412) await page.getByRole("button",{name:"다크 모드로 전환"}).click();
-  await add(page,"운동하기","주간 목표");
-  await add(page,"음주 줄이기","주간 제한");
-  const goal=page.getByRole("button",{name:"운동하기 실천하기"});
-  const limit=page.getByRole("button",{name:"음주 줄이기 1회 기록"});
-  for(let i=0;i<2;i++){await goal.click();await page.waitForTimeout(400);}
-  await goal.dblclick({delay:75});
-  await expect(page.locator(".wh-card").first()).toContainText("목표 달성");
-  await expect(page.locator(".wh-card").first().locator("b")).toHaveText("3");
-  await expect(page.locator(".wh-card").last().locator("b")).toHaveText("0");
-  await page.getByRole("button",{name:"실행 취소"}).click();
-  await expect(page.locator(".wh-card").first().locator("b")).toHaveText("2");
-  await page.waitForTimeout(400);
-  await limit.click();
-  await expect(page.getByRole("button",{name:"음주 줄이기 오늘 기록 취소"})).toBeVisible();
-  await page.reload();
-  await page.getByRole("tab",{name:"전체",exact:true}).click();
-  await expect(page.locator(".wh-card").last().locator("b")).toHaveText("1");
-  await page.screenshot({path:info.outputPath("home.png"),fullPage:true});
-  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await add(page, "간식 줄이기", "주간 제한");
   await page.clock.setFixedTime(new Date("2026-12-21T05:00:00+09:00"));
   await page.reload();
-  await page.getByRole("tab",{name:"전체",exact:true}).click();
-  await page.getByRole("button",{name:/지난주 기록 1개/}).click();
-  const confirm=page.getByRole("dialog",{name:"지난주 확인"});
-  await expect(confirm.getByRole("checkbox")).not.toBeChecked();
-  await confirm.getByRole("checkbox").check();
-  await expect(confirm).toContainText("별빛 +1점");
-  await confirm.getByRole("button",{name:"선택한 기록 확인하기"}).click();
-  await expect(page.getByRole("dialog",{name:"주간 돌아보기"})).toContainText("1개 달성");
+  await page.getByRole("tab", { name: "전체", exact: true }).click();
+  await page.getByRole("button", { name: /지난주 기록 1개/ }).click();
+  const confirm = page.getByRole("dialog", { name: "지난주 확인" });
+  const submit = confirm.getByRole("button", { name: "선택한 기록 확인하기" });
+  await expect(submit).toBeDisabled();
+  await confirm.getByLabel("0회로 확인").check();
+  await submit.click();
+  const review = page.getByRole("dialog", { name: "주간 돌아보기" });
+  await expect(review).toContainText("이번 변경으로 별빛 +1점");
+  await review.locator(".wh-series button").last().click();
+  const detail = page.getByRole("dialog", { name: "날짜별 기록" });
+  await expect(detail.locator(".wh-stars")).toHaveCount(0);
+  await detail.getByLabel("1회 기록").check();
+  await expect(detail).toContainText("지난주 별빛 −1점");
+  await detail.getByRole("button", { name: "수정한 기록 저장" }).click();
+  await expect(review).toContainText("이번 변경으로 별빛 -1점");
+  await review.getByRole("button", { name: "지난주 기록 확인하기" }).click();
+  await expect(confirm.getByLabel("1회가 맞아요")).not.toBeChecked();
+  await confirm.getByLabel("1회가 맞아요").check();
+  await submit.click();
+  await expect(review).toContainText("제한 습관 별빛 +1점");
+});
+
+test("weekly target drafts persist across modes and a scheduled change can be cancelled", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.clock.setFixedTime(new Date("2026-12-14T12:00:00+09:00"));
+  await openHome(page);
+  await add(page, "달리기", "주간 목표");
+  const openEditor = async () => {
+    await page.locator(".wh-name").first().click();
+    await page.getByRole("button", { name: "습관 수정", exact: true }).click();
+    return page.getByRole("dialog", { name: "습관 수정하기" });
+  };
+  const form = await openEditor();
+  await form.getByLabel("주간 횟수").fill("6");
+  await form.getByRole("button", { name: "주간 제한", exact: true }).click();
+  await form.getByRole("button", { name: "주간 목표", exact: true }).click();
+  await expect(form.getByLabel("주간 횟수")).toHaveValue("6");
+  await form.getByRole("button", { name: "수정 완료" }).click();
+  await expect(page.locator(".wh-name")).toContainText("다음 주부터 주 6회 이상");
+  await page.reload();
+  await page.getByRole("tab", { name: "전체", exact: true }).click();
+  await openEditor();
+  await form.getByRole("button", { name: "변경 예약 취소" }).click();
+  await expect(form.getByLabel("주간 횟수")).toHaveValue("3");
+  await form.getByRole("button", { name: "수정 완료" }).click();
+  await expect(form).toHaveCount(0);
+  await expect(page.locator(".wh-name")).not.toContainText("다음 주부터");
 });

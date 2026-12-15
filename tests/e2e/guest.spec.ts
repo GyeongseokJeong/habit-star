@@ -130,7 +130,7 @@ test("repeat presets and weekdays update today's list and rate without losing ed
   await expect(
     page.getByRole("heading", { name: "요일 반복 습관", exact: true }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "요일 반복 습관 5점" }).click();
+  await page.getByRole("button", { name: "요일 반복 습관 실천하기" }).click();
   const rateWithHabit = await page
     .locator(".completion-metric .metric-value")
     .innerText();
@@ -182,11 +182,11 @@ test("two tabs preserve independent edits", async ({ page, context }) => {
     second.getByRole("heading", { name: "탭 테스트", exact: true }),
   ).toBeVisible();
   await second
-    .getByRole("button", { name: "탭 테스트 4점", exact: true })
+    .getByRole("button", { name: "탭 테스트 실천하기", exact: true })
     .click();
   await page.locator(".normal-done-toggle").click();
   await expect(
-    page.getByRole("button", { name: "탭 테스트 4점", exact: true }),
+    page.getByRole("button", { name: "탭 테스트 실천 취소", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
 });
 
@@ -249,23 +249,23 @@ test("editing, star cancellation, plain completion, deferred reminders, theme an
   await expect(page.getByRole("switch", { name: "루틴 알림" })).toHaveCount(0);
   await page.getByRole("button", { name: "수정 완료", exact: true }).click();
   await page
-    .getByRole("button", { name: "수정된 습관 3점", exact: true })
+    .getByRole("button", { name: "수정된 습관 실천하기", exact: true })
     .click();
   await expect(
-    page.getByRole("button", { name: "수정된 습관 3점", exact: true }),
+    page.getByRole("button", { name: "수정된 습관 실천 취소", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
   await page
-    .getByRole("button", { name: "수정된 습관 3점", exact: true })
+    .getByRole("button", { name: "수정된 습관 실천 취소", exact: true })
     .click();
   await expect(
-    page.getByRole("button", { name: "수정된 습관 3점", exact: true }),
+    page.getByRole("button", { name: "수정된 습관 실천하기", exact: true }),
   ).toHaveAttribute("aria-pressed", "false");
   await page.getByRole("heading", { name: "수정된 습관", exact: true }).click();
   await page
     .getByPlaceholder("오늘의 느낌을 가볍게 남겨보세요.")
     .fill("회귀 확인 메모");
   await page
-    .getByRole("button", { name: "단순 체크만 하기", exact: true })
+    .getByRole("button", { name: "실천 완료", exact: true })
     .click();
   await page
     .getByRole("button", { name: "다크 모드로 전환", exact: true })
@@ -408,7 +408,7 @@ test.describe("05:00 record-day boundary", () => {
     await page.clock.setFixedTime(new Date("2026-12-01T01:00:00+09:00"));
     await expect(page.getByText("하루를 마무리하는 시간이에요.")).toBeVisible();
     await expect(date).toContainText("11월 30일");
-    await page.getByRole("button",{name:"늦은 독서 5점"}).click();
+    await page.getByRole("button",{name:"늦은 독서 실천하기"}).click();
     await expect(page.locator(".completion-metric .metric-value")).toHaveText("1/ 1");
     await page.clock.setFixedTime(new Date("2026-12-01T05:00:00+09:00"));
     await expect(date).toContainText("12월 1일");

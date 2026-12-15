@@ -28,11 +28,11 @@ for (const width of [320, 390, 430]) {
       });
       await expect(card).toBeVisible();
       await expect(card.locator(".habit-sample-badge")).toHaveCount(0);
-      await expect(card.locator(".star-tray button")).toHaveCount(5);
-      await card.getByRole("button", { name: "독서 20분 3점" }).click();
+      await expect(card.locator(".daily-check")).toHaveCount(1);
+      await card.getByRole("button", { name: "독서 20분 실천하기" }).click();
       await expect(page.locator(".normal-done-toggle")).toHaveAttribute("aria-expanded", "false");
       await expect(card.locator(".habit-first-practice")).toHaveText("첫 실천이에요! 작은 시작이 빛나요.");
-      await expect(card.getByRole("button", { name: "독서 20분 3점" })).toHaveAttribute("aria-pressed", "true");
+      await expect(card.getByRole("button", { name: "독서 20분 실천 취소" })).toHaveAttribute("aria-pressed", "true");
       expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
       await page.reload();
       await page.getByRole("tab", { name: "전체", exact: true }).click();
@@ -49,7 +49,7 @@ test("rating a seeded example is not a first real practice", async ({ page }) =>
     has: page.getByRole("heading", { name: "독서 30분 & TOP 50 책장" }),
   });
   await expect(sample.locator(".habit-sample-badge")).toBeVisible();
-  await sample.getByRole("button", { name: "독서 30분 & TOP 50 책장 3점" }).click();
+  await sample.getByRole("button", { name: "독서 30분 & TOP 50 책장 실천하기" }).click();
   await expect(page.locator(".habit-first-practice")).toHaveCount(0);
 });
 
@@ -69,7 +69,7 @@ test("detail-first completion never strands keyboard focus when its card folds",
   await page.keyboard.press("Enter");
   const detail = page.getByRole("dialog", { name: "오늘의 실천 기록" });
   await expect(detail).toBeVisible();
-  await detail.getByRole("button", { name: "단순 체크만 하기" }).click();
+  await detail.getByRole("button", { name: "실천 완료" }).click();
   await expect(detail).toHaveCount(0);
   await expect(card.locator(".habit-first-practice")).toBeVisible();
   // The standard completed group stays collapsed, but the focus must not
@@ -116,7 +116,7 @@ test("a seeded example interaction does not suppress the first real habit invita
   const sample = page.locator(".habit-card").filter({
     has: page.getByRole("heading", { name: "독서 30분 & TOP 50 책장" }),
   });
-  await sample.getByRole("button", { name: "독서 30분 & TOP 50 책장 3점" }).click();
+  await sample.getByRole("button", { name: "독서 30분 & TOP 50 책장 실천하기" }).click();
   await expect(page.locator(".first-habit-hint")).toBeVisible();
 });
 
@@ -131,7 +131,7 @@ test("first actual completion stays visible before fold and never celebrates aga
   const card = page.locator(".habit-card").filter({
     has: page.getByRole("heading", { name: "첫 기록 유지", exact: true }),
   });
-  await card.getByRole("button", { name: "첫 기록 유지 3점" }).click();
+  await card.getByRole("button", { name: "첫 기록 유지 실천하기" }).click();
   await expect(card.locator(".habit-first-practice")).toBeVisible();
   // At 2 seconds the message must still be on a visible card, not hidden
   // inside a collapsed completed group as in the previous implementation.
@@ -143,12 +143,12 @@ test("first actual completion stays visible before fold and never celebrates aga
   const completed = page.locator(".normal-completed-list .habit-card").filter({
     has: page.getByRole("heading", { name: "첫 기록 유지", exact: true }),
   });
-  await completed.getByRole("button", { name: "첫 기록 유지 3점" }).click();
+  await completed.getByRole("button", { name: "첫 기록 유지 실천 취소" }).click();
   const pending = page.locator(".normal-pending-list .habit-card").filter({
     has: page.getByRole("heading", { name: "첫 기록 유지", exact: true }),
   });
   await expect(pending).toBeVisible();
-  await pending.getByRole("button", { name: "첫 기록 유지 3점" }).click();
+  await pending.getByRole("button", { name: "첫 기록 유지 실천하기" }).click();
   await expect(page.locator(".habit-first-practice")).toHaveCount(0);
 });
 
@@ -163,7 +163,7 @@ test("first practice also works in compact mode and preserves the collapsed grou
   await editor.getByRole("button", { name: "새 습관 추가하기" }).click();
   const compact = page.locator(".compact-habit-card").filter({ hasText: "간편 첫 실천" });
   await compact.locator(".compact-habit-row").click();
-  await compact.getByRole("button", { name: "간편 첫 실천 3점" }).click();
+  await compact.getByRole("button", { name: "간편 첫 실천 실천하기" }).click();
   await expect(compact.locator(".habit-first-practice")).toBeVisible();
   await page.waitForTimeout(2000);
   await expect(compact.locator(".habit-first-practice")).toBeVisible();

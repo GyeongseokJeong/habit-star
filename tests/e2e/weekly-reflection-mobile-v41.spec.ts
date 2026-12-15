@@ -257,7 +257,7 @@ test("V4.5 returning after recording a habit acknowledges recovery without rewri
   await card.getByRole("button", { name: "오늘 기록하기" }).click();
   const modal = page.getByRole("dialog", { name: "오늘의 실천 기록" });
   await expect(modal).toContainText("V4.1 물 마시기");
-  await modal.getByRole("button", { name: "단순 체크만 하기" }).click();
+  await modal.getByRole("button", { name: "실천 완료" }).click();
   await expect(modal).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "오늘도 다시 이어갔어요" })).toBeVisible();
   await expect(card).toContainText("오늘 실천 완료");

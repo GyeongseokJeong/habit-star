@@ -70,7 +70,7 @@ test("morning and day completion copy does not claim the whole day is finished",
   for (let remaining = await pending.count(); remaining > 0; remaining--) {
     const card = pending.first();
     const title = (await card.locator("h3").innerText()).trim();
-    await card.getByRole("button", { name: title + " 4점" }).click();
+    await card.getByRole("button", { name: title + " 실천하기" }).click();
     await expect(pending).toHaveCount(remaining - 1, { timeout: 5000 });
   }
   await expect(page.locator(".routine-completion-card")).toContainText("밤 루틴을 모두 마쳤어요");
@@ -89,7 +89,7 @@ test("other-period cards stay hidden while their records remain in day and all f
   await page.locator(".normal-done-toggle").click();
   const completed = page.locator(".normal-completed-list .habit-card").first();
   const title = (await completed.locator("h3").innerText()).trim();
-  await completed.getByRole("button", { name: title + " 4점" }).click();
+  await completed.getByRole("button", { name: title + " 실천 취소" }).click();
   const pending = page.locator(".normal-pending-list .habit-card");
   await expect(pending).toHaveCount(1, { timeout: 5000 });
 
@@ -100,7 +100,7 @@ test("other-period cards stay hidden while their records remain in day and all f
   await page.getByRole("tab", { name: "낮", exact: true }).click();
   const dayCard = page.locator(".normal-pending-list .habit-card").filter({ hasText: title });
   await expect(dayCard).toBeVisible();
-  await dayCard.getByRole("button", { name: title + " 4점" }).click();
+  await dayCard.getByRole("button", { name: title + " 실천하기" }).click();
   await expect(pending).toHaveCount(0, { timeout: 5000 });
   await page.locator(".normal-done-toggle").click();
   await expect(page.locator(".normal-completed-list .habit-card").filter({ hasText: title })).toBeVisible();

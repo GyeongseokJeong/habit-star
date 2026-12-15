@@ -146,12 +146,13 @@ test("approved compact usage guide stays within account navigation", async ({ pa
   await expect(dialog.getByRole("heading", { name: "습관 만들기" })).toHaveCount(0);
   await expect(dialog.getByRole("heading", { name: "Android 습관 알림" })).toHaveCount(0);
   await expect(dialog.locator(".account-help-copy p > span")).toHaveCount(9);
-  await expect(dialog.getByText("습관을 실천한 날 별 1~5개로 기록해요.")).toBeHidden();
+  await expect(dialog.getByText("체크만 해도 완료돼요. 별점과 메모는 선택이에요.")).toBeHidden();
   await dialog.locator(".account-help-trigger").first().click();
-  await expect(dialog.getByText("습관을 실천한 날 별 1~5개로 기록해요.")).toBeVisible();
+  await expect(dialog.getByText("체크만 해도 완료돼요. 별점과 메모는 선택이에요.")).toBeVisible();
   await dialog.locator(".account-help-trigger").first().click();
-  await expect(dialog.getByText("습관을 실천한 날 별 1~5개로 기록해요.")).toBeHidden();
+  await expect(dialog.getByText("체크만 해도 완료돼요. 별점과 메모는 선택이에요.")).toBeHidden();
   await dialog.getByRole("heading", { name: "별자리 성장", exact: true }).click();
+  await expect(dialog.getByText(/주간 제한은 지난주 기록을 확인하면/)).toBeVisible();
   await expect(dialog.getByText("예정 습관 완료율 50% 이상 또는 3개 이상 실천하면 2점, 70% 이상 또는 5개 이상 실천하면 3점이에요.")).toBeVisible();
   await dialog.getByRole("heading", { name: "별자리 성장", exact: true }).click();
   await expect(dialog.getByRole("button", { name: "기록 저장에 문제가 있나요?" })).toBeVisible();
@@ -228,7 +229,7 @@ test("three account detail views reuse common card design without navigation reg
   const helpRadius = await helpCard.evaluate(el => getComputedStyle(el).borderRadius);
   expect(helpRadius).toBe(statusRadius);
   await page.locator(".account-help-group summary").first().click();
-  await expect(page.getByText("같은 별을 다시 누르면 기록을 취소할 수 있어요.")).toBeVisible();
+  await expect(page.getByText("같은 별을 다시 누르면 별점만 지워져요. 완료를 취소하려면 체크를 풀어 주세요.")).toBeVisible();
   expect(await page.locator(".account-screen-body").evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
   await expect(page.getByRole("button", { name: "기록 저장에 문제가 있나요?" })).toBeVisible();
 });
