@@ -180,6 +180,19 @@ describe("dates and semantics", () => {
       expect(isHabit({ ...h, repeatDays: days })).toBe(false);
     }
   });
+  it("merges an anytime schedule as a unit in either sync order", () => {
+    const base = { timeGroup: "day", anytime: true, scheduledTime: null, alarmEnabled: false };
+    const morning = { ...base, timeGroup: "morning", anytime: false };
+    const reminder = { ...base, scheduledTime: "21:00", alarmEnabled: true };
+    for (const other of [morning, { ...base, scheduledTime: "21:00" }]) {
+      expect(merge(base, other, reminder)).toBeNull();
+      expect(merge(base, reminder, other)).toBeNull();
+    }
+    expect(merge(base, reminder, reminder)).toEqual(reminder);
+    expect(merge(base, { ...base, memo: "완료" }, reminder)).toEqual({ ...reminder, memo: "완료" });
+    const legacy = { timeGroup: "day", scheduledTime: null, alarmEnabled: false };
+    expect(merge(base, legacy, { ...base, memo: "완료" })).toStrictEqual({ ...legacy, memo: "완료" });
+  });
   it("merges disjoint fields but preserves rating conflicts", () => {
     expect(
       merge(

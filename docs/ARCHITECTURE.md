@@ -6,6 +6,8 @@
 
 `anytime`이 참이면 예정 시간은 없고 `scheduledTime`은 선택한 알림 시각에만 쓰인다. 시간대 마무리 알림·남은 시간대 수에는 포함하지 않는다. 목록과 위젯은 표시할 때만 각 시간대로 투영한다. 실천 키, 하루 경계, 통계와 별빛은 기존 규칙을 따른다.
 
+동기화 시 서버의 `apply_operation`이 호출하는 `private.merge`가 충돌을 판정한다. 기준·기기·서버 버전 중 하나라도 ‘언제든’이면 `timeGroup`, `anytime`, `scheduledTime`, `alarmEnabled`를 한 묶음으로 비교한다. 양쪽이 서로 다른 일정으로 바꿨다면 충돌로 보존한다. 같은 일정으로 변경했거나 한쪽만 일정을 변경하고 다른 쪽은 메모만 수정한 경우에는 자동 병합한다. 고정 시간대만 쓰는 기존 기록은 종전 규칙을 따른다.
+
 Next.js 16 App Router + React 19 + TypeScript. `app/page.tsx`에서 클라이언트 `components/byeolharu.tsx` 화면을 제공하고 `lib/habits/use-habit-app.ts`가 화면의 상태와 기록 동작을 연결한다. `lib/habits/domain.ts`가 Habit·날짜·Entity·Operation 모델을 정의한다. 앱의 클라우드 기능은 `NEXT_PUBLIC_CLOUD_ENABLED`로 기본 비활성이다.
 
 ## 습관 설정과 날짜별 기록

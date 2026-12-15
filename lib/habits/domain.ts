@@ -208,7 +208,7 @@ export function same(a: unknown, b: unknown): boolean {
     Object.keys(x).every((k) => same(x[k], y[k]))
   );
 }
-// Returns null instead of choosing a winner for overlapping edits.
+// Mirror private.merge in PostgreSQL. The RPC is authoritative for sync.
 export function merge(
   base: Payload,
   local: Payload,
@@ -223,10 +223,12 @@ export function merge(
       ["timeGroup", "anytime", "scheduledTime", "alarmEnabled"].includes(k)
         ? ["timeGroup", "anytime", "scheduledTime", "alarmEnabled"] : [k];
     if (
-      group.some((f) => !same(base[f], remote[f]) && !same(local[f], remote[f]))
+      group.some((f) => !same(base[f], remote[f])) &&
+      group.some((f) => !same(local[f], remote[f]))
     )
       return null;
-    result[k] = local[k];
+    if (k === "anytime" && !(k in local)) delete result[k];
+    else result[k] = local[k];
   }
   return result;
 }
