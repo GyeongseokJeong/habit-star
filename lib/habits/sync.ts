@@ -101,17 +101,33 @@ export class SupabaseTransport implements CloudTransport {
       snapshot: string | null;
       next_offset: number | null;
     };
-    let page = await this.rpc<Page>("pull_changes", { p_cursor: cursor }),
-      entities = [...page.entities];
-    while (page.next_offset !== null) {
-      page = await this.rpc<Page>("pull_changes", {
-        p_cursor: cursor,
-        p_snapshot: page.snapshot,
-        p_offset: page.next_offset,
-      });
+    const first = await this.rpc<Page>("pull_changes", { p_cursor: cursor });
+    let page = first;
+    const entities: Entity[] = [];
+    // Never advance the durable cursor with rows from two different snapshots.
+    // The server slices the snapshot by entity count, including repeated keys.
+    for (;;) {
+      if (!page || !Number.isSafeInteger(page.cursor) || page.cursor < Math.max(cursor, 0) ||
+          page.cursor !== first.cursor || page.snapshot !== first.snapshot ||
+          !Array.isArray(page.entities) || !Array.isArray(page.conflicts) ||
+          (!page.entities.length && (entities.length || page.next_offset !== null)))
+        throw Error("invalid_sync_snapshot");
       entities.push(...page.entities);
+      if (page.next_offset === null)
+        return { entities, cursor: page.cursor, conflicts: page.conflicts, collectionOwnedIds: page.collectionOwnedIds };
+      if (!page.snapshot || typeof page.snapshot !== "string" || page.next_offset !== entities.length)
+        throw Error("invalid_sync_snapshot");
+      try {
+        page = await this.rpc<Page>("pull_changes", {
+          p_cursor: cursor, p_snapshot: first.snapshot, p_offset: entities.length,
+        });
+      } catch (error) {
+        // A later bounded attempt starts at the unchanged durable cursor.
+        // Never resume an expired snapshot or loop inside the same job.
+        if (errorCode(error) === "snapshot_expired") throw Error("sync_deferred");
+        throw error;
+      }
     }
-    return { entities, cursor: page.cursor, conflicts: page.conflicts, collectionOwnedIds: page.collectionOwnedIds };
   }
 }
 export function reconcileCollectionOwnership(state: State, incoming?: string[]) {

@@ -40,7 +40,7 @@ do $$declare e jsonb;p jsonb;r jsonb;base jsonb;begin
  perform pg_temp.assert((select data->>'memo'='first'and data->>'rating'='5'from public.habit_entries),'merge keeps both');
 end $$;
 -- Import verification, restart safety, timezone CAS, and frozen pagination.
-do $$declare items jsonb;content text;hash text;batch uuid;r jsonb;p jsonb;page jsonb;snapshot uuid;begin
+do $$declare items jsonb;content text;hash text;batch uuid;r jsonb;p jsonb;page jsonb;snapshot uuid;frozen text;begin
  items:=jsonb_build_array(jsonb_build_object('key','habits::44444444-4444-4444-8444-444444444444','kind','habits','id','44444444-4444-4444-8444-444444444444','day','','data',jsonb_build_object('title','imported','icon','x','timeGroup','day','scheduledTime',null,'alarmEnabled',false,'position',1),'deleted',false,'version',0));
  items:=items||jsonb_build_array(jsonb_build_object('key','days:2026-11-10:2026-11-10','kind','days','id','2026-11-10','day','2026-11-10','data',jsonb_build_object('timezone',null),'deleted',false,'version',0));
  content:=items::text;
@@ -59,8 +59,24 @@ do $$declare items jsonb;content text;hash text;batch uuid;r jsonb;p jsonb;page 
  perform public.apply_operation(p);
  page:=public.pull_changes(-1);snapshot:=(page->>'snapshot')::uuid;
  perform pg_temp.assert(jsonb_array_length(page->'entities')=200 and page->>'next_offset'='200','first page bounded');
- -- Snapshot is owner-bound, and the continuation includes all remaining rows.
+ frozen:=page->>'cursor';
+ perform set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222',true);
+ begin
+   perform public.pull_changes(-1,snapshot,200);
+   raise exception 'TEST FAILED: another owner continued the snapshot';
+ exception when others then
+   if sqlerrm <> 'snapshot_expired' then raise; end if;
+ end;
+ perform set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',true);
+ -- Another client writes after page one. The continuation must keep the
+ -- original revision and the next delta must contain the concurrent write.
+ perform public.apply_operation(jsonb_build_object('id',gen_random_uuid(),'changes',jsonb_build_array(
+   jsonb_build_object('key','habits::'||id,'kind','habits','id',id,'day','','base',null,
+     'data',p->'changes'->0->'data','deleted',false))))
+ from (select gen_random_uuid()::text as id) new_row;
  page:=public.pull_changes(-1,snapshot,200);
+ perform pg_temp.assert(page->>'cursor'=frozen and page->>'snapshot'=snapshot::text,'continuation keeps revision and snapshot');
+ perform pg_temp.assert(jsonb_array_length(public.pull_changes(frozen::bigint)->'entities')=1,'next pull receives concurrent write');
  perform pg_temp.assert(jsonb_array_length(page->'entities')=9 and page->'next_offset'='null'::jsonb,'final page complete');
 end $$;
 -- All unauthenticated access is denied, not just hidden by the UI.
