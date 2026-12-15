@@ -207,7 +207,8 @@ test("compiled practice metadata is a literal application boolean and cannot be 
 });
 
 test("normal Release artifacts are the only Play signing inputs; old candidate path is retired", () => {
-  const workflow=readFileSync(new URL("../../.github/workflows/android-poc.yml",import.meta.url),"utf8");
+  const workflow=["android-poc.yml", "android-play.yml"].map(name =>
+    readFileSync(new URL("../../.github/workflows/" + name,import.meta.url),"utf8")).join("\n");
   const signing=workflow.indexOf("\n  sign-internal:");
   assert.ok(signing>0);
   const ordinary=workflow.slice(0,signing), play=workflow.slice(signing);
@@ -217,7 +218,7 @@ test("normal Release artifacts are the only Play signing inputs; old candidate p
   assert.match(ordinary,/check-android-artifact\.mjs aab/);
   assert.match(ordinary,/assembleRelease/);
   assert.match(ordinary,/name: byeolharu-android-release-unsigned/);
-  assert.match(play,/if: github\.event_name == 'workflow_dispatch' && github\.ref == 'refs\/heads\/main' && inputs.sign_internal/);
+  assert.match(play,/if: github\.event_name == 'workflow_dispatch' && github\.ref == 'refs\/heads\/main' && inputs\.background_device_acceptance/);
   assert.match(play,/environment: play-internal/);
   assert.match(play,/name: byeolharu-android-release-unsigned/);
   assert.match(play,/assertNewPlayVersion/);
@@ -279,7 +280,8 @@ test("background job is protected in normal Release APK/AAB and absent in rollba
 });
 
 test("standard Release artifacts enable background backup and Play signing requires device acceptance", () => {
-  const workflow=readFileSync(new URL("../../.github/workflows/android-poc.yml",import.meta.url),"utf8");
+  const workflow=["android-poc.yml", "android-play.yml"].map(name =>
+    readFileSync(new URL("../../.github/workflows/" + name,import.meta.url),"utf8")).join("\n");
   const start=workflow.indexOf("  release-bundle:");
   const end=workflow.indexOf("\n  sign-internal:");
   const normal=workflow.slice(start,end), play=workflow.slice(end);

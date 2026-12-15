@@ -30,15 +30,20 @@ test("reject signing material even under another file extension", () => {
   assert.ok(signingMaterial("a.txt", Buffer.from("KEYSTORE_B64=" + "A".repeat(170))));
   assert.equal(signingMaterial("play-upload.sha256", Buffer.from("a".repeat(64))), false);
 });
-test("no tag references, extra credential access or plain Play delivery", () => {
-  const path = ".github/workflows/android-poc.yml";
-  const yaml = readFileSync(new URL("../../../" + path, import.meta.url), "utf8");
-  checkWorkflow(path, yaml);
-  for (const bad of [
-    yaml.replace(/checkout@[0-9a-f]{40}/,"checkout@v4"),
-    yaml.replace("refs/heads/main","refs/heads/other").replaceAll("refs/heads/main","refs/heads/other"),
-    yaml.replace("byeolharu-internal.aab.cms", "byeolharu-internal.aab"),
-    yaml.replace("play-internal\n","staging\n"),
-    "environment: play-internal\n"+yaml,
-  ]) assert.throws(() => checkWorkflow(path,bad));
+
+test("only protected delivery workflows access their own key and upload approved artifacts", () => {
+  for (const kind of ["poc","qa","play"]) {
+    const path = ".github/workflows/android-" + kind + ".yml";
+    const yaml = readFileSync(new URL("../../../" + path, import.meta.url), "utf8");
+    checkWorkflow(path, yaml);
+    const bad = [yaml.replace(/checkout@[0-9a-f]{40}/,"checkout@v4"),
+      "environment: play-internal\n"+yaml,"environment: android-qa\n"+yaml];
+    if (kind !== "poc") bad.push(yaml.replaceAll("refs/heads/main","refs/heads/other"),
+      yaml.replace("persist-credentials: false","persist-credentials: true"));
+    if (kind === "play") bad.push(yaml.replace("path: play-receipt.json", "path: byeolharu-internal.aab"),
+      yaml.replace("environment: play-internal","environment: staging"),yaml.replace("play-api.mjs plan","true"));
+    if (kind === "qa") bad.push(yaml.replace("github.sha","github.event.workflow_run.head_sha"),
+      yaml.replace("qa-source.mjs","unchecked.mjs"), yaml.replace("path: byeolharu-qa.apk","path: ."));
+    for (const broken of bad) assert.throws(() => checkWorkflow(path, broken));
+  }
 });

@@ -17,27 +17,42 @@ export function signingMaterial(name, bytes) {
 }
 
 export function checkWorkflow(name, text) {
+  const play = name === ".github/workflows/android-play.yml";
+  const qa = name === ".github/workflows/android-qa.yml";
   for (const hit of text.matchAll(/^\s*(?:-\s*)?uses:\s*(\S+)/gm)) {
+    if (play && hit[1] === "./.github/workflows/android-poc.yml") continue;
     assert.ok(/^[a-z0-9._/-]+@[a-f0-9]{40}$/i.test(hit[1]), "Unpinned action in " + name);
   }
-  const android = name === ".github/workflows/android-poc.yml";
-  const index = android ? text.indexOf("\n  sign-internal:") : -1;
-  const ordinary = index < 0 ? text : text.slice(0, index);
-  assert.doesNotMatch(ordinary, /ANDROID_UPLOAD_|play-internal\b/, "Play credentials outside protected job");
-  if (!android) return;
+  if (!play) assert.doesNotMatch(text, /ANDROID_UPLOAD_|play-internal\b/, "Play credentials outside protected job");
+  if (qa) assert.equal((text.match(/environment: android-qa/g) || []).length, 1);
+  if (!qa) assert.doesNotMatch(text, /ANDROID_QA_(PASSWORD|KEYSTORE)|environment:\s*android-qa\b/);
+  if (!qa && !play) return;
+  assert.doesNotMatch(text, /pull_request_target|set -x|secrets: inherit|(?:contents|actions|packages|pull-requests): write|recipient_certificate|\.cms\b/);
+  assert.match(text, /persist-credentials: false/);
+  assert.match(text, /github\.ref == 'refs\/heads\/main'/);
+  const uploads = text.split(/uses: actions\/upload-artifact@/);
+  assert.equal(uploads.length, 2, "Single approved delivery artifact only");
+  const path = qa ? "byeolharu-qa.apk" : "play-receipt.json";
+  assert.ok(uploads[1].includes("path: " + path + "\n"));
+  if (qa) {
+    assert.match(text, /^  workflow_run:$/m);
+    assert.match(text, /environment: android-qa/);
+    assert.match(text, /ref: \$\{\{ github\.sha \}\}/);
+    assert.match(text, /workflow_run\.head_repository\.full_name == github\.repository/);
+    assert.match(text, /qa-source\.mjs[\s\S]*prepare-qa\.sh[\s\S]*secrets\.ANDROID_QA_[\s\S]*qa-apk\.sh[\s\S]*verify-qa\.sh/);
+    assert.equal((text.match(/secrets\.ANDROID_QA_/g) || []).length, 2);
+    assert.doesNotMatch(text, /id-token:|npm install|npm ci|pnpm |gradlew|ref: .*head_sha|run: .*incoming\//);
+    return;
+  }
+  const index = text.indexOf("\n  sign-internal:");
   assert.ok(index > 0);
+  assert.doesNotMatch(text.slice(0,index), /ANDROID_UPLOAD_|environment: play-internal|id-token: write/);
   const job = text.slice(index);
-  assert.match(job, /if: github\.event_name == 'workflow_dispatch' && github\.ref == 'refs\/heads\/main' && inputs\.sign_internal && github\.actor == github\.repository_owner/);
+  assert.match(job, /if: github\.event_name == 'workflow_dispatch' && github\.ref == 'refs\/heads\/main' && inputs\.background_device_acceptance && github\.actor == github\.repository_owner && github\.triggering_actor == github\.repository_owner/);
   assert.match(job, /environment: play-internal/);
-  assert.match(job, /persist-credentials: false/);
-  assert.match(job, /contents: read/);
-  assert.doesNotMatch(job, /: write|pull_request_target|set -x|upload-artifact@v/);
+  assert.match(job, /id-token: write/);
   assert.equal((job.match(/secrets\.ANDROID_UPLOAD_/g) || []).length, 4);
-  assert.match(job, /delivery\.sh seal byeolharu-internal\.aab/);
-  const files = job.slice(job.lastIndexOf("path: |")).split("if-no-files-found:")[0];
-  assert.deepEqual(files.trim().split(/\s+/).slice(2), [
-    "byeolharu-internal.aab.cms", "upload-certificate.sha256", "build-info.json", "SHA256SUMS",
-  ]);
+  assert.match(job, /play-api\.mjs plan[\s\S]*assertNewPlayVersion[\s\S]*secrets\.ANDROID_UPLOAD_[\s\S]*sign-aab\.sh[\s\S]*play-api\.mjs upload[\s\S]*play-api\.mjs cancel/);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

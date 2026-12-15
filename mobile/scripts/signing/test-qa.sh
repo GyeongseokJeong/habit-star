@@ -12,14 +12,20 @@ keytool -genkeypair -noprompt -storetype PKCS12 -keyalg RSA -keysize 3072 -valid
   -dname CN=Fixture -keystore "$folder/qa.p12" -storepass:env QA_PASS
 keytool -exportcert -alias byeolharu-qa -keystore "$folder/qa.p12" -storepass:env QA_PASS |
   openssl dgst -sha256 -r | cut -d' ' -f1 > "$folder/qa.sha256"
+export QA_KEYSTORE_B64=$(openssl base64 -A -in "$folder/qa.p12")
+export QA_PIN=$(cat "$folder/qa.sha256")
+export QA_CODE=${BYEOLHARU_QA_CODE:?} EXPECTED_SHA=${GITHUB_SHA:?}
+bash "$dir/prepare-qa.sh" "$1" "$folder/aligned.apk"
 for n in 1 2; do
-  bash "$dir/qa-apk.sh" sign "$folder" "$1" "$folder/$n.apk" <<<"$QA_PASS"
+  bash "$dir/qa-apk.sh" "$folder/aligned.apk" "$folder/$n.apk"
   "$tools/apksigner" verify "$folder/$n.apk"
+  bash "$dir/verify-qa.sh" "$folder/$n.apk"
 done
-cp "$dir/play-upload.sha256" "$folder/qa.sha256"
-if bash "$dir/qa-apk.sh" sign "$folder" "$1" "$folder/rejected.apk" <<<"$QA_PASS"; then
-  echo 'Accepted a production certificate pin as QA' >&2
-  exit 1
-fi
+reject() { if "$@" > /dev/null 2>&1; then echo 'Expected rejection' >&2; exit 1; fi; }
+reject env QA_CODE=0 bash "$dir/prepare-qa.sh" "$1" "$folder/mismatch.apk"
+reject bash "$dir/prepare-qa.sh" "$folder/1.apk" "$folder/again.apk"
+for bad in '' "$(cat "$dir/play-upload.sha256")" "$(printf '%064d' 0)"; do
+  reject env QA_PIN="$bad" bash "$dir/qa-apk.sh" "$folder/aligned.apk" "$folder/rejected.apk"
+done
 test ! -e "$folder/rejected.apk"
 echo "Two builds verified against one disposable QA certificate"

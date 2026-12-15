@@ -39,7 +39,7 @@ export function inspectReleaseSources({ config, workflow, patcher, packageJson, 
       !/export function verifyArtifactMetadata\(/.test(stripComments(artifactVerifier)))
     block("NO_FINAL_ARTIFACT_VERIFICATION", "Verify final AAB/APK metadata and embedded build-info.");
   if (!/^\s*sign-internal:\s*$/m.test(ci) || !/^\s*environment: play-internal\s*$/m.test(ci) ||
-      !/github\.event_name == 'workflow_dispatch' && github\.ref == 'refs\/heads\/main' && inputs\.sign_internal/.test(ci) ||
+      !/github\.event_name == 'workflow_dispatch' && github\.ref == 'refs\/heads\/main' && inputs\.background_device_acceptance/.test(ci) ||
       !/^\s*bash mobile\/scripts\/sign-aab\.sh unsigned\/app-release\.aab /m.test(ci) || !/assertNewPlayVersion\(readAndroidVersion\("mobile"\), process\.env\.PLAY_MAX_VERSION_CODE\)/.test(ci))
     block("NO_PROTECTED_SIGNING_PIPELINE", "Expected opt-in main-only signing in the play-internal environment.");
   let lockValid = false;
@@ -73,7 +73,7 @@ export function inspectReleaseSources({ config, workflow, patcher, packageJson, 
     blockers,
     manualGates: [
       "Verify final AAB/APK package, launcher label, version code/name, target/min SDK, embedded source SHA and release widget direct-practice and debug boundary in CI",
-      "Confirm highest versionCode ever used in Play Console; choose a higher unused code before the next upload",
+      "Verify the Play draft version, highest known versionCode and approval in Play Console",
       "Verify repeatable clean builds from the locked dependency graph; byte-identical artifacts are not guaranteed across toolchain versions or disposable certificates",
       "Verify OF-04B background backup device acceptance and power/request evidence before acknowledging protected Play signing",
       "Verify Play App Signing/upload-key custody and the actual signed AAB in internal testing",
@@ -90,7 +90,8 @@ export function inspectReleaseSources({ config, workflow, patcher, packageJson, 
 export function loadReleaseSources() {
   return {
     config: readFileSync(resolve(root, "capacitor.config.ts"), "utf8"),
-    workflow: readFileSync(resolve(root, "../.github/workflows/android-poc.yml"), "utf8"),
+    workflow: ["android-poc.yml", "android-play.yml"].map(name =>
+      readFileSync(resolve(root, "../.github/workflows", name), "utf8")).join("\n"),
     patcher: readFileSync(resolve(root, "scripts/patch-android.mjs"), "utf8"),
     packageJson: readFileSync(resolve(root, "package.json"), "utf8"),
     versionJson: readFileSync(resolve(root, "release-version.json"), "utf8"),

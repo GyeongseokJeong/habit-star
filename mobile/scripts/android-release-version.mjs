@@ -30,6 +30,10 @@ export function validateAndroidVersion(value) {
 
 export function readAndroidVersion(mobileRoot) {
   const base = validateAndroidVersion(JSON.parse(readFileSync(resolve(mobileRoot, "release-version.json"), "utf8")));
+  if (process.env.BYEOLHARU_PLAY_SEQUENCE) {
+    assert.ok(androidVariant() === "release" && !isQa("release"), "Play requires a production build");
+    return playVersion(base, process.env.BYEOLHARU_PLAY_SEQUENCE, process.env.BYEOLHARU_PLAY_NAME);
+  }
   if (!isQa(androidVariant())) return base;
   const code = process.env.BYEOLHARU_QA_CODE;
   assert.match(code ?? "", /^[1-9][0-9]*$/, "QA requires its own build number");
@@ -58,4 +62,15 @@ export function assertNewPlayVersion(version, highestUsed) {
   const highest = Number(highestUsed);
   assert.ok(Number.isSafeInteger(highest) && highest <= 2100000000, "Invalid highest Play versionCode");
   assert.ok(code > highest, "Android versionCode must exceed the highest previously used Play versionCode");
+}
+
+// The Play-only workflow has an independent counter. Retrying a run keeps the same version.
+export function playVersion(base, sequence, name = "") {
+  validateAndroidVersion(base);
+  assert.match(sequence, /^[1-9][0-9]*$/);
+  const n = Number(sequence);
+  const [major, minor, patch] = base.name.split(".");
+  const next = Number(patch) + n;
+  assert.ok(Number.isSafeInteger(next));
+  return validateAndroidVersion({code: base.code + n, name: name || [major, minor, next].join(".")});
 }
