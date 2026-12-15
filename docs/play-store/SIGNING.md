@@ -1,81 +1,66 @@
-# 별하루 Android 서명 운영 안내
+# 별하루 Android 배포
 
-이 문서는 현재 Android 배포 절차입니다. 과거 버전 문서의 일회성 Release APK와 평문 AAB 전달 절차는 폐기했습니다. 아래 명령은 신뢰하는 소유자 장치에서 저장소 루트를 기준으로 실행하세요. Bash, JDK 21, Node 24, OpenSSL 3, unzip, sha256sum을 사용합니다.
+버전별 출시 기록은 당시 절차를 담고 있습니다. 현재는 이 문서를 사용합니다. 최초 연결이 끝나면 평소에 PC에서 서명하거나 복호화할 필요가 없습니다.
 
-| 배포 대상 | 인증서 관리 | 업데이트 확인 |
+| 할 일 | 시작 위치 | 결과 |
 | --- | --- | --- |
-| Debug | CI 디버그 키 | PR 화면 점검용. 다음 빌드와 서명이 달라질 수 있습니다. |
-| 별하루 QA | 소유자의 별도 QA 키 | `app.byeolharu.android.qa`. 같은 키와 더 높은 실행 번호를 사용합니다. |
-| Play 업로드 | GitHub 환경 `play-internal` | `app.byeolharu.android`. 업로드 인증서 지문을 서명 전후에 검사합니다. |
-| Play 설치 | Google Play 앱 서명 | 기존 Play 앱과 키 이력을 유지하고 동일 앱 안에서 트랙을 승격합니다. |
+| PR에서 기능 확인 | 소유자가 같은 저장소에서 main 대상 Android 관련 PR 생성 | Android 검사 후 별도 QA 서명 실행 |
+| 병합된 버전 확인 | [Android · build and QA](https://github.com/GyeongseokJeong/habit-star/actions/workflows/android-poc.yml)에서 main 선택 후 Run workflow | 같은 QA 키로 업데이트 |
+| Play 제출 준비 | [Android · Play internal draft](https://github.com/GyeongseokJeong/habit-star/actions/workflows/android-play.yml)에서 main 선택 후 검증 확인 및 승인 | 직접 업로드할 서명된 AAB |
+| 테스터 배포 또는 정식 출시 | [Play Console](https://play.google.com/console/)에서 기존 앱 선택 | 소유자가 대상 트랙과 출시 여부 결정 |
 
-## 운영 키와 접근 권한
+## QA 설치와 업데이트
 
-- [운영 환경](https://github.com/GyeongseokJeong/habit-star/settings/environments)에서 허용 브랜치를 `main` 하나로 한정합니다. 소유자 승인을 요구하고 관리자 우회를 차단합니다. 1인 운영에서는 본인이 실행한 배포도 본인이 승인할 수 있습니다. 검토자 추가 시 독립 승인으로 전환합니다.
-- [브랜치 보호](https://github.com/GyeongseokJeong/habit-star/settings/branches)에서 `main`에 PR과 GitHub Actions의 `verify`를 요구합니다. 강제 푸시와 삭제를 막고 관리자에게도 적용하세요. CODEOWNERS는 검토 요청을 돕습니다. 단독 관리 상태에서 타인의 PR 승인을 필수로 지정하면 직접 만든 PR을 병합할 수 없습니다.
-- `ANDROID_UPLOAD_KEYSTORE_BASE64`, `ANDROID_UPLOAD_KEY_ALIAS`, `ANDROID_UPLOAD_STORE_PASSWORD`, `ANDROID_UPLOAD_KEY_PASSWORD`는 기존 환경에서만 사용합니다. 로그, 이슈, 채팅, 워크플로 입력, 저장소에 옮기지 마세요. Base64는 인코딩입니다.
-- [Play Console](https://play.google.com/console/)에서 별하루의 **업로드 키** SHA-256과 `mobile/scripts/signing/play-upload.sha256`을 비교합니다. 2026-12-15에 확인한 값은 `689ada1a66895d331c5500279d90fd3abc80bf046b50f4d4aee55461f2ecce13`입니다. 개인키나 기기 설치용 인증서 지문은 이 파일에 넣지 않습니다.
+1. [QA 서명 실행](https://github.com/GyeongseokJeong/habit-star/actions/workflows/android-qa.yml)에서 원본 빌드 실행 번호와 커밋을 확인합니다. 성공한 실행의 Artifacts에서 `byeolharu-qa-번호`를 내려받습니다. GitHub가 ZIP으로 전달하면 압축을 풉니다.
+2. `byeolharu-qa.apk`를 Android에 설치합니다. 이후 동일 패키지와 인증서의 더 높은 번호로 업데이트합니다. QA는 원본 Android 빌드의 실행 번호를 사용합니다. 재시도는 같은 번호를 사용하므로 새 빌드가 필요하면 다시 실행합니다.
+3. PR이 갱신되거나 닫히고 이전 빌드가 뒤늦게 끝났다면 기존 실행의 서명을 중단합니다. 새 PR 커밋을 사용하거나 main에서 수동 실행하세요. 외부 PR에 QA 키를 제공하지 않습니다. 새로운 서명 워크플로는 기본 브랜치에 병합된 뒤부터 작동합니다.
 
-## 소유자 장치 준비
+| 종류 | 앱 ID | 주의 |
+| --- | --- | --- |
+| 별하루 QA | `app.byeolharu.android.qa` | 로컬 기록은 분리됩니다. 로그인 후에는 같은 서버를 사용하므로 테스트 계정으로 확인하세요. Play 업데이트와 운영 인증 복귀 링크는 등록하지 않습니다. |
+| 별하루 | `app.byeolharu.android` | 기존 Play 앱을 계속 사용합니다. 이전 임시 서명 APK를 설치했다면 삭제 전에 비회원 기록을 백업하고 복원 여부를 확인합니다. |
+| Debug | `io.github.gyeongseokjeong.byeolharu.packagedgueststep9` | 개발 진단용입니다. 빌드 간 서명 유지가 보장되지 않습니다. |
 
-저장소 외부의 암호화된 저장 공간을 사용하세요. 수신 키와 QA 키를 별도 위치에 백업합니다. 이미 사용 중인 디렉터리는 덮어쓰지 않습니다.
+## 최초 한 번만 준비
 
-```bash
-tools=mobile/scripts/signing
-vault="$HOME/.byeolharu"
-mkdir -p -m 700 "$vault"
-bash "$tools/delivery.sh" init "$vault/recipient"
-bash "$tools/qa-apk.sh" init "$vault/qa"
-```
+명령은 신뢰하는 소유자 장치의 저장소 루트에서 실행합니다. Bash, Node 24, GitHub CLI와 저장소 관리자 인증이 필요합니다. 운영 업로드 키와 QA 키는 분리합니다. 개인키, 비밀번호, 인증 토큰은 채팅·PR·워크플로 입력에 넣지 마세요.
 
-첫 명령이 만드는 수신 키의 비밀번호와 QA 서명 비밀번호를 구분하세요. QA 키는 한 번만 생성합니다. 수신 인증서 유효기간은 365일입니다. 만료 시 새 수신 디렉터리를 만들고 이전 수신 키를 보존해야 과거 파일을 열 수 있습니다. 수신 인증서 교체는 앱 서명에 영향을 주지 않습니다.
+### QA 키
 
-## 파일 요청 및 승인
-
-1. [Android Shell PoC](https://github.com/GyeongseokJeong/habit-star/actions/workflows/android-poc.yml)를 소유자가 `main`에서 수동 실행합니다. `recipient_certificate`에는 `$vault/recipient/recipient-public.txt` 한 줄만 입력합니다. **공개 입력란이므로 개인키와 비밀번호를 붙여 넣지 마세요.**
-2. QA는 `build_qa`만, Play는 `sign_internal`만 선택합니다. Play는 전체 트랙 최고 사용 번호를 다시 확인해 `highest_play_version_code`에 입력하고 이번 빌드의 백그라운드 실기기 인수가 끝난 경우에만 `background_device_acceptance`를 선택합니다.
-3. 승인 전에 대상 커밋이 검토한 최신 main과 같은지, 실행자가 소유자인지, CI와 APK 검증이 통과했는지 확인합니다. Debug 작업의 수신자 지문을 다음 로컬 명령의 결과와 대조합니다. 이전 워크플로 재실행, 임의 수신자, 예기치 않은 키 변경은 승인하지 않습니다.
+1. [GitHub 환경](https://github.com/GyeongseokJeong/habit-star/settings/environments)에서 `android-qa`의 배포 규칙이 브랜치 `main` 하나인지 확인합니다. 별도 수동 승인은 필요하지 않습니다.
+2. JDK 21과 OpenSSL을 설치한 장치에서 아래 명령을 실행합니다. 키 저장소와 비밀번호를 별도 보관합니다.
 
 ```bash
-openssl x509 -in "$vault/recipient/recipient.pem" -noout -fingerprint -sha256
+bash mobile/scripts/signing/setup-qa.sh
 ```
 
-PR에는 운영 서명이나 QA 키를 사용하지 않습니다. 공개 저장소에서 Debug 산출물과 수동 Play 서명 작업 사이에 전달되는 미서명 AAB는 읽기 권한으로 내려받을 수 있습니다. 미서명 AAB 보관 기간은 1일입니다. 민감 자료를 포함하지 마세요. 최종 서명 AAB와 QA 전달 파일은 수신자 인증서로 암호화해 7일간 보관합니다.
+기본 경로는 `$HOME/.byeolharu/qa`입니다. 기존 QA 키가 있다면 원본 `qa.p12`를 포함한 디렉터리를 첫 인자로 지정합니다. 별칭은 `byeolharu-qa`입니다. 도구가 공개 지문 `QA_CERT_SHA256`과 두 환경 Secret `ANDROID_QA_KEYSTORE_BASE64`, `ANDROID_QA_PASSWORD`를 등록합니다. 기존 설정을 덮어쓰지 않습니다. 기존 지문과 다르거나 백업이 없으면 중단하고 복원합니다. 키를 새로 만들어 기존 설치본에 덮어쓰지 마세요.
 
-## QA 설치
+### Play 업로드 키
 
-`byeolharu-qa-sealed`를 저장소 밖의 새 폴더에 풉니다. 아래 경로와 `ANDROID_HOME`을 장치에 맞게 지정합니다. SDK Build Tools 36.0.0을 사용합니다.
+`play-internal` 환경에서 main만 허용하고 소유자 승인과 관리자 우회 차단을 유지합니다. 1인 운영에서는 직접 요청한 작업도 직접 승인할 수 있습니다. 기존 업로드 Secret은 그대로 둡니다. Google Cloud 프로젝트, 서비스 계정, Play API, 다운로드용 개인키는 사용하지 않습니다.
+
+현재 GitHub Free의 공개 저장소에서 두 서명 환경과 브랜치 보호 규칙을 사용합니다. [비공개 전환 시 환경 제한](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments)을 먼저 확인하고, 서명과 승인 절차를 별도로 검증하세요.
+
+## Play 제출 파일 만들기
+
+1. Play Console에서 모든 트랙과 번들 기록의 최고 사용 버전 코드를 확인합니다. 병합한 main의 CI와 실기기 검증을 확인합니다. 게스트 기록 보존, 로그인·동기화, 위젯, 알림과 [백그라운드 백업 인수](../ANDROID_OFFLINE_FIRST_ACCEPTANCE.md)를 검증한 경우에만 `background_device_acceptance`를 선택합니다.
+2. [Android · Play AAB (manual upload)](https://github.com/GyeongseokJeong/habit-star/actions/workflows/android-play.yml)에서 main과 Run workflow를 선택합니다. `highest_play_version_code`에 최고 사용 번호를 입력합니다. Console에서 자동 조회하지 않습니다. 공개 저장소이므로 다른 GitHub 사용자도 1일간 서명된 AAB를 받을 수 있습니다. 이를 허용할 때만 `allow_repository_download`를 선택합니다. 파일에 서명 개인키가 들어가지는 않습니다. `version_name`은 선택 사항입니다.
+3. 앱의 새 코드는 기준 코드에 Play 전용 실행 번호를 더한 값과 입력한 최고 번호의 다음 값 중 큰 값입니다. 기본 표시 버전은 기준 버전의 마지막 숫자에 코드 증가분을 더합니다. `mobile/release-version.json`의 기준이 9와 0.1.8이고 입력도 9라면 첫 실행은 10과 0.1.9입니다. 실패한 실행도 번호를 소비하며 재시도는 같은 번호입니다. `version_name`을 입력하면 해당 실행의 표시 버전만 바뀝니다. 새 버전 계열을 계속 사용할 때는 기준 파일도 조정하세요.
+4. GitHub의 `play-internal` 승인 화면에서 대상 커밋과 빌드 결과를 확인합니다. 승인 전 main이 변경되면 다시 실행합니다. 운영 키를 사용하기 전에 파일 해시, 커밋과 버전 코드를 대조하고 서명 후 전체 번들의 인증서 지문도 검증합니다.
+5. 해당 실행의 Artifacts에서 `byeolharu-play-번호`를 내려받아 압축을 풉니다. `byeolharu-버전-코드.aab` 한 파일만 Play Console의 기존 별하루 앱에 직접 올립니다. ZIP, APK 또는 미서명 중간 파일은 올리지 않습니다. 보관 기간이 끝나기 전에 본인 저장 공간에 원본과 검증 파일을 백업합니다.
+6. Play 테스트 트랙에서 기존 버전을 업데이트하고 사용자 기록이 유지되는지 확인합니다. 필요에 따라 동일 번들을 비공개 또는 프로덕션 트랙에서 선택합니다. GitHub는 스토어 업로드와 출시를 실행하지 않습니다.
+
+## 이력과 복구
+
+- `SHA256SUMS`와 실행 요약의 해시를 확인합니다. `play-receipt.json`에 버전, 커밋, 실행 ID, SHA-256, 인증서 지문과 서명 시각을 기록합니다. 정상 결과는 `signed`, `playUpload: unconfirmed`입니다. 실제 업로드 및 출시 여부는 Play Console에서 확인합니다.
+- 공개 저장소의 QA 및 Debug APK는 7일, 빌드 간 전달하는 미서명 APK와 AAB는 1일 동안 읽기 권한으로 다운로드할 수 있습니다. 미서명 파일은 설치용으로 사용하지 마세요.
+- Play 업로드 키의 환경 Secret은 `ANDROID_UPLOAD_KEYSTORE_BASE64`, `ANDROID_UPLOAD_STORE_PASSWORD`, `ANDROID_UPLOAD_KEY_PASSWORD`, `ANDROID_UPLOAD_KEY_ALIAS`입니다. 해당 키 저장소를 오프라인에 암호화해 백업하고 비밀번호를 별도 보관합니다. GitHub Secrets를 로그로 추출하지 않습니다.
+- [업로드 인증서 지문](../../mobile/scripts/signing/play-upload.sha256)을 Play Console과 대조합니다. 격리된 장치에서 아래 명령으로 백업 인증서를 확인하고, 임시 JAR 서명으로 개인키가 복구되는지도 확인합니다.
 
 ```bash
-download="$vault/qa-download"
-bash "$tools/delivery.sh" open "$vault/recipient" "$download/byeolharu-qa.apk.cms"
-(cd "$download" && sha256sum -c SHA256SUMS)
-bash "$tools/qa-apk.sh" sign "$vault/qa" "$download/byeolharu-qa.apk" "$download/byeolharu-qa-signed.apk"
+bash mobile/scripts/signing/check-upload-key.sh "${BACKUP_KEYSTORE:?}" "${UPLOAD_ALIAS:?}"
 ```
 
-마지막 명령의 APK만 설치합니다. 패키지, 내장 빌드 정보, 키 지문과 APK 서명을 검사합니다. 실행 번호를 바꾸려면 새로 실행합니다. 기존 실행의 재시도는 같은 번호입니다. 테스트 계정으로 기록을 만들고 다음 QA 빌드에서 유지되는지 확인합니다. QA는 Play 업데이트와 운영용 인증 복귀 링크를 등록하지 않습니다. 로컬 저장 공간이 분리돼도 로그인 후에는 같은 클라우드 서버를 사용합니다.
-
-## Play 번들 검증 및 보관
-
-`byeolharu-play-internal-signed`를 새 폴더에 풉니다. 승인한 GitHub 실행 화면에서 전체 커밋 SHA와 실행 ID를 확인합니다. 실제 값으로 환경 변수를 설정한 뒤 실행하세요.
-
-```bash
-download="$vault/play-download"
-bash "$tools/delivery.sh" open "$vault/recipient" "$download/byeolharu-internal.aab.cms"
-node "$tools/archive.mjs" "$download" "$vault/history" "${APPROVED_SHA:?}" "${RUN_ID:?}"
-```
-
-검증이 성공하면 암호화된 번들, 인증서 지문, 해시, 빌드 정보와 실행 ID가 버전별로 보관됩니다. 소유자가 Play Console에서 해당 앱에 검증한 AAB를 제출합니다. 내부 테스트 후 기존 설치본 업데이트, 게스트 기록과 회원 동기화, 위젯, 알림, 주간 기록 및 백업을 확인하고 같은 번들을 승격하세요. 배포 이력에는 실제 트랙, 제출일, 승인 결과를 별도로 기록하세요. 다운로드 폴더의 평문은 복구 확인 후 정리합니다.
-
-## 백업 확인과 분실 대응
-
-1. 기존 업로드 키 파일과 별칭을 소유자 장치에서 확인합니다. 암호화된 오프라인 복사본과 별도 비밀번호 관리 도구를 사용합니다. GitHub Secrets를 로그나 산출물로 내보내지 않습니다.
-2. 격리된 장치에서 백업 복사본으로 아래 명령을 실행합니다. 별칭과 경로는 로컬에서 지정하고 비밀번호는 프롬프트에서 입력합니다. 인증서 일치 후 개인키도 복구됐는지 격리된 임시 JAR 서명으로 확인합니다. 실사용 키는 자동 시험에 투입하지 않습니다.
-
-```bash
-bash "$tools/check-upload-key.sh" "${BACKUP_KEYSTORE:?}" "${UPLOAD_ALIAS:?}"
-```
-
-3. GitHub 키가 동작하고 백업만 분실했으면 기존 Secret을 덮어쓰지 않습니다. 유출이 의심되면 서명 승인을 중단하고 계정 접근, 실행 로그, 키 사용 범위를 점검합니다.
-4. 사용 불능 또는 유출 시 소유자가 [Google의 업로드 키 재설정 절차](https://support.google.com/googleplay/android-developer/answer/9842756?hl=ko)를 따릅니다. 새 공개 인증서만 제출합니다. Play에 등록된 새 지문을 확인한 후 보호된 PR로 핀을 갱신하고 환경 Secret 네 개를 교체합니다. 예전 기록 검증에는 해당 릴리스 시점에 승인한 지문을 사용합니다. 앱 서명 키 변경이나 새 앱 등록은 필요하지 않습니다.
-5. QA 키 분실 시 기존 QA 앱에 다른 키로 업데이트하지 마세요. 기존 사용자 데이터를 보존하고 백업 복구를 먼저 확인하세요. 실패한 배포는 확산을 중단하고, 이미 등록한 버전 코드를 재사용하지 않고 수정본을 검증합니다.
+- 유출이 의심되면 서명 승인을 중단합니다. 기존 운영 키가 사용 불가능하면 [Google 업로드 키 재설정](https://support.google.com/googleplay/android-developer/answer/9842756?hl=ko) 후 등록된 새 지문과 환경 Secret을 함께 갱신합니다. QA 또는 다운로드 오류 때문에 운영 키를 바꾸지 마세요.
+- 이상이 있으면 업로드를 멈추고 사용자에게 배포하지 않습니다. 이미 출시했다면 추가 배포를 중지하고 더 높은 버전으로 수정본을 검증합니다. 사용자 데이터는 초기화하지 않습니다.

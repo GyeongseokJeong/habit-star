@@ -73,7 +73,7 @@ export function inspectReleaseSources({ config, workflow, patcher, packageJson, 
     blockers,
     manualGates: [
       "Verify final AAB/APK package, launcher label, version code/name, target/min SDK, embedded source SHA and release widget direct-practice and debug boundary in CI",
-      "Verify the Play draft version, highest known versionCode and approval in Play Console",
+      "Confirm the highest versionCode in Play Console and manually upload only the verified signed AAB",
       "Verify repeatable clean builds from the locked dependency graph; byte-identical artifacts are not guaranteed across toolchain versions or disposable certificates",
       "Verify OF-04B background backup device acceptance and power/request evidence before acknowledging protected Play signing",
       "Verify Play App Signing/upload-key custody and the actual signed AAB in internal testing",

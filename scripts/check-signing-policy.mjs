@@ -32,9 +32,8 @@ export function checkWorkflow(name, text) {
   assert.match(text, /github\.ref == 'refs\/heads\/main'/);
   const uploads = text.split(/uses: actions\/upload-artifact@/);
   assert.equal(uploads.length, 2, "Single approved delivery artifact only");
-  const path = qa ? "byeolharu-qa.apk" : "play-receipt.json";
-  assert.ok(uploads[1].includes("path: " + path + "\n"));
   if (qa) {
+    assert.ok(uploads[1].includes("path: byeolharu-qa.apk\n"));
     assert.match(text, /^  workflow_run:$/m);
     assert.match(text, /environment: android-qa/);
     assert.match(text, /ref: \$\{\{ github\.sha \}\}/);
@@ -50,9 +49,16 @@ export function checkWorkflow(name, text) {
   const job = text.slice(index);
   assert.match(job, /if: github\.event_name == 'workflow_dispatch' && github\.ref == 'refs\/heads\/main' && inputs\.background_device_acceptance && github\.actor == github\.repository_owner && github\.triggering_actor == github\.repository_owner/);
   assert.match(job, /environment: play-internal/);
-  assert.match(job, /id-token: write/);
+  assert.doesNotMatch(text, /id-token:|androidpublisher|google-github-actions|play-api|PLAY_SERVICE_ACCOUNT/);
+  assert.match(text, /allow_repository_download:[\s\S]*?default: false/);
+  assert.match(job, /&& inputs\.allow_repository_download/);
+  const paths = uploads[1].split("path: |")[1].split("if-no-files-found:")[0];
+  assert.deepEqual(paths.trim().split("\n").map(line => line.trim()), [
+    "${{ steps.release.outputs.bundle }}", "SHA256SUMS", "play-receipt.json",
+  ]);
+  assert.match(uploads[1], /retention-days: 1\s/);
   assert.equal((job.match(/secrets\.ANDROID_UPLOAD_/g) || []).length, 4);
-  assert.match(job, /play-api\.mjs plan[\s\S]*assertNewPlayVersion[\s\S]*secrets\.ANDROID_UPLOAD_[\s\S]*sign-aab\.sh[\s\S]*play-api\.mjs upload[\s\S]*play-api\.mjs cancel/);
+  assert.match(job, /assertNewPlayVersion[\s\S]*secrets\.ANDROID_UPLOAD_[\s\S]*sign-aab\.sh[\s\S]*receipt\.mjs[\s\S]*upload-artifact/);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

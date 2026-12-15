@@ -11,10 +11,9 @@
 - 이전 원격 WebView, 기본 안내 화면, 알림 독립 실험 모드들은 지원하지 않음
 
 ## GitHub CI / APK 다운로드
-GitHub Actions의 [Android Shell PoC](https://github.com/GyeongseokJeong/habit-star/actions/workflows/android-poc.yml) 워크플로를 `main`에서 **Run workflow**로 실행합니다. 일반 `main` push는 웹 CI만 실행하며 Android는 PR 검증 또는 수동 빌드로 생성됩니다.
-[Android Shell PoC](https://github.com/GyeongseokJeong/habit-star/actions/workflows/android-poc.yml)에서 PR 빌드를 검증합니다. QA 또는 Play 파일 전달은 소유자가 `main`에서 공개 수신 인증서를 지정해 수동으로 실행합니다.
-- Debug, QA, Release 빌드는 업로드 키를 사용하지 않습니다. 환경 승인을 거친 `sign-internal` 작업만 업로드 키를 받습니다.
-- 같은 저장소 PR의 Debug는 `byeolharu-android-packaged-guest-step9-debug`에서 7일간 제공합니다. QA와 Play는 [수신자 인증서로 열기](../docs/play-store/SIGNING.md)를 확인하세요.
+- 같은 저장소의 소유자 PR에서는 관련 경로가 변경되면 Android 빌드가 자동 실행됩니다. 빌드 성공 후 main의 [QA 서명](https://github.com/GyeongseokJeong/habit-star/actions/workflows/android-qa.yml)이 별도 환경에서 설치용 `byeolharu-qa.apk`를 제공합니다. 첫 사용 전 [QA 전용 키 등록](../docs/play-store/SIGNING.md)이 필요합니다.
+- main 버전은 [Android · build and QA](https://github.com/GyeongseokJeong/habit-star/actions/workflows/android-poc.yml)에서 수동으로 빌드합니다. QA 또는 Debug 산출물은 7일간 제공합니다. Debug 파일은 같은 저장소 PR에서만 업로드합니다.
+- [Play 업로드용 AAB](https://github.com/GyeongseokJeong/habit-star/actions/workflows/android-play.yml)은 소유자가 main에서 직접 요청하고 승인합니다. 승인된 작업에서만 기존 운영 키를 사용합니다. 서명된 AAB를 받아 소유자가 Play Console에 직접 업로드하고 출시합니다. Google 계정 연동은 필요하지 않습니다.
 - APK/AAB 실제 manifest debuggable 값, 원본 staging과 패키징 자산 바이트 일치, 위젯 cold runtime 및 application Release 활성화 metadata를 검증합니다. APK SHA256SUMS 및 같은 실행의 build-info를 확인하고 [STEP 4D 실기기 인수표](../docs/WIDGET_STABILIZATION_STEP4D.md)를 사용하세요.
 - 앱 설정 화면 하단에 Android 버전과 빌드 SHA 표시. PR의 SHA는 검증용 임시 병합 커밋일 수 있음. Web 버전은 루트 package.json에서 독립 관리합니다.
 
@@ -42,7 +41,7 @@ Play 앱의 패키지와 서명을 유지합니다. QA는 로컬 데이터가 �
 - **알림과 이메일** — 새 앱에서 알림 권한과 실제 수신을 확인한 뒤 기존 앱의 알림을 끕니다. 두 앱이 설치된 상태에서 각각 요청한 가입·재설정 이메일이 요청한 앱으로 돌아오는지 확인합니다. 정식 앱의 웹 복귀 링크와 네이티브 등록은 한 변경으로 검증합니다.
 - **서명과 내부 테스트** — Play App Signing을 사용하고 업로드 키는 디버그 키와 분리해 저장소 밖에서 관리합니다. 릴리스 AAB를 내부 테스트에 올려 최초 설치와 다음 버전 업데이트에서 기록·로그인·알림이 유지되는지 확인합니다.
 
-Debug와 Play는 `mobile/release-version.json`의 code/name을 사용합니다. Play는 모든 트랙에서 사용한 최고 code를 확인하고 새 바이너리마다 더 큰 값을 지정합니다. QA의 code는 같은 워크플로의 실행 번호이며 Play 버전과 독립적입니다.
+Debug와 PR 검증용 Release는 `mobile/release-version.json`을 사용합니다. QA는 Android 빌드 번호를 사용합니다. Play는 전용 실행 번호와 입력한 최고 사용 번호에서 새 버전 코드를 계산합니다. 전체 절차는 [서명 및 업데이트](../docs/play-store/SIGNING.md)를 확인하세요.
 
 ### 앱 산출물 및 준비 점검
 
@@ -50,7 +49,7 @@ Debug와 Play는 `mobile/release-version.json`의 code/name을 사용합니다. 
 - CI는 실제 APK/AAB의 ID, code/name, SDK(현재 min 24, target 36), APK 런처 이름, 포함된 build-info.json(버전/SHA/variant/ID)과 필수 자산을 대조합니다. Debug 및 일반 Release 모두 cold 실행 JS와 원본 staging 바이트가 동일해야 하며, Release는 비디버그 및 compiled 활성화 marker가 필수입니다.
 - STEP 4F부터 일반 Release APK 및 AAB에서 위젯 직접 완료/취소가 활성화됩니다(`widgetPractice=release-enabled`, build-info schema 5). [STEP 4E](../docs/WIDGET_RELEASE_CANDIDATE.md) 후보 전용 환경 변수와 별도 APK는 폐기했습니다. [정식 출시 준비·내부 테스트 절차](../docs/WIDGET_RELEASE_ENABLED.md)를 사용하세요. 일반 Release 기능 활성화는 Play 공개 배포 승인이 아닙니다.
 - OF-04B-3: Debug와 표준 Release APK/AAB에 앱 미실행 백그라운드 백업을 포함합니다 (API 28 이상, 유효 회원 Outbox만). Release 기본 `backgroundBackup=release-enabled`, 롤백은 `BYEOLHARU_BACKGROUND_RELEASE_ENABLED=0` (`disabled`, job service/runtime 제외). 기존 전용 후보 APK/flag는 폐기했습니다. QA에서 백업을 검증하고 Play 업데이트는 기존 Play 설치 단말에서 검증합니다. 실제 B02~B06 및 비용/전력 검증은 미완료이고 Play 서명에는 보호된 main 수동 실행의 `background_device_acceptance` 확인이 필요합니다. [OF-04B 인수 절차](../docs/ANDROID_OFFLINE_FIRST_ACCEPTANCE.md).
-- 전달 파일을 복호화하고 `SHA256SUMS`와 빌드 정보를 확인합니다. Play 서명은 고정한 업로드 인증서 지문으로 다시 검증합니다.
+- AAB 생성 후 실행 요약과 `play-receipt.json`에서 버전, 빌드 SHA 및 업로드 인증서 지문을 확인합니다.
 - 네이티브 템플릿·Capacitor config·patcher로 깨끗한 네이티브 프로젝트를 재생성합니다. `pnpm-lock.yaml`과 `mobile/package-lock.json`으로 npm 직접·하위 의존성을 고정합니다. Release 빌드는 추적 파일이 수정된 작업 트리를 거부하며 CI는 checkout SHA를 GitHub Actions SHA와 비교합니다. 정식 후보는 깨끗한 main CI 산출물을 사용합니다(로컬 untracked 소스·Gradle 환경·일회성 인증서 등의 차이로 바이트 단위 동일성을 보장하지 않습니다). 실제 서명, 기존 Play 설치 업데이트, 실기기 데이터 보존은 별도 검증이 필요합니다.
 
 기존 `play-internal`의 업로드 키와 비밀번호를 유지합니다. Secret 설정, 백업 복구 및 보호 규칙은 [Android 서명 운영 안내](../docs/play-store/SIGNING.md)에 정리했습니다.
@@ -72,7 +71,7 @@ Debug와 Play는 `mobile/release-version.json`의 code/name을 사용합니다. 
 - 회원 세션은 Android 앱 내 `byeolharu_android_auth_v1` 별도 저장소에 유지됩니다. 웹 쿠키를 복사하거나 인증 URL의 토큰을 저장하지 않습니다.
 - **비회원 기록은 로그인 시 자동으로 옮기지 않습니다.** 회원 계정에서 기존 '비회원 기록 가져오기' 흐름을 통해 확인하고 직접 이전합니다.
 - 실기기에서 회원가입/인증메일/로그인 유지/웹·Android 동기화/로그아웃/데이터 보존을 검증해야 합니다. CI는 실제 메일 발송이나 서버 데이터 변경을 수행하지 않습니다.
-- 앱 ID 및 서명은 기존 테스트 APK를 그대로 유지합니다. 정식 Play 출시 구성은 별도 작업입니다.
+- QA와 Play 설치본은 앱 ID와 서명 키가 다릅니다. 운영 인증 복귀 링크는 Play 설치본에서 확인합니다.
 
 ## 회원 알림과 기록 백업 안전 정책
 - 회원 로그인 후 Android 알림을 설정하면 예약은 `member:<UID>` 범위에만 연결하며, 비회원/이전 계정 예약은 함께 정리합니다. 로그인 중 저장소 로딩 상태에서 임의로 알림을 지우지 않습니다.

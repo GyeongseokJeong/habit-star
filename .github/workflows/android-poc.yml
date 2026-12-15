@@ -3,6 +3,9 @@ on:
   workflow_dispatch:
   workflow_call:
     inputs:
+      highest_used:
+        type: string
+        required: true
       play_sequence:
         type: string
         required: true
@@ -142,6 +145,7 @@ jobs:
     env:
       BYEOLHARU_ANDROID_RELEASE: "1"
       BYEOLHARU_PLAY_SEQUENCE: ${{ inputs.play_sequence }}
+      PLAY_MAX_VERSION_CODE: ${{ inputs.highest_used }}
       BYEOLHARU_PLAY_NAME: ${{ inputs.version_name }}
       BYEOLHARU_BACKGROUND_RELEASE_ENABLED: "1"
       BYEOLHARU_POC_PACKAGED_GUEST: "1"

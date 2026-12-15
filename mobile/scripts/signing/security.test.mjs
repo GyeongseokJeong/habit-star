@@ -40,8 +40,8 @@ test("only protected delivery workflows access their own key and upload approved
       "environment: play-internal\n"+yaml,"environment: android-qa\n"+yaml];
     if (kind !== "poc") bad.push(yaml.replaceAll("refs/heads/main","refs/heads/other"),
       yaml.replace("persist-credentials: false","persist-credentials: true"));
-    if (kind === "play") bad.push(yaml.replace("path: play-receipt.json", "path: byeolharu-internal.aab"),
-      yaml.replace("environment: play-internal","environment: staging"),yaml.replace("play-api.mjs plan","true"));
+    if (kind === "play") bad.push(yaml.replace("play-receipt.json", "untrusted.key"), yaml.replace("retention-days: 1", "retention-days: 14"), yaml.replaceAll("inputs.allow_repository_download", "true"),
+      yaml.replace("environment: play-internal","environment: staging"),yaml.replace("receipt.mjs","never.mjs"), "id-token: write\n" + yaml);
     if (kind === "qa") bad.push(yaml.replace("github.sha","github.event.workflow_run.head_sha"),
       yaml.replace("qa-source.mjs","unchecked.mjs"), yaml.replace("path: byeolharu-qa.apk","path: ."));
     for (const broken of bad) assert.throws(() => checkWorkflow(path, broken));

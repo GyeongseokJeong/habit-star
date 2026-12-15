@@ -1,4 +1,4 @@
-name: Android · Play internal draft
+name: Android · Play AAB (manual upload)
 on:
   workflow_dispatch:
     inputs:
@@ -6,6 +6,14 @@ on:
         description: Confirm device update, data, widget, notifications and OF-04B backup acceptance
         type: boolean
         default: false
+      allow_repository_download:
+        description: Allow signed AAB download by repository readers for 1 day
+        type: boolean
+        default: false
+      highest_play_version_code:
+        description: Highest versionCode already used in Play Console (all tracks)
+        type: string
+        required: true
       version_name:
         description: Optional display version (for example 1.0.0)
         type: string
@@ -23,11 +31,15 @@ jobs:
     steps:
       - name: Require owner, current main, device acceptance and a green CI
         env:
+          ALLOW_DOWNLOAD: ${{ inputs.allow_repository_download }}
+          HIGHEST: ${{ inputs.highest_play_version_code }}
           OWNER: ${{ github.repository_owner }}
           GH_TOKEN: ${{ github.token }}
           BACKGROUND_DEVICE_ACCEPTANCE: ${{ inputs.background_device_acceptance }}
         run: |
           set -euo pipefail
+          test "$ALLOW_DOWNLOAD" = true
+          [[ "$HIGHEST" =~ ^[1-9][0-9]{0,9}$ ]] && (( HIGHEST < 2100000000 )) || exit 1
           test "$GITHUB_REPOSITORY" = GyeongseokJeong/habit-star
           test "$GITHUB_REF" = refs/heads/main
           test "$GITHUB_ACTOR" = "$OWNER"
@@ -44,23 +56,22 @@ jobs:
     with:
       play_sequence: ${{ format('{0}', github.run_number) }}
       version_name: ${{ inputs.version_name }}
+      highest_used: ${{ inputs.highest_play_version_code }}
 
   sign-internal:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.background_device_acceptance && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.background_device_acceptance && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && inputs.allow_repository_download
     needs: build
     environment: play-internal
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
       contents: read
-      id-token: write
     env:
       BYEOLHARU_ANDROID_RELEASE: "1"
       BYEOLHARU_BACKGROUND_RELEASE_ENABLED: "1"
       BYEOLHARU_PLAY_SEQUENCE: ${{ github.run_number }}
       BYEOLHARU_PLAY_NAME: ${{ inputs.version_name }}
-      PLAY_SERVICE_ACCOUNT: ${{ vars.PLAY_SERVICE_ACCOUNT }}
-      PLAY_WIF_PROVIDER: ${{ vars.PLAY_WIF_PROVIDER }}
+      PLAY_MAX_VERSION_CODE: ${{ inputs.highest_play_version_code }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -89,7 +100,6 @@ jobs:
           (cd unsigned && sha256sum --check SHA256SUMS)
           unzip -p unsigned/app-release.aab base/assets/public/build-info.json | cmp unsigned/build-info.json -
           node --input-type=module -e 'import assert from "node:assert/strict"; import {readFileSync} from "node:fs"; import {sourceBuildInfo} from "./mobile/scripts/build-info.mjs"; assert.deepEqual(JSON.parse(readFileSync("unsigned/build-info.json","utf8")), sourceBuildInfo(process.cwd(),true,"release"));'
-          node mobile/scripts/signing/play-api.mjs plan
       - name: Confirm version before accessing credentials
         run: node --input-type=module -e 'import {assertNewPlayVersion, readAndroidVersion} from "./mobile/scripts/android-release-version.mjs"; assertNewPlayVersion(readAndroidVersion("mobile"), process.env.PLAY_MAX_VERSION_CODE);'
       - name: Sign verified AAB with Play upload key
@@ -107,19 +117,22 @@ jobs:
           printf '%s' "$KEYSTORE_B64" | base64 --decode > "$keyfile"
           unset KEYSTORE_B64
           bash mobile/scripts/sign-aab.sh unsigned/app-release.aab byeolharu-internal.aab "$keyfile" "$UPLOAD_ALIAS"
-      - name: Send verified AAB directly to an internal draft
+      - name: Verify signed payload and prepare owner upload
+        id: release
         run: |
           set -euo pipefail
           unzip -p byeolharu-internal.aab base/assets/public/build-info.json | cmp unsigned/build-info.json -
-          node mobile/scripts/signing/play-api.mjs upload
-      - name: Remove signed file and discard any uncommitted edit
-        if: always()
-        run: |
-          rm -f byeolharu-internal.aab
-          node mobile/scripts/signing/play-api.mjs cancel
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+          node mobile/scripts/signing/receipt.mjs
+      - name: Deliver AAB for manual Play Console upload
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: play-draft-receipt-${{ github.run_number }}
-          path: play-receipt.json
+          name: byeolharu-play-${{ github.run_number }}
+          path: |
+            ${{ steps.release.outputs.bundle }}
+            SHA256SUMS
+            play-receipt.json
           if-no-files-found: error
-          retention-days: 90
+          retention-days: 1
+      - name: Remove local signed bundles
+        if: always()
+        run: rm -f byeolharu-internal.aab byeolharu-[0-9]*.aab
