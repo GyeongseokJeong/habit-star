@@ -252,7 +252,10 @@ test("editing, star cancellation, plain completion, deferred reminders, theme an
   await page.getByRole("button", { name: "수정 완료", exact: true }).click();
   await page
     .getByRole("button", { name: "수정된 습관 실천하기", exact: true })
-    .click();
+    .dblclick({ delay: 45 });
+  // A double tap counts once. A separate, intentional uncheck is valid
+  // after the 350ms duplicate-tap guard and before the first-practice fold.
+  await page.waitForTimeout(400);
   await expect(
     page.getByRole("button", { name: "수정된 습관 실천 취소", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
