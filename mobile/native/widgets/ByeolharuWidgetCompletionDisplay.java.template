@@ -2,6 +2,7 @@ package __PACKAGE__;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Function;
 import java.util.function.Predicate;
 
 /** Per-widget presentation only; never mutates the shared rows or their handles. */
@@ -20,6 +21,19 @@ final class ByeolharuWidgetCompletionDisplay {
     static Mode resolve(String stored, boolean existing, boolean legacyHide) {
         for (Mode mode:Mode.values()) if (mode.value.equals(stored)) return mode;
         return existing ? (legacyHide ? Mode.HIDE : Mode.KEEP) : Mode.BOTTOM;
+    }
+
+    // A flexible row is the same object in every period. Never re-key the
+    // row when the clock or the widget filter changes.
+    static <T> List<T> forPeriod(List<T> rows, String filter, Function<T,String> period) {
+        List<T> result=new ArrayList<>(), anytime=new ArrayList<>();
+        for (T row:rows) {
+            String group=period.apply(row);
+            if ("anytime".equals(group)) anytime.add(row);
+            else if ("all".equals(filter) || filter.equals(group)) result.add(row);
+        }
+        result.addAll(anytime);
+        return result;
     }
 
     // Stable partition: keep each group's original time/registration order.

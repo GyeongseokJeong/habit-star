@@ -130,7 +130,7 @@ public abstract class ByeolharuWidgetProvider extends AppWidgetProvider {
                 JSONObject row = incoming.optJSONObject(i);
                 if (row == null) continue;
                 String group = row.optString("group");
-                if (!group.equals("morning") && !group.equals("day") && !group.equals("night")) continue;
+                if (!group.equals("morning") && !group.equals("day") && !group.equals("night") && !group.equals("anytime")) continue;
                 // Store only allowed display fields; titles may be visible on the home screen.
                 JSONObject projectedRow = new JSONObject().put("title",row.optString("title")).put("icon",row.optString("icon"))
                     .put("group",group).put("completed",row.optBoolean("completed"));
@@ -210,9 +210,9 @@ public abstract class ByeolharuWidgetProvider extends AppWidgetProvider {
         if (rows==null) return list;
         for(int i=0;i<rows.length();i++){
             JSONObject row=rows.optJSONObject(i);
-            if(row!=null && ("all".equals(filter)||filter.equals(row.optString("group")))) list.add(row);
+            if(row!=null) list.add(row);
         }
-        return list;
+        return ByeolharuWidgetCompletionDisplay.forPeriod(list,filter,row->row.optString("group"));
     }
     static List<JSONObject> visibleRows(Context c,int id,JSONObject data) {
         return ByeolharuWidgetCompletionDisplay.apply(filteredRows(c,id,data),completionDisplay(c,id),

@@ -19,7 +19,7 @@ export type HabitReflection = {
 };
 
 /** Display the active habit's settings, never the historical schedule or an inferred cause. */
-export function formatReflectionSchedule(habit: Pick<Habit, "repeatDays" | "timeGroup" | "scheduledTime">): string {
+export function formatReflectionSchedule(habit: Pick<Habit, "repeatDays" | "timeGroup" | "scheduledTime" | "anytime">): string {
   const weekdays = [1, 2, 3, 4, 5, 6, 0];
   const names = ["일", "월", "화", "수", "목", "금", "토"];
   const days = weekdays.filter(day => habit.repeatDays === undefined || habit.repeatDays.includes(day));
@@ -27,6 +27,7 @@ export function formatReflectionSchedule(habit: Pick<Habit, "repeatDays" | "time
     : days.join() === "1,2,3,4,5" ? "평일"
       : days.join() === "6,0" ? "주말"
         : days.map(day => names[day]).join("·");
+  if (habit.anytime) return `${repeat} · 언제든`;
   const groups = { morning: "아침", day: "낮", night: "밤" };
   if (!habit.scheduledTime) return `${repeat} · ${groups[habit.timeGroup]} 루틴`;
   const [hour, minute] = habit.scheduledTime.split(":");

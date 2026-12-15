@@ -1,3 +1,4 @@
+import { previousInstall } from "./fixtures/previous-install";
 import { openHome } from "./fixtures/open-home";
 import { expect, test } from "@playwright/test";
 import { seedLegacyFiveHabits } from "./fixtures/legacy-five-habits";
@@ -5,7 +6,7 @@ import { seedLegacyFiveHabits } from "./fixtures/legacy-five-habits";
 for (const width of [320, 390, 430]) {
   test(`compact toggle has a small visual track with 44px+ touch target at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
-    await openHome(page);
+    await previousInstall(page);
     await page.getByRole("button", { name: "계정 및 데이터 관리" }).click();
     await page.getByRole("button", { name: "앱 설정", exact: true }).click();
     const toggle = page.getByRole("switch", { name: "간편 보기" });
@@ -45,7 +46,7 @@ for (const width of [320, 390, 430]) {
 
 test("normal and compact views share completed group behavior without changing records", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await openHome(page);
+  await previousInstall(page);
   await page.getByRole("tab", { name: "전체", exact: true }).click();
 
   const pending = page.locator(".normal-pending-list .habit-card").first();
@@ -73,7 +74,7 @@ test("normal and compact views share completed group behavior without changing r
 
 test("normal-view keyboard check keeps focus when the completed card moves", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await openHome(page);
+  await previousInstall(page);
   await page.getByRole("tab", { name: "전체", exact: true }).click();
   const pending = page.locator(".normal-pending-list .habit-card").first();
   await expect(pending).toBeVisible();
@@ -89,7 +90,7 @@ test("normal-view keyboard check keeps focus when the completed card moves", asy
 });
 
 test("completed reflection restores focus to the stable tab when its card moves", async ({ page }) => {
-  await openHome(page);
+  await previousInstall(page);
   await page.getByRole("tab", { name: "밤", exact: true }).click();
   const opener = page.locator(".normal-pending-list .habit-card .card-content").first();
   await expect(opener).toBeVisible();
@@ -126,7 +127,7 @@ test("keyboard completing the last current-period habit keeps focus on the stabl
 for (const width of [320, 390, 430]) {
   test(`completed habit has a single checked control at ${width}px without stealing title space`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
-    await openHome(page);
+    await previousInstall(page);
     await page.getByRole("tab", { name: "전체", exact: true }).click();
     const pending = page.locator(".normal-pending-list .habit-card").first();
     await expect(pending).toBeVisible();
@@ -166,7 +167,7 @@ for (const width of [320, 390, 430]) {
 for (const width of [320, 360, 390, 430]) {
   test(`normal habit cards keep a separate 44px check and optional memo keywords at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
-    await openHome(page);
+    await previousInstall(page);
     await page.getByRole("tab", { name: "전체", exact: true }).click();
     const card = page.locator(".normal-pending-list .habit-card").first();
     await expect(card).toBeVisible();

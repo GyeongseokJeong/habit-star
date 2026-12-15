@@ -1,3 +1,4 @@
+import { previousInstall } from "./fixtures/previous-install";
 import { openHome } from "./fixtures/open-home";
 import { expect, test } from "@playwright/test";
 
@@ -11,7 +12,7 @@ for (const [localTime, tab] of [
 ] as const) {
   test(`startup at ${localTime} selects existing ${tab} tab without adding controls`, async ({ page }) => {
     await page.clock.setFixedTime(new Date(`2026-11-19T${localTime}:00+09:00`));
-    await openHome(page);
+    await previousInstall(page);
     await expect(page.getByRole("tab", { name: tab, exact: true })).toHaveAttribute("aria-selected", "true");
     await expect(page.getByRole("tab")).toHaveCount(5);
     await expect(page.getByRole("region", { name: "나의 별자리 미리보기" })).toBeVisible();
@@ -20,7 +21,7 @@ for (const [localTime, tab] of [
 
 test("explicit selection is respected through clock boundary and account panel navigation", async ({ page }) => {
   await page.clock.setFixedTime(new Date("2026-11-19T10:59:00+09:00"));
-  await openHome(page);
+  await previousInstall(page);
   await expect(page.getByRole("tab", { name: "아침", exact: true })).toHaveAttribute("aria-selected", "true");
 
   await page.getByRole("tab", { name: "달력" }).click();

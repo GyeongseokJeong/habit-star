@@ -83,8 +83,8 @@ test("habit editor asks Android to enable reminders before turning its alarm on"
   assert.match(app,/await enableNativeAlarm\(!habit\?\.alarmEnabled && alarmCheckedTime\.current === undefined\)/);
   assert.match(app,/if \(!isCurrentEditorScope\(\) \|\| \(needsDisplay && !accepted\)\) return false/);
   assert.match(app,/onRequestPermission=\{nativeReminders\?\.onRequestPermission\}/);
-  assert.match(app,/if \(enabled && isCurrentEditorScope\(\)\) \{[\s\S]{0,240}setDraft\(\(prev\) => \(\{ \.\.\.prev, alarmEnabled: true \}\)\)/);
-  assert.match(app,/alarmChecking \|\| \(!draft\.scheduledTime && !draft\.alarmEnabled\)/);
+  assert.match(app,/if \(enabled && isCurrentEditorScope\(\)\) \{[\s\S]{0,360}setDraft\(\(prev\) => \(\{ \.\.\.prev, alarmEnabled: true, scheduledTime:reminderTime \}\)\)/);
+  assert.match(app,/alarmChecking \|\| \(!draft\.anytime && !draft\.scheduledTime && !draft\.alarmEnabled\)/);
   // The editor previews explicit reminder intent; OS permission is checked at save.
   assert.match(app,/aria-checked=\{Boolean\(draft\.alarmEnabled\)\}/);
   assert.match(app,/alarmForSelectedTime\(/);

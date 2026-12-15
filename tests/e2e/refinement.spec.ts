@@ -1,3 +1,4 @@
+import { previousInstall } from "./fixtures/previous-install";
 import { openHome } from "./fixtures/open-home";
 import { expect, test } from "@playwright/test";
 import { seedLegacyFiveHabits } from "./fixtures/legacy-five-habits";
@@ -266,7 +267,7 @@ test("legacy custom emoji remains selected without changing the original", async
 test("install action is only in settings when a real prompt is available", async ({
   page,
 }) => {
-  await openHome(page);
+  await previousInstall(page);
   await page.getByRole("tab", { name: "전체", exact: true }).click();
   await page.getByRole("button", { name: "완료한 습관 1개", exact: true }).click();
   await expect(

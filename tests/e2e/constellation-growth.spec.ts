@@ -1,3 +1,4 @@
+import { previousInstall } from "./fixtures/previous-install";
 import { openHome } from "./fixtures/open-home";
 import { expect, test } from "@playwright/test";
 import { seedConstellationPoints } from "./fixtures/constellation-points";
@@ -163,7 +164,7 @@ for (const { width, height } of [
 }
 
 test("earned Stage 2 appears once, then undo and reload do not celebrate", async ({ page }) => {
-  await openHome(page);
+  await previousInstall(page);
   await expect(page.getByRole("button", { name: /나의 별자리 STAGE 1/ })).toBeVisible();
   await seedConstellationPoints(page, 6);
   await expect(page.locator(".constellation-stage-celebration")).toHaveCount(0);
@@ -224,7 +225,7 @@ test("reduced motion keeps the artwork and removes panel animation", async ({ pa
 });
 
 test("growth derives from real check-only completion and survives reload without counting demo", async ({ page }) => {
-  await openHome(page);
+  await previousInstall(page);
   await page.getByRole("button", { name: /나의 별자리 STAGE 1/ }).click();
   const dialog = page.getByRole("dialog", { name: "나의 별자리" });
   await expect(dialog.getByText("0점", { exact: true })).toBeVisible();
@@ -243,7 +244,7 @@ test("growth derives from real check-only completion and survives reload without
 
 test("constellation stays readable in dark theme with actual-only home metrics", async ({ page }) => {
   await page.setViewportSize({ width: 395, height: 844 });
-  await openHome(page);
+  await previousInstall(page);
   const hero = page.getByRole("region", { name: "나의 별자리 미리보기" });
   const completion = page.locator(".completion-metric .metric-value");
   await expect(hero).toContainText("첫 번째 별빛");

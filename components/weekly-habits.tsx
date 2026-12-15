@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { visibleInRoutine } from "@/lib/habits/time-tab";
 import { ruleLabel, ruleUnit, limitActivity } from "@/lib/habits/weekly-labels";
 import type { Notify } from "./home-notice";
 import { CompletedGroup } from "./completed-group";
@@ -74,7 +75,8 @@ export function WeeklySection({
   const start = weekStart(today);
   const weeks = book
     .weeks(start, today)
-    .filter((w) => group === "all" || group === w.settings.timeGroup);
+    .filter((w) => visibleInRoutine(w.settings, group))
+    .sort((a,b) => Number(!!a.settings.anytime) - Number(!!b.settings.anytime));
   const previous = book.weeks(shift(start, -7), today);
   const pending = previous.filter(
     (w) => w.status === "pending" && !book.definition(w.habit, today)?.archived,
@@ -176,7 +178,7 @@ export function WeeklySection({
       } else {
         await add(habit, id);
         if (moves) {
-          timers.current.set(habit, setTimeout(() => release(habit), 700));
+          timers.current.set(habit, setTimeout(() => release(habit), 900));
           playCheckSparkles(button);
         }
         const activity = w.rule.mode === "limit" ? limitActivity(w.settings.title) : "";

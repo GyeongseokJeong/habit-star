@@ -9,7 +9,7 @@ import { recordClockMinutes } from "./record-day.js";
  *
  * Never changes persisted positions, records, or the meaning of a due time.
  */
-export function sortHabitsForDisplay<T extends { scheduledTime?: string }>(
+export function sortHabitsForDisplay<T extends { scheduledTime?: string; anytime?: boolean }>(
   habits: readonly T[],
   isCompleted: (habit: T) => boolean = () => false,
 ): T[] {
@@ -20,6 +20,9 @@ export function sortHabitsForDisplay<T extends { scheduledTime?: string }>(
         Number(isCompleted(a.habit)) - Number(isCompleted(b.habit));
       if (completionOrder) return completionOrder;
 
+      // Reminders never pull a flexible habit ahead of the active routine.
+      if (a.habit.anytime || b.habit.anytime)
+        return Number(!!a.habit.anytime) - Number(!!b.habit.anytime) || a.index - b.index;
       const first = a.habit.scheduledTime || "";
       const second = b.habit.scheduledTime || "";
       if (!first && second) return 1;

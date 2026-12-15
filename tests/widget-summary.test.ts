@@ -34,3 +34,10 @@ describe("compact widget display projection", () => {
     expect(widgetExpiry(new Date("2026-11-01T00:00:00-07:00"), "America/Los_Angeles")).toBe(Date.parse("2026-11-01T05:00:00-08:00"));
   });
 });
+
+it("projects one flexible widget row last even with an early reminder", () => {
+  const flexible: Habit = {...base,id:"flex",title:"flex",scheduledTime:"05:15",alarmEnabled:true,anytime:true};
+  const rows = buildWidgetSummary({...snapshot,habits:[flexible,...habits]}, "u",now)!.rows;
+  expect(rows.map(r=>r.group)).toEqual(["morning","night","anytime"]);
+  expect(rows.at(-1)).toEqual({group:"anytime",title:"flex",icon:"📚",completed:true});
+});

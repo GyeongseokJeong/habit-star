@@ -11,7 +11,7 @@ for (const width of [320, 390, 430]) {
     await expect(dialog.locator(".emoji-picker button")).toHaveCount(5);
     await expect(dialog.getByRole("heading", { name: "실천 일정" })).toBeVisible();
     await expect(dialog.getByRole("button", { name: "매일", exact: true })).toHaveAttribute("aria-pressed", "true");
-    await expect(dialog.getByLabel("예정 시간")).toBeVisible();
+    await expect(dialog.getByLabel("예정 시간")).toHaveCount(0);
     await expect(dialog.getByRole("button", { name: "취소", exact: true })).toHaveCount(0);
     await expect(dialog.getByRole("switch", { name: "루틴 알림" })).toHaveCount(0);
     expect(await dialog.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
@@ -47,6 +47,7 @@ test("expanded templates and icons fill only the requested fields", async ({ pag
   await expect(dialog.getByLabel("예정 시간")).toHaveValue("08:00");
   await dialog.getByRole("button", { name: "평일", exact: true }).click();
   await dialog.getByLabel("예정 시간").fill("08:35");
+  await dialog.getByRole("button",{name:"더 많은 템플릿 보기"}).click();
   await dialog.getByRole("button", { name: "영어 10분 템플릿" }).click();
   await expect(dialog.getByLabel("예정 시간")).toHaveValue("08:35");
   await expect(dialog.getByRole("button", { name: "평일", exact: true })).toHaveAttribute("aria-pressed", "true");
@@ -88,9 +89,8 @@ test("B2 creation keeps a manually edited name when another template is chosen",
   await expect(title).toHaveValue("퇴근 후 소설 읽기");
   await expect(dialog.getByRole("status")).toContainText("작성한 이름은 유지");
   await expect(dialog.getByRole("button", { name: "💧 아이콘" })).toHaveAttribute("aria-pressed", "true");
-  await expect(dialog.getByRole("button", { name: "아침", exact: true })).toHaveAttribute("aria-pressed", "true");
-  await expect(dialog.getByLabel("예정 시간")).toHaveValue("07:00");
-
+  await expect(dialog.getByRole("button",{name:"언제든"})).toHaveAttribute("aria-pressed","true");
+  await dialog.getByRole("button",{name:"아침",exact:true}).click();
   const time = dialog.getByLabel("예정 시간");
   await time.fill("08:15");
   await dialog.getByRole("button", { name: "10분 산책 템플릿" }).click();
@@ -113,7 +113,7 @@ test("B2 creation uses compact quick options while existing habit editing is unc
   const templates = dialog.locator(".template-picker button");
   await expect(templates).toHaveCount(3);
   await expect(dialog.locator(".emoji-picker button")).toHaveCount(5);
-  await expect(dialog.locator(".habit-editor-optional-time")).toBeVisible();
+  await expect(dialog.locator(".habit-editor-optional-time")).toHaveCount(0);
   await expect(dialog.locator(".habit-editor-footer .text-button")).toHaveCount(0);
   await expect(dialog.getByRole("button", { name: "아이콘 더 보기" })).toBeVisible();
   await dialog.getByRole("button", { name: "아이콘 더 보기" }).click();
@@ -127,6 +127,7 @@ test("creation and editing share readable labels while scheduled time remains op
   await openHome(page);
   await page.getByRole("button", { name: "새 습관 추가", exact: true }).click();
   const create = page.getByRole("dialog", { name: "나를 위한 새로운 습관" });
+  await create.getByRole("button",{name:"밤",exact:true}).click();
   const labels = create.locator(".habit-editor-name, .habit-editor-time-field, .habit-editor-time-group legend, .habit-editor-repeat legend");
   const styles = await labels.evaluateAll(elements => elements.map(element => ({
     size: getComputedStyle(element).fontSize,

@@ -79,7 +79,7 @@ try {
   // the actual saved collection starts at Stage 1, not the preview stage.
   const first = page.getByRole("dialog", { name: "나만의 별자리를 선택해요" });
   await first.waitFor({ state: "visible" });
-  assert.ok((await first.innerText()).includes("이미지는 성장한 모습의 예시예요."));
+  assert.ok((await first.innerText()).includes("작은 별빛에서 그림처럼 자라요."));
   assert.equal(await first.getByRole("button", {name:"선택한 별자리로 시작하기"}).isDisabled(), true);
   for (const [label, path] of [
     ["별빛 사슴", "/assets/home-constellation/stage-04.webp"],
@@ -292,6 +292,7 @@ try {
     };
   }));
   assert.deepEqual(definition.rule,{mode:"goal",n:3,once:true});
+  assert.equal(definition.settings.anytime,true);
   assert.equal(definition.settings.alarmEnabled,false);
   console.log("PASS: weekly guest template, alarm opt-out and single check persist across a packaged reload");
   if(errors.length)throw new Error("Packaged app runtime exceptions: "+errors.join("\n")+"\nFailed resources: "+requests.join(", "));

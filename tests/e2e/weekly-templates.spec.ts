@@ -25,18 +25,16 @@ test("zero limits always log occurrences, retain undo and stay visible", async (
     ["금주", "음주"],
   ]) {
     const form = await picker(page, "금연·금주");
-    await form
-      .getByRole("button", { name: title + " 템플릿", exact: true })
-      .click();
-    await expect(
-      form.getByRole("button", { name: title + " 템플릿", exact: true }),
-    ).toContainText("주 0일 · " + activity + "한 날 기록");
+    const option = form.getByRole("button", { name: title + " 템플릿", exact: true });
+    await expect(option).toContainText("주 0일 · " + activity + "한 날 기록");
+    await option.click();
+    await expect(form.locator(".template-categories")).toHaveCount(0);
     await expect(form.getByLabel("주간 횟수")).toHaveValue("0");
     await expect(form.getByLabel("하루 한 번만 인정")).toBeChecked();
     await expect(
       form.getByLabel("홈 위젯에 이 제한 습관 표시"),
     ).not.toBeChecked();
-    await expect(form.getByLabel("예정 시간")).toHaveValue("");
+    await expect(form.getByLabel("예정 시간")).toHaveCount(0);
     await expect(form.locator(".wh-mode")).toContainText(
       activity + "한 날만 기록해요.",
     );
@@ -97,27 +95,33 @@ test("template categories apply editable rules and preserve manual name, time an
   await expect(count).toHaveValue("3");
   await expect(once).toBeChecked();
   await expect(button("🏋️ 아이콘")).toHaveAttribute("aria-pressed", "true");
-  await expect(time).toHaveValue("19:00");
+  await expect(time).toHaveCount(0);
   await page.screenshot({ path: info.outputPath("exercise.png") });
+  await button("더 많은 템플릿 보기").click();
   await button("계단 오르기 템플릿").click();
   await expect(once).not.toBeChecked();
   await expect(count).toHaveValue("5");
+  await button("더 많은 템플릿 보기").click();
   await button("금연·금주").click();
   await button("음주 줄이기 템플릿").click();
   await expect(count).toHaveValue("2");
   await expect(once).toBeChecked();
   await form.getByLabel("홈 위젯에 이 제한 습관 표시").check();
+  await button("더 많은 템플릿 보기").click();
   await button("금연 템플릿").click();
   await expect(
     form.getByLabel("홈 위젯에 이 제한 습관 표시"),
   ).not.toBeChecked();
+  await button("더 많은 템플릿 보기").click();
   await button("술 없이 보낸 하루 템플릿").click();
   await expect(count).toHaveCount(0);
   await expect(button("요일 지정")).toHaveAttribute("aria-pressed", "true");
-  await expect(time).toHaveValue("22:00");
+  await expect(time).toHaveCount(0);
+  await button("아침").click();
   await button("평일").click();
   await name.fill("우리 동네 달리기");
   await time.fill("08:15");
+  await button("더 많은 템플릿 보기").click();
   await button("운동").click();
   await button("러닝 20분 템플릿").click();
   await expect(time).toHaveValue("08:15");

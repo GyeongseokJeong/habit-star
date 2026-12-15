@@ -1,12 +1,13 @@
+import { previousInstall } from "./fixtures/previous-install";
 import { openHome } from "./fixtures/open-home";
 import { expect, test } from "@playwright/test";
 
 const templates = [
-  { title: "물 마시기", icon: "💧", group: "아침" },
-  { title: "가벼운 운동", icon: "🏃", group: "아침" },
-  { title: "10분 산책", icon: "🚶", group: "낮" },
-  { title: "집중 25분", icon: "💻", group: "낮" },
-  { title: "독서 20분", icon: "📚", group: "밤" },
+  { title: "물 마시기", icon: "💧", group: "언제든" },
+  { title: "가벼운 운동", icon: "🏃", group: "언제든" },
+  { title: "10분 산책", icon: "🚶", group: "언제든" },
+  { title: "집중 25분", icon: "💻", group: "언제든" },
+  { title: "독서 20분", icon: "📚", group: "언제든" },
   { title: "하루 기록하기", icon: "✍️", group: "밤" },
 ];
 
@@ -34,6 +35,7 @@ for (const width of [320, 361, 390, 430]) {
     for (const title of ["스트레칭", "일찍 잠들기"]) {
       await dialog.getByRole("button", { name: title + " 템플릿", exact: true }).click();
       await expect(name).toHaveValue(title);
+      await dialog.getByRole("button", { name:"더 많은 템플릿 보기" }).click();
     }
     await dialog.getByRole("group", { name: "추천 템플릿" }).getByRole("button", { name: "접기" }).click();
     await expect(options).toHaveCount(3);
@@ -43,6 +45,8 @@ for (const width of [320, 361, 390, 430]) {
         name: `${template.title} 템플릿`,
       });
       await option.click();
+      await expect(dialog.locator(".template-categories")).toHaveCount(0);
+      await dialog.getByRole("button", {name:"더 많은 템플릿 보기"}).click();
       await expect(option).toHaveAttribute("aria-pressed", "true");
       await expect(name).toHaveValue(template.title);
       await expect(
@@ -145,6 +149,7 @@ test("settings and reflection preserve each other's fields offline", async ({
   await page.getByRole("button", { name: "새 습관 추가", exact: true }).click();
   const create = page.getByRole("dialog", { name: "나를 위한 새로운 습관" });
   await create.getByPlaceholder("예: 하루 10분 책 읽기").fill("분리 기록");
+  await create.getByRole("button",{name:"아침",exact:true}).click();
   await create.getByLabel("예정 시간").fill("08:00");
   await create.getByRole("button", { name: "새 습관 추가하기" }).click();
   const card = page
@@ -247,7 +252,7 @@ test("rapid memo keywords update immediately, keep the card steady, and persist 
   page,
   context,
 }) => {
-  await openHome(page);
+  await previousInstall(page);
   // The two completions can be in different time groups after startup.
   const all = page.getByRole("tab", { name: "전체", exact: true });
   await all.click();
@@ -318,7 +323,7 @@ test.describe("mobile touch keywords", () => {
   });
 
   test("toggling a keyword preserves the original memo and completion", async ({ page }) => {
-    await openHome(page);
+    await previousInstall(page);
     await page.getByRole("tab", { name: "전체", exact: true }).click();
     await page.getByRole("button", { name: "완료한 습관 1개", exact: true }).click();
     const card = page.locator(".habit-card").filter({
@@ -340,7 +345,7 @@ test.describe("mobile touch keywords", () => {
 });
 
 test("keyboard keyword focus and activation stay accessible", async ({ page }) => {
-  await openHome(page);
+  await previousInstall(page);
   // Wait for the hydrated guest snapshot and initial time-based tab selection.
   // Otherwise startup effects can move the completed card out of the active tab
   // after focus, making subsequent accessibility assertions lose their target.
@@ -360,7 +365,7 @@ test("keyboard keyword focus and activation stay accessible", async ({ page }) =
 });
 
 test("guest storage failure clears after a successful retry without losing the record", async ({ page }) => {
-  await openHome(page);
+  await previousInstall(page);
   // Resolve the initial guest snapshot and time-based tab before manual navigation.
   // Otherwise an async startup tab selection can hide the target card mid-test.
   // Either an unfinished card or the collapsed toggle proves the guest habits are hydrated.
@@ -452,8 +457,8 @@ test("the scheduled time stays aligned with the selected routine period", async 
   await page.getByRole("button", { name: "새 습관 추가", exact: true }).click();
   const editor=page.getByRole("dialog", { name: "나를 위한 새로운 습관" });
   const time=editor.getByLabel("예정 시간");
-  // Optional time is not silently enabled by changing routine group.
-  await expect(time).toHaveValue("");
+  // Optional time only appears for a named period.
+  await expect(time).toHaveCount(0);
   await editor.getByRole("button", { name: "밤", exact: true }).click();
   await expect(time).toHaveValue("");
 
@@ -538,6 +543,7 @@ test("manually selected time clears a template selection indicator", async ({ pa
   const template = create.getByRole("button", { name: "독서 20분 템플릿" });
   await template.click();
   await expect(template).toHaveAttribute("aria-pressed", "true");
+  await create.getByRole("button",{name:"밤",exact:true}).click();
   await create.getByLabel("예정 시간").fill("22:10");
   await expect(template).toHaveAttribute("aria-pressed", "false");
   await expect(create.getByPlaceholder("예: 하루 10분 책 읽기")).toHaveValue("독서 20분");

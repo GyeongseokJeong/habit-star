@@ -158,3 +158,8 @@ test("a habit at 01:00 is not overdue at the preceding 22:00 wrap-up", () => {
   const result=buildWrapupCandidates(snapshot(habits),{now,daysAhead:1},setting("night","22:00"));
   assert.equal(result[0].remainingCount,1);
 });
+
+test("a flexible reminder never counts as a period-specific wrap-up", () => {
+  const out = buildWrapupCandidates(snapshot([mk({anytime:true})]), {now,daysAhead:1}, setting("morning","10:30"));
+  assert.deepEqual(out, []);
+});

@@ -32,19 +32,6 @@ export function shouldShowPermissionOffer({ permission }) {
   return permission === "prompt" || permission === "denied";
 }
 
-/** One in-app invitation per installation, only with a verified, current
- * snapshot and real demand. An explicit habit OFF does not disable wrap-ups.
- * Empty install/unknown/foreground checks never consume the invitation. */
-export function startupPermissionOffer({
-  permission, exactPermission, seen, ready, habitIntent, explicitlyDisabled, wrapupEnabled,
-}) {
-  if (seen !== false || ready !== true ||
-      !((habitIntent === true && explicitlyDisabled !== true) || wrapupEnabled === true)) return null;
-  if (shouldShowPermissionOffer({ permission })) return "setup";
-  if (permission === "granted" && exactPermission === "denied") return "setup";
-  return null;
-}
-
 /** Permission-only decision for an explicit related action. Never edits
  * reminder preferences, schedules alerts or opens Android settings itself. */
 export async function requestHabitReminderPermission(localNotifications, checkedPermission) {

@@ -1,3 +1,4 @@
+import { previousInstall } from "./fixtures/previous-install";
 import { expect, test, type Page } from "@playwright/test";
 import { openHome } from "./fixtures/open-home";
 
@@ -24,7 +25,7 @@ for (const compact of [false, true]) {
       await page.addInitScript(() =>
         localStorage.setItem("byeolharu_compact_view_v1", "1"),
       );
-    await openHome(page);
+    await previousInstall(page);
     if (!compact)
       await page.getByRole("button", { name: "다크 모드로 전환" }).click();
     await addGoal(page, "근력 운동");

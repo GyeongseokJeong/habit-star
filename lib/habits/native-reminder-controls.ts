@@ -10,7 +10,6 @@ export type WrapupGroup = "morning" | "day" | "night";
 export type WrapupSettings = Record<WrapupGroup, { enabled: boolean; time: string }>;
 export type DisplayPermissionState = "unknown" | "prompt" | "granted" | "denied";
 export type ExactPermissionState = "unknown" | "granted" | "denied";
-export type ReminderPermissionOffer = "setup";
 /** Live, non-persisted guard for the UI that initiated permission setup. */
 export type ReminderPermissionScope = () => boolean;
 export type ReminderPermissionStates = { permissionState: DisplayPermissionState; exactPermission: ExactPermissionState };
@@ -19,10 +18,6 @@ export type NativeReminderControls = {
   enabled: boolean;
   active: boolean;
   permissionState: DisplayPermissionState;
-  /** Once per installation, only for verified, restored reminder intent. */
-  startupPermissionOffer: ReminderPermissionOffer | null;
-  onDismissStartupPermissionOffer: () => void;
-  onRequestStartupPermission: (isCurrent: ReminderPermissionScope) => Promise<boolean>;
   /** Read both OS states without requesting permission or opening settings. */
   onCheckPermissions: () => Promise<ReminderPermissionStates>;
   /** A single explicit setup action; true means display permission is granted,

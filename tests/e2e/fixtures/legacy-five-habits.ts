@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 
 /**
  * Preserve the pre-V5.3 five-habit exercise scenario for targeted legacy
- * layout/interaction tests. New users receive just two defaults; these tests
+ * layout/interaction tests. New users start without samples; these tests
  * deliberately opt into the old five-record fixture to verify compatibility.
  * The in-memory fixture is written only to the isolated test page's v1 input.
  */

@@ -521,3 +521,31 @@ it("shows a single finished widget row and permits only undo for today's goal", 
   expect(nextDay.summary?.rows[0]).toMatchObject({ completed: true });
   expect(nextDay.summary?.rows[0].actionKey).toBeUndefined();
 });
+
+it("preserves anytime daily and weekly settings across day changes, backup and restore", async () => {
+  const daily = crypto.randomUUID(), weekly = crypto.randomUUID();
+  const flexible = { ...settings(daily), anytime:true, scheduledTime:"08:30", alarmEnabled:true };
+  await repo.changeHabits(() => [{...flexible, completed:false, rating:0, memo:""}]);
+  await repo.weekly({type:"save",settings:{...settings(weekly),anytime:true},rule:goal},start);
+  await repo.weekly(add(weekly), start);
+  await repo.changeHabits(rows=>rows.map(row=>({...row,completed:true})));
+  setDay("2026-12-08");
+  await repo.ensureDay();
+  const backup = await repo.exportBackup();
+  const result = parseRestorableState(backup,repo.scope);
+  expect(result.entities[entityKey("habit_entries",daily,start)].data).toMatchObject({anytime:true,completed:true});
+  expect(result.entities[entityKey("habit_entries",daily,"2026-12-08")].data).toMatchObject({anytime:true,completed:false,scheduledTime:"08:30"});
+  expect(new WeeklyBook(result).definition(weekly,start)?.settings.anytime).toBe(true);
+  expect(new WeeklyBook(result).daily(weekly,start)?.count).toBe(1);
+  await repo.changeHabits(rows=>rows.map(row=>({...row,anytime:false})));
+  const reverted = await repo.state();
+  const key = entityKey("habits",daily);
+  const fixed = reverted.entities[key];
+  expect(fixed.data.anytime).toBe(false);
+  // A stale cloud pull must not overwrite an offline change back to a fixed tab.
+  const base = result.entities[key];
+  reverted.outbox = [{id:crypto.randomUUID(),changes:[{...fixed,base}]}];
+  overlay(reverted,[{...base,version:base.version+1,data:{...base.data,title:"다른 기기에서 수정"}}]);
+  expect(reverted.entities[key].data).toMatchObject({anytime:false,title:"다른 기기에서 수정"});
+  expect(()=>parseRestorableState(backup.replace(/"anytime":\s*true/g,'"anytime":"yes"'),repo.scope)).toThrow();
+});

@@ -1,14 +1,20 @@
 # 현재 아키텍처
 
+## 언제든 습관의 호환성
+
+일일 정의·기록과 주간 설정은 선택적 불리언 필드 `anytime`을 사용한다. 값이 없으면 기존 시간대만 적용한다. 서버 검증과 이전 클라이언트를 위해 `timeGroup`은 세 값 중 하나를 유지한다. 이전 앱은 해당 시간대 하나에만 표시하며, 구버전에서 다시 저장하면 새 필드가 사라질 수 있다. 같은 계정의 기기를 함께 업데이트한다.
+
+`anytime`이 참이면 예정 시간은 없고 `scheduledTime`은 선택한 알림 시각에만 쓰인다. 시간대 마무리 알림·남은 시간대 수에는 포함하지 않는다. 목록과 위젯은 표시할 때만 각 시간대로 투영한다. 실천 키, 하루 경계, 통계와 별빛은 기존 규칙을 따른다.
+
 Next.js 16 App Router + React 19 + TypeScript. `app/page.tsx`에서 클라이언트 `components/byeolharu.tsx` 화면을 제공하고 `lib/habits/use-habit-app.ts`가 화면의 상태와 기록 동작을 연결한다. `lib/habits/domain.ts`가 Habit·날짜·Entity·Operation 모델을 정의한다. 앱의 클라우드 기능은 `NEXT_PUBLIC_CLOUD_ENABLED`로 기본 비활성이다.
 
 ## 습관 설정과 날짜별 기록
 
-Habit Configuration은 `title`, `icon`, `timeGroup`, `repeatDays`, `scheduledTime`, `alarmEnabled`만, Daily Reflection은 해당 날짜의 `completed`, `memo`를 다룬다. 기존 저장·백업·동기화 형식에 포함된 `rating`은 호환 필드다. 새 체크는 0을 사용하며 이전 실천 기록의 메모를 편집할 때 별점을 덮어쓰지 않는다. 별점 입력·표시 및 평균 산출은 제공하지 않는다. B3.2에서는 실효성 있는 백그라운드 알림이 마련될 때까지 카드의 알림 버튼, 습관 편집의 알림 스위치, 상단 알림 메뉴 및 화면 내부 알림 배너를 표시하지 않는다. 기존 `alarmEnabled` 값과 `scheduledTime`은 설정·로컬 기록·클라우드 동기화 구조에서 유지하며 편집 저장 시에도 보존한다. 새로운 푸시 기능이 제공되는 것처럼 안내하지 않는다. 저장 시 화면의 전체 Habit을 병합하지 않고 허용 필드만 반영한다. 기존 Habit 모델과 `habit_entries` 날짜별 스냅샷은 유지하며, 설정 변경은 오늘의 기록을 보존하고 과거 스냅샷은 수정하지 않는다. 단순 체크(`completed: true`, `rating: 0`)는 미실천과 다르다. 새 기능에서도 두 화면의 책임을 혼합하지 않는다.
+Habit Configuration은 `title`, `icon`, `timeGroup`, `anytime`, `repeatDays`, `scheduledTime`, `alarmEnabled`만, Daily Reflection은 해당 날짜의 `completed`, `memo`를 다룬다. 기존 저장·백업·동기화 형식에 포함된 `rating`은 호환 필드다. 새 체크는 0을 사용하며 이전 실천 기록의 메모를 편집할 때 별점을 덮어쓰지 않는다. 별점 입력·표시 및 평균 산출은 제공하지 않는다. B3.2에서는 실효성 있는 백그라운드 알림이 마련될 때까지 카드의 알림 버튼, 습관 편집의 알림 스위치, 상단 알림 메뉴 및 화면 내부 알림 배너를 표시하지 않는다. 기존 `alarmEnabled` 값과 `scheduledTime`은 설정·로컬 기록·클라우드 동기화 구조에서 유지하며 편집 저장 시에도 보존한다. 새로운 푸시 기능이 제공되는 것처럼 안내하지 않는다. 저장 시 화면의 전체 Habit을 병합하지 않고 허용 필드만 반영한다. 기존 Habit 모델과 `habit_entries` 날짜별 스냅샷은 유지하며, 설정 변경은 오늘의 기록을 보존하고 과거 스냅샷은 수정하지 않는다. 단순 체크(`completed: true`, `rating: 0`)는 미실천과 다르다. 새 기능에서도 두 화면의 책임을 혼합하지 않는다.
 
 ## 저장·인증·동기화
 
-- `lib/habits/repository.ts`: IndexedDB `byeolharu-v2`의 `scopes`(비회원/회원별 로컬 상태)와 `backups`를 사용한다. 상태·Outbox를 트랜잭션으로 보존하고 BroadcastChannel로 탭 간 갱신을 알린다. `lib/habits/migration.ts`는 v1 localStorage 원문을 먼저 백업하고 유효 행을 변환한다. 샘플 습관은 신규 비회원 공간 초기 화면용이며 실제 계정/기록 데이터가 아니다.
+- `lib/habits/repository.ts`: IndexedDB `byeolharu-v2`의 `scopes`(비회원/회원별 로컬 상태)와 `backups`를 사용한다. 상태·Outbox를 트랜잭션으로 보존하고 BroadcastChannel로 탭 간 갱신을 알린다. `lib/habits/migration.ts`는 v1 localStorage 원문을 먼저 백업하고 유효 행을 변환한다. 신규 비회원은 빈 목록으로 시작한다. 이전 설치의 예시는 원본 migration에 있는 ID를 사용해 구분한다.
 - `lib/supabase/client.ts`, `lib/supabase/server.ts`, `proxy.ts`, `app/auth/*`: Supabase Auth의 브라우저/서버 세션, 인증 콜백·확인·비밀번호 재설정. 회원 데이터 접근은 확인된 사용자 ID에 맞춰야 한다.
 - `lib/habits/sync.ts`: 인증된 회원의 로컬 Outbox → 소유자 고정 RPC `apply_operation`, 서버 변경 → `pull_changes` → 로컬 반영. 버전·작업 ID·충돌 사본을 유지한다. `supabase/migrations/20261110012142_cloud.sql`부터 003까지 RLS/RPC/검증이 누적된다. 직접 테이블 쓰기를 대체 경로로 열지 않는다.
 - 비회원 기록을 회원 공간으로 가져오는 동작은 자동 동기화가 아닌 명시적 동의·검증·staging/commit 절차다. 계정 변경·오프라인·충돌·응답 유실 시 원본과 미전송 작업을 잃지 않아야 한다. 상세 불변식과 순차 마이그레이션 주의사항은 [구현 기록](implementation.md) 및 [운영·복구](operations.md)를 참조한다.

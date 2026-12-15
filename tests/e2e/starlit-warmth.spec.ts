@@ -1,3 +1,4 @@
+import { previousInstall } from "./fixtures/previous-install";
 import { openHome } from "./fixtures/open-home";
 import { expect, test, type Page } from "@playwright/test";
 
@@ -147,6 +148,7 @@ for (const width of [320, 390, 430]) {
       .click();
     await page.getByPlaceholder("예: 하루 10분 책 읽기").fill("테마 유지");
     await page.getByRole("button", { name: "아침", exact: true }).click();
+    await page.getByRole("button",{name:"직접 선택"}).click();
     for (const osTheme of ["light", "dark"] as const) {
       await page.emulateMedia({ colorScheme: osTheme });
       for (const appTheme of ["light", "dark"] as const) {
@@ -184,6 +186,8 @@ for (const width of [320, 390, 430]) {
     await expect(
       page.getByRole("button", { name: "평일", exact: true }),
     ).toHaveAttribute("aria-pressed", "true");
+    await expect(days).toHaveCount(0);
+    await page.getByRole("button",{name:"직접 선택"}).click();
     await expect(days.getByRole("button", { pressed: true })).toHaveCount(5);
     await days.getByRole("button", { name: "토요일" }).focus();
     await page.keyboard.press("Space");
@@ -199,8 +203,12 @@ for (const width of [320, 390, 430]) {
       page.getByRole("button", { name: "평일", exact: true }),
     ).toHaveAttribute("aria-pressed", "false");
     await page.getByRole("button", { name: "주말", exact: true }).click();
+    await expect(days).toHaveCount(0);
+    await page.getByRole("button",{name:"직접 선택"}).click();
     await expect(days.getByRole("button", { pressed: true })).toHaveCount(2);
     await page.getByRole("button", { name: "매일", exact: true }).click();
+    await expect(days).toHaveCount(0);
+    await page.getByRole("button",{name:"직접 선택"}).click();
     await expect(days.getByRole("button", { pressed: true })).toHaveCount(7);
     const emoji = page.getByRole("button", { name: "📚 아이콘" });
     await emoji.click();
@@ -215,7 +223,7 @@ for (const width of [320, 390, 430]) {
 // editing a habit must not erase its previously saved alarmEnabled setting.
 test("deferred reminder data survives editing and reload on a narrow dark screen", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 549 });
-  await openHome(page);
+  await previousInstall(page);
   await page.getByRole("button", { name: "다크 모드로 전환" }).click();
   await page.getByRole("tab", { name: "전체", exact: true }).click();
 
