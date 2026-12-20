@@ -1,3 +1,4 @@
+import { CalendarShare, type CalendarExport } from "./calendar-share";
 import { useMemo } from "react";
 import { ChevronRight, Sparkles } from "lucide-react";
 import { calendarGrowth } from "@/lib/constellation/calendar-growth";
@@ -11,7 +12,10 @@ import {
   type CalendarChoice,
 } from "@/lib/habits/calendar-summary";
 
-export type RecapSource = { state: State; growth: ConstellationGrowth };
+export type RecapSource = CalendarExport & {
+  state: State;
+  growth: ConstellationGrowth;
+};
 export function CalendarRecap({
   source,
   month,
@@ -199,6 +203,22 @@ export function CalendarRecap({
           </div>
         )}
       </section>
+      {hero && (
+        <CalendarShare
+          key={[month, points, stats.days, stats.total, hero.art.homeSrc].join(
+            ":",
+          )}
+          nativeShare={source.nativeShare}
+          nativeSave={source.nativeSave}
+          data={{
+            month,
+            points,
+            days: stats.days,
+            total: stats.total,
+            art: hero.art.homeSrc,
+          }}
+        />
+      )}
     </>
   );
 }

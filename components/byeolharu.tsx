@@ -970,7 +970,13 @@ function HabitCard({
 }
 
 function MonthlyMatrix({
-  month, book, source, expanded, onExpand, filter, onFilter,
+  month,
+  book,
+  source,
+  expanded,
+  onExpand,
+  filter,
+  onFilter,
   onMonthChange,
   today,
   history,
@@ -979,11 +985,11 @@ function MonthlyMatrix({
   onHabitTimeline,
   onTimelinePicker,
 }: {
-  source: RecapSource|null;
-  filter: CalendarChoice|null;
-  onFilter: (value:CalendarChoice|null)=>void;
+  source: RecapSource | null;
+  filter: CalendarChoice | null;
+  onFilter: (value: CalendarChoice | null) => void;
   expanded: boolean;
-  onExpand: (open:boolean)=>void;
+  onExpand: (open: boolean) => void;
   month: Date;
   book: WeeklyBook;
   onMonthChange: (date: Date) => void;
@@ -997,127 +1003,270 @@ function MonthlyMatrix({
   const year = month.getFullYear(),
     index = month.getMonth();
   const count = new Date(year, index + 1, 0).getDate(),
-    offset = (new Date(year, index, 1).getDay()+6)%7;
-  const keyMonth = dateKey(new Date(year,index,1)).slice(0,7);
-  const stats = useMemo(()=>calendarSummary(history,book,keyMonth,today),[history,book,keyMonth,today]);
-  const [picking,setPicking]=useState(false);
-  const choices=useMemo(()=>{
-    const items=new Map<string,CalendarChoice>(stats.rows);
-    for(const h of history[today]??[]){
-      if(!book.daily(h.id,today)) items.set("daily:"+h.id,{id:h.id,title:h.title,icon:h.icon,kind:"daily"});
+    offset = (new Date(year, index, 1).getDay() + 6) % 7;
+  const keyMonth = dateKey(new Date(year, index, 1)).slice(0, 7);
+  const stats = useMemo(
+    () => calendarSummary(history, book, keyMonth, today),
+    [history, book, keyMonth, today],
+  );
+  const [picking, setPicking] = useState(false);
+  const choices = useMemo(() => {
+    const items = new Map<string, CalendarChoice>(stats.rows);
+    if (filter) items.set(choiceKey(filter), filter);
+    for (const h of history[today] ?? []) {
+      if (!book.daily(h.id, today))
+        items.set("daily:" + h.id, { id: h.id, title: h.title, icon: h.icon, kind: "daily" });
     }
-    for(const id of book.definitions.keys()){
-      const d=book.definition(id,today);
-      if(!d?.rule||d.archived) continue;
-      const {title,icon}=d.settings;
-      items.set(d.rule.mode+":"+id,{id,title,icon,kind:d.rule.mode});
+    for (const id of book.definitions.keys()) {
+      const d = book.definition(id, today);
+      if (!d?.rule || d.archived) continue;
+      const { title, icon } = d.settings;
+      items.set(d.rule.mode + ":" + id, { id, title, icon, kind: d.rule.mode });
     }
     return [...items.values()];
-  },[stats,history,today,book]);
-  const row=filter?stats.rows.get(choiceKey(filter)):undefined;
-  const weekly=filter && filter.kind!=="daily";
-  const percent=filter?rate(row?.count??0,row?.planned??0):stats.percent;
-  const [currentYear,currentMonth]=today.split("-").map(Number);
-  const earlier=keyMonth<today.slice(0,7);
-  const swipe=useRef<{x:number;y:number}|null>(null);
-  function move(delta:number){
-    if(delta<0 || earlier) onMonthChange(new Date(year,index+delta,1));
+  }, [stats, history, today, book, filter]);
+  const row = filter ? stats.rows.get(choiceKey(filter)) : undefined;
+  const weekly = filter && filter.kind !== "daily";
+  const rule = weekly
+    ? book.definition(filter.id, keyMonth === today.slice(0, 7) ? today : keyMonth + "-" + count)?.rule
+    : null;
+  const percent = filter ? rate(row?.count ?? 0, row?.planned ?? 0) : stats.percent;
+  const [currentYear, currentMonth] = today.split("-").map(Number);
+  const earlier = keyMonth < today.slice(0, 7);
+  const swipe = useRef<{ x: number; y: number } | null>(null);
+  const swipedAt = useRef(-Infinity);
+  function move(delta: number) {
+    if (delta < 0 || earlier) onMonthChange(new Date(year, index + delta, 1));
   }
   return (
     <>
-    <section aria-label="실천 달력" className="panel matrix-panel expanded cal-v2">
-      <div className="calendar-heading">
-        <div className="cal-month">
-          <button aria-label="이전 달" onClick={()=>move(-1)}><ChevronLeft size={17}/></button>
-          <h3 aria-live="polite">{year}년 <strong>{index+1}월</strong></h3>
-          <button aria-label="다음 달" disabled={!earlier} onClick={()=>move(1)}><ChevronRight size={17}/></button>
-        </div>
-        <div className={filter?"cal-chip selected":"cal-chip"}>
-          <button aria-label={"습관 선택, "+(filter?.title??"전체 습관")} aria-haspopup="dialog" onClick={()=>setPicking(true)}>
-            <span>{filter?filter.icon+" "+filter.title:"전체 습관"}</span>{!filter&&<ChevronDown size={14}/>}
-          </button>
-          {filter&&<button aria-label="습관 필터 해제" onClick={()=>onFilter(null)}><X size={15}/></button>}
-        </div>
-      </div>
-      {picking&&<Modal title="습관 선택" onClose={()=>setPicking(false)}>
-        <CalendarFilter value={filter} choices={choices} stats={stats} select={c=>{onFilter(c);setPicking(false);}}/>
-      </Modal>}
-      {earlier && <button className="cal-return" onClick={()=>onMonthChange(new Date(currentYear,currentMonth-1,1))}>이번 달로</button>}
-      <div className="calendar-grid weekday">
-        {["월", "화", "수", "목", "금", "토", "일"].map((day) => (
-          <span key={day}>{day}</span>
-        ))}
-      </div>
-      <div className="calendar-grid days"
-        onTouchStart={e=>{
-          const t=e.touches[0];
-          swipe.current=e.touches.length===1?{x:t.clientX,y:t.clientY}:null;
-        }}
-        onTouchCancel={()=>{swipe.current=null;}}
-        onTouchEnd={e=>{
-          const from=swipe.current,t=e.changedTouches[0];
-          swipe.current=null;
-          if(!from || !t) return;
-          const dx=t.clientX-from.x;
-          if(Math.abs(dx)>60 && Math.abs(dx)>2*Math.abs(t.clientY-from.y)) move(dx>0?-1:1);
-        }}>
-        {Array.from({ length: offset }, (_, i) => (
-          <span key={`empty-${i}`} />
-        ))}
-        {Array.from({ length: count }, (_, i) => {
-          const key = dateKey(new Date(year, index, i + 1));
-          const entries=history[key]?.filter(h=>!book.daily(h.id,key));
-          const light = dailyStarlight(key > today || !entries?.length ? undefined : entries, key);
-          const weeklyDay = !filter && stats.goalDays.has(key);
-          const marked=row?.days.has(key);
-          const tier=filter?(marked?5:0):light.tier;
-          const description = key > today
-            ? "미래 날짜"
-            : filter ? filter.title+", "+(marked?(filter.kind==="limit"?"제한 행동 기록":"실천"):"실천 기록 없음")
-            : light.state === "unrecorded"
-              ? "기록 없음"
-              : light.state === "rest"
-                ? "예정된 습관 없음"
-                : `${light.completedCount}/${light.scheduledCount} 실천, 하루 별빛 ${Number(light.percent.toFixed(1))}%`;
-          return (
-            <button
-              key={key}
-              disabled={key > today}
-              aria-label={`${index + 1}월 ${i + 1}일${key === today ? " 오늘" : ""}, ${description}${weeklyDay ? ", 주간 실천 기록" : ""}`}
-              className={`day-tile tier-${tier} ${marked && filter?.kind==="limit"?"cal-limited":""} ${key === today ? "today" : ""}`}
-              onClick={() => onDate(key)}
-            >
-              {i + 1}
-              {weeklyDay && <span className="wh-dot" aria-hidden="true">✦</span>}
+      <section aria-label="실천 달력" className="panel matrix-panel expanded cal-v2">
+        <div className="calendar-heading">
+          <div className="cal-month">
+            <button aria-label="이전 달" onClick={() => move(-1)}>
+              <ChevronLeft size={17} />
             </button>
-          );
-        })}
-      </div>
-      {filter?<div className="matrix-legend">
-        <span>{filter.kind==="limit"?"● 기록한 날":"● 실천한 날"}</span>
-        <span>{weekly?(filter.kind==="limit"?"주간 제한":"주간 목표")+" · "+(index+1)+"월 "+(row?.count??0)+"회":"일일 습관"}</span>
-      </div>:
-      <div className="matrix-legend" aria-label="일일 습관 달성률과 주간 목표 실천">
-        <span>일일 달성률</span>
-        <div>{[0,1,2,3,4,5].map(tier=><span key={tier} className={`tier-${tier}`} />)}</div>
-        <span><b className="gold">✦</b> 주간 목표 실천</span>
-      </div>}
-      {weekly?<CalendarWeeks book={book} filter={filter} month={keyMonth} today={today} onDate={onDate}/>:
-      <div className="calendar-summary">
-        <div><span>실천한 날</span><b>{filter?row?.days.size??0:stats.days}<small>일</small></b></div>
-        <div><span>{filter?"예정된 날":"총 실천"}</span><b>{filter?row?.planned??0:stats.total}<small>{filter?.kind==="daily"?"일":"회"}</small></b></div>
-        <div><span>{filter?"달성률":"일일 습관 달성률"}</span><b>{percent===null?"—":percent+"%"}</b></div>
-      </div>}
-    </section>
-    {filter && <button className="cal-record" id={"monthly-footprint-habit-"+filter.id} disabled={!timelineIds.has(filter.id)} onClick={()=>onHabitTimeline(filter.id)}>
-      <span>{filter.icon} {filter.title} 기록</span><small>{timelineIds.has(filter.id)?"날짜별 보기 ›":"기록 없음"}</small>
-    </button>}
-    {!filter && source && today && keyMonth<=today.slice(0,7) && <details className="panel cal-recap" open={expanded} onToggle={e=>onExpand(e.currentTarget.open)}>
-      <summary><ChartNoAxesColumn size={19} className="gold" aria-hidden="true"/>{index+1}월 결산<ChevronRight size={16} aria-hidden="true"/></summary>
-      {expanded&&<CalendarRecap source={source} month={keyMonth} today={today} stats={stats} book={book}
-        timelineIds={timelineIds} onHabitTimeline={onHabitTimeline} onTimelinePicker={onTimelinePicker}
-        onFilter={c=>{onFilter(c);window.scrollTo(0,0);}}/>}
-    </details>}
+            <h3 aria-live="polite">
+              {year}년 <strong>{index + 1}월</strong>
+            </h3>
+            <button aria-label="다음 달" disabled={!earlier} onClick={() => move(1)}>
+              <ChevronRight size={17} />
+            </button>
+          </div>
+          <div className={filter ? "cal-chip selected" : "cal-chip"}>
+            <button
+              id="cal-filter"
+              title={filter?.title}
+              aria-label={"습관 선택, " + (filter?.title ?? "전체 습관")}
+              aria-haspopup="dialog"
+              onClick={() => setPicking(true)}
+            >
+              <span>{filter ? filter.icon + " " + filter.title : "전체 습관"}</span>
+              {!filter && <ChevronDown size={14} />}
+            </button>
+            {filter && (
+              <button
+                aria-label="습관 필터 해제"
+                onClick={() => {
+                  onFilter(null);
+                  document.getElementById("cal-filter")?.focus();
+                }}
+              >
+                <X size={15} />
+              </button>
+            )}
+          </div>
+        </div>
+        {picking && (
+          <Modal title="습관 선택" onClose={() => setPicking(false)}>
+            <CalendarFilter
+              value={filter}
+              choices={choices}
+              stats={stats}
+              select={(c) => {
+                onFilter(c);
+                setPicking(false);
+              }}
+            />
+          </Modal>
+        )}
+        {earlier && (
+          <button
+            className="cal-return"
+            onClick={() => onMonthChange(new Date(currentYear, currentMonth - 1, 1))}
+          >
+            이번 달로
+          </button>
+        )}
+        <div className="calendar-grid weekday">
+          {["월", "화", "수", "목", "금", "토", "일"].map((day) => (
+            <span key={day}>{day}</span>
+          ))}
+        </div>
+        <div
+          className="calendar-grid days"
+          onTouchStart={(e) => {
+            const t = e.touches[0];
+            swipe.current = e.touches.length === 1 ? { x: t.clientX, y: t.clientY } : null;
+          }}
+          onTouchCancel={() => {
+            swipe.current = null;
+          }}
+          onTouchEnd={(e) => {
+            const from = swipe.current,
+              t = e.changedTouches[0];
+            swipe.current = null;
+            if (!from || !t) return;
+            const dx = t.clientX - from.x;
+            if (Math.abs(dx) > 60 && Math.abs(dx) > 2 * Math.abs(t.clientY - from.y)) {
+              swipedAt.current = performance.now();
+              move(dx > 0 ? -1 : 1);
+            }
+          }}
+        >
+          {Array.from({ length: offset }, (_, i) => (
+            <span key={`empty-${i}`} />
+          ))}
+          {Array.from({ length: count }, (_, i) => {
+            const key = dateKey(new Date(year, index, i + 1));
+            const entries = history[key]?.filter((h) => !book.daily(h.id, key));
+            const light = dailyStarlight(key > today ? undefined : entries, key);
+            const weeklyDay = !filter && stats.goalDays.has(key);
+            const marked = row?.days.has(key);
+            const tier = filter ? (marked ? 5 : 0) : light.tier;
+            const description =
+              key > today
+                ? "미래 날짜"
+                : filter
+                  ? filter.title +
+                    ", " +
+                    (marked ? (filter.kind === "limit" ? "제한 행동 기록" : "실천") : "실천 기록 없음")
+                  : light.state === "unrecorded"
+                    ? weeklyDay
+                      ? "일일 기록 없음"
+                      : "기록 없음"
+                    : light.state === "rest"
+                      ? "예정된 습관 없음"
+                      : `${light.completedCount}/${light.scheduledCount} 실천, 하루 별빛 ${Number(light.percent.toFixed(1))}%`;
+            return (
+              <button
+                key={key}
+                aria-current={key === today ? "date" : undefined}
+                disabled={key > today}
+                aria-label={`${index + 1}월 ${i + 1}일${key === today ? " 오늘" : ""}, ${description}${weeklyDay ? ", 주간 실천 기록" : ""}`}
+                className={`day-tile tier-${tier} ${marked && filter?.kind === "limit" ? "cal-limited" : ""} ${key === today ? "today" : ""}`}
+                onClick={(event) => {
+                  if (!event.detail || performance.now() - swipedAt.current > 300) onDate(key);
+                }}
+              >
+                {i + 1}
+                {weeklyDay && (
+                  <span className="wh-dot" aria-hidden="true">
+                    ✦
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+        {filter ? (
+          <div className="matrix-legend">
+            <span>{filter.kind === "limit" ? "● 기록한 날" : "● 실천한 날"}</span>
+            <span>
+              {weekly
+                ? (rule?.mode === filter.kind
+                    ? ruleLabel(rule).split(" · ")[0]
+                    : filter.kind === "limit"
+                      ? "주간 제한"
+                      : "주간 목표") +
+                  " · " +
+                  (index + 1) +
+                  "월 " +
+                  (row?.count ?? 0) +
+                  "회"
+                : "일일 습관"}
+            </span>
+          </div>
+        ) : (
+          <div className="matrix-legend" aria-label="일일 습관 달성률과 주간 목표 실천">
+            <span>일일 달성률</span>
+            <div>
+              {[0, 1, 2, 3, 4, 5].map((tier) => (
+                <span key={tier} className={`tier-${tier}`} />
+              ))}
+            </div>
+            <span>
+              <b className="gold">✦</b> 주간 목표 실천
+            </span>
+          </div>
+        )}
+        {weekly ? (
+          <CalendarWeeks book={book} filter={filter} month={keyMonth} today={today} onDate={onDate} />
+        ) : (
+          <div className="calendar-summary">
+            <div>
+              <span>실천한 날</span>
+              <b>
+                {filter ? (row?.days.size ?? 0) : stats.days}
+                <small>일</small>
+              </b>
+            </div>
+            <div>
+              <span>{filter ? "예정된 날" : "총 실천"}</span>
+              <b>
+                {filter ? (row?.planned ?? 0) : stats.total}
+                <small>{filter?.kind === "daily" ? "일" : "회"}</small>
+              </b>
+            </div>
+            <div>
+              <span>{filter ? "달성률" : "일일 습관 달성률"}</span>
+              <b>{percent === null ? "—" : percent + "%"}</b>
+            </div>
+          </div>
+        )}
+      </section>
+      {filter && (
+        <button
+          className="cal-record"
+          id={"monthly-footprint-habit-" + filter.id}
+          disabled={!timelineIds.has(filter.id)}
+          onClick={() => onHabitTimeline(filter.id)}
+        >
+          <span>
+            {filter.icon} {filter.title} 기록
+          </span>
+          <small>{timelineIds.has(filter.id) ? "날짜별 보기 ›" : "기록 없음"}</small>
+        </button>
+      )}
+      {!filter && source && today && keyMonth <= today.slice(0, 7) && (
+        <details
+          className="panel cal-recap"
+          open={expanded}
+          onToggle={(e) => onExpand(e.currentTarget.open)}
+        >
+          <summary>
+            <ChartNoAxesColumn size={19} className="gold" aria-hidden="true" />
+            {index + 1}월 결산
+            <ChevronRight size={16} aria-hidden="true" />
+          </summary>
+          {expanded && (
+            <CalendarRecap
+              source={source}
+              month={keyMonth}
+              today={today}
+              stats={stats}
+              book={book}
+              timelineIds={timelineIds}
+              onHabitTimeline={onHabitTimeline}
+              onTimelinePicker={onTimelinePicker}
+              onFilter={(c) => {
+                onFilter(c);
+                window.scrollTo(0, 0);
+              }}
+            />
+          )}
+        </details>
+      )}
     </>
   );
 }
@@ -1163,6 +1312,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
   }, [app.user, accountPage]);
   const [constellationPage, setConstellationPage] = useState<"growth" | "collections" | "share" | null>(null);
   const constellationOpen = constellationPage !== null;
+  const reflectionScroll=useRef(0);
   const [reflectionOpen, setReflectionOpen] = useState(false);
   const [timelineNav, setTimelineNav] = useState<{
     scope: string; originMonth: string; originControl: string; originScroll: number;
@@ -1203,7 +1353,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
     setReflectionOpen(false);
     setTimelineNav(null);
   }, [ready, nativeReminderNavigation]);
-  const [calendarFilter,setCalendarFilter]=useState<CalendarChoice|null>(null);
+  const [calendarSelection,setCalendarSelection]=useState<{owner:string;choice:CalendarChoice}|null>(null);
   const [reportOpen,setReportOpen]=useState(false);
   const [calendarHelp,setCalendarHelp]=useState(false);
   const [month, setMonth] = useState(new Date(2026, 10, 1));
@@ -1528,7 +1678,11 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
   };
   const today = app.snapshot?.day ?? "";
   const book = useMemo(()=>new WeeklyBook(app.snapshot?.state ?? {entities:{}}),[app.snapshot]);
-  useEffect(()=>{setCalendarFilter(null);},[scope,activeTab]);
+  const calendarFilter=calendarSelection?.owner===scope ? calendarSelection.choice:null;
+  function setCalendarFilter(c:CalendarChoice|null) {
+    setCalendarSelection(c?{owner:scope,choice:{id:c.id,title:c.title,icon:c.icon,kind:c.kind}}:null);
+  }
+  useEffect(()=>{setCalendarSelection(null);},[scope,activeTab]);
   useEffect(()=>{setReportOpen(false);setCalendarHelp(false);setPastDate(null);},[scope,activeTab,month.getTime()]);
   const weeks = today ? book.weeks(weekStart(today),today) : [];
   const weeklyOnly = !habits.length && weeks.length>0;
@@ -2111,7 +2265,13 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
               const [y,m]=today.split("-").map(Number);
               setMonth(new Date(y,m-1,1));window.scrollTo(0,0);
             }}/>}
-            onBack={() => { setReflectionOpen(false); setActiveTab("matrix"); }}
+            onBack={() => {
+              setReflectionOpen(false); setActiveTab("matrix");
+              requestAnimationFrame(()=>{
+                document.getElementById("cal-review")?.focus({preventScroll:true});
+                window.scrollTo(0,reflectionScroll.current);
+              });
+            }}
             onToday={() => {
               tabChosenManually.current = true;
               setReflectionOpen(false);
@@ -2254,7 +2414,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
                 <>
                   <MonthlyMatrix
                     key={scope} filter={calendarFilter} onFilter={c=>{setCalendarFilter(c);setReportOpen(false);}}
-                    source={app.snapshot?{state:app.snapshot.state,growth}:null}
+                    source={app.snapshot?{state:app.snapshot.state,growth,nativeSave,nativeShare}:null}
                     month={month} book={book} expanded={reportOpen} onExpand={setReportOpen}
                     onMonthChange={setMonth}
                     today={today}
@@ -2266,8 +2426,12 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
                   />
                   <button
                     type="button"
-                    className="weekly-reflection-entry cal-review-link" aria-label="최근 7일 돌아보기" aria-description="최근 7일 및 주간 목표"
-                    onClick={() => { setReflectionOpen(true); window.scrollTo(0, 0); }}
+                    id="cal-review" className="weekly-reflection-entry cal-review-link" aria-label="최근 7일 돌아보기" aria-description="최근 7일 및 주간 목표"
+                    onClick={() => {
+                      reflectionScroll.current=window.scrollY;
+                      setReflectionOpen(true); window.scrollTo(0, 0);
+                      requestAnimationFrame(()=>document.getElementById("weekly-reflection-back")?.focus({preventScroll:true}));
+                    }}
                   >
                     <span><Sparkles size={19} aria-hidden="true" /> 돌아보기</span><small>최근 7일 · 주간 목표</small>
                     <ChevronRight size={18} aria-hidden="true" />
@@ -2629,6 +2793,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
       )}
       {calendarHelp && <Modal title="달력 보는 법" onClose={()=>setCalendarHelp(false)}>
         <div className="cal-help">
+          <p>월요일부터 시작하며 오전 5시에 다음 날로 넘어가요.</p>
           <p>예정된 일일 습관을 더 많이 완료할수록 날짜가 밝아져요. 테두리는 오늘, ✦는 주간 목표를 실천한 날이에요.</p>
           <p>실천한 날과 총 실천에는 일일 습관과 주간 목표가 포함돼요. 같은 날 여러 번 실천해도 하루로 세고, 주간 제한 기록은 제외해요.</p>
           <p>주별 결과는 다른 달에 걸쳐도 월요일부터 일요일까지 계산해요. 월간 횟수는 해당 월에 기록한 것만 세요.</p>

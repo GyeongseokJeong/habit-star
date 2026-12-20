@@ -102,3 +102,11 @@ test("repeated saves use distinct cache names and never overwrite the share cach
   assert.notEqual(calls[0][1].path, calls[3][1].path);
   assert.notEqual(calls[0][1].path, filename);
 });
+test("month card accepts only a four-digit year and a valid two-digit month", async () => {
+  const { calls } = fixture();
+  for (const month of ["2026-13","2026-00","2026-1","../2026-01"]) {
+    await assert.rejects(saveStarlightPngOnAndroid(png, "byeolharu-month-"+month+".png"));
+  }
+  assert.equal(calls.length, 0);
+  assert.equal(await saveStarlightPngOnAndroid(png,"byeolharu-month-2026-12.png"),"gallery");
+});
