@@ -1,0 +1,36 @@
+.byeolharu .cal-v2.matrix-panel {padding:10px 11px 0; border-radius:18px}
+.cal-v2 .calendar-heading {margin:0 0 5px;min-height:48px;padding:0 4px;gap:6px}
+.cal-v2 .calendar-heading h3 {font-size:17px;font-weight:650;white-space:nowrap;color:var(--ink)}
+.cal-v2 .calendar-heading h3 strong {font-weight:inherit}
+.cal-v2 .calendar-heading button,.byeolharu .cal-icon {display:inline-grid;place-items:center;min-width:44px;min-height:44px;background:none;border:0;color:var(--body);padding:0}
+.cal-v2 .calendar-heading button:disabled {opacity:.4}
+.cal-v2.expanded .calendar-grid {grid-template-columns:repeat(7,minmax(0,1fr));gap:1px}
+.cal-v2.expanded .calendar-grid.weekday {margin:0;line-height:30px}
+.cal-v2.expanded .day-tile {width:100%;min-width:0;min-height:44px;aspect-ratio:auto;height:46px;border:2px solid var(--surface);border-radius:11px;font-size:14px}
+.cal-v2 .day-tile:disabled {opacity:.65;background:transparent}
+.cal-v2 .day-tile.today {box-shadow:inset 0 0 0 2px var(--accent),inset 0 0 0 3px var(--surface)}
+.dark .cal-v2 .tier-1 {background-color:#3c352d;color:#fff0d6}
+.dark .cal-v2 .tier-2 {background-color:#534632;color:#fff0d6}
+.dark .cal-v2 .tier-3 {background-color:#705b3d;color:#fff0d6}
+.dark .cal-v2 .tier-4 {background-color:#a78a59;color:#231b11}
+.dark .cal-v2 .tier-5 {background-color:#ddb979;color:#231b11}
+.cal-v2 .matrix-legend {display:flex;align-items:center;justify-content:flex-start;gap:6px;min-height:43px;margin:0 4px;font-size:12px;flex-wrap:wrap}
+.cal-v2 .matrix-legend>span:last-child {margin-left:auto}
+.cal-v2 .matrix-legend>div>span {width:10px;height:10px}
+.cal-v2 .calendar-summary {grid-template-columns:repeat(3,minmax(0,1fr));margin:0 3px;align-items:center;padding:15px 0;text-align:center}
+.cal-v2 .calendar-summary>div+div {border-left:1px solid var(--line)}
+.cal-v2 .calendar-summary>div {gap:3px}
+.cal-v2 .calendar-summary b {font-weight:650;gap:2px}
+.cal-help p {line-height:1.75;font-size:14px;margin:14px 0;color:var(--body)}
+.byeolharu .cal-recap {margin-top:12px;padding:0 16px}
+.cal-recap summary {cursor:pointer;font-size:15px;display:flex;gap:10px;align-items:center;font-weight:620;min-height:56px;list-style:none}
+.cal-recap summary::-webkit-details-marker {display:none}
+.cal-recap summary svg:last-child {margin-left:auto}
+.cal-recap[open] summary svg:last-child {transform:rotate(90deg)}
+.cal-recap .monthly-footprint {margin:0;padding:14px 0}
+.cal-recap summary:focus-visible,.cal-v2 button:focus-visible {outline:2px solid var(--accent);outline-offset:-2px}
+@media(max-width:360px){
+ .byeolharu .cal-v2.matrix-panel {padding-inline:5px}
+ .cal-v2 .calendar-summary span,.cal-v2 .matrix-legend {font-size:11px}
+ .cal-v2 .matrix-legend>div>span {width:8px;height:8px}
+}

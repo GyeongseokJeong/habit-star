@@ -1,3 +1,4 @@
+import { openRecap } from "./fixtures/open-recap";
 import { openHome } from "./fixtures/open-home";
 import { expect, test } from "@playwright/test";
 
@@ -37,8 +38,9 @@ for (const width of [320, 390, 430]) {
       await seedMonth(page);
       await expect(page.locator(".byeolharu")).toHaveClass(new RegExp(`(?:^| )${theme}(?: |$)`));
       await page.getByRole("tab", { name: "달력", exact: true }).click();
+      await openRecap(page);
       const matrix = page.locator(".matrix-panel.expanded");
-      const footprint = matrix.getByRole("region", { name: "11월의 발자취" });
+      const footprint = page.getByRole("region", { name: "11월의 발자취" });
       await expect(footprint).toContainText("총 8회 실천");
       const rows = footprint.getByRole("listitem");
       await expect(rows).toHaveCount(3);
@@ -52,7 +54,7 @@ for (const width of [320, 390, 430]) {
       await expect(footprint.getByRole("button")).toHaveCount(4);
       await expect(matrix.locator(".calendar-summary > div").first()).toContainText("3일");
       await expect(matrix.locator(".calendar-summary")).not.toContainText("별점");
-      await expect(matrix.locator(".calendar-footnote + .monthly-footprint")).toHaveCount(1);
+      await expect(page.locator(".cal-recap[open] .monthly-footprint")).toHaveCount(1);
       const weekly = page.getByRole("button", { name: "최근 7일 돌아보기", exact: true });
       const bounds = await footprint.boundingBox();
       expect(bounds!.height).toBeLessThanOrEqual(250);
@@ -79,17 +81,22 @@ test("selected month updates inline, preserves archived history, and does not sh
   await page.setViewportSize({ width: 390, height: 844 });
   await seedMonth(page);
   await page.getByRole("tab", { name: "달력", exact: true }).click();
+  await openRecap(page);
   await expect(page.getByRole("region", { name: "11월의 발자취" })).toContainText("총 8회 실천");
   await page.getByRole("button", { name: "이전 달" }).click();
+  await openRecap(page);
   const october = page.getByRole("region", { name: "10월의 발자취" });
   await expect(october).toContainText("총 1회 실천");
   await expect(october.getByRole("listitem")).toContainText("지난달의 습관");
   await expect(october.locator(".monthly-footprint-other")).toHaveCount(0);
   await page.getByRole("button", { name: "이전 달" }).click();
+  await openRecap(page);
   await expect(page.getByRole("region", { name: "9월의 발자취" })).toContainText("총 0회 실천");
   await expect(page.getByRole("region", { name: "9월의 발자취" })).toContainText("아직 실천 기록이 없어요.");
   await page.getByRole("button", { name: "다음 달" }).click();
+  await openRecap(page);
   await page.getByRole("button", { name: "다음 달" }).click();
+  await openRecap(page);
   await expect(page.getByRole("region", { name: "11월의 발자취" })).toContainText("총 8회 실천");
   await page.getByRole("button", { name: "다음 달" }).click();
   await expect(page.locator(".monthly-footprint")).toHaveCount(0);
@@ -100,6 +107,7 @@ test("long title and enlarged text do not overlap counts or overflow the calenda
   await page.setViewportSize({ width: 320, height: 844 });
   await seedMonth(page);
   await page.getByRole("tab", { name: "달력", exact: true }).click();
+  await openRecap(page);
   const footprint = page.getByRole("region", { name: "11월의 발자취" });
   await expect(footprint).toBeVisible();
   // Exercise enlarged text in the new read-only section, independent of the
