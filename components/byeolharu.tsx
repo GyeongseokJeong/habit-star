@@ -59,7 +59,8 @@ import {
   isScheduled,
   stats,
 } from "@/lib/habits/domain";
-import { calendarSummary } from "@/lib/habits/calendar-summary";
+import { CalendarFilter } from "./calendar-filter";
+import { calendarSummary, choiceKey, rate, type CalendarChoice } from "@/lib/habits/calendar-summary";
 import { dailyStarlight } from "@/lib/habits/daily-starlight";
 import { actualPracticeHistory, monthlyPracticeSummary } from "@/lib/habits/practice-statistics";
 import { buildHabitTimelines } from "@/lib/habits/habit-timeline";
@@ -966,7 +967,7 @@ function HabitCard({
 }
 
 function MonthlyMatrix({
-  month, book, expanded, onExpand,
+  month, book, expanded, onExpand, filter, onFilter,
   onMonthChange,
   today,
   history,
@@ -975,6 +976,8 @@ function MonthlyMatrix({
   onHabitTimeline,
   onTimelinePicker,
 }: {
+  filter: CalendarChoice|null;
+  onFilter: (value:CalendarChoice|null)=>void;
   expanded: boolean;
   onExpand: (open:boolean)=>void;
   month: Date;
@@ -995,6 +998,22 @@ function MonthlyMatrix({
     [history, year, index, today]);
   const keyMonth = dateKey(new Date(year,index,1)).slice(0,7);
   const stats = useMemo(()=>calendarSummary(history,book,keyMonth,today),[history,book,keyMonth,today]);
+  const [picking,setPicking]=useState(false);
+  const choices=useMemo(()=>{
+    const items=new Map<string,CalendarChoice>(stats.rows);
+    for(const h of history[today]??[]){
+      if(!book.daily(h.id,today)) items.set("daily:"+h.id,{id:h.id,title:h.title,icon:h.icon,kind:"daily"});
+    }
+    for(const id of book.definitions.keys()){
+      const d=book.definition(id,today);
+      if(!d?.rule||d.archived) continue;
+      const {title,icon}=d.settings;
+      items.set(d.rule.mode+":"+id,{id,title,icon,kind:d.rule.mode});
+    }
+    return [...items.values()];
+  },[stats,history,today,book]);
+  const row=filter?stats.rows.get(choiceKey(filter)):undefined;
+  const percent=filter?rate(row?.count??0,row?.planned??0):stats.percent;
   const [currentYear,currentMonth]=today.split("-").map(Number);
   const earlier=keyMonth<today.slice(0,7);
   const swipe=useRef<{x:number;y:number}|null>(null);
@@ -1010,7 +1029,16 @@ function MonthlyMatrix({
           <h3 aria-live="polite">{year}년 <strong>{index+1}월</strong></h3>
           <button aria-label="다음 달" disabled={!earlier} onClick={()=>move(1)}><ChevronRight size={17}/></button>
         </div>
+        <div className={filter?"cal-chip selected":"cal-chip"}>
+          <button aria-label={"습관 선택, "+(filter?.title??"전체 습관")} aria-haspopup="dialog" onClick={()=>setPicking(true)}>
+            <span>{filter?filter.icon+" "+filter.title:"전체 습관"}</span>{!filter&&<ChevronDown size={14}/>}
+          </button>
+          {filter&&<button aria-label="습관 필터 해제" onClick={()=>onFilter(null)}><X size={15}/></button>}
+        </div>
       </div>
+      {picking&&<Modal title="습관 선택" onClose={()=>setPicking(false)}>
+        <CalendarFilter value={filter} choices={choices} stats={stats} select={c=>{onFilter(c);setPicking(false);}}/>
+      </Modal>}
       {earlier && <button className="cal-return" onClick={()=>onMonthChange(new Date(currentYear,currentMonth-1,1))}>이번 달로</button>}
       <div className="calendar-grid weekday">
         {["월", "화", "수", "목", "금", "토", "일"].map((day) => (
@@ -1036,9 +1064,12 @@ function MonthlyMatrix({
         {Array.from({ length: count }, (_, i) => {
           const key = dateKey(new Date(year, index, i + 1));
           const light = dailyStarlight(key > today ? undefined : history[key], key);
-          const weeklyDay = stats.goalDays.has(key);
+          const weeklyDay = !filter && stats.goalDays.has(key);
+          const marked=row?.days.has(key);
+          const tier=filter?(marked?5:0):light.tier;
           const description = key > today
             ? "미래 날짜"
+            : filter ? filter.title+", "+(marked?(filter.kind==="limit"?"제한 행동 기록":"실천"):"실천 기록 없음")
             : light.state === "unrecorded"
               ? "기록 없음"
               : light.state === "rest"
@@ -1049,7 +1080,7 @@ function MonthlyMatrix({
               key={key}
               disabled={key > today}
               aria-label={`${index + 1}월 ${i + 1}일${key === today ? " 오늘" : ""}, ${description}${weeklyDay ? ", 주간 실천 기록" : ""}`}
-              className={`day-tile tier-${light.tier} ${key === today ? "today" : ""}`}
+              className={`day-tile tier-${tier} ${marked && filter?.kind==="limit"?"cal-limited":""} ${key === today ? "today" : ""}`}
               onClick={() => onDate(key)}
             >
               {i + 1}
@@ -1058,18 +1089,25 @@ function MonthlyMatrix({
           );
         })}
       </div>
+      {filter?<div className="matrix-legend">
+        <span>{filter.kind==="limit"?"● 기록한 날":"● 실천한 날"}</span>
+        <span>{filter.kind==="daily"?"일일 습관":filter.kind==="limit"?"주간 제한":"주간 목표"}</span>
+      </div>:
       <div className="matrix-legend" aria-label="일일 습관 달성률과 주간 목표 실천">
         <span>일일 달성률</span>
         <div>{[0,1,2,3,4,5].map(tier=><span key={tier} className={`tier-${tier}`} />)}</div>
         <span><b className="gold">✦</b> 주간 목표 실천</span>
-      </div>
+      </div>}
       <div className="calendar-summary">
-        <div><span>실천한 날</span><b>{stats.days}<small>일</small></b></div>
-        <div><span>총 실천</span><b>{stats.total}<small>회</small></b></div>
-        <div><span>일일 습관 달성률</span><b>{stats.percent===null?"—":stats.percent+"%"}</b></div>
+        <div><span>{filter?.kind==="limit"?"기록한 날":"실천한 날"}</span><b>{filter?row?.days.size??0:stats.days}<small>일</small></b></div>
+        <div><span>{filter?.kind==="daily"?"예정된 날":filter?.kind==="limit"?"기록 횟수":"총 실천"}</span><b>{filter?filter.kind==="daily"?row?.planned??0:row?.count??0:stats.total}<small>{filter?.kind==="daily"?"일":"회"}</small></b></div>
+        <div><span>{filter?"달성률":"일일 습관 달성률"}</span><b>{percent===null?"—":percent+"%"}</b></div>
       </div>
     </section>
-    {monthly.hasStarted && <details className="panel cal-recap" open={expanded} onToggle={e=>onExpand(e.currentTarget.open)}>
+    {filter && <button className="cal-record" id={"monthly-footprint-habit-"+filter.id} disabled={!timelineIds.has(filter.id)} onClick={()=>onHabitTimeline(filter.id)}>
+      <span>{filter.icon} {filter.title} 기록</span><small>{timelineIds.has(filter.id)?"날짜별 보기 ›":"기록 없음"}</small>
+    </button>}
+    {!filter && monthly.hasStarted && <details className="panel cal-recap" open={expanded} onToggle={e=>onExpand(e.currentTarget.open)}>
       <summary><ChartNoAxesColumn size={19} className="gold" aria-hidden="true"/>{index+1}월 결산<ChevronRight size={16} aria-hidden="true"/></summary>
         <section className="monthly-footprint" aria-labelledby="monthly-footprint-heading">
           <div className="monthly-footprint-header">
@@ -1198,6 +1236,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
     setReflectionOpen(false);
     setTimelineNav(null);
   }, [ready, nativeReminderNavigation]);
+  const [calendarFilter,setCalendarFilter]=useState<CalendarChoice|null>(null);
   const [reportOpen,setReportOpen]=useState(false);
   const [calendarHelp,setCalendarHelp]=useState(false);
   const [month, setMonth] = useState(new Date(2026, 10, 1));
@@ -1522,6 +1561,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
   };
   const today = app.snapshot?.day ?? "";
   const book = useMemo(()=>new WeeklyBook(app.snapshot?.state ?? {entities:{}}),[app.snapshot]);
+  useEffect(()=>{setCalendarFilter(null);},[scope,activeTab]);
   useEffect(()=>{setReportOpen(false);setCalendarHelp(false);setPastDate(null);},[scope,activeTab,month.getTime()]);
   const weeks = today ? book.weeks(weekStart(today),today) : [];
   const weeklyOnly = !habits.length && weeks.length>0;
@@ -2240,6 +2280,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
               {activeTab === "matrix" ? (
                 <>
                   <MonthlyMatrix
+                    key={scope} filter={calendarFilter} onFilter={c=>{setCalendarFilter(c);setReportOpen(false);}}
                     month={month} book={book} expanded={reportOpen} onExpand={setReportOpen}
                     onMonthChange={setMonth}
                     today={today}
