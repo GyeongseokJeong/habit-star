@@ -125,7 +125,7 @@ assert.ok(backScript.indexOf("dialog[open]") < backScript.indexOf(".byeolharu.re
   "A modal over the reflection must close before navigating to the calendar");
 const themeScript = javaStringConstant("READ_THEME_JS");
 
-function runBack({ dialog = null, confirmDialog = null, reflection = null, timeline = null, selected = null, interacted = false } = {}) {
+function runBack({ dialog = null, confirmDialog = null, reflection = null, timeline = null, recap = null, selected = null, interacted = false } = {}) {
   const clicks = [];
   const all = { click: () => clicks.push("all") };
   const guard = { __byeolharuBackInteraction: interacted };
@@ -135,6 +135,7 @@ function runBack({ dialog = null, confirmDialog = null, reflection = null, timel
       if (selector === "dialog[open]") return dialog;
       if (selector === ".byeolharu.reflection-layout") return reflection;
       if (selector === ".byeolharu.timeline-layout") return timeline;
+      if (selector === ".byeolharu .rec-page") return recap;
       if (selector === "[role=tab][aria-selected=true]") return selected;
       return null;
     },
@@ -166,6 +167,20 @@ assert.equal(runBack({ timeline: fromTimeline, selected: { id: "tab-matrix" } })
 assert.equal(fromTimeline.clicks, 1);
 assert.equal(runBack({ timeline: { querySelector: () => null } }).result, "handled",
   "Never exit when a timeline is open even if the return button is missing");
+// Cards and both recap levels share the React back button. The tab strip
+// is normally unmounted, but a visible tab must never steal the event either.
+const recapClicks = [];
+const recap = { querySelector: selector => selector === "#rec-back"
+  ? { click: () => recapClicks.push("back") } : null };
+for (const selected of [null, { id: "tab-matrix" }]) {
+  const result = runBack({ recap, selected });
+  assert.equal(result.result, "handled", "Back from a recap must not exit the app");
+  assert.deepEqual(result.clicks, [], "A recap must not switch to all habits");
+}
+assert.deepEqual(recapClicks, ["back", "back"], "Dispatch exactly one React back action per press");
+const pendingRecap = runBack({ recap: { querySelector: () => null }, selected: { id: "tab-matrix" } });
+assert.equal(pendingRecap.result, "handled");
+assert.deepEqual(pendingRecap.clicks, [], "Never leave a recap while its controls are mounting");
 const dialogClicks = [];
 const modal = {
   querySelector: selector => {
@@ -191,12 +206,17 @@ assert.deepEqual(dialogClicks, ["back"], "Account detail must return to its pare
 assert.equal(fromReflection.clicks, 1, "Dialog takes priority over reflection");
 assert.equal(runBack({ timeline: fromTimeline, dialog: { querySelector: () => ({ click: () => {} }) } }).result, "handled");
 assert.equal(fromTimeline.clicks, 1, "Picker takes priority over timeline");
+assert.equal(runBack({ recap, timeline: fromTimeline }).result, "handled");
+assert.equal(fromTimeline.clicks, 2, "Return from the timeline before leaving its recap");
+
+assert.equal(recapClicks.length, 2, "An overlaid screen must not also pop the recap");
 assert.ok(backScript.indexOf("dialog[open]") < backScript.indexOf(".byeolharu.timeline-layout"));
 assert.ok(backScript.indexOf(".byeolharu.timeline-layout") < backScript.indexOf("[role=tab][aria-selected=true]"));
 
-assert.equal(runBack({ dialog: { querySelector: selector => selector === ".modal-top button:last-child"
+assert.equal(runBack({ recap, dialog: { querySelector: selector => selector === ".modal-top button:last-child"
   ? { click: () => dialogClicks.push("close") } : null } }).result, "handled");
 assert.deepEqual(dialogClicks, ["back", "close"]);
+assert.equal(recapClicks.length, 2, "Back closes the dialog without leaving the recap");
 assert.equal(runBack({ dialog: { querySelector: () => null } }).result, "handled",
   "Missing modal controls must never fall through to exit");
 assert.ok(backScript.indexOf("dialog[open]") < backScript.indexOf(".byeolharu.reflection-layout"));
@@ -218,7 +238,7 @@ function runTheme(value) {
 assert.equal(runTheme("dark"), "dark");
 assert.equal(runTheme("light"), "light");
 assert.equal(runTheme(null), "unknown");
-console.log("Native back: dialog > reflection/timeline > routine tab > history > 2-second root exit, theme OK (not a device test)");
+console.log("Native back: dialog > reflection/timeline > recap > routine tab > history > 2-second root exit, theme OK (not a device test)");
 
 const widget = readFileSync(resolve(root, "native/widgets/ByeolharuWidgetProvider.java.template"), "utf8");
 const configActivity = readFileSync(resolve(root,"native/widgets/ByeolharuWidgetConfigActivity.java.template"),"utf8");

@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
+import { seedConstellationPoints } from "./fixtures/constellation-points";
 import { openHome } from "./fixtures/open-home";
-import { openRecap } from "./fixtures/open-recap";
 import { readFile } from "node:fs/promises";
 test.use({ timezoneId: "Asia/Seoul" });
 
@@ -8,9 +8,13 @@ const calendar = (page: Page) =>
   page.getByRole("tab", { name: "달력", exact: true }).click();
 const choose = (page: Page) =>
   page.getByRole("button", { name: /습관 선택,/ }).click();
-async function seed(page: Page, width: number) {
+async function seed(
+  page: Page,
+  width: number,
+  clock = "2026-12-20T12:00:00+09:00",
+) {
   await page.setViewportSize({ width, height: 840 });
-  await page.clock.setFixedTime(new Date("2026-12-20T12:00:00+09:00"));
+  await page.clock.setFixedTime(new Date(clock));
   await page.addInitScript(() => {
     const habits = Array.from({ length: 13 }, (_, i) => ({
       id: "id-" + i,
@@ -48,7 +52,7 @@ async function seed(page: Page, width: number) {
 for (const width of [320, 390, 430])
   test("filter, adjacent dates and clear " + width, async ({ page }, info) => {
     await seed(page, width);
-    await expect(page.locator(".cal-recap")).not.toHaveAttribute("open", "");
+    await expect(page.getByText(/12월 결산/)).toHaveCount(0);
     await expect(page.locator(".cal-v2 .day-tile.today")).toHaveCount(1);
     await expect(page.locator(".cal-v2 .weekday span").first()).toHaveText(
       "월",
@@ -88,13 +92,13 @@ for (const width of [320, 390, 430])
     await expect(dialog).not.toContainText("비공개 메모");
     await dialog.getByRole("button", { name: "닫기" }).click();
     await page.getByRole("button", { name: "습관 필터 해제" }).click();
-    await expect(page.locator(".cal-recap")).toBeVisible();
+    await expect(page.getByText(/12월 결산/)).toHaveCount(0);
   });
 test("download a 4:5 aggregate PNG without titles or memos", async ({
   page,
 }, info) => {
-  await seed(page, 390);
-  await openRecap(page);
+  await seed(page, 390, "2027-01-01T05:00:00+09:00");
+  await page.getByRole("button", { name: "12월 결산 보기" }).click();
   await page.evaluate(() => {
     const draw = CanvasRenderingContext2D.prototype.fillText;
     CanvasRenderingContext2D.prototype.fillText = function (...args) {
@@ -103,11 +107,12 @@ test("download a 4:5 aggregate PNG without titles or memos", async ({
       draw.apply(this, args);
     };
   });
-  await page.getByRole("button", { name: "월 결산 카드 만들기" }).click();
+  await page.getByRole("button", { name: "결산 카드 만들기" }).click();
   const save = page.getByRole("button", { name: "이미지 저장" });
   await expect(save).toBeEnabled();
   const drawn = await page.locator("body").getAttribute("data-drawn");
-  expect(drawn).toContain("2026년 12월");
+  expect(drawn).toContain("2026년 겨울");
+  expect(drawn).toContain("12월, 나의 별자리");
   expect(drawn).not.toMatch(/물 마시기|개인 습관|비공개 메모/);
   await page
     .locator(".cal-share")
@@ -225,4 +230,168 @@ test("horizontal touch changes month, vertical motion preserves selection and re
   await page.getByRole("button", { name: "달력으로 돌아가기" }).click();
   await expect(page.locator(".cal-review-link")).toBeFocused();
   await expect(page.locator(".cal-month")).toContainText("11월");
+});
+
+test("record midnight does not prematurely close the month or year", async ({
+  page,
+}) => {
+  await seed(page, 320, "2027-01-01T04:59:59+09:00");
+  await expect(page.locator(".cal-month")).toContainText("12월");
+  await expect(page.locator(".rec-entry")).toHaveCount(0);
+});
+test("closed month, year chart, yearly export, return and archived access", async ({
+  page,
+}, info) => {
+  await seed(page, 320, "2027-01-01T05:01:00+09:00");
+  const month = page.getByRole("button", {
+    name: "12월 결산 보기",
+    exact: true,
+  });
+  const back = page.getByRole("button", { name: "뒤로 가기", exact: true });
+  await month.click();
+  await expect(page.locator(".rec-art")).toContainText("12월의 별빛");
+  await expect(page.locator(".monthly-footprint")).toBeHidden();
+  await page.screenshot({
+    path: info.outputPath("monthly.png"),
+    fullPage: true,
+  });
+  await page.getByRole("button", { name: "2026년 연간 결산 보기" }).click();
+  await expect(page.locator(".rec-chart button")).toHaveCount(12);
+  await expect(page.locator(".rec-chart button:disabled")).toHaveCount(11);
+  await expect(page.locator(".rec-chart .peak")).toHaveText("12");
+  await expect(page.locator(".rec-metrics")).toContainText("16일");
+  await page.screenshot({
+    path: info.outputPath("annual.png"),
+    animations: "disabled",
+    fullPage: true,
+  });
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  await page.getByRole("button", { name: "결산 카드 만들기" }).click();
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "이미지 저장" }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toBe("byeolharu-year-2026.png");
+  const png = await readFile(await file.path());
+  expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1080, 1350]);
+  await back.click();
+  await page.locator(".rec-chart .peak").click();
+  await page.getByText("습관별 상세 기록").click();
+  await expect(page.locator(".monthly-footprint")).toBeVisible();
+  const habit = page.locator("button.monthly-footprint-row").first();
+  await habit.click();
+  await page.getByRole("button", { name: "결산으로 돌아가기" }).click();
+  await expect(habit).toBeFocused();
+  await back.click();
+  await expect(page.locator(".rec-chart")).toBeVisible();
+  await back.click();
+  await expect(page.locator(".rec-art")).toContainText("12월의 별빛");
+  await back.click();
+  await expect(page.locator(".cal-month")).toContainText("1월");
+  await expect(page.locator(".rec-entry")).toHaveCount(0);
+  await page.reload();
+  await calendar(page);
+  await expect(page.locator(".rec-entry")).toHaveCount(0);
+  await page.getByRole("button", { name: "이전 달" }).click();
+  await expect(month).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "2026년 연간 결산 보기" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "이전 달" }).click();
+  await expect(
+    page.getByRole("button", { name: "11월 결산 보기" }),
+  ).toHaveCount(0);
+});
+
+test("all annual month controls keep 44px targets on mobile", async ({
+  page,
+}, info) => {
+  await seed(page, 320, "2027-01-01T09:00:00+09:00");
+  await seedConstellationPoints(page, 12, "whale");
+  await calendar(page);
+  await page.getByRole("button", { name: "2026년 연간 결산 보기" }).click();
+  const chart = page.locator(".rec-chart");
+  const buttons = chart.getByRole("button");
+  await expect(buttons).toHaveCount(12);
+  for (const width of [320, 390, 430]) {
+    await page.setViewportSize({ width, height: 840 });
+    const bounds = await buttons.evaluateAll((nodes) =>
+      nodes.map((node) => {
+        const { width, height, left, right, top, bottom } =
+          node.getBoundingClientRect();
+        return { width, height, left, right, top, bottom };
+      }),
+    );
+    for (const [i, box] of bounds.entries()) {
+      expect(box.width).toBeGreaterThanOrEqual(44);
+      expect(box.height).toBeGreaterThanOrEqual(44);
+      expect(box.left).toBeGreaterThanOrEqual(0);
+      expect(box.right).toBeLessThanOrEqual(width);
+      const previous = bounds[i - 1];
+      if (previous)
+        expect(box.top >= previous.bottom || box.left >= previous.right).toBe(
+          true,
+        );
+    }
+    expect(await chart.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+      true,
+    );
+    await chart.screenshot({
+      path: info.outputPath("annual-" + width + ".png"),
+      animations: "disabled",
+    });
+  }
+  await page.setViewportSize({ width: 320, height: 840 });
+  for (const month of [11, 12]) {
+    await buttons.nth(month - 1).click();
+    await expect(page.locator(".rec-art")).toContainText(month + "월의 별빛");
+    await page.getByRole("button", { name: "뒤로 가기", exact: true }).click();
+  }
+});
+
+test("annual artwork selection changes only the card, and a missing seasonal layer can be retried", async ({
+  page,
+}, info) => {
+  await seed(page, 390, "2027-01-01T09:00:00+09:00");
+  await seedConstellationPoints(page, 12, "whale");
+  await calendar(page);
+  await page.getByRole("button", { name: "2026년 연간 결산 보기" }).click();
+  const metrics = await page.locator(".rec-metrics").innerText();
+  await expect(page.locator(".rec-collections>div")).toHaveCount(2);
+  await page.getByRole("button", { name: "결산 카드 만들기" }).click();
+  const save = page.getByRole("button", { name: "이미지 저장" });
+  await expect(save).toBeEnabled();
+  const options = page.locator(".rec-options");
+  await expect(
+    options.getByRole("button", { name: "별빛 사슴" }),
+  ).toHaveAttribute("aria-pressed", "true");
+  const canvas = page.locator(".cal-share canvas");
+  const original = await canvas.getAttribute("aria-label");
+  const sample = () =>
+    canvas.evaluate((el: HTMLCanvasElement) =>
+      el.toDataURL().slice(80000, 80150),
+    );
+  const deer = await sample();
+  await options.getByRole("button", { name: "은하 고래" }).click();
+  await expect(save).toBeEnabled();
+  expect(await sample()).not.toBe(deer);
+  await expect(canvas).toHaveAttribute("aria-label", original!);
+  await page.screenshot({
+    path: info.outputPath("year-card.png"),
+    fullPage: true,
+  });
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".rec-art")).toContainText("별빛 사슴");
+  expect(await page.locator(".rec-metrics").innerText()).toBe(metrics);
+  await page.locator(".rec-chart .peak").click();
+  await page.route("**/assets/recap/winter.webp", (route) => route.abort(), {
+    times: 1,
+  });
+  await page.getByRole("button", { name: "결산 카드 만들기" }).click();
+  await expect(save).toBeDisabled();
+  await page.getByRole("button", { name: "다시 시도", exact: true }).click();
+  await expect(save).toBeEnabled();
 });
