@@ -1342,8 +1342,11 @@ html[data-byeolharu-theme="dark"] .byeolharu.light .closing-copy p { color: #e1d
   flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
   font-size: 14px;
   font-weight: 600;
 }
@@ -5548,6 +5551,8 @@ html[data-byeolharu-theme="dark"] .byeolharu.light .closing-copy p { color: #e1d
   flex-wrap: wrap;
   gap: 2px 6px;
 }
+.wh-count > span, .wh-count em, .wh-badge { word-break: keep-all; }
+.wh-count em { flex-wrap: nowrap; }
 .wh-title strong { font-size: 15px; line-height: 1.4; }
 .wh-badge {
   font-size: 11px;
