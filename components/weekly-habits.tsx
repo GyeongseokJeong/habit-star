@@ -221,6 +221,8 @@ export function WeeklySection({
     const checked = achieved || (rule.once && daily > 0);
     const activity = goal ? "" : limitActivity(settings.title);
     const state = homeWeekStatus(w);
+    const firstWeek = !goal && w.partial ? "첫 주는 기록만" : "";
+    const summary = [state, firstWeek].filter(Boolean).join(", ");
     const statusId = descriptionPrefix + "-" + habit;
     const label = readOnly ? "목표 달성" : checked ? "오늘 기록 취소" : goal ? (rule.once ? "실천하기" : "1회 추가") :
       activity ? activity + (rule.once ? "한 날 기록" : " 1회 기록") : "1회 기록";
@@ -233,7 +235,7 @@ export function WeeklySection({
         }}
         onBlur={event => { if (event.relatedTarget) focusAfterMove.current = null; }}>
         <button type="button" className="wh-name" data-weekly-detail={habit}
-          aria-label={`${settings.title}, ${ruleLabel(rule)}, 현재 ${w.count}${ruleUnit(rule)}, ${state}, 오늘 ${daily}회, 날짜별 기록 보기`}
+          aria-label={`${settings.title}, ${ruleLabel(rule)}, 현재 ${w.count}${ruleUnit(rule)}, ${summary}, 오늘 ${daily}회, 날짜별 기록 보기`}
           onClick={() => open({ type: "detail", habit, date: today })}>
           <span className="wh-icon" aria-hidden="true">{settings.icon}</span>
           <span className="wh-info">
@@ -247,6 +249,7 @@ export function WeeklySection({
                 {w.status === "over" && <CircleAlert size={13} aria-hidden="true" />}
                 {state}
               </em>
+              {firstWeek && <span>{firstWeek}</span>}
               {!rule.once && daily > 0 && <span>오늘 {daily}회</span>}
             </small>
             {goal && !compact && w.count < rule.n && rule.n <= 7 && (
@@ -257,7 +260,7 @@ export function WeeklySection({
             {w.next && <small>다음 주부터 {ruleLabel(w.next.rule)}</small>}
           </span>
         </button>
-        <span hidden id={statusId}>{ruleLabel(rule, settings.title)}, 현재 {w.count}{ruleUnit(rule)}, {state}, 오늘 {daily}회</span>
+        <span hidden id={statusId}>{ruleLabel(rule, settings.title)}, 현재 {w.count}{ruleUnit(rule)}, {summary}, 오늘 {daily}회</span>
         {readOnly && !held.has(habit) ? (
           <span className="wh-check wh-finished" aria-hidden="true"><span><Check size={16} strokeWidth={2.7} /></span></span>
         ) : <button type="button" className={"wh-action " + (goal ? "wh-check" : "wh-log")}
