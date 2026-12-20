@@ -17,6 +17,7 @@ for (const width of [320, 390, 430]) {
       await expect(page.locator(".habit-sample-badge")).toHaveCount(0);
       await expect(page.locator(".metrics")).toBeVisible();
       await expect(page.locator(".tabs [role=tab]")).toHaveCount(5);
+      await expect(page.getByRole("group", { name: "첫 습관 추천" })).toHaveAccessibleDescription(/내 일정/);
       await expect(page.locator(".first-habit-choices [role=group] button")).toHaveCount(3);
       await page.getByRole("button", { name:"독서 20분",exact:true }).click();
       const editor = page.getByRole("dialog", { name: "나를 위한 새로운 습관" });
@@ -31,6 +32,8 @@ for (const width of [320, 390, 430]) {
       await expect(card).toBeVisible();
       await expect(card.locator(".habit-sample-badge")).toHaveCount(0);
       await expect(card.locator(".daily-check")).toHaveCount(1);
+      await expect(card.locator(".daily-check")).toBeFocused();
+      await expect(page.locator("#first-habit-guide")).toHaveCount(0);
       await card.getByRole("button", { name: "독서 20분 실천하기" }).click();
       await expect(page.getByRole("button", { name: "완료한 습관 1개", exact: true })).toHaveAttribute("aria-expanded", "false");
       await expect(page.locator(".home-undo")).toContainText("첫 실천이에요! 작은 시작이 빛나요.");
@@ -109,6 +112,7 @@ test("dismiss a suggested draft without creating any records, even after reload"
   await page.getByRole("button", {name:"물 마시기",exact:true}).click();
   await page.keyboard.press("Escape");
   await expect(page.locator(".first-habit-choices")).toBeVisible();
+  await expect(page.getByRole("button", { name: "물 마시기", exact: true })).toBeFocused();
   await expect(page.locator(".first-habit-hint")).toHaveCount(0);
   await expect(page.locator(".habit-card")).toHaveCount(cardsBefore);
   await page.reload();
