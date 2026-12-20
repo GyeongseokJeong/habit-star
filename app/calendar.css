@@ -95,3 +95,10 @@ li:first-child .cal-meter i {background:var(--accent)}
 .cal-share div button {background:var(--control-bg);margin:4px}
 .cal-share canvas {margin:0 auto;max-width:100%;width:300px;border-radius:14px}
 .cal-share p {font-size:13px;color:var(--body);margin:8px 0}
+.light .cal-v2 .tier-1,.light .cal-v2 .tier-2,.light .cal-v2 .tier-3 {color:#403822}
+.light .cal-v2 .tier-5 {background:#906929;color:white}
+.cal-v2 .wh-dot {color:inherit;line-height:1.1}
+.cal-v2 .cal-chip button:focus-visible {border-radius:22px}
+.cal-v2 .cal-chip.selected button:focus-visible {outline-color:var(--selection-fg)}
+.cal-v2 .calendar-summary b {font-variant-numeric:tabular-nums}
+.cal-day-week p {white-space:pre-wrap}

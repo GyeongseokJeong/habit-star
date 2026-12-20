@@ -30,7 +30,10 @@ export function CalendarDay({
       (!filter || (filter.kind === "daily" && filter.id === h.id)) &&
       !book.daily(h.id, day),
   );
-  const light = dailyStarlight(daily?.length ? daily : undefined, day);
+  const light = dailyStarlight(
+    filter && !daily?.length ? undefined : daily,
+    day,
+  );
   const weekly = [...book.definitions.keys()].flatMap((id) => {
     const row = book.daily(id, day),
       d = book.definition(id, day);
