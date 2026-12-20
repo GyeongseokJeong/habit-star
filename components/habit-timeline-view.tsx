@@ -30,9 +30,10 @@ function TimelineRecord({ record }: { record: HabitTimelineRecord }) {
   );
 }
 
-export function HabitTimelineView({ habit, originMonth, onBack, onPick }: {
+export function HabitTimelineView({ habit, originMonth, fromRecap, onBack, onPick }: {
   habit: HabitTimeline | undefined;
   originMonth: string;
+  fromRecap?: boolean;
   onBack: () => void;
   onPick: () => void;
 }) {
@@ -52,8 +53,8 @@ export function HabitTimelineView({ habit, originMonth, onBack, onPick }: {
   return (
     <section className="habit-timeline" aria-labelledby="habit-timeline-heading">
       <header className="habit-timeline-header">
-        <button type="button" id="habit-timeline-back" className="weekly-reflection-back" onClick={onBack} aria-label="달력으로 돌아가기">
-          <ArrowLeft size={18} aria-hidden="true" /> 달력으로
+        <button type="button" id="habit-timeline-back" className="weekly-reflection-back" onClick={onBack} aria-label={fromRecap ? "결산으로 돌아가기" : "달력으로 돌아가기"}>
+          <ArrowLeft size={18} aria-hidden="true" /> {fromRecap ? "결산으로" : "달력으로"}
         </button>
         <h1 id="habit-timeline-heading">습관별 기록</h1>
       </header>

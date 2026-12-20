@@ -110,3 +110,11 @@ test("month card accepts only a four-digit year and a valid two-digit month", as
   assert.equal(calls.length, 0);
   assert.equal(await saveStarlightPngOnAndroid(png,"byeolharu-month-2026-12.png"),"gallery");
 });
+test("annual PNG keeps the exact year-only filename contract", async () => {
+  const { calls } = fixture();
+  for (const year of ["26", "20261", "../2026", "2026-12"]) {
+    await assert.rejects(saveStarlightPngOnAndroid(png, "byeolharu-year-" + year + ".png"));
+  }
+  assert.equal(calls.length, 0);
+  assert.equal(await saveStarlightPngOnAndroid(png, "byeolharu-year-2026.png"), "gallery");
+});

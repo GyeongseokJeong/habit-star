@@ -59,7 +59,9 @@ import {
   isScheduled,
   stats,
 } from "@/lib/habits/domain";
-import { CalendarRecap, type RecapSource } from "./calendar-recap";
+import { RecapEntries, RecapPage } from "./recap-page";
+import { closedPeriod } from "@/lib/habits/recap";
+import { CalendarFootprint, type RecapSource } from "./calendar-recap";
 import { CalendarDay } from "./calendar-day";
 import { CalendarWeeks } from "./calendar-weeks";
 import { CalendarFilter } from "./calendar-filter";
@@ -970,6 +972,7 @@ function HabitCard({
 }
 
 function MonthlyMatrix({
+  scope, onRecap,
   month,
   book,
   source,
@@ -985,6 +988,7 @@ function MonthlyMatrix({
   onHabitTimeline,
   onTimelinePicker,
 }: {
+  scope:string; onRecap:(period:string)=>void;
   source: RecapSource | null;
   filter: CalendarChoice | null;
   onFilter: (value: CalendarChoice | null) => void;
@@ -1079,6 +1083,12 @@ function MonthlyMatrix({
         </div>
         {picking && (
           <Modal title="습관 선택" onClose={() => setPicking(false)}>
+            <button className="rec-stats" onClick={()=>{
+              onFilter(null);
+              onExpand(true);
+              setPicking(false);
+              requestAnimationFrame(()=>document.getElementById("cal-stats")?.focus());
+            }}><ChartNoAxesColumn size={17}/>습관별 통계</button>
             <CalendarFilter
               value={filter}
               choices={choices}
@@ -1238,20 +1248,22 @@ function MonthlyMatrix({
           <small>{timelineIds.has(filter.id) ? "날짜별 보기 ›" : "기록 없음"}</small>
         </button>
       )}
-      {!filter && source && today && keyMonth <= today.slice(0, 7) && (
+      {!filter && source && today && keyMonth <= today.slice(0,7) && (
+        <RecapEntries scope={scope} source={source} stats={stats} history={history}
+          book={book} today={today} month={keyMonth} onOpen={onRecap}/>
+      )}
+      {!filter && expanded && (
         <details
           className="panel cal-recap"
           open={expanded}
           onToggle={(e) => onExpand(e.currentTarget.open)}
         >
-          <summary>
+          <summary id="cal-stats">
             <ChartNoAxesColumn size={19} className="gold" aria-hidden="true" />
-            {index + 1}월 결산
+            습관별 통계
             <ChevronRight size={16} aria-hidden="true" />
           </summary>
-          {expanded && (
-            <CalendarRecap
-              source={source}
+            <CalendarFootprint
               month={keyMonth}
               today={today}
               stats={stats}
@@ -1264,7 +1276,6 @@ function MonthlyMatrix({
                 window.scrollTo(0, 0);
               }}
             />
-          )}
         </details>
       )}
     </>
@@ -1352,8 +1363,10 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
     setConstellationPage(null);
     setReflectionOpen(false);
     setTimelineNav(null);
+    setRecapNav(null);
   }, [ready, nativeReminderNavigation]);
   const [calendarSelection,setCalendarSelection]=useState<{owner:string;choice:CalendarChoice}|null>(null);
+  const [recapNav,setRecapNav]=useState<{owner:string;periods:string[];scroll:number}|null>(null);
   const [reportOpen,setReportOpen]=useState(false);
   const [calendarHelp,setCalendarHelp]=useState(false);
   const [month, setMonth] = useState(new Date(2026, 10, 1));
@@ -1802,11 +1815,34 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
     }, snapshot.state), snapshot.habits, snapshot.day,book);
   }, [activeTab, routineReady, app.snapshot,book]);
   const timelineIds = useMemo(() => new Set(timelineHabits.map(habit => habit.id)), [timelineHabits]);
+  const period=recapNav?.owner===scope && activeTab==="matrix" && routineReady
+    ? recapNav.periods.at(-1) : undefined;
+  const recap=period && closedPeriod(period,today)?period:null;
+  useEffect(()=>{setRecapNav(null)},[scope,activeTab]);
+  const openRecap=(next:string)=>{
+    if(!closedPeriod(next,today))return;
+    const stack=recapNav?.owner===scope?recapNav.periods:[];
+    const prior=next.length===4?stack.indexOf(next):-1;
+    setRecapNav({owner:scope,periods:prior<0?[...stack,next]:stack.slice(0,prior+1),
+      scroll:recapNav?.scroll??window.scrollY});
+    window.scrollTo(0,0);
+    requestAnimationFrame(()=>document.getElementById("rec-back")?.focus());
+  };
+  const backRecap=()=>{
+    if(!recapNav)return;
+    const periods=recapNav.periods.slice(0,-1);
+    setRecapNav(periods.length?{...recapNav,periods}:null);
+    requestAnimationFrame(()=>{
+      const target=document.getElementById(periods.length?"rec-back":"rec-"+recap);
+      (target??document.getElementById("cal-filter"))?.focus({preventScroll:true});
+      window.scrollTo(0,periods.length?0:recapNav.scroll);
+    });
+  };
   const timeline = timelineNav?.scope === scope && activeTab === "matrix" && routineReady ? timelineNav : null;
   const timelineOpen = timeline?.habitId != null;
   const openTimeline = (habitId: string | null = null) => {
     setTimelineNav({
-      scope, originMonth: dateKey(month).slice(0, 7),
+      scope, originMonth: recap??dateKey(month).slice(0, 7),
       originControl: habitId ? `monthly-footprint-habit-${habitId}` : "monthly-footprint-timeline",
       originScroll: window.scrollY, habitId, pickerOpen: !habitId,
     });
@@ -1815,7 +1851,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
     if (!timeline) return;
     timelineReturn.current = { control: timeline.originControl, scroll: timeline.originScroll };
     const [year, monthNumber] = timeline.originMonth.split("-").map(Number);
-    setMonth(new Date(year, monthNumber - 1, 1));
+    if(!recap)setMonth(new Date(year, monthNumber - 1, 1));
     setTimelineNav(null);
   };
   const closeTimelinePicker = () => {
@@ -1942,6 +1978,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
     tabChosenManually.current = true;
     setReflectionOpen(false);
     setTimelineNav(null);
+    setRecapNav(null);
     setActiveTab(result.habit.anytime ? "all" : result.habit.timeGroup);
     setNativeDetailOrigin({ scope, day: today });
     setDetailId(result.habit.id);
@@ -2202,14 +2239,14 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
           <nav className="desktop-nav" aria-label="주 메뉴">
             <button
               className={activeTab !== "matrix" ? "active" : ""}
-              onClick={() => { tabChosenManually.current = true; setReflectionOpen(false); setTimelineNav(null); setActiveTab("all"); }}
+              onClick={() => { tabChosenManually.current = true; setReflectionOpen(false); setTimelineNav(null); setRecapNav(null); setActiveTab("all"); }}
             >
               <Sun size={16} />
               오늘의 습관
             </button>
             <button
               className={activeTab === "matrix" ? "active" : ""}
-              onClick={() => { tabChosenManually.current = true; setReflectionOpen(false); setTimelineNav(null); setActiveTab("matrix"); }}
+              onClick={() => { tabChosenManually.current = true; setReflectionOpen(false); setTimelineNav(null); setRecapNav(null); setActiveTab("matrix"); }}
             >
               <LayoutGrid size={16} />
               나의 별 기록
@@ -2241,7 +2278,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
           </div>
         </div>
       </header>
-      <main id="main" className={`main-container ${reflectionOpen ? "reflection-main" : ""} ${timelineOpen ? "timeline-main" : ""}`}>
+      <main id="main" className={`main-container ${reflectionOpen ? "reflection-main" : ""} ${timelineOpen || recap ? "timeline-main" : ""}`}>
         {app.online && app.syncPhase && !reflectionOpen && activeTab !== "matrix" && !storageWarning && app.errorSource !== "storage" && (
           <StarlightSyncProgress phase={app.syncPhase} />
         )}
@@ -2252,10 +2289,22 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
           <HabitTimelineView
             key={timeline.habitId}
             habit={timelineHabits.find(habit => habit.id === timeline.habitId)}
-            originMonth={timeline.originMonth}
+            originMonth={timeline.originMonth} fromRecap={!!recap}
             onBack={closeTimeline}
             onPick={() => setTimelineNav({ ...timeline, pickerOpen: true })}
           />
+        ) : recap && app.snapshot ? (
+          <RecapPage key={scope+":"+recap} period={recap} scope={scope}
+            today={today} history={allHistory} book={book}
+            source={{state:app.snapshot.state,growth,nativeSave,nativeShare}}
+            restoreDetails={!!timelineReturn.current}
+            onBack={backRecap} onOpen={openRecap} timelineIds={timelineIds}
+            onHabitTimeline={openTimeline} onTimelinePicker={()=>openTimeline()}
+            onFilter={choice=>{
+              const [y,m]=recap.split("-").map(Number);
+              setRecapNav(null);setReportOpen(false);setCalendarFilter(choice);
+              setMonth(new Date(y,m-1,1));window.scrollTo(0,0);
+            }}/>
         ) : reflectionOpen ? (
           <WeeklyReflectionView
             reflection={weeklyReflection}
@@ -2412,7 +2461,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
             >
               {activeTab === "matrix" ? (
                 <>
-                  <MonthlyMatrix
+                  <MonthlyMatrix scope={scope} onRecap={openRecap}
                     key={scope} filter={calendarFilter} onFilter={c=>{setCalendarFilter(c);setReportOpen(false);}}
                     source={app.snapshot?{state:app.snapshot.state,growth,nativeSave,nativeShare}:null}
                     month={month} book={book} expanded={reportOpen} onExpand={setReportOpen}
