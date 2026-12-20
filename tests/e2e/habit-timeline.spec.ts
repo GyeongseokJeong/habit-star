@@ -1,3 +1,4 @@
+import { openRecap } from "./fixtures/open-recap";
 import { openHome } from "./fixtures/open-home";
 import { expect, test, type Page } from "@playwright/test";
 
@@ -36,6 +37,7 @@ async function seed(page: Page, theme = "light") {
   await expect(page.getByRole("button", { name: "새 습관 추가", exact: true })).toBeEnabled();
   await expect(page.locator(".byeolharu")).toHaveClass(new RegExp(`(?:^| )${theme}(?: |$)`));
   await page.getByRole("tab", { name: "달력", exact: true }).click();
+  await openRecap(page);
 }
 
 async function localState(page: Page) {
@@ -59,6 +61,7 @@ for (const width of [320, 390, 430]) {
       const stateBefore = await localState(page);
       expect(stateBefore).toBeTruthy();
       await context.setOffline(true);
+      await openRecap(page);
       const row = page.getByRole("button", { name: `${readingTitle} 3회, 습관별 기록 보기`, exact: true });
       await row.scrollIntoViewIfNeeded();
       const scroll = await page.evaluate(() => window.scrollY);
@@ -102,6 +105,7 @@ test("older calendar anchors the history, picker switches to archived or distinc
   await page.setViewportSize({ width: 390, height: 844 });
   await seed(page);
   await page.getByRole("button", { name: "이전 달" }).click();
+  await openRecap(page);
   await page.getByRole("button", { name: /이전 독서 이름.*습관별 기록 보기/ }).click();
   const timeline = page.locator(".habit-timeline");
   await expect(timeline.getByRole("heading", { name: "2026년 10월" })).toBeVisible();
@@ -120,6 +124,7 @@ test("older calendar anchors the history, picker switches to archived or distinc
   await timeline.getByRole("button", { name: "달력으로 돌아가기" }).click();
   await expect(page.getByRole("region", { name: "10월의 발자취" })).toBeVisible();
   await page.getByRole("button", { name: "이전 달" }).click();
+  await openRecap(page);
   const september = page.getByRole("region", { name: "9월의 발자취" });
   await expect(september).toContainText("총 0회 실천");
   const link = september.getByRole("button", { name: "습관별 기록 보기", exact: true });
@@ -135,6 +140,7 @@ test("untouched demo has no timeline entry", async ({ page }) => {
   await openHome(page);
   await expect(page.getByRole("button", { name: "새 습관 추가", exact: true })).toBeEnabled();
   await page.getByRole("tab", { name: "달력", exact: true }).click();
+  await openRecap(page);
   await expect(page.locator(".monthly-footprint")).toContainText("총 0회 실천");
   await expect(page.locator(".monthly-footprint").getByRole("button")).toHaveCount(0);
 });

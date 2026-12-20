@@ -1,3 +1,4 @@
+import { openRecap } from "./fixtures/open-recap";
 import { previousInstall } from "./fixtures/previous-install";
 import { openHome } from "./fixtures/open-home";
 import { expect, test } from "@playwright/test";
@@ -24,6 +25,7 @@ test("calendar intensity reflects scheduled habits, not only recorded ratings", 
   });
   await openHome(page);
   await page.getByRole("tab", { name: "달력", exact: true }).click();
+  await openRecap(page);
   const today = page.getByRole("button", { name: /11월 28일 오늘, 1\/8 실천, 하루 별빛 12\.5%/ });
   await expect(today).toHaveClass(/tier-1/);
   await expect(page.getByRole("button", { name: /11월 25일, 4\/8 실천.*하루 별빛 50%/ })).toHaveClass(/tier-3/);
@@ -51,6 +53,7 @@ test("actual home, streak and calendar exclude prefilled demo completion without
   await expect(completion).toHaveText("0/ 1");
   await expect(metrics.locator(".metric").nth(1).locator(".metric-value")).toHaveText("0일");
   await page.getByRole("tab", { name: "달력", exact: true }).click();
+  await openRecap(page);
   const date = page.getByRole("button", { name: /12월 8일 오늘, 0\/1 실천, 하루 별빛 0%/ });
   await expect(date).toHaveClass(/tier-0/);
   await expect(page.locator(".calendar-summary > div").first()).toContainText("0일");
@@ -79,6 +82,7 @@ test("actual home, streak and calendar exclude prefilled demo completion without
   await expect(growth.locator(".constellation-growth-numbers strong")).toHaveText("2점");
   await growth.getByRole("button", { name: "닫기", exact: true }).click();
   await page.getByRole("tab", { name: "달력", exact: true }).click();
+  await openRecap(page);
   const verified = page.getByRole("button", { name: /12월 8일 오늘, 1\/2 실천, 하루 별빛 50%/ });
   await expect(verified).toHaveClass(/tier-3/);
   await expect(page.locator(".calendar-summary > div").first()).toContainText("1일");
@@ -94,6 +98,7 @@ test("actual home, streak and calendar exclude prefilled demo completion without
   await demo.locator(".daily-check").click();
   await expect(completion).toHaveText("0/ 2");
   await page.getByRole("tab", { name: "달력", exact: true }).click();
+  await openRecap(page);
   await expect(footprint).toContainText("총 0회 실천");
   await expect(footprint.getByRole("listitem")).toHaveCount(0);
 });

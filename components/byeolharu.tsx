@@ -33,6 +33,8 @@ import {
   ChevronRight,
   Clock3,
   LayoutGrid,
+  Info,
+  ChartNoAxesColumn,
   Leaf,
   Moon,
   Pencil,
@@ -57,6 +59,7 @@ import {
   isScheduled,
   stats,
 } from "@/lib/habits/domain";
+import { calendarSummary } from "@/lib/habits/calendar-summary";
 import { dailyStarlight } from "@/lib/habits/daily-starlight";
 import { actualPracticeHistory, monthlyPracticeSummary } from "@/lib/habits/practice-statistics";
 import { buildHabitTimelines } from "@/lib/habits/habit-timeline";
@@ -963,7 +966,7 @@ function HabitCard({
 }
 
 function MonthlyMatrix({
-  month, book,
+  month, book, expanded, onExpand,
   onMonthChange,
   today,
   history,
@@ -972,6 +975,8 @@ function MonthlyMatrix({
   onHabitTimeline,
   onTimelinePicker,
 }: {
+  expanded: boolean;
+  onExpand: (open:boolean)=>void;
   month: Date;
   book: WeeklyBook;
   onMonthChange: (date: Date) => void;
@@ -988,15 +993,11 @@ function MonthlyMatrix({
     offset = new Date(year, index, 1).getDay();
   const monthly = useMemo(() => monthlyPracticeSummary(history, year, index, today),
     [history, year, index, today]);
+  const keyMonth = dateKey(new Date(year,index,1)).slice(0,7);
+  const stats = useMemo(()=>calendarSummary(history,book,keyMonth,today),[history,book,keyMonth,today]);
   return (
-    <section className="panel matrix-panel expanded">
-      <div className="section-label">
-        <span>
-          <LayoutGrid size={16} />
-          실천 달력
-        </span>
-        <span className="tiny-label">MY LITTLE GALAXY</span>
-      </div>
+    <>
+    <section aria-label="실천 달력" className="panel matrix-panel expanded cal-v2">
       <div className="calendar-heading">
         <h3>
           {year}년 <strong>{index + 1}월</strong>
@@ -1030,7 +1031,7 @@ function MonthlyMatrix({
         {Array.from({ length: count }, (_, i) => {
           const key = dateKey(new Date(year, index, i + 1));
           const light = dailyStarlight(key > today ? undefined : history[key], key);
-          const weeklyDay = book.days.has(key) && [...book.definitions.keys()].some(id=>!!book.daily(id,key)?.count);
+          const weeklyDay = stats.goalDays.has(key);
           const description = key > today
             ? "미래 날짜"
             : light.state === "unrecorded"
@@ -1053,32 +1054,25 @@ function MonthlyMatrix({
           );
         })}
       </div>
-      <div className="matrix-legend" aria-label="예정된 습관 전체 기준 하루 별빛">
-        <span>아직은 작은 별</span>
-        <div>
-          {[0, 1, 2, 3, 4, 5].map((i) => (
-            <span key={i} className={`tier-${i}`} />
-          ))}
-        </div>
-        <span>빛나는 하루</span>
+      <div className="matrix-legend" aria-label="일일 습관 달성률과 주간 목표 실천">
+        <span>일일 달성률</span>
+        <div>{[0,1,2,3,4,5].map(tier=><span key={tier} className={`tier-${tier}`} />)}</div>
+        <span><b className="gold">✦</b> 주간 목표 실천</span>
       </div>
       <div className="calendar-summary">
-        <div>
-          <span>이번 달 기록</span>
-          <b>
-            {monthly.recordedDays}
-            <small>일</small>
-          </b>
-        </div>
+        <div><span>실천한 날</span><b>{stats.days}<small>일</small></b></div>
+        <div><span>총 실천</span><b>{stats.total}<small>회</small></b></div>
+        <div><span>일일 습관 달성률</span><b>{stats.percent===null?"—":stats.percent+"%"}</b></div>
       </div>
-      <p className="calendar-footnote">예정된 습관을 실천한 비율로 하루의 색이 채워져요.</p>
-      {monthly.hasStarted && (
+    </section>
+    {monthly.hasStarted && <details className="panel cal-recap" open={expanded} onToggle={e=>onExpand(e.currentTarget.open)}>
+      <summary><ChartNoAxesColumn size={19} className="gold" aria-hidden="true"/>{index+1}월 결산<ChevronRight size={16} aria-hidden="true"/></summary>
         <section className="monthly-footprint" aria-labelledby="monthly-footprint-heading">
           <div className="monthly-footprint-header">
             <h4 id="monthly-footprint-heading">
               <Sparkles size={16} aria-hidden="true" /> {index + 1}월의 발자취
             </h4>
-            <span>총 <strong>{monthly.totalCompleted}회</strong> 실천</span>
+            <span>총 <strong>{stats.total}회</strong> 실천</span>
           </div>
           {monthly.topHabits.length > 0 ? (
             <ul className="monthly-footprint-list">
@@ -1102,7 +1096,7 @@ function MonthlyMatrix({
               })}
             </ul>
           ) : (
-            <p className="monthly-footprint-empty">아직 실천 기록이 없어요.</p>
+            <p className="monthly-footprint-empty">{stats.goals ? "주간 목표 "+stats.goals+"회 실천" : "아직 실천 기록이 없어요."}</p>
           )}
           {(monthly.otherCompleted > 0 || timelineIds.size > 0) && (
             <div className="monthly-footprint-footer">
@@ -1114,8 +1108,8 @@ function MonthlyMatrix({
             </div>
           )}
         </section>
-      )}
-    </section>
+    </details>}
+    </>
   );
 }
 
@@ -1200,6 +1194,8 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
     setReflectionOpen(false);
     setTimelineNav(null);
   }, [ready, nativeReminderNavigation]);
+  const [reportOpen,setReportOpen]=useState(false);
+  const [calendarHelp,setCalendarHelp]=useState(false);
   const [month, setMonth] = useState(new Date(2026, 10, 1));
   const [initialTemplate, setInitialTemplate] = useState<HabitTemplate>();
   const [editing, setEditingState] = useState<Habit | "new" | null>(null);
@@ -1522,6 +1518,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
   };
   const today = app.snapshot?.day ?? "";
   const book = useMemo(()=>new WeeklyBook(app.snapshot?.state ?? {entities:{}}),[app.snapshot]);
+  useEffect(()=>{setReportOpen(false);setCalendarHelp(false);setPastDate(null);},[scope,activeTab,month.getTime()]);
   const weeks = today ? book.weeks(weekStart(today),today) : [];
   const weeklyOnly = !habits.length && weeks.length>0;
   const [weeklyPage,setWeeklyPage]=useState<WeeklyPage|null>(null);
@@ -2115,6 +2112,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
           />
         ) : (
         <>
+        {activeTab !== "matrix" && <>
         {!compactView && <div className="page-intro">
           <h1>오늘도, 나답게 빛나는 하루 <Sparkles size={21} /></h1>
         </div>}
@@ -2149,6 +2147,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
           </div>}
         </section>
         )}
+        </>}
         <div className="dashboard-layout">
           <section className="routine-section" aria-label="습관 목록">
             <div className="routine-heading">
@@ -2159,11 +2158,12 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
                     ? "오늘의 습관"
                     : `나의 ${GROUPS[activeTab].name} 루틴`}
               </h2>
+              {activeTab==="matrix"?<button type="button" className="cal-icon" aria-label="달력 보는 법" onClick={()=>setCalendarHelp(true)}><Info size={19}/></button>:
               <button type="button" className="add-button home-icon-action" title="새 습관 추가" aria-label="새 습관 추가" onClick={() => setEditing("new")}>
                 <Plus size={20} aria-hidden="true" />
-              </button>
+              </button>}
             </div>
-            {sampleHabits.length > 0 && (
+            {activeTab!=="matrix" && sampleHabits.length > 0 && (
               <div className="sample-cleanup-strip">
                 <span>예시 습관 {sampleHabits.length}개</span>
                 <button type="button" onClick={() => setSampleCleanupOpen(true)}>
@@ -2236,7 +2236,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
               {activeTab === "matrix" ? (
                 <>
                   <MonthlyMatrix
-                    month={month} book={book}
+                    month={month} book={book} expanded={reportOpen} onExpand={setReportOpen}
                     onMonthChange={setMonth}
                     today={today}
                     history={allHistory}
@@ -2610,6 +2610,13 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
           />
         </Modal>
       )}
+      {calendarHelp && <Modal title="달력 보는 법" onClose={()=>setCalendarHelp(false)}>
+        <div className="cal-help">
+          <p>예정된 일일 습관을 더 많이 완료할수록 날짜가 밝아져요. 테두리는 오늘, ✦는 주간 목표를 실천한 날이에요.</p>
+          <p>실천한 날과 총 실천에는 일일 습관과 주간 목표가 포함돼요. 같은 날 여러 번 실천해도 하루로 세고, 주간 제한 기록은 제외해요.</p>
+          <p>일일 습관 달성률은 완료 횟수를 예정 횟수로 나눈 값이에요. 쉬는 날과 기록이 없는 날은 계산에서 빼요.</p>
+        </div>
+      </Modal>}
       {routineReady && pastDate && (
         <Modal
           title={`${Number(pastDate.slice(5, 7))}월 ${Number(pastDate.slice(8))}일의 별 기록`}
