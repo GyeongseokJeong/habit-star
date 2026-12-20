@@ -1,4 +1,4 @@
-const CACHE = "byeolharu-shell-v5";
+const CACHE = "byeolharu-shell-v6";
 const SHELL = "/offline";
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -10,6 +10,9 @@ self.addEventListener("install", (event) => {
         "/icon-512.png",
         "/noto-color-emoji-colr.woff2",
         "/starlit-night.png",
+        ...["spring", "summer", "autumn", "winter"].map(
+          (name) => "/assets/recap/" + name + ".webp",
+        ),
       ]);
       const response = await fetch(SHELL, {
         credentials: "omit",
@@ -61,6 +64,8 @@ self.addEventListener("fetch", (event) => {
     url.pathname.startsWith("/_next/static/") ||
     url.pathname === "/noto-color-emoji-colr.woff2" ||
     url.pathname === "/starlit-night.png" ||
+    /^\/assets\/recap\/(spring|summer|autumn|winter)\.webp$/.test(url.pathname) ||
+    /^\/assets\/(home-constellation|constellation-collections\/[a-z0-9-]+\/home)\/stage-0[1-6]\.webp$/.test(url.pathname) ||
     /^\/icon[\w-]*\.(png|svg)$/.test(url.pathname)
   ) {
     event.respondWith(

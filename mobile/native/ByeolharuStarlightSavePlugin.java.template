@@ -63,7 +63,7 @@ public class ByeolharuStarlightSavePlugin extends Plugin {
     private File checkedSource(PluginCall call) throws IOException {
         String filename = call.getString("filename");
         String cacheName = call.getString("cacheName");
-        if (filename == null || !filename.matches("byeolharu-(?:starlight-stage-[1-6]|month-[0-9]{4}-(?:0[1-9]|1[0-2]))\\.png")
+        if (filename == null || !filename.matches("byeolharu-(?:starlight-stage-[1-6]|year-[0-9]{4}|month-[0-9]{4}-(?:0[1-9]|1[0-2]))\\.png")
                 || cacheName == null || !cacheName.matches("starlight-save-[0-9a-f]{32}\\.png")) {
             throw new IOException("Invalid image name");
         }

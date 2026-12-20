@@ -9,7 +9,7 @@ export async function encodeStarlightPng(png: Blob, filename: string): Promise<s
   if (png.type !== "image/png" || png.size === 0) {
     throw new Error("PNG 이미지가 준비되지 않았습니다.");
   }
-  if (!/^byeolharu-(?:starlight-stage-[1-6]|month-[0-9]{4}-(?:0[1-9]|1[0-2]))\.png$/.test(filename)) {
+  if (!/^byeolharu-(?:starlight-stage-[1-6]|year-[0-9]{4}|month-[0-9]{4}-(?:0[1-9]|1[0-2]))\.png$/.test(filename)) {
     throw new Error("지원하지 않는 별빛 카드 파일 이름입니다.");
   }
   // Filesystem expects raw base64 for binary files, not a data: URL.

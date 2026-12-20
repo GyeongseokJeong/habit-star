@@ -70,7 +70,7 @@ test("missing or duplicate runtime and other required assets fail closed", () =>
 });
 
 test("all catalog offline artworks are required and no archived or unregistered artwork is allowed in any Android variant", () => {
-  assert.equal(CONSTELLATION_RUNTIME_ASSETS.length, catalog.collections.length * 12);
+  assert.equal(CONSTELLATION_RUNTIME_ASSETS.length, catalog.collections.length * 12 + 4);
   assert.equal(CONSTELLATION_MASTER_ASSETS.length, 6);
   for (const [variant, kind, mode, background] of [["debug", "apk"], ["release", "apk"], ["release", "aab"], ["release", "apk", "release-enabled", "disabled"], ["release", "aab", "release-enabled", "disabled"]]) {
     const prefix = kind === "aab" ? "base/assets/public/" : "assets/public/";
