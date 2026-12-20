@@ -90,3 +90,8 @@ li:first-child .cal-meter i {background:var(--accent)}
 .cal-trend>div>div>div {display:flex;align-items:end;height:68px;width:14px;border-radius:7px;background:var(--control-bg);margin:6px 0}
 .cal-trend i {width:100%;border-radius:7px;background:linear-gradient(var(--accent),#927342)}
 .weekly-reflection .wh-panel {margin-top:12px}
+.cal-share {padding:0 0 10px;text-align:center}
+.cal-share button {display:inline-flex;align-items:center;justify-content:center;gap:7px;font-size:14px;min-height:44px;padding:0 12px;border-radius:12px;color:var(--body)}
+.cal-share div button {background:var(--control-bg);margin:4px}
+.cal-share canvas {margin:0 auto;max-width:100%;width:300px;border-radius:14px}
+.cal-share p {font-size:13px;color:var(--body);margin:8px 0}

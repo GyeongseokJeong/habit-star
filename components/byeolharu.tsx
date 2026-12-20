@@ -2254,7 +2254,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
                 <>
                   <MonthlyMatrix
                     key={scope} filter={calendarFilter} onFilter={c=>{setCalendarFilter(c);setReportOpen(false);}}
-                    source={app.snapshot?{state:app.snapshot.state,growth}:null}
+                    source={app.snapshot?{state:app.snapshot.state,growth,nativeSave,nativeShare}:null}
                     month={month} book={book} expanded={reportOpen} onExpand={setReportOpen}
                     onMonthChange={setMonth}
                     today={today}
