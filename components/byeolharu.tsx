@@ -59,6 +59,7 @@ import {
   isScheduled,
   stats,
 } from "@/lib/habits/domain";
+import { CalendarDay } from "./calendar-day";
 import { CalendarWeeks } from "./calendar-weeks";
 import { CalendarFilter } from "./calendar-filter";
 import { calendarSummary, choiceKey, rate, type CalendarChoice } from "@/lib/habits/calendar-summary";
@@ -1065,7 +1066,8 @@ function MonthlyMatrix({
         ))}
         {Array.from({ length: count }, (_, i) => {
           const key = dateKey(new Date(year, index, i + 1));
-          const light = dailyStarlight(key > today ? undefined : history[key], key);
+          const entries=history[key]?.filter(h=>!book.daily(h.id,key));
+          const light = dailyStarlight(key > today || !entries?.length ? undefined : entries, key);
           const weeklyDay = !filter && stats.goalDays.has(key);
           const marked=row?.days.has(key);
           const tier=filter?(marked?5:0):light.tier;
@@ -2669,46 +2671,13 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
       {routineReady && pastDate && (
         <Modal
           title={`${Number(pastDate.slice(5, 7))}월 ${Number(pastDate.slice(8))}일의 별 기록`}
+          scrollKey={pastDate}
           onClose={() => setPastDate(null)}
         >
-          <div className="past-summary">
-            <Star size={28} className="gold" />
-            {(() => {
-              const light = dailyStarlight(allHistory[pastDate], pastDate);
-              return light.state === "scheduled" ? (
-                <>
-                  <h3>{light.completedCount}/{light.scheduledCount} 실천 · 하루 별빛 {Number(light.percent.toFixed(1))}%</h3>
-                </>
-              ) : (
-                <>
-                  <h3>{light.state === "rest" ? "예정된 습관 없음" : "기록 없음"}</h3>
-                  <p>{light.state === "rest" ? "이날은 쉬는 날이에요." : "이날은 아직 남겨진 기록이 없어요."}</p>
-                </>
-              );
-            })()}
-            {book.weeks(weekStart(pastDate),today).map(w=>{
-              const row=book.daily(w.habit,pastDate);
-              return row && <button className="wh-call" key={w.habit} onClick={()=>{
-                setPastDate(null);openWeekly({type:"detail",habit:w.habit,date:pastDate});
-              }}>{w.settings.icon} {w.settings.title}　{row.count}회 ›</button>;
-            })}
-            {(allHistory[pastDate] || []).map((h) => (
-              <div className="past-row" key={h.id}>
-                <div className="past-habit">
-                  <span className="habit-emoji" aria-hidden="true">
-                    {h.icon}
-                  </span>
-                  <div>
-                    <span>{h.title}</span>
-                    {h.memo && <p>{h.memo}</p>}
-                  </div>
-                </div>
-                <b>
-                  {!isScheduled(h, pastDate) ? "쉬는 날" : h.completed ? "완료" : "미실천"}
-                </b>
-              </div>
-            ))}
-          </div>
+          <CalendarDay day={pastDate} today={today} history={allHistory} filter={calendarFilter}
+            book={book} move={setPastDate} open={habit=>{
+              setPastDate(null);openWeekly({type:"detail",habit,date:pastDate});
+            }}/>
         </Modal>
       )}
       {feedback}
