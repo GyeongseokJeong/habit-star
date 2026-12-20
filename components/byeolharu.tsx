@@ -990,41 +990,46 @@ function MonthlyMatrix({
   const year = month.getFullYear(),
     index = month.getMonth();
   const count = new Date(year, index + 1, 0).getDate(),
-    offset = new Date(year, index, 1).getDay();
+    offset = (new Date(year, index, 1).getDay()+6)%7;
   const monthly = useMemo(() => monthlyPracticeSummary(history, year, index, today),
     [history, year, index, today]);
   const keyMonth = dateKey(new Date(year,index,1)).slice(0,7);
   const stats = useMemo(()=>calendarSummary(history,book,keyMonth,today),[history,book,keyMonth,today]);
+  const [currentYear,currentMonth]=today.split("-").map(Number);
+  const earlier=keyMonth<today.slice(0,7);
+  const swipe=useRef<{x:number;y:number}|null>(null);
+  function move(delta:number){
+    if(delta<0 || earlier) onMonthChange(new Date(year,index+delta,1));
+  }
   return (
     <>
     <section aria-label="실천 달력" className="panel matrix-panel expanded cal-v2">
       <div className="calendar-heading">
-        <h3>
-          {year}년 <strong>{index + 1}월</strong>
-        </h3>
-        <div className="flex gap-1">
-          <button
-            className="icon-button small"
-            aria-label="이전 달"
-            onClick={() => onMonthChange(new Date(year, index - 1, 1))}
-          >
-            <ChevronLeft size={17} />
-          </button>
-          <button
-            className="icon-button small"
-            aria-label="다음 달"
-            onClick={() => onMonthChange(new Date(year, index + 1, 1))}
-          >
-            <ChevronRight size={17} />
-          </button>
+        <div className="cal-month">
+          <button aria-label="이전 달" onClick={()=>move(-1)}><ChevronLeft size={17}/></button>
+          <h3 aria-live="polite">{year}년 <strong>{index+1}월</strong></h3>
+          <button aria-label="다음 달" disabled={!earlier} onClick={()=>move(1)}><ChevronRight size={17}/></button>
         </div>
       </div>
+      {earlier && <button className="cal-return" onClick={()=>onMonthChange(new Date(currentYear,currentMonth-1,1))}>이번 달로</button>}
       <div className="calendar-grid weekday">
-        {["일", "월", "화", "수", "목", "금", "토"].map((day) => (
+        {["월", "화", "수", "목", "금", "토", "일"].map((day) => (
           <span key={day}>{day}</span>
         ))}
       </div>
-      <div className="calendar-grid days">
+      <div className="calendar-grid days"
+        onTouchStart={e=>{
+          const t=e.touches[0];
+          swipe.current=e.touches.length===1?{x:t.clientX,y:t.clientY}:null;
+        }}
+        onTouchCancel={()=>{swipe.current=null;}}
+        onTouchEnd={e=>{
+          const from=swipe.current,t=e.changedTouches[0];
+          swipe.current=null;
+          if(!from || !t) return;
+          const dx=t.clientX-from.x;
+          if(Math.abs(dx)>60 && Math.abs(dx)>2*Math.abs(t.clientY-from.y)) move(dx>0?-1:1);
+        }}>
         {Array.from({ length: offset }, (_, i) => (
           <span key={`empty-${i}`} />
         ))}
@@ -1049,7 +1054,6 @@ function MonthlyMatrix({
             >
               {i + 1}
               {weeklyDay && <span className="wh-dot" aria-hidden="true">✦</span>}
-              {key === today && <span className="today-dot" />}
             </button>
           );
         })}

@@ -34,3 +34,6 @@
  .cal-v2 .calendar-summary span,.cal-v2 .matrix-legend {font-size:11px}
  .cal-v2 .matrix-legend>div>span {width:8px;height:8px}
 }
+.cal-month {display:flex;align-items:center;margin-left:-12px}
+.cal-v2 .calendar-grid.days {touch-action:pan-y pinch-zoom}
+.cal-v2 .cal-return {display:block;margin-left:auto;min-height:44px;padding:0 10px;font-size:13px;color:var(--body)}
