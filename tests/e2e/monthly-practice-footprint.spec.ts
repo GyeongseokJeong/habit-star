@@ -98,8 +98,12 @@ test("selected month updates inline, preserves archived history, and does not sh
   await page.getByRole("button", { name: "다음 달" }).click();
   await openRecap(page);
   await expect(page.getByRole("region", { name: "11월의 발자취" })).toContainText("총 8회 실천");
-  await page.getByRole("button", { name: "다음 달" }).click();
-  await expect(page.locator(".monthly-footprint")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "다음 달" })).toBeDisabled();
+  await expect(page.locator(".weekday span").first()).toHaveText("월");
+  await expect(page.locator(".days > span")).toHaveCount(6);
+  await page.getByRole("button", { name: "이전 달" }).click();
+  await page.getByRole("button", { name: "이번 달로" }).click();
+  await expect(page.locator(".cal-month")).toContainText("2026년 11월");
   await expect(page.getByRole("button", { name: "최근 7일 돌아보기" })).toBeVisible();
 });
 
