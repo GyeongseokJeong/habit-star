@@ -11,12 +11,12 @@ import { getConstellationStage } from "./art";
 export function calendarGrowth(
   state: State,
   growth: ConstellationGrowth,
-  month: string,
+  period: string,
   today: string,
 ) {
-  const first = month + "-01";
+  const first = period + (period.length === 4 ? "-01-01" : "-01");
   const days = growth.days.filter(
-    (d) => d.day <= today && d.day.slice(0, 7) <= month,
+    (d) => d.day <= today && d.day.slice(0, period.length) <= period,
   );
   const earned = days.filter((d) => d.day >= first);
   const sum = (group: typeof days) => group.reduce((n, d) => n + d.points, 0);
