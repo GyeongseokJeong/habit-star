@@ -549,3 +549,45 @@ it("preserves anytime daily and weekly settings across day changes, backup and r
   expect(reverted.entities[key].data).toMatchObject({anytime:false,title:"다른 기기에서 수정"});
   expect(()=>parseRestorableState(backup.replace(/"anytime":\s*true/g,'"anytime":"yes"'),repo.scope)).toThrow();
 });
+
+it("keeps widget, reminders and weekly totals consistent across remote add, replay and undo", async () => {
+  const { buildWidgetActionProjection } = await import("@/lib/habits/widget-summary");
+  const { weeklyAlarms } = await import("@/lib/habits/weekly-reminders");
+  const { validateWidgetPractice } = await import("@/lib/habits/widget-practice");
+  const habit = crypto.randomUUID();
+  await repo.weekly({
+    type: "save",
+    settings: { ...settings(habit), alarmEnabled: true, scheduledTime: "18:00", repeatDays: [1, 3, 5] },
+    rule: { ...goal, n: 2 },
+  }, start);
+  const key = entityKey("days", start, start);
+  const base = structuredClone((await repo.state()).entities[key]);
+  await repo.weekly(add(habit), start);
+  const local = await repo.load();
+  local.state.outbox = [{ id: crypto.randomUUID(), changes: [{ ...local.state.entities[key], base }] }];
+  const project = () => buildWidgetActionProjection(local, null);
+  const dates = () => weeklyAlarms(local).find(a => a.id === habit)?.eligibleDays;
+  const initial = project();
+  const staleAdd = [...initial.commands.values()].find(command => command.completed)!;
+  expect(staleAdd).toBeDefined();
+  // Monday already has a local record. Only future reminders can return.
+  const remaining = ["2026-12-09", "2026-12-11", next];
+  expect(dates()).toEqual(remaining);
+  // Build another device's day from the common base, without the local pending add.
+  await repo.mutate(state => { state.entities[key] = structuredClone(base); });
+  const remote = add(habit);
+  await repo.weekly(remote, start);
+  const incoming = { ...(await repo.state()).entities[key], version: 3 };
+  for (let attempt = 0; attempt < 2; attempt++) {
+    overlay(local.state, [structuredClone(incoming)]);
+    expect(new WeeklyBook(local.state).daily(habit, start)?.count).toBe(2);
+    expect(project().summary?.rows).toMatchObject([{ completed: true, title: "test · 2/2 달성" }]);
+    expect(dates()).toEqual([next]);
+    expect(validateWidgetPractice(staleAdd, "guest", start, local.state, false)).toMatchObject({ kind: "stale" });
+  }
+  await repo.weekly({ type: "undo", habit, day: start, target: remote.id }, start);
+  overlay(local.state, [{ ...(await repo.state()).entities[key], version: 4 }]);
+  expect(new WeeklyBook(local.state).daily(habit, start)?.count).toBe(1);
+  expect(project().summary?.rows[0]).toMatchObject({ completed: false, title: "test · 1/2" });
+  expect(dates()).toEqual(remaining);
+});
