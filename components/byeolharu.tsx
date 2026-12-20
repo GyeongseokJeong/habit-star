@@ -2105,6 +2105,12 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
         ) : reflectionOpen ? (
           <WeeklyReflectionView
             reflection={weeklyReflection}
+            history={allHistory} book={book}
+            weeklyView={<WeeklyReview {...weeklyActions} onCalendar={choice=>{
+              setCalendarFilter(choice);setReportOpen(false);setReflectionOpen(false);
+              const [y,m]=today.split("-").map(Number);
+              setMonth(new Date(y,m-1,1));window.scrollTo(0,0);
+            }}/>}
             onBack={() => { setReflectionOpen(false); setActiveTab("matrix"); }}
             onToday={() => {
               tabChosenManually.current = true;
@@ -2258,14 +2264,12 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
                     onHabitTimeline={openTimeline}
                     onTimelinePicker={() => openTimeline()}
                   />
-                  {book.definitions.size>0 && <button type="button" className="weekly-reflection-entry" onClick={()=>openWeekly({type:"review"})}>
-                    주간 돌아보기 · 최근 4주 <ChevronRight size={18}/></button>}
                   <button
                     type="button"
-                    className="weekly-reflection-entry"
+                    className="weekly-reflection-entry cal-review-link" aria-label="최근 7일 돌아보기" aria-description="최근 7일 및 주간 목표"
                     onClick={() => { setReflectionOpen(true); window.scrollTo(0, 0); }}
                   >
-                    <span><Sparkles size={19} aria-hidden="true" /> 최근 7일 돌아보기</span>
+                    <span><Sparkles size={19} aria-hidden="true" /> 돌아보기</span><small>최근 7일 · 주간 목표</small>
                     <ChevronRight size={18} aria-hidden="true" />
                   </button>
                 </>

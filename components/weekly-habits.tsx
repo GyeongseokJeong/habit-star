@@ -323,8 +323,8 @@ export function WeeklyReview({
   book,
   open,
   beforeBonus,
-  week,
-}: Pick<Actions, "today" | "book" | "open"> & { beforeBonus?: number; week?: string }) {
+  week, onCalendar,
+}: Pick<Actions, "today" | "book" | "open"> & { beforeBonus?: number; week?: string; onCalendar?:(choice:import("@/lib/habits/calendar-summary").CalendarChoice)=>void }) {
   const starts = [4, 3, 2, 1].map((n) => shift(weekStart(today), -7 * n));
   const last = book.weeks(starts[3], today);
   const bonus = weeklyBonus(book.validIds(starts[3], today));
@@ -399,6 +399,7 @@ export function WeeklyReview({
               4주 누적 {series.reduce((n, w) => n + (w?.count ?? 0), 0)}{series.every(w => !w || ruleUnit(w.rule) === "일") ? "일" : "회"}
               {streak > 0 && " · " + streak + "주 연속 달성"}
             </small>
+            {onCalendar&&<button className="text-button full" onClick={()=>onCalendar({id:habit,title:latest.settings.title,icon:latest.settings.icon,kind:latest.rule.mode})}>달력에서 보기 ›</button>}
           </article>
         );
       })}

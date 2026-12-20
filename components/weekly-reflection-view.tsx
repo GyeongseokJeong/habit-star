@@ -1,3 +1,7 @@
+import {useState,type ReactNode} from "react";
+import type {History} from "@/lib/habits/domain";
+import type {WeeklyBook} from "@/lib/habits/weekly";
+import {CalendarTrend} from "./calendar-trend";
 import { ArrowLeft, ArrowRight, CalendarDays, CheckCircle2, Pencil, Sparkles, Star } from "lucide-react";
 import { StarlitClosingFooter } from "@/components/starlit-closing-footer";
 import { summarizeTodayRecovery, type WeeklyReflection } from "@/lib/habits/weekly-reflection";
@@ -14,18 +18,22 @@ function nextDateLabel(day: string) {
 }
 
 export function WeeklyReflectionView({
-  reflection,
+  reflection, history, book, weeklyView,
   onBack,
   onToday,
   onRecord,
   onEdit,
 }: {
   reflection: WeeklyReflection | null;
+  history: History;
+  book: WeeklyBook;
+  weeklyView: ReactNode;
   onBack: () => void;
   onToday: () => void;
   onRecord: (habitId: string) => void;
   onEdit: (habitId: string) => void;
 }) {
+  const [weekly,setWeekly]=useState(false);
   const recovery = reflection?.status === "restart"
     ? summarizeTodayRecovery(reflection.recommendations)
     : null;
@@ -36,11 +44,16 @@ export function WeeklyReflectionView({
           <ArrowLeft size={19} aria-hidden="true" />
           <span>달력으로</span>
         </button>
-        <h1>최근 7일 돌아보기</h1>
-        <p>{reflection ? `${shortDate(reflection.startDay)} – ${shortDate(reflection.endDay)}` : "기록을 살펴보고 있어요"}</p>
+        <h1>{weekly?"주간 목표 돌아보기":"최근 7일 돌아보기"}</h1>
+        <p>{weekly?"최근 종료된 4주 · 월요일 시작":reflection ? `${shortDate(reflection.startDay)} – ${shortDate(reflection.endDay)}` : "기록을 살펴보고 있어요"}</p>
       </div>
 
-      {!reflection ? (
+      <div className="cal-review-switch" role="group" aria-label="돌아보기 기간">
+        <button aria-pressed={!weekly} onClick={()=>setWeekly(false)}>최근 7일</button>
+        <button aria-pressed={weekly} onClick={()=>setWeekly(true)}>주간 목표</button>
+      </div>
+      {!weekly && reflection?.startDay && <CalendarTrend history={history} book={book} start={reflection.startDay}/>}
+      {weekly?weeklyView:!reflection ? (
         <div className="weekly-reflection-empty" role="status">최근 기록을 준비하고 있어요.</div>
       ) : reflection.status === "insufficient" ? (
         <div className="weekly-reflection-empty" role="status">
