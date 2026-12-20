@@ -43,21 +43,21 @@ for (const width of [320, 390, 430]) {
       const footprint = page.getByRole("region", { name: "11월의 발자취" });
       await expect(footprint).toContainText("총 8회 실천");
       const rows = footprint.getByRole("listitem");
-      await expect(rows).toHaveCount(3);
+      await expect(rows).toHaveCount(4);
       await expect(rows.nth(0)).toContainText(longTitle);
       await expect(rows.nth(0)).toContainText("3회");
       await expect(rows.nth(1)).toContainText("물 마시기");
       await expect(rows.nth(1)).toContainText("2회");
       await expect(rows.nth(2)).toContainText("산책 10분");
       await expect(rows.nth(2)).toContainText("2회");
-      await expect(footprint).toContainText("그 외 습관 1회");
-      await expect(footprint.getByRole("button")).toHaveCount(4);
+      await expect(rows.nth(3)).toContainText("스트레칭1/1회 100%");
+      await expect(footprint.getByRole("button")).toHaveCount(5);
       await expect(matrix.locator(".calendar-summary > div").first()).toContainText("3일");
       await expect(matrix.locator(".calendar-summary")).not.toContainText("별점");
       await expect(page.locator(".cal-recap[open] .monthly-footprint")).toHaveCount(1);
       const weekly = page.getByRole("button", { name: "최근 7일 돌아보기", exact: true });
       const bounds = await footprint.boundingBox();
-      expect(bounds!.height).toBeLessThanOrEqual(250);
+      expect(bounds!.height).toBeLessThanOrEqual(400); // All four rows and rates are now in the expanded panel.
       expect((await weekly.boundingBox())!.y).toBeGreaterThan(bounds!.y + bounds!.height);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       expect(await footprint.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);

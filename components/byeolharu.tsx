@@ -59,12 +59,13 @@ import {
   isScheduled,
   stats,
 } from "@/lib/habits/domain";
+import { CalendarRecap, type RecapSource } from "./calendar-recap";
 import { CalendarDay } from "./calendar-day";
 import { CalendarWeeks } from "./calendar-weeks";
 import { CalendarFilter } from "./calendar-filter";
 import { calendarSummary, choiceKey, rate, type CalendarChoice } from "@/lib/habits/calendar-summary";
 import { dailyStarlight } from "@/lib/habits/daily-starlight";
-import { actualPracticeHistory, monthlyPracticeSummary } from "@/lib/habits/practice-statistics";
+import { actualPracticeHistory } from "@/lib/habits/practice-statistics";
 import { buildHabitTimelines } from "@/lib/habits/habit-timeline";
 import { HabitTimelineView, HabitTimelinePicker } from "@/components/habit-timeline-view";
 import { useHabitApp } from "@/lib/habits/use-habit-app";
@@ -969,7 +970,7 @@ function HabitCard({
 }
 
 function MonthlyMatrix({
-  month, book, expanded, onExpand, filter, onFilter,
+  month, book, source, expanded, onExpand, filter, onFilter,
   onMonthChange,
   today,
   history,
@@ -978,6 +979,7 @@ function MonthlyMatrix({
   onHabitTimeline,
   onTimelinePicker,
 }: {
+  source: RecapSource|null;
   filter: CalendarChoice|null;
   onFilter: (value:CalendarChoice|null)=>void;
   expanded: boolean;
@@ -996,8 +998,6 @@ function MonthlyMatrix({
     index = month.getMonth();
   const count = new Date(year, index + 1, 0).getDate(),
     offset = (new Date(year, index, 1).getDay()+6)%7;
-  const monthly = useMemo(() => monthlyPracticeSummary(history, year, index, today),
-    [history, year, index, today]);
   const keyMonth = dateKey(new Date(year,index,1)).slice(0,7);
   const stats = useMemo(()=>calendarSummary(history,book,keyMonth,today),[history,book,keyMonth,today]);
   const [picking,setPicking]=useState(false);
@@ -1112,49 +1112,11 @@ function MonthlyMatrix({
     {filter && <button className="cal-record" id={"monthly-footprint-habit-"+filter.id} disabled={!timelineIds.has(filter.id)} onClick={()=>onHabitTimeline(filter.id)}>
       <span>{filter.icon} {filter.title} 기록</span><small>{timelineIds.has(filter.id)?"날짜별 보기 ›":"기록 없음"}</small>
     </button>}
-    {!filter && monthly.hasStarted && <details className="panel cal-recap" open={expanded} onToggle={e=>onExpand(e.currentTarget.open)}>
+    {!filter && source && today && keyMonth<=today.slice(0,7) && <details className="panel cal-recap" open={expanded} onToggle={e=>onExpand(e.currentTarget.open)}>
       <summary><ChartNoAxesColumn size={19} className="gold" aria-hidden="true"/>{index+1}월 결산<ChevronRight size={16} aria-hidden="true"/></summary>
-        <section className="monthly-footprint" aria-labelledby="monthly-footprint-heading">
-          <div className="monthly-footprint-header">
-            <h4 id="monthly-footprint-heading">
-              <Sparkles size={16} aria-hidden="true" /> {index + 1}월의 발자취
-            </h4>
-            <span>총 <strong>{stats.total}회</strong> 실천</span>
-          </div>
-          {monthly.topHabits.length > 0 ? (
-            <ul className="monthly-footprint-list">
-              {monthly.topHabits.map((habit) => {
-                const content = <>
-                  <span className="monthly-footprint-emoji" aria-hidden="true">{habit.icon}</span>
-                  <span className="monthly-footprint-name">{habit.title}</span>
-                  <span className="monthly-footprint-count">{habit.completedCount}회</span>
-                </>;
-                return (
-                  <li key={habit.id}>
-                    {timelineIds.has(habit.id) ? (
-                      <button type="button" id={`monthly-footprint-habit-${habit.id}`} className="monthly-footprint-row"
-                        aria-label={`${habit.title} ${habit.completedCount}회, 습관별 기록 보기`}
-                        onClick={() => onHabitTimeline(habit.id)}>
-                        {content}<ChevronRight size={15} aria-hidden="true" />
-                      </button>
-                    ) : <div className="monthly-footprint-row">{content}</div>}
-                  </li>
-                );
-              })}
-            </ul>
-          ) : (
-            <p className="monthly-footprint-empty">{stats.goals ? "주간 목표 "+stats.goals+"회 실천" : "아직 실천 기록이 없어요."}</p>
-          )}
-          {(monthly.otherCompleted > 0 || timelineIds.size > 0) && (
-            <div className="monthly-footprint-footer">
-              {monthly.otherCompleted > 0 && <p className="monthly-footprint-other">그 외 습관 {monthly.otherCompleted}회</p>}
-              {timelineIds.size > 0 && (
-                <button id="monthly-footprint-timeline" type="button" className="monthly-footprint-link"
-                  aria-haspopup="dialog" onClick={onTimelinePicker}>습관별 기록 보기 <ChevronRight size={15} aria-hidden="true" /></button>
-              )}
-            </div>
-          )}
-        </section>
+      {expanded&&<CalendarRecap source={source} month={keyMonth} today={today} stats={stats} book={book}
+        timelineIds={timelineIds} onHabitTimeline={onHabitTimeline} onTimelinePicker={onTimelinePicker}
+        onFilter={c=>{onFilter(c);window.scrollTo(0,0);}}/>}
     </details>}
     </>
   );
@@ -2286,6 +2248,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
                 <>
                   <MonthlyMatrix
                     key={scope} filter={calendarFilter} onFilter={c=>{setCalendarFilter(c);setReportOpen(false);}}
+                    source={app.snapshot?{state:app.snapshot.state,growth}:null}
                     month={month} book={book} expanded={reportOpen} onExpand={setReportOpen}
                     onMonthChange={setMonth}
                     today={today}
