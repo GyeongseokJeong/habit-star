@@ -37,3 +37,18 @@
 .cal-month {display:flex;align-items:center;margin-left:-12px}
 .cal-v2 .calendar-grid.days {touch-action:pan-y pinch-zoom}
 .cal-v2 .cal-return {display:block;margin-left:auto;min-height:44px;padding:0 10px;font-size:13px;color:var(--body)}
+.cal-v2 .calendar-heading .cal-chip {display:flex;min-width:0;max-width:48%;border-radius:24px;background:var(--control-bg)}
+.cal-v2 .calendar-heading .cal-chip.selected {background:var(--selection-bg)}
+.cal-v2 .calendar-heading .cal-chip button {display:flex;align-items:center;justify-content:center;min-width:0;padding:0 12px;gap:3px;font-size:13px;color:var(--ink)}
+.cal-v2 .calendar-heading .selected button {color:var(--selection-fg);padding-right:0}
+.cal-v2 .calendar-heading .selected button+button {min-width:44px;padding:0}
+.cal-chip span,.cal-record span {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cal-list button,.cal-record {width:100%;display:flex;align-items:center;gap:10px;padding:12px;min-height:48px;text-align:left;border-radius:12px;font-size:14px;overflow-wrap:anywhere}
+.cal-list small,.cal-record small {margin-left:auto;white-space:nowrap}
+.cal-list svg {flex-shrink:0}
+.cal-list h4,.cal-list p {font-size:13px;color:var(--body);padding:14px 10px 4px}
+.cal-list button[aria-pressed=true] {background:var(--selection-bg);color:var(--selection-fg)}
+.cal-list input {width:100%;min-height:44px;margin:10px 0}
+.cal-record {background:var(--surface);border:1px solid var(--line);margin-top:12px;min-height:56px}
+.cal-v2.expanded .day-tile.cal-limited {background:var(--selection-bg);color:var(--selection-fg)}
+@media(max-width:365px){.cal-v2 .calendar-heading {flex-wrap:wrap}.cal-v2 .calendar-heading .cal-chip {max-width:100%;margin-left:auto}.cal-v2 .calendar-heading h3{font-size:14px}}
