@@ -1,5 +1,5 @@
 import { it, expect } from "vitest";
-import { calendarSummary } from "@/lib/habits/calendar-summary";
+import { calendarSummary, monthWeeks } from "@/lib/habits/calendar-summary";
 import type { WeeklyBook } from "@/lib/habits/weekly";
 import type { Habit } from "@/lib/habits/domain";
 const day = "2026-12-01";
@@ -69,4 +69,10 @@ it("keeps goal-only days and does not invent a daily denominator", () => {
 it("enumerates all six Monday rows and excludes future months", () => {
   expect(calendarSummary({}, book, "2026-11", day).starts).toHaveLength(6);
   expect(calendarSummary({}, book, "2027-01", day).list).toEqual([]);
+});
+
+it("matches four through six calendar rows across month and year boundaries", () => {
+  expect(monthWeeks("2027-02")).toHaveLength(4);
+  expect(monthWeeks("2026-11")).toHaveLength(6);
+  expect(monthWeeks("2027-01")[0]).toEqual("2026-12-28");
 });

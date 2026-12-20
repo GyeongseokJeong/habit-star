@@ -50,7 +50,7 @@ const errorLabel = (e: unknown) =>
     ? "기록일이 바뀌었어요. 다시 열어 주세요."
     : "기록을 저장하지 못했어요. 최신 기록을 확인해 주세요.";
 
-function resultLabel(rule: Week["rule"], status: Week["status"]) {
+export function resultLabel(rule: Week["rule"], status: Week["status"]) {
   return status === "atLimit" && rule.n === 0 ? "유지 중" : statusLabel[status];
 }
 
