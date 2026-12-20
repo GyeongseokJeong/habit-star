@@ -36,9 +36,9 @@ test("calendar intensity reflects scheduled habits, not only recorded ratings", 
   await expect(page.locator(".calendar-summary > div").first()).toContainText("3일");
   const footprint = page.getByRole("region", { name: "11월의 발자취" });
   await expect(footprint).toContainText("총 13회 실천");
-  await expect(footprint.getByRole("listitem")).toHaveCount(3);
+  await expect(footprint.getByRole("listitem")).toHaveCount(8);
   await expect(footprint.getByRole("listitem").first()).toContainText("3회");
-  await expect(footprint).toContainText("그 외 습관 6회");
+  await expect(footprint.getByRole("listitem").last()).toContainText("1/3회 33%");
   await today.click();
   await expect(page.getByRole("heading", { name: "1/8 실천 · 하루 별빛 12.5%" })).toBeVisible();
   await expect(page.getByRole("dialog")).not.toContainText(/별점|★/);
@@ -88,8 +88,8 @@ test("actual home, streak and calendar exclude prefilled demo completion without
   await expect(page.locator(".calendar-summary > div").first()).toContainText("1일");
   const footprint = page.getByRole("region", { name: "12월의 발자취" });
   await expect(footprint).toContainText("총 1회 실천");
-  await expect(footprint.getByRole("listitem")).toHaveCount(1);
-  await expect(footprint.getByRole("listitem")).toContainText("미온수 한 잔 & 영양제");
+  await expect(footprint.getByRole("listitem")).toHaveCount(2);
+  await expect(footprint.getByRole("listitem").first()).toContainText("미온수 한 잔 & 영양제1/1회 100%");
   await verified.click();
   await expect(detail.getByText("미온수 한 잔 & 영양제", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "닫기", exact: true }).click();
@@ -100,5 +100,6 @@ test("actual home, streak and calendar exclude prefilled demo completion without
   await page.getByRole("tab", { name: "달력", exact: true }).click();
   await openRecap(page);
   await expect(footprint).toContainText("총 0회 실천");
-  await expect(footprint.getByRole("listitem")).toHaveCount(0);
+  await expect(footprint.getByRole("listitem")).toHaveCount(2);
+  await expect(footprint.locator(".monthly-footprint-count")).toHaveText(["0/1회 0%", "0/1회 0%"]);
 });
