@@ -6,7 +6,9 @@ import { publicArtworkMasters, runtimeArtworkPaths } from "../../scripts/collect
 
 // The artwork catalog drives both the UI and the Android artifact contract.
 export const CONSTELLATION_MASTER_ASSETS = publicArtworkMasters();
-export const CONSTELLATION_RUNTIME_ASSETS = runtimeArtworkPaths();
+export const CONSTELLATION_RUNTIME_ASSETS = [...runtimeArtworkPaths(),
+  ...["spring", "summer", "autumn", "winter"].map(name => "assets/recap/" + name + ".webp"),
+];
 
 export function copyAndroidPublicAssets(publicRoot, out) {
   const source = resolve(publicRoot);
