@@ -29,6 +29,13 @@ it("attributes only recorded points through the target month to their locked own
     points: i === 2 ? 1 : 3,
   }));
   const growth = { days, totalPoints: 16, totalCompletedHabits: 6 };
+  expect(calendarGrowth(state, growth, "2026", "2027-01-01")).toMatchObject({
+    points: 13,
+    items: [
+      { id: "deer", points: 10 },
+      { id: other, points: 3 },
+    ],
+  });
   const r = calendarGrowth(state, growth, "2026-12", day);
   expect(r.points).toBe(4);
   expect(r.items).toMatchObject([
