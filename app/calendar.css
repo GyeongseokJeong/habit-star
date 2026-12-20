@@ -58,3 +58,10 @@
 .cal-weeks small,.cal-weeks span {font-size:11px}
 .cal-weeks button:disabled {color:var(--muted)}
 @media(max-width:370px){.cal-weeks strong{font-size:11px}}
+.cal-day .past-habit,.cal-day-week {min-width:0;overflow-wrap:anywhere}
+.cal-day-week .wh-call,.cal-adjacent {display:flex;align-items:center;justify-content:space-between;gap:8px}
+.cal-day-week strong {white-space:nowrap}
+.cal-day-week p {text-align:left;color:var(--body);font-size:13px;margin:6px 0}
+.cal-adjacent {border-top:1px solid var(--line);margin-top:14px;padding-top:8px}
+.cal-adjacent button {display:flex;align-items:center;gap:5px;min-height:44px;font-size:14px}
+.cal-adjacent button:disabled {opacity:.45}
