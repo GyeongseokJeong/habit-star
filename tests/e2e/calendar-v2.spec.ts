@@ -306,6 +306,52 @@ test("closed month, year chart, yearly export, return and archived access", asyn
   ).toHaveCount(0);
 });
 
+test("all annual month controls keep 44px targets on mobile", async ({
+  page,
+}, info) => {
+  await seed(page, 320, "2027-01-01T09:00:00+09:00");
+  await seedConstellationPoints(page, 12, "whale");
+  await calendar(page);
+  await page.getByRole("button", { name: "2026년 연간 결산 보기" }).click();
+  const chart = page.locator(".rec-chart");
+  const buttons = chart.getByRole("button");
+  await expect(buttons).toHaveCount(12);
+  for (const width of [320, 390, 430]) {
+    await page.setViewportSize({ width, height: 840 });
+    const bounds = await buttons.evaluateAll((nodes) =>
+      nodes.map((node) => {
+        const { width, height, left, right, top, bottom } =
+          node.getBoundingClientRect();
+        return { width, height, left, right, top, bottom };
+      }),
+    );
+    for (const [i, box] of bounds.entries()) {
+      expect(box.width).toBeGreaterThanOrEqual(44);
+      expect(box.height).toBeGreaterThanOrEqual(44);
+      expect(box.left).toBeGreaterThanOrEqual(0);
+      expect(box.right).toBeLessThanOrEqual(width);
+      const previous = bounds[i - 1];
+      if (previous)
+        expect(box.top >= previous.bottom || box.left >= previous.right).toBe(
+          true,
+        );
+    }
+    expect(await chart.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+      true,
+    );
+    await chart.screenshot({
+      path: info.outputPath("annual-" + width + ".png"),
+      animations: "disabled",
+    });
+  }
+  await page.setViewportSize({ width: 320, height: 840 });
+  for (const month of [11, 12]) {
+    await buttons.nth(month - 1).click();
+    await expect(page.locator(".rec-art")).toContainText(month + "월의 별빛");
+    await page.getByRole("button", { name: "뒤로 가기", exact: true }).click();
+  }
+});
+
 test("annual artwork selection changes only the card, and a missing seasonal layer can be retried", async ({
   page,
 }, info) => {

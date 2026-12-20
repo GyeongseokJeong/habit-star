@@ -37,8 +37,13 @@
 .rec-page details[open] summary svg{transform:rotate(90deg)}
 .rec-page .rec-make,.rec-page .rec-actions button:last-child{background:var(--selection-bg);color:var(--selection-fg);min-height:50px}
 .dark .rec-page .rec-make,.dark .rec-page .rec-actions button:last-child{background:#d0baf7;color:#211830}
-.rec-chart{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:2px}
-.rec-chart button{min-height:72px;display:flex;align-items:center;justify-content:flex-end;gap:6px;color:var(--body);font-size:12px;flex-direction:column;padding:0}
+.rec-year{container-type:inline-size}
+.rec-chart{display:grid;grid-template-columns:repeat(4,minmax(44px,1fr));gap:10px 4px}
+/* Six months fit once the card has room for 6 × 44px plus five 4px gaps. */
+@container (min-width:284px){
+  .rec-chart{grid-template-columns:repeat(6,minmax(44px,1fr))}
+}
+.rec-chart button{min-width:44px;min-height:72px;display:flex;align-items:center;justify-content:flex-end;gap:6px;color:var(--body);font-size:12px;flex-direction:column;padding:0}
 .rec-chart i{border-radius:4px 4px 1px 1px;background:linear-gradient(#bd9cdf,#8066ae);width:54%;max-width:16px;transform-origin:bottom}
 .rec-chart .peak i{background:linear-gradient(#ffdc98,#d79540)}
 .rec-chart button:disabled i{background:var(--line)}

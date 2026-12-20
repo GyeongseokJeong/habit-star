@@ -263,7 +263,7 @@ function YearChart({
 }) {
   const best = year.months.filter((m) => m.stats.days === year.peak);
   return (
-    <section className="rec-box">
+    <section className="rec-box rec-year">
       <h3>
         월별 실천 일수 <small>막대를 눌러 결산 보기</small>
       </h3>
