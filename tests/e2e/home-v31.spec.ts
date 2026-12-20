@@ -64,6 +64,9 @@ for (const compact of [false, true]) {
     const limitRow = section.locator('[data-mode="limit"]');
     const goal = goalRow.locator(".wh-action"), limit = limitRow.locator(".wh-action");
     await expect(section).not.toContainText("평가해요");
+    await expect(limitRow).toContainText("첫 주는 기록만");
+    await expect(limit).toHaveAccessibleDescription(/첫 주는 기록만/);
+    await expect(goalRow).not.toContainText("첫 주는 기록만");
     await expect(cards.locator(".wh-badge")).toHaveText(["제한"]);
     await expect(buttons).toHaveText(["", "음주 기록"]);
     await expect(cards.locator("progress")).toHaveCount(compact ? 0 : 1);
@@ -119,6 +122,8 @@ for (const compact of [false, true]) {
       await all.click();
       await expect(buttons).toHaveText(["", "음주 기록"]);
       if (day === 21) {
+        await expect(limitRow).not.toContainText("첫 주는 기록만");
+        await expect(limit).not.toHaveAccessibleDescription(/첫 주는 기록만/);
         await expect(cards.locator("b")).toHaveText(["0", "0"]);
         await expect(section.locator(".wh-call")).toHaveCount(0);
       } else {
