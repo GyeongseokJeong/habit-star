@@ -255,6 +255,7 @@ function HabitEditor({
   onRequestPermission,
   onDismissPermission,
   guardUnsaved = false,
+  onOriginRemoved,
   fallbackFocusId,
 }: {
   habit?: Habit;
@@ -274,6 +275,7 @@ function HabitEditor({
   onRequestPermission?: NativeReminderControls["onRequestPermission"];
   onDismissPermission?: () => void;
   guardUnsaved?: boolean;
+  onOriginRemoved?: (origin: HTMLElement) => void;
   fallbackFocusId?: string;
 }) {
   const editorMounted = useRef(false);
@@ -434,6 +436,7 @@ function HabitEditor({
       title={habit ? "습관 수정하기" : "나를 위한 새로운 습관"}
       onClose={requestClose}
       fallbackFocusId={fallbackFocusId}
+      onOriginRemoved={onOriginRemoved}
     >
       {discardPrompt && <UnsavedChangesPrompt onContinue={() => setDiscardPrompt(false)} onDiscard={onClose} />}
       {permissionGuide.dialog}
@@ -1862,7 +1865,8 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
     : 0;
   const firstHabitChoices = ready && !habits.length && !weeks.length ? (
     <div className="first-habit-choices">
-      <div role="group" aria-label="첫 습관 추천">
+      <small id="first-habit-guide">하나를 골라 내 일정에 맞게 바꿔 보세요.</small>
+      <div role="group" aria-label="첫 습관 추천" aria-describedby="first-habit-guide">
         {QUICK_TEMPLATES.map(template => (
           <button type="button" key={template.title} onClick={()=>setEditing("new",template)}>
             <span aria-hidden="true">{template.icon}</span>{template.title}
@@ -2435,6 +2439,11 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
           }
           onClose={() => setEditing(null)}
           fallbackFocusId={reflectionOpen ? "weekly-reflection-back" : undefined}
+          onOriginRemoved={editing === "new" && firstHabitChoices && !reflectionOpen ? () => {
+            // The suggestion disappears on save. A rest day or a future rule has no action yet.
+            const action = document.querySelector<HTMLButtonElement>('[data-home-record]:not([aria-disabled="true"])');
+            (action ?? document.getElementById("tab-all"))?.focus();
+          } : undefined}
           guardUnsaved={Boolean(nativeReminders)}
           nativeAlarmEditor={Boolean(nativeReminders)}
           nativeAlarmActive={nativeReminders?.active}
