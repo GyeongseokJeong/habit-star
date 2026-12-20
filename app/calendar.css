@@ -52,3 +52,9 @@
 .cal-record {background:var(--surface);border:1px solid var(--line);margin-top:12px;min-height:56px}
 .cal-v2.expanded .day-tile.cal-limited {background:var(--selection-bg);color:var(--selection-fg)}
 @media(max-width:365px){.cal-v2 .calendar-heading {flex-wrap:wrap}.cal-v2 .calendar-heading .cal-chip {max-width:100%;margin-left:auto}.cal-v2 .calendar-heading h3{font-size:14px}}
+.cal-weeks {display:grid;border-top:1px solid var(--line);padding:10px 0}
+.cal-weeks button {min-height:68px;font-size:12px;display:flex;align-items:center;flex-direction:column;gap:3px;justify-content:center;overflow-wrap:anywhere}
+.cal-weeks button+button {border-left:1px solid var(--line)}
+.cal-weeks small,.cal-weeks span {font-size:11px}
+.cal-weeks button:disabled {color:var(--muted)}
+@media(max-width:370px){.cal-weeks strong{font-size:11px}}

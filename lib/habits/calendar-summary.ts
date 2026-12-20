@@ -111,3 +111,15 @@ export function calendarSummary(
   };
 }
 export type CalendarSummary = ReturnType<typeof calendarSummary>;
+
+// Include every visible row, even before the first record and after today.
+export function monthWeeks(month: string) {
+  const result: string[] = [];
+  for (
+    let start = weekStart(month + "-01");
+    start.slice(0, 7) <= month;
+    start = shift(start, 7)
+  )
+    result.push(start);
+  return result;
+}

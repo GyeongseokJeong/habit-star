@@ -59,6 +59,7 @@ import {
   isScheduled,
   stats,
 } from "@/lib/habits/domain";
+import { CalendarWeeks } from "./calendar-weeks";
 import { CalendarFilter } from "./calendar-filter";
 import { calendarSummary, choiceKey, rate, type CalendarChoice } from "@/lib/habits/calendar-summary";
 import { dailyStarlight } from "@/lib/habits/daily-starlight";
@@ -1013,6 +1014,7 @@ function MonthlyMatrix({
     return [...items.values()];
   },[stats,history,today,book]);
   const row=filter?stats.rows.get(choiceKey(filter)):undefined;
+  const weekly=filter && filter.kind!=="daily";
   const percent=filter?rate(row?.count??0,row?.planned??0):stats.percent;
   const [currentYear,currentMonth]=today.split("-").map(Number);
   const earlier=keyMonth<today.slice(0,7);
@@ -1091,18 +1093,19 @@ function MonthlyMatrix({
       </div>
       {filter?<div className="matrix-legend">
         <span>{filter.kind==="limit"?"● 기록한 날":"● 실천한 날"}</span>
-        <span>{filter.kind==="daily"?"일일 습관":filter.kind==="limit"?"주간 제한":"주간 목표"}</span>
+        <span>{weekly?(filter.kind==="limit"?"주간 제한":"주간 목표")+" · "+(index+1)+"월 "+(row?.count??0)+"회":"일일 습관"}</span>
       </div>:
       <div className="matrix-legend" aria-label="일일 습관 달성률과 주간 목표 실천">
         <span>일일 달성률</span>
         <div>{[0,1,2,3,4,5].map(tier=><span key={tier} className={`tier-${tier}`} />)}</div>
         <span><b className="gold">✦</b> 주간 목표 실천</span>
       </div>}
+      {weekly?<CalendarWeeks book={book} filter={filter} month={keyMonth} today={today} onDate={onDate}/>:
       <div className="calendar-summary">
-        <div><span>{filter?.kind==="limit"?"기록한 날":"실천한 날"}</span><b>{filter?row?.days.size??0:stats.days}<small>일</small></b></div>
-        <div><span>{filter?.kind==="daily"?"예정된 날":filter?.kind==="limit"?"기록 횟수":"총 실천"}</span><b>{filter?filter.kind==="daily"?row?.planned??0:row?.count??0:stats.total}<small>{filter?.kind==="daily"?"일":"회"}</small></b></div>
+        <div><span>실천한 날</span><b>{filter?row?.days.size??0:stats.days}<small>일</small></b></div>
+        <div><span>{filter?"예정된 날":"총 실천"}</span><b>{filter?row?.planned??0:stats.total}<small>{filter?.kind==="daily"?"일":"회"}</small></b></div>
         <div><span>{filter?"달성률":"일일 습관 달성률"}</span><b>{percent===null?"—":percent+"%"}</b></div>
-      </div>
+      </div>}
     </section>
     {filter && <button className="cal-record" id={"monthly-footprint-habit-"+filter.id} disabled={!timelineIds.has(filter.id)} onClick={()=>onHabitTimeline(filter.id)}>
       <span>{filter.icon} {filter.title} 기록</span><small>{timelineIds.has(filter.id)?"날짜별 보기 ›":"기록 없음"}</small>
@@ -2659,6 +2662,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
         <div className="cal-help">
           <p>예정된 일일 습관을 더 많이 완료할수록 날짜가 밝아져요. 테두리는 오늘, ✦는 주간 목표를 실천한 날이에요.</p>
           <p>실천한 날과 총 실천에는 일일 습관과 주간 목표가 포함돼요. 같은 날 여러 번 실천해도 하루로 세고, 주간 제한 기록은 제외해요.</p>
+          <p>주별 결과는 다른 달에 걸쳐도 월요일부터 일요일까지 계산해요. 월간 횟수는 해당 월에 기록한 것만 세요.</p>
           <p>일일 습관 달성률은 완료 횟수를 예정 횟수로 나눈 값이에요. 쉬는 날과 기록이 없는 날은 계산에서 빼요.</p>
         </div>
       </Modal>}
