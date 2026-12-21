@@ -4,7 +4,7 @@ import {
   type RecapCard,
 } from "@/lib/constellation/recap-card";
 
-import { RecapSky } from "./recap-sky";
+import { RecapSky, RecapStatus } from "./recap-sky";
 import { revealDuration } from "@/lib/constellation/recap-motion";
 import { useEffect, useRef, useState } from "react";
 import { Download, Share2 } from "lucide-react";
@@ -127,6 +127,13 @@ export function CalendarShare({
           </RecapSky>
         )}
       </div>
+      <RecapStatus>
+        {blob
+          ? "결산 카드가 완성됐어요"
+          : message
+            ? ""
+            : "결산 카드를 준비하고 있어요"}
+      </RecapStatus>
       {!blob && message && (
         <button
           onClick={() => {

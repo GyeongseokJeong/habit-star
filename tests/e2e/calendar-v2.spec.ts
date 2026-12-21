@@ -94,6 +94,34 @@ for (const width of [320, 390, 430])
     await page.getByRole("button", { name: "습관 필터 해제" }).click();
     await expect(page.getByText(/12월 결산/)).toHaveCount(0);
   });
+test("announce card preparation and completion outside the busy preview", async ({
+  page,
+}) => {
+  await seed(page, 320, "2027-01-01T05:00:00+09:00");
+  await page.getByRole("button", { name: "12월 결산 보기" }).click();
+  await page.evaluate(() => {
+    const encode = HTMLCanvasElement.prototype.toBlob;
+    HTMLCanvasElement.prototype.toBlob = function (callback, ...args) {
+      if (this.width !== 1080 || this.height !== 1350)
+        return encode.call(this, callback, ...args);
+      document.body.dataset.encoding = "pending";
+      document.addEventListener(
+        "finish-encoding",
+        () => encode.call(this, callback, ...args),
+        { once: true },
+      );
+    };
+  });
+  await page.getByRole("button", { name: "결산 카드 만들기" }).click();
+  await expect(page.locator("body")).toHaveAttribute("data-encoding", "pending");
+  const status = page.locator(".cal-share > [role=status][aria-atomic=true]");
+  await expect(page.locator(".rec-stage")).toHaveAttribute("aria-busy", "true");
+  await expect(status).toHaveText("결산 카드를 준비하고 있어요");
+  await page.evaluate(() => document.dispatchEvent(new Event("finish-encoding")));
+  await expect(status).toHaveText("결산 카드가 완성됐어요");
+  await expect(page.locator(".rec-stage")).toHaveAttribute("aria-busy", "false");
+});
+
 test("download a 4:5 aggregate PNG without titles or memos", async ({
   page,
 }, info) => {
