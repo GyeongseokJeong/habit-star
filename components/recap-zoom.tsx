@@ -89,7 +89,7 @@ export function RecapZoom({
         >
           <Plus />
         </button>
-        <button aria-label="확대 보기 닫기" onClick={close}>
+        <button className="modal-back" aria-label="확대 보기 닫기" onClick={close}>
           <X />
         </button>
       </div>
