@@ -117,6 +117,13 @@ test("download a 4:5 aggregate PNG without titles or memos", async ({
   await page
     .locator(".cal-share")
     .screenshot({ path: info.outputPath("card.png") });
+  const enlarge = page.getByRole("button", { name: "결산 카드 확대 보기" });
+  await enlarge.click();
+  const dialog = page.getByRole("dialog", { name: "결산 카드 확대" });
+  await dialog.getByRole("button", { name: "확대", exact: true }).click();
+  await expect(dialog).toContainText("150%");
+  await page.keyboard.press("Escape");
+  await expect(enlarge).toBeFocused();
   const download = page.waitForEvent("download");
   await save.click();
   const file = await download;

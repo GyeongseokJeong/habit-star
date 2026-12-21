@@ -4,6 +4,7 @@ import {
   type RecapCard,
 } from "@/lib/constellation/recap-card";
 
+import { RecapZoom } from "./recap-zoom";
 import { RecapSky } from "./recap-sky";
 import { revealDuration } from "@/lib/constellation/recap-motion";
 import { useEffect, useRef, useState } from "react";
@@ -25,6 +26,8 @@ export function CalendarShare({
   nativeShare,
   children,
 }: CalendarExport & { data: RecapCard; children?: React.ReactNode }) {
+  const [zoom, setZoom] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [blob, setBlob] = useState<Blob | null>(null);
   const [message, setMessage] = useState("");
@@ -121,6 +124,25 @@ export function CalendarShare({
             "회 실천"
           }
         />
+        {blob && (
+          <button
+            className="rec-magnify"
+            ref={trigger}
+            aria-label="결산 카드 확대 보기"
+            aria-haspopup="dialog"
+            onClick={() => setZoom(true)}
+          />
+        )}
+        {zoom && blob && (
+          <RecapZoom
+            png={blob}
+            label={canvas.current?.getAttribute("aria-label") ?? "결산 카드"}
+            close={() => {
+              setZoom(false);
+              requestAnimationFrame(() => trigger.current?.focus());
+            }}
+          />
+        )}
         {!blob && (
           <RecapSky period={period} duration={duration}>
             {message || undefined}
@@ -137,11 +159,7 @@ export function CalendarShare({
           다시 시도
         </button>
       )}
-      {season && (
-        <p>
-          {Number(period.slice(-2))}월 · {season.name}의 별빛
-        </p>
-      )}
+
       {children}
       <p>습관 이름과 메모는 카드에 담기지 않아요.</p>
       <div className="rec-actions">

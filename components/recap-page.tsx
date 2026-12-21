@@ -1,5 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, ChevronRight, ImageIcon, Sparkles } from "lucide-react";
+import {
+  ArrowLeft,
+  Check,
+  ChevronRight,
+  ImageIcon,
+  Sparkles,
+} from "lucide-react";
 import { calendarGrowth } from "@/lib/constellation/calendar-growth";
 import {
   calendarSummary,
@@ -438,6 +444,9 @@ export function RecapPage({
                   >
                     <Avatar item={item} />
                     {item.label}
+                    {art.id === item.id && (
+                      <Check size={15} aria-hidden="true" />
+                    )}
                   </button>
                 ))}
               </div>
