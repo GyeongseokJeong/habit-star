@@ -11,7 +11,8 @@ import { useHomeNotice } from "./home-notice";
 import { HABIT_ICONS, QUICK_HABIT_ICONS, QUICK_TEMPLATES, TEMPLATE_GROUPS, type HabitTemplate } from "@/lib/habits/habit-templates";
 import { ruleLabel, ruleUnit, limitActivity } from "@/lib/habits/weekly-labels";
 import { WeekOverview } from "./week-overview";
-import { WeeklySection, WeeklyConfirmation, WeeklyReview, WeeklyDetail, dateLabel, type WeeklyPage } from "./weekly-habits";
+import { WeeklyReview } from "./week-review";
+import { WeeklySection, WeeklyConfirmation, WeeklyDetail, dateLabel, type WeeklyPage } from "./weekly-habits";
 import type { NativeStarlightSave } from "@/lib/constellation/starlight-png";
 
 import {
@@ -1327,6 +1328,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
   }, [app.user, accountPage]);
   const [constellationPage, setConstellationPage] = useState<"growth" | "collections" | "share" | null>(null);
   const constellationOpen = constellationPage !== null;
+  const [fromWeek,setFromWeek]=useState(false);
   const reflectionScroll=useRef(0);
   const [reflectionOpen, setReflectionOpen] = useState(false);
   const [timelineNav, setTimelineNav] = useState<{
@@ -2311,14 +2313,19 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
             }}/>
         ) : reflectionOpen ? (
           <WeeklyReflectionView
-            reflection={weeklyReflection}
+            fromWeek={fromWeek} reflection={weeklyReflection}
             history={allHistory} book={book}
             weeklyView={<WeeklyReview {...weeklyActions} onCalendar={choice=>{
-              setCalendarFilter(choice);setReportOpen(false);setReflectionOpen(false);
+              setCalendarFilter(choice);setReportOpen(false);setReflectionOpen(false);setActiveTab("matrix");
               const [y,m]=today.split("-").map(Number);
               setMonth(new Date(y,m-1,1));window.scrollTo(0,0);
             }}/>}
             onBack={() => {
+              if(fromWeek){
+                setReflectionOpen(false);setFromWeek(false);
+                window.requestAnimationFrame(()=>{window.scrollTo(0,reflectionScroll.current);document.querySelector<HTMLButtonElement>(".wh-heading button")?.focus({preventScroll:true});});
+                openWeekly({type:"overview"});return;
+              }
               setReflectionOpen(false); setActiveTab("matrix");
               requestAnimationFrame(()=>{
                 document.getElementById("cal-review")?.focus({preventScroll:true});
@@ -2479,14 +2486,14 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
                   />
                   <button
                     type="button"
-                    id="cal-review" className="weekly-reflection-entry cal-review-link" aria-label="최근 7일 돌아보기" aria-description="최근 7일 및 주간 목표"
+                    id="cal-review" className="weekly-reflection-entry cal-review-link" aria-label="최근 7일 돌아보기" aria-description="일일 습관 및 주간 습관"
                     onClick={() => {
-                      reflectionScroll.current=window.scrollY;
+                      setFromWeek(false);reflectionScroll.current=window.scrollY;
                       setReflectionOpen(true); window.scrollTo(0, 0);
                       requestAnimationFrame(()=>document.getElementById("weekly-reflection-back")?.focus({preventScroll:true}));
                     }}
                   >
-                    <span><Sparkles size={19} aria-hidden="true" /> 돌아보기</span><small>최근 7일 · 주간 목표</small>
+                    <span><Sparkles size={19} aria-hidden="true" /> 돌아보기</span><small>일일 습관 · 주간 습관</small>
                     <ChevronRight size={18} aria-hidden="true" />
                   </button>
                 </>
@@ -2613,7 +2620,11 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
       {routineReady && weeklyPage && <Modal period={weeklyPage.type==="overview"?dateLabel(weekStart(today))+" – "+dateLabel(shift(weekStart(today),6)):undefined} title={weeklyPage.type==="overview"?"이번 주 현황":weeklyPage.type==="confirm"?"지난주 확인":weeklyPage.type==="review"?"주간 돌아보기":"날짜별 기록"}
         onOriginRemoved={origin => returnWeeklyFocus.current?.(origin.dataset.weeklyDetail ?? "")}
         onClose={()=>openWeekly(null)} scrollKey={weeklyPage.type}>
-        {weeklyPage.type==="overview" && <WeekOverview weeks={weeks} scope={scope} art={collectionArt(collection,getConstellationStage(growthPoints).stage).homeSrc} onReview={()=>openWeekly({type:"review"})}/>}
+        {weeklyPage.type==="overview" && <WeekOverview weeks={weeks} scope={scope} art={collectionArt(collection,getConstellationStage(growthPoints).stage).homeSrc} onReview={()=>{
+          reflectionScroll.current=window.scrollY;
+          openWeekly(null);setFromWeek(true);setReflectionOpen(true);
+          requestAnimationFrame(()=>{window.scrollTo(0,0);document.getElementById("weekly-reflection-back")?.focus({preventScroll:true});});
+        }}/>}
         {weeklyPage.type==="review" && <WeeklyReview {...weeklyActions} beforeBonus={weeklyPage.beforeBonus} week={weeklyPage.week}/>}
         {weeklyPage.type==="confirm" && <WeeklyConfirmation {...weeklyActions}
           ready={!!app.snapshot && book.complete && canConfirm(app.snapshot.state,!!app.user)}/>}

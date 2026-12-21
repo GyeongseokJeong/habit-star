@@ -166,10 +166,10 @@ test("goal and limit observations, then four-week review back to filtered calend
   await calendar(page);
   await page.locator(".cal-review-link").click();
   await expect(page.locator(".cal-trend [role=img]")).toHaveCount(7);
-  await page.getByRole("button", { name: "주간 목표", exact: true }).click();
-  await expect(page.locator(".wh-panel")).toContainText("최근 4주");
+  await page.getByRole("button", { name: "주간 습관", exact: true }).click();
+  await expect(page.locator(".wr")).toContainText("최근 4주");
   await page
-    .locator(".wh-card")
+    .locator(".wr-item")
     .filter({ hasText: "러닝" })
     .getByRole("button", { name: /달력에서 보기/ })
     .click();

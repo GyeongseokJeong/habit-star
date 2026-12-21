@@ -18,7 +18,7 @@ function nextDateLabel(day: string) {
 }
 
 export function WeeklyReflectionView({
-  reflection, history, book, weeklyView,
+  reflection, history, book, weeklyView,fromWeek,
   onBack,
   onToday,
   onRecord,
@@ -27,30 +27,30 @@ export function WeeklyReflectionView({
   reflection: WeeklyReflection | null;
   history: History;
   book: WeeklyBook;
-  weeklyView: ReactNode;
+  weeklyView: ReactNode;fromWeek:boolean;
   onBack: () => void;
   onToday: () => void;
   onRecord: (habitId: string) => void;
   onEdit: (habitId: string) => void;
 }) {
-  const [weekly,setWeekly]=useState(false);
+  const [weekly,setWeekly]=useState(fromWeek);
   const recovery = reflection?.status === "restart"
     ? summarizeTodayRecovery(reflection.recommendations)
     : null;
   return (
-    <section className="weekly-reflection" aria-label="최근 7일 돌아보기">
+    <section className="weekly-reflection" aria-label={weekly?"주간 돌아보기":"최근 7일 돌아보기"}>
       <div className="weekly-reflection-header">
-        <button type="button" id="weekly-reflection-back" className="weekly-reflection-back" aria-label="달력으로 돌아가기" onClick={onBack}>
+        <button type="button" id="weekly-reflection-back" className="weekly-reflection-back" aria-label={fromWeek?"이번 주 현황으로 돌아가기":"달력으로 돌아가기"} onClick={onBack}>
           <ArrowLeft size={19} aria-hidden="true" />
-          <span>달력으로</span>
+          <span>{fromWeek?"이번 주 현황":"달력으로"}</span>
         </button>
-        <h1>{weekly?"주간 목표 돌아보기":"최근 7일 돌아보기"}</h1>
+        <h1>{weekly?"주간 돌아보기":"최근 7일 돌아보기"}</h1>
         <p>{weekly?"최근 종료된 4주 · 월요일 시작":reflection ? `${shortDate(reflection.startDay)} – ${shortDate(reflection.endDay)}` : "기록을 살펴보고 있어요"}</p>
       </div>
 
       <div className="cal-review-switch" role="group" aria-label="돌아보기 기간">
-        <button aria-pressed={!weekly} onClick={()=>setWeekly(false)}>최근 7일</button>
-        <button aria-pressed={weekly} onClick={()=>setWeekly(true)}>주간 목표</button>
+        <button aria-pressed={!weekly} onClick={()=>setWeekly(false)}>일일 습관</button>
+        <button aria-pressed={weekly} onClick={()=>setWeekly(true)}>주간 습관</button>
       </div>
       {!weekly && reflection?.startDay && <CalendarTrend history={history} book={book} start={reflection.startDay}/>}
       {weekly?weeklyView:!reflection ? (
@@ -127,7 +127,7 @@ export function WeeklyReflectionView({
           <button type="button" className="weekly-reflection-today" onClick={onToday}>오늘의 습관 보기 <ArrowRight size={16} aria-hidden="true"/></button>
         </div>
       )}
-      {reflection && <StarlitClosingFooter kind="reflection" />}
+      {reflection && !weekly && <StarlitClosingFooter kind="reflection" />}
     </section>
   );
 }

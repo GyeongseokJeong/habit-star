@@ -50,7 +50,7 @@ for (const width of [320, 360, 390, 412, 430])
     await confirm.getByRole("checkbox").check();
     await expect(confirm).toContainText("별빛 +1점");
     await confirm.getByRole("button", { name: "선택한 기록 확인하기" }).click();
-    await expect(page.getByRole("dialog", { name: "주간 돌아보기" })).toContainText("1개 달성");
+    await expect(page.getByRole("dialog", { name: "주간 돌아보기" })).toContainText("제한 습관 별빛 +1점");
   });
 
 test("explicit zero, correction and reconfirmation change the original week's bonus", async ({
@@ -71,14 +71,14 @@ test("explicit zero, correction and reconfirmation change the original week's bo
   await submit.click();
   const review = page.getByRole("dialog", { name: "주간 돌아보기" });
   await expect(review).toContainText("이번 변경으로 별빛 +1점");
-  await review.locator(".wh-series button").last().click();
+  await review.locator(".wr-detail").last().click();
   const detail = page.getByRole("dialog", { name: "날짜별 기록" });
   await expect(detail.locator(".wh-stars")).toHaveCount(0);
   await detail.getByLabel("1회 기록").check();
   await expect(detail).toContainText("지난주 별빛 −1점");
   await detail.getByRole("button", { name: "수정한 기록 저장" }).click();
   await expect(review).toContainText("이번 변경으로 별빛 -1점");
-  await review.getByRole("button", { name: "지난주 기록 확인하기" }).click();
+  await review.getByRole("button", { name: /지난주 기록 1개 확인하기/ }).click();
   await expect(confirm.getByLabel("1일이 맞아요")).not.toBeChecked();
   await confirm.getByLabel("1일이 맞아요").check();
   await submit.click();
