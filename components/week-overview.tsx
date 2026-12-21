@@ -8,7 +8,6 @@ import {
 } from "lucide-react";
 import type { Week } from "@/lib/habits/weekly";
 import { ruleUnit } from "@/lib/habits/weekly-labels";
-import "./week.css";
 
 function Progress({ week: w }: { week: Week }) {
   const n = w.rule.n;
