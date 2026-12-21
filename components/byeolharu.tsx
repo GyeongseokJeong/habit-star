@@ -97,6 +97,7 @@ import { allocateCollectionGrowth, lockedCollectionId, needsFirstCollectionChoic
 import { COLLECTION_FIRST_CHOICE_POINTS, COLLECTION_CHOICE_INTERVAL } from "@/lib/constellation/collection-choice-policy";
 import { collectionArt, BASE_COLLECTIONS, DEFAULT_COLLECTION, resolveCollection, collectionAccess } from "@/lib/constellation/collections";
 import { FirstCollectionDialog } from "@/components/constellation-collection-selector";
+import { useHomeScroll } from "@/components/use-home-scroll";
 import { HomeRoutineBar } from "@/components/home-routine-bar";
 import { StarlitHero } from "@/components/starlit-hero";
 import { calendarDayKey, recordDayKey, zonedParts } from "@/lib/habits/record-day.js";
@@ -936,6 +937,14 @@ function HabitTimeMeta({
       )}
     </span>
   );
+}
+
+// When a checked row moves, keyboard users stay near the row they just used.
+function adjacentPending(row: Element | null, selector: string, control: string) {
+  if (!row?.closest(".normal-pending-list, .compact-habit-group")) return;
+  for (const sibling of [row.nextElementSibling, row.previousElementSibling]) {
+    if (sibling?.matches(selector)) return sibling.querySelector<HTMLButtonElement>(control);
+  }
 }
 
 function DailyCheck({ habit, onChange }: { habit: Habit; onChange: (keyboard: boolean, button: HTMLButtonElement) => void }) {
@@ -1802,6 +1811,9 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
     setActiveTab("matrix");
     requestAnimationFrame(()=>{window.scrollTo(0,0);document.getElementById("weekly-reflection-back")?.focus({preventScroll:true});});
   };
+  const onHome = startup.kind === "ready" && activeTab !== "matrix" &&
+    !reflectionOpen;
+  const homeScroll = useHomeScroll(onHome);
   const toWeek = () => {
     tabChosenManually.current=true;
     setActiveTab("all");
@@ -2254,11 +2266,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
               normalFocusTimer.current = null;
               return;
             }
-            const next = Array.from(document.querySelectorAll<HTMLElement>(
-              ".normal-pending-list .habit-card .card-check button",
-            )).find((button) =>
-              button.closest(".habit-card")?.getAttribute("data-habit-id") !== id,
-            );
+            const next = adjacentPending(activeCard, ".habit-card", ".daily-check");
             // The selected tab survives after the final pending card moves.
             const fallback = habit.completed
               ? document.getElementById("tab-" + activeTab)
@@ -2285,11 +2293,8 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
           // Preserve keyboard navigation before the existing 900ms completion
           // reordering can unmount the focused button.
           compactFocusTimer.current = setTimeout(() => {
-            const rows = Array.from(document.querySelectorAll<HTMLButtonElement>(".compact-habit-row"));
-            const next = rows.find((row) =>
-              row.closest(".compact-habit-group") &&
-              row.closest("[data-habit-id]")?.getAttribute("data-habit-id") !== habit.id,
-            );
+            if (document.activeElement !== button) return;
+            const next = adjacentPending(button.closest(".compact-habit-card"), ".compact-habit-card", ".compact-habit-row");
             // Keep focus on a control that survives the move.
             const fallback = document.getElementById("tab-" + activeTab);
             (next ?? fallback)?.focus();
@@ -2308,7 +2313,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
   );
 
   return (
-    <div className={`byeolharu ${theme} ${compactView ? "compact-view" : ""} ${reflectionOpen || (activeTab==="matrix"&&!vault&&!recap&&!timeline) ? "reflection-layout" : ""} ${timelineOpen ? "timeline-layout" : ""} ${routineReady ? "" : "is-startup-loading"}`}
+    <div ref={homeScroll.root} data-home={onHome || undefined} className={`byeolharu ${theme} ${compactView ? "compact-view" : ""} ${reflectionOpen || (activeTab==="matrix"&&!vault&&!recap&&!timeline) ? "reflection-layout" : ""} ${timelineOpen ? "timeline-layout" : ""} ${routineReady ? "" : "is-startup-loading"}`}
       data-launch-surface={startup.kind === "loading" ? "preparing" : "presentable"}>
       <a href="#main" className="skip-link">
         본문으로 건너뛰기
@@ -2328,7 +2333,11 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
       <>
       <header className="site-header">
         <div className="header-inner">
-          <a href="/" className="brand" aria-label="별하루 홈">
+          <a href="/" className="brand" aria-label="별하루 홈" onClick={event => {
+            if (!onHome || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+            event.preventDefault();
+            window.scrollTo(0, 0);
+          }}>
             <span className="brand-symbol">
               <Sparkles size={25} strokeWidth={1.8} />
             </span>
@@ -2427,6 +2436,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
         ) : (
         <>
         {activeTab !== "matrix" && <>
+        <div className="home-intro">
         {!compactView && <div className="page-intro">
           <h1>오늘도, 나답게 빛나는 하루 <Sparkles size={21} /></h1>
         </div>}
@@ -2448,6 +2458,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
           onViewConstellation={ready ? () => setConstellationPage("growth") : undefined}
           celebratedStage={celebration?.scope === scope && celebration.day === today && celebration.collectionId === collection.id ? celebration.stage : null}
         />
+        </div>
         {routineReady && (welcome.pending>0||welcome.announce) && <WeekNotice pending={welcome.pending} open={()=>{
           if(welcome.pending){welcome.mark();openWeekly({type:"confirm"});}
           else showReflection("notice");
@@ -2472,6 +2483,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
                 onReview={enterReview}
                 onAdd={() => setEditing("new")}
                 onSelect={id => {
+                  if (id !== activeTab) homeScroll.resetList();
                   tabChosenManually.current = true;
                   setActiveTab(id);
                 }}

@@ -6045,3 +6045,51 @@ html[data-byeolharu-theme="dark"] .byeolharu.light .closing-copy p { color: #e1d
 @media (max-width: 309px) {
   .home-routine-bar .tabs svg { display: none; }
 }
+
+/* C-3. Android's WebView is already inset by the native shell. */
+.byeolharu[data-home] {
+  --home-top: 58px;
+  --home-bar: 100px;
+  --visible-header: var(--home-top);
+}
+.byeolharu[data-home] > .site-header {
+  position: sticky;
+  top: 0;
+  z-index: 12;
+}
+.byeolharu[data-header-away]:not(:has(.site-header :focus-visible)) {
+  --visible-header: 0px;
+}
+.byeolharu[data-home] > .site-header {
+  transform: translateY(calc(var(--visible-header) - var(--home-top)));
+}
+.home-intro { display: flow-root; }
+.home-routine-bar {
+  position: sticky;
+  top: var(--visible-header);
+  z-index: 10;
+  background: var(--bg);
+}
+.home-routine-bar::after {
+  content: "";
+  position: absolute;
+  inset: 100% 0 auto;
+  height: 8px;
+  background: linear-gradient(var(--bg), transparent);
+  pointer-events: none;
+}
+.byeolharu[data-home] :is(.home-intro button, .home-routine-bar button, .sample-cleanup-strip button) {
+  scroll-margin-top: calc(var(--home-top) + 8px);
+}
+.byeolharu[data-home] #routine-panel :is(button, summary, #daily-habits, #weekly-habits) {
+  scroll-margin-top: calc(var(--home-top) + var(--home-bar) + 8px);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .byeolharu[data-home] > .site-header { transition: transform .17s ease; }
+  .home-routine-bar { transition: top .17s ease; }
+  .home-intro:not(:has(:focus-visible)) { opacity: var(--intro-opacity, 1); }
+}
+@media (max-height: 400px) {
+  .byeolharu[data-home] > .site-header, .home-routine-bar { position: static; transform: none; }
+  .byeolharu[data-home] { --home-top: 0px !important; --home-bar: 0px !important; }
+}
