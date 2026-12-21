@@ -64,6 +64,7 @@ import {
   isScheduled,
   stats,
 } from "@/lib/habits/domain";
+import { RecapCache } from "./use-recap-card";
 import { RecapEntries, RecapPage } from "./recap-page";
 import { closedPeriod } from "@/lib/habits/recap";
 import { CalendarFootprint, type RecapSource } from "./calendar-recap";
@@ -1406,6 +1407,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
     new Map<string, ReturnType<typeof setTimeout>>(),
   );
   const scope = app.user?.id ?? "guest";
+  const recapCache=useMemo(()=>new RecapCache(),[scope,app.snapshot?.state]);
   const activeScope = useRef(scope);
   activeScope.current = scope;
   const editorScope = useRef(scope);
@@ -2313,7 +2315,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
             onPick={() => setTimelineNav({ ...timeline, pickerOpen: true })}
           />
         ) : recap && app.snapshot ? (
-          <RecapPage key={scope+":"+recap} period={recap} scope={scope}
+          <RecapPage cache={recapCache} key={scope+":"+recap} period={recap} scope={scope}
             today={today} history={allHistory} book={book}
             source={{state:app.snapshot.state,growth,nativeSave,nativeShare}}
             restoreDetails={!!timelineReturn.current}
