@@ -309,3 +309,10 @@
 .first-return #rec-browse small {
   color: var(--accent);
 }
+.rec-vault.pending #rec-browse small {
+  color: var(--accent);
+  font-weight: 570;
+}
+.vault-tabs [aria-pressed="true"] i {
+  background: #ffe3a9;
+}

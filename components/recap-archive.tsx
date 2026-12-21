@@ -16,7 +16,14 @@ import type { History } from "@/lib/habits/domain";
 import type { WeeklyBook } from "@/lib/habits/weekly";
 import { calendarSummary } from "@/lib/habits/calendar-summary";
 import { closedPeriod, previousMonth } from "@/lib/habits/recap";
-import { seen, seenKey, type CalendarReturn } from "./recap-preferences";
+import {
+  lastYear,
+  openAnnual,
+  rememberTab,
+  seen,
+  seenKey,
+  type CalendarReturn,
+} from "./recap-preferences";
 export type ArchiveView = { annual: boolean; year: string; scroll: number };
 export type Browse = (view: ArchiveView) => void;
 type Inputs = {
@@ -62,7 +69,11 @@ export function ArchiveEntrance({
   }, [returned, highlight]);
   const current = month === today.slice(0, 7);
   const open = entries.length > 0 && !folded;
-  const fresh = entries.filter((p) => !seen(seenKey(scope, p)));
+  const fresh = entries.filter(
+    (p) =>
+      (p === lastYear(today) || p === previousMonth(today)) &&
+      !seen(seenKey(scope, p)),
+  );
   const coverPeriod = open && current ? entries[0] : undefined;
   const cover = useMemo(
     () =>
@@ -72,15 +83,21 @@ export function ArchiveEntrance({
         : undefined,
     [source.state, source.growth, coverPeriod, today],
   );
-  const label = fresh.length
-    ? "새 결산 있음"
-    : "월간 결산 · 연간 결산";
+  const label =
+    fresh.length > 1
+      ? "새로운 결산 2개"
+      : fresh.length
+        ? "새 결산 · " +
+          title(fresh[0]) +
+          (fresh[0].length === 4 ? " 결산" : " 월간 결산")
+        : "월간 결산 · 연간 결산";
   return (
     <section
       className={
         "rec-vault" +
         (open ? " expanded" : "") +
-        (highlight ? " first-return" : "")
+        (highlight ? " first-return" : "") +
+        (fresh.length ? " pending" : "")
       }
       aria-label="결산"
     >
@@ -96,7 +113,7 @@ export function ArchiveEntrance({
           id="rec-browse"
           onClick={() =>
             browse({
-              annual: fresh.some((p) => p.length === 4),
+              annual: current ? openAnnual(scope, fresh) : false,
               year: (current ? previousMonth(month) : month).slice(0, 4),
               scroll: 0,
             })
@@ -187,6 +204,13 @@ export function RecapArchive({
   const years = [...new Set(months.map((m) => m.slice(0, 4)))];
 
   const { year } = view;
+  useEffect(() => rememberTab(scope, view.annual), [scope, view.annual]);
+  const freshMonth = previousMonth(today),
+    freshYear = lastYear(today);
+  const alerts = [
+    months.includes(freshMonth) && !seen(seenKey(scope, freshMonth)),
+    years.includes(freshYear) && !seen(seenKey(scope, freshYear)),
+  ];
   const visible = useMemo(
     () =>
       view.annual
@@ -214,13 +238,19 @@ export function RecapArchive({
         <h1>별빛 보관함</h1>
       </header>
       <div className="vault-tabs">
-        {[false, true].map((annual) => (
+        {[false, true].map((annual, index) => (
           <button
             key={String(annual)}
             aria-pressed={view.annual === annual}
             onClick={() => change({ ...view, annual, scroll: 0 })}
           >
             {annual ? "연간 결산" : "월간 결산"}
+            {alerts[index] && (
+              <>
+                <i aria-hidden="true" />
+                <span className="sr-only">새 결산 있음</span>
+              </>
+            )}
           </button>
         ))}
       </div>
@@ -297,8 +327,7 @@ function ArchiveRows({
       <div>
         {records.map(({ period, days, points, art }) => {
           const isNew =
-            (period === previousMonth(today) ||
-              period === String(Number(today.slice(0, 4)) - 1)) &&
+            (period === previousMonth(today) || period === lastYear(today)) &&
             !seen(seenKey(scope, period));
           const label = annual ? period + "년" : title(period);
           return (
