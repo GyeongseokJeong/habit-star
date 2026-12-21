@@ -145,8 +145,8 @@ export function HabitReview(props: Props) {
     pending: waiting,
     series,
   } = useMemo(
-    () => reviewRows(inWeek, book, today, pins, start),
-    [inWeek, book, today, pins, start],
+    () => reviewRows(inWeek, book, today, pins, compare ? current : start),
+    [inWeek, book, today, pins, start, compare, current],
   );
   function move(y = 0) {
     requestAnimationFrame(() => {
@@ -371,7 +371,7 @@ export function HabitReview(props: Props) {
       : full
         ? filtered
         : wk
-          ? start === shift(current, -7)
+          ? start === shift(current, -7) && weekly.length > 2
             ? weeklyPreview(weekly, waiting)
             : weekly.slice(0, 2)
           : daily.slice(0, 4);
@@ -432,7 +432,7 @@ export function HabitReview(props: Props) {
                     : "지난 기록"}
               </small>
             )}
-            {rows.length > shown.length && (
+            {rows.length > (wk ? 2 : 4) && !full && !compare && (
               <button aria-label={title + " 전체보기"} onClick={() => show(wk)}>
                 전체보기 ›
               </button>
@@ -574,14 +574,24 @@ export function HabitReview(props: Props) {
             </p>
           ) : (
             <div className="rv-key">
-              <i className="rv-dot done" />
-              달성 <i className="rv-dot" />
-              미달성 <i className="rv-dot empty" />
-              미기록·예정 없음 {start === current && <> — 예정</>}
-              {weekly.length > 0 && (
+              <span>
+                <i className="rv-dot done" /> 완료
+              </span>
+              <span>
+                <i className="rv-dot" /> 미완료
+              </span>
+              <span>
+                <i className="rv-dot empty" /> 미기록·예정 없음
+              </span>
+              {start === current && !compare && <span>— 예정</span>}
+              {compare && (
                 <>
-                  <i className="rv-dot part" />
-                  일부 <i className="rv-dot unknown">?</i>미확인
+                  <span>
+                    <i className="rv-dot part" /> 일부
+                  </span>
+                  <span>
+                    <i className="rv-dot unknown">?</i> 미확인
+                  </span>
                 </>
               )}
             </div>
@@ -641,7 +651,7 @@ function Inspection({
   const { id, weekly } = item;
   const current = weekStart(today);
   const [day, select] = useState(startDay);
-  // Hold the comparison window to the entry point even after paging.
+  // Older entries may advance through the current record week, never beyond.
   const last = current;
   const [end, setEnd] = useState(weekStart(startDay));
   const start = weekStart(day);

@@ -1,3 +1,4 @@
+import {restoreGuestArchive} from "./sealed-recap";
 import { WEEKLY, validFacts, WeeklyBook } from "./weekly";
 import { entityKey, isHabit, validDay, legacyKeys, type Entity, type Operation } from "./domain";
 import type { State } from "./repository";
@@ -122,6 +123,7 @@ export function parseRestorableState(content: string, expectedScope: string): St
     const owned = incoming.collectionOwnedIds ?? [];
     if (owned.length !== proof.size || owned.some(id => !proof.has(id))) throw Error("잘못된 컬렉션 소장 정보입니다.");
     if (owned.length) restored.collectionOwnedIds = owned;
+    if(incoming.recapV1!==undefined)restored.recapV1=restoreGuestArchive(incoming.recapV1);
     restored.hasUserEdits = true;
   }
   // Member backup files are not authorization; fresh server pull restores rights.

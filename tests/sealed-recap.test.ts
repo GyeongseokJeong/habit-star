@@ -1,3 +1,4 @@
+import { restoreGuestArchive } from "../lib/habits/sealed-recap";
 import { it, expect } from "vitest";
 import {
   readMemberArchive,
@@ -108,4 +109,21 @@ it("publishes identical closed reports on two clean devices and never accepts an
     a,
   );
   expect(other.reports).toEqual({});
+});
+it("retains the same guest year and artwork through a backup, rejecting foreign image paths", () => {
+  const state = guest();
+  sealGuest(state, "2027-01-02");
+  const backup = JSON.parse(JSON.stringify(state.recapV1));
+  expect(restoreGuestArchive(backup)).toEqual(state.recapV1);
+  backup.reports["2026-12"].items[0].art.homeSrc =
+    "https://example.org/foreign.webp";
+  expect(() => restoreGuestArchive(backup)).toThrow();
+});
+it("does not publish a year from an incomplete set of frozen months", async () => {
+  await expect(
+    readMemberArchive("a", async () => ({
+      ...page,
+      batch: page.batch.slice(0, 1),
+    })),
+  ).rejects.toThrow("recap_manifest");
 });

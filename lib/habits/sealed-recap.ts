@@ -3,12 +3,12 @@
 import { calculateConstellationGrowth } from "../constellation/growth";
 import { calendarGrowth } from "../constellation/calendar-growth";
 import { calendarSummary, type CalendarChoice } from "./calendar-summary";
-import { entityKey, view, type History, type Entity } from "./domain";
+import { entityKey, validDay, view, type History, type Entity } from "./domain";
 import { actualPracticeHistory } from "./practice-statistics";
 import { addCalendarDays } from "./record-day";
 import type { State } from "./repository";
 import { WeeklyBook } from "./weekly";
-import catalog from "../constellation/collection-assets.json";
+import catalog from "../constellation/recap-art-v1.json";
 
 export type SealedRow = CalendarChoice & { days: number; count: number };
 type Art = ReturnType<typeof calendarGrowth>["items"][number] & {
@@ -172,12 +172,22 @@ function project(
           days: days.size,
         })),
       ),
-      items: items.map((item) => ({
-        ...item,
-        assetHash: catalog.collections
-          .find((c) => c.id === item.id)!
-          .stages.find((s) => s.stage === item.art.stage)!.home.sha256,
-      })),
+      items: items.map((item) => {
+        const c = catalog.collections.find((c) => c.id === item.id);
+        const image = c?.stages.find((s) => s.stage === item.art.stage)?.home;
+        if (!c || !image) throw Error("recap_art");
+        return {
+          ...item,
+          label: c.label,
+          assetHash: image.sha256,
+          art: {
+            ...item.art,
+            homeSrc: "/" + image.path,
+            homeWidth: image.width,
+            homeHeight: image.height,
+          },
+        };
+      }),
     };
   }
   for (const { period, zone, baseline } of seals) {
@@ -196,7 +206,10 @@ export function sealGuest(state: State, day: string) {
   for (const e of Object.values(state.entities)) {
     if (e.kind !== "days" || e.deleted || e.day >= boundary) continue;
     if (!prior || e.day >= prior.boundary) periods.add(e.day.slice(0, 7));
-    if (e.day.slice(0, 4) < boundary.slice(0, 4))
+    if (
+      e.day.slice(0, 4) < boundary.slice(0, 4) &&
+      !prior?.reports[e.day.slice(0, 4)]
+    )
       periods.add(e.day.slice(0, 4));
   }
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -248,6 +261,15 @@ export async function readMemberArchive(
     }
     if (page.batch.length < 6) break;
   }
+  for (const seal of seals) {
+    if (seal.period.length === 4) {
+      const expected = seals
+        .filter((s) => s.period.startsWith(seal.period + "-"))
+        .map((s) => s.period);
+      if (JSON.stringify(expected) !== JSON.stringify(seal.source.months))
+        throw Error("recap_manifest");
+    } else if (!Array.isArray(seal.source.days)) throw Error("recap_month");
+  }
   const state: State = {
     entities: {},
     timezone: "UTC",
@@ -257,7 +279,8 @@ export async function readMemberArchive(
   };
   for (const { source, period } of seals) {
     for (const { date, data, entries } of source.days ?? []) {
-      if (!date.startsWith(period + "-")) throw Error("recap_date");
+      if (!validDay(date) || !date.startsWith(period + "-"))
+        throw Error("recap_date");
       function add(kind: Entity["kind"], id: string, data: Entity["data"]) {
         const key = entityKey(kind, id, date);
         state.entities[key] = {
@@ -282,4 +305,79 @@ export async function readMemberArchive(
     seals,
     prior?.owner === owner ? prior : undefined,
   );
+}
+
+// Only guest backups may carry a local archive. Never take an arbitrary URL
+// or an account entitlement from a user-selected file.
+export function restoreGuestArchive(archive: Archive): Archive {
+  const invalid = () => {
+    throw Error("결산 보관 정보가 올바르지 않아요.");
+  };
+  const count = (n: number) => Number.isSafeInteger(n) && n >= 0;
+  if (
+    archive?.owner !== "guest" ||
+    !validDay(archive.boundary) ||
+    !archive.boundary.endsWith("-01") ||
+    !archive.reports ||
+    Array.isArray(archive.reports) ||
+    typeof archive.reports !== "object"
+  )
+    return invalid();
+  const reports: Archive["reports"] = {};
+  for (const [period, r] of Object.entries(archive.reports)) {
+    if (
+      !/^\d{4}(-(?:0[1-9]|1[0-2]))?$/.test(period) ||
+      r?.version !== 1 ||
+      period !== r.period ||
+      typeof r.zone !== "string" ||
+      typeof r.baseline !== "boolean" ||
+      closesOn(period) > addCalendarDays(archive.boundary, 1)
+    )
+      return invalid();
+    if (period.length === 4) continue;
+    if (
+      r.months !== undefined ||
+      ![r.days, r.total, r.points].every(count) ||
+      r.days > 31 ||
+      !Array.isArray(r.rows) ||
+      !Array.isArray(r.items)
+    )
+      return invalid();
+    for (const row of r.rows) {
+      if (
+        !row ||
+        ![row.id, row.title, row.icon].every((v) => typeof v === "string") ||
+        !count(row.count) ||
+        !count(row.days) ||
+        !["daily", "goal", "limit"].includes(row.kind)
+      )
+        return invalid();
+    }
+    for (const item of r.items) {
+      const c = catalog.collections.find((c) => c.id === item?.id);
+      const home = c?.stages.find((s) => s.stage === item.art?.stage)?.home;
+      if (
+        !home ||
+        item.label !== c?.label ||
+        home.sha256 !== item.assetHash ||
+        item.art.homeSrc !== "/" + home.path ||
+        ![item.before, item.points, item.remaining].every(count) ||
+        !Array.isArray(item.ranges) ||
+        !item.ranges.length ||
+        item.ranges.some(
+          (x) =>
+            !x ||
+            !validDay(x.from) ||
+            !validDay(x.to) ||
+            !x.from.startsWith(period) ||
+            !x.to.startsWith(period),
+        )
+      )
+        return invalid();
+    }
+    reports[period] = r;
+  }
+  for (const [p, r] of Object.entries(archive.reports))
+    if (p.length === 4) reports[p] = yearReport(p, reports, r.zone, r.baseline);
+  return { owner: "guest", boundary: archive.boundary, reports };
 }
