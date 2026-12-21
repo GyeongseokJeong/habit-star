@@ -2,11 +2,12 @@ import { test, expect, type Page } from "@playwright/test";
 import { openHome } from "./fixtures/open-home";
 test.use({ timezoneId: "Asia/Seoul" });
 
-async function add(page: Page, name: string, mode: string) {
+async function add(page: Page, name: string, mode: string, period?: string) {
   await page.getByRole("button", { name: "새 습관 추가", exact: true }).click();
   const form = page.getByRole("dialog", { name: "나를 위한 새로운 습관" });
   await form.getByPlaceholder("예: 하루 10분 책 읽기").fill(name);
   await form.getByRole("button", { name: mode, exact: true }).click();
+  if (period) await form.getByRole("button", { name: period, exact: true }).click();
   if (mode === "주간 목표") await form.getByLabel("하루 한 번만 인정").uncheck();
   await form.getByRole("button", { name: "새 습관 추가하기" }).click();
   await expect(form).toHaveCount(0);
@@ -162,7 +163,7 @@ test("partial confirmation leaves the other habit pending after reopening",async
 test("first week and Tuesday return share a single notice and preserve prior weeks",async({page})=>{
  await page.clock.setFixedTime(new Date("2026-12-16T12:00:00+09:00"));
  await openHome(page);
- await add(page,"조깅","주간 목표");
+ await add(page,"조깅","주간 목표","밤");
  await page.getByRole("button",{name:"조깅 1회 추가"}).click();
  const chart=page.getByRole("button",{name:"이번 주 현황",exact:true});
  await chart.click();
@@ -172,10 +173,14 @@ test("first week and Tuesday return share a single notice and preserve prior wee
  await dialog.getByRole("button",{name:"닫기"}).click();
  await page.clock.setFixedTime(new Date("2026-12-22T08:00:00+09:00"));
  await page.reload();
+ const morning = page.getByRole("tab",{name:"아침",exact:true});
+ await morning.click();
+ await expect(page.locator(".wh-heading")).toHaveCount(0);
  await page.locator(".wk-notice").click();
  await expect(page.getByRole("button",{name:"주간 습관",exact:true})).toHaveAttribute("aria-pressed","true");
  await expect(page.locator(".wr")).toContainText("첫 주는 기록만");
  await page.getByRole("button",{name:"홈으로 돌아가기"}).click();
+ await expect(morning).toBeFocused();
  await page.reload();
  await page.getByRole("tab",{name:"전체",exact:true}).click();
  await expect(page.locator(".wk-notice")).toHaveCount(0);
