@@ -740,7 +740,7 @@ test("fresh member resolves startup tab only after cloud hydration, unless manua
         await expect(second.getByRole("tab", { name: "전체", exact: true }))
           .toHaveAttribute("aria-selected", "true");
         if (manuallyNavigate) {
-          await second.getByRole("tab", { name: "달력" }).click();
+          await second.locator("#home-review").click();
         }
 
         let release!: () => void;

@@ -5910,3 +5910,29 @@ html[data-byeolharu-theme="dark"] .byeolharu.light .closing-copy p { color: #e1d
   .habit-editor-form .habit-editor-time-group .segmented button { flex-direction:column; gap:1px; }
   .habit-editor-form .repeat-presets button { font-size:12px; }
 }
+
+/* V4.4 · Home */
+.home-actions, .home-actions #home-review, .home-fold, .home-periods {display:flex;align-items:center;gap:8px}
+.home-actions #home-review {min-height:44px;min-width:44px;justify-content:center;color:var(--home-link)}
+.home-actions small {font-size:11px;background:var(--control-bg);padding:4px;border-radius:6px}
+.growth-delay {font-size:13px;text-align:center;color:var(--accent);margin:8px auto}
+.home-periods {margin:0 0 12px;border-bottom:1px solid var(--control-border)}
+.home-periods button {min-height:44px;padding:0 10px;color:var(--muted);border-bottom:2px solid transparent}
+.home-periods button[aria-pressed=true] {color:var(--accent);border-color:currentColor;font-weight:700}
+.home-fold {width:100%;min-height:44px;font-size:15px;font-weight:700}
+.home-fold small,.home-periods small {font-size:12px;color:var(--muted);font-weight:500}
+.home-fold svg {margin-left:auto;color:var(--muted)}
+.home-fold[aria-expanded=true] svg {transform:rotate(180deg)}
+.wh-heading h2 {flex:1}
+.byeolharu .compact-metrics .metric {display:flex;gap:8px;align-items:center}
+.byeolharu .compact-metrics .metric-value,.byeolharu .compact-metrics .metric-label {font-size:13px;margin:0}
+@media(max-width:360px){.home-actions {gap:2px}.home-actions small{font-size:10px}.tabs button svg{display:none}}
+.review-nav>div,.review-nav button{display:flex;align-items:center;justify-content:center;gap:6px}
+.review-nav>div:first-child{justify-content:space-between;margin-bottom:12px}
+.review-nav h1{font-size:19px;letter-spacing:-.04em;font-weight:750}
+.review-nav button{min-height:44px;min-width:44px;color:var(--body)}
+.review-nav [role=tablist]{border-radius:14px;padding:4px;background:var(--control-bg);margin-bottom:20px}
+.review-nav [role=tab]{flex:1;font-size:14px;border-radius:11px;white-space:nowrap}
+.review-nav [aria-selected=true]{background:var(--selection-bg);color:var(--selection-fg);font-weight:700}
+.review-nav i{background:var(--gold);width:5px;height:5px;border-radius:50%}
+@media(max-width:350px){.review-nav [role=tab]{font-size:13px;gap:4px}}

@@ -5,7 +5,7 @@ import { readFile } from "node:fs/promises";
 test.use({ timezoneId: "Asia/Seoul" });
 
 const calendar = (page: Page) =>
-  page.getByRole("tab", { name: "달력", exact: true }).click();
+  page.locator("#home-review").click();
 const choose = (page: Page) =>
   page.getByRole("button", { name: /습관 선택,/ }).click();
 async function seed(

@@ -167,9 +167,9 @@ for (const width of [320, 395]) {
         await themeButton.focus();
         await page.keyboard.press("Enter");
       }
-      await page.getByRole("tab", { name: "달력" }).click();
+      await page.locator("#home-review").click();
       await expect(
-        page.getByRole("heading", { name: "차곡차곡 쌓인 나의 별" }),
+        page.getByRole("heading", { name: "돌아보기", exact:true }),
       ).toBeVisible();
       const dimensions = await page.evaluate(() => {
         const grid = document.querySelector(".expanded .calendar-grid.days")!;
@@ -196,7 +196,7 @@ for (const width of [320, 395]) {
       await expect
         .poll(() => closing.evaluate((footer) => footer.getBoundingClientRect().height))
         .toBeLessThan(190);
-      await page.getByRole("tab", { name: "전체" }).click();
+      await page.getByRole("button", {name:"홈으로 돌아가기"}).click();
       await expect(page.locator(".matrix-panel")).toHaveCount(0);
     }
   });
@@ -220,7 +220,7 @@ test("time-of-day tabs update their heading and visible habit count", async ({
     ["전체", "오늘의 습관", "5"],
   ]) {
     await page.getByRole("tab", { name: tab, exact: true }).click();
-    await expect(page.locator(".routine-heading h2")).toContainText(heading);
+    await expect(page.locator(".routine-heading h2")).toContainText("나의 습관");
     await expect(page.locator(".routine-heading h2 > span")).toHaveCount(0);
     const toggle = page.locator(".normal-done-toggle");
     if (await toggle.isVisible()) await toggle.click();

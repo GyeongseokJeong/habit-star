@@ -6,7 +6,7 @@ for (const width of [320, 390, 430]) {
     await page.setViewportSize({ width, height: 844 });
     await openHome(page);
     await expect(page.getByRole("button", { name: "새 습관 추가", exact: true })).toBeEnabled();
-    await page.getByRole("tab", { name: "달력", exact: true }).click();
+    await page.locator("#home-review").click();
     await expect(page.getByRole("button", { name: "최근 7일 돌아보기" })).toBeVisible();
     await page.getByRole("button", { name: "최근 7일 돌아보기" }).click();
     await expect(page.getByRole("heading", { name: "최근 7일 돌아보기" })).toBeVisible();
@@ -21,7 +21,7 @@ for (const width of [320, 390, 430]) {
 test("reflection respects light and dark theme and does not change guest history", async ({ page }) => {
   await openHome(page);
   await expect(page.getByRole("button", { name: "새 습관 추가", exact: true })).toBeEnabled();
-  await page.getByRole("tab", { name: "달력", exact: true }).click();
+  await page.locator("#home-review").click();
   await page.getByRole("button", { name: "최근 7일 돌아보기" }).click();
   await expect(page.getByRole("heading", { name: "최근 7일 돌아보기" })).toBeVisible();
   await page.getByRole("button", { name: "다크 모드로 전환" }).click();
