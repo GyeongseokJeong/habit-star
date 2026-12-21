@@ -1,5 +1,10 @@
 import { ArchiveEntrance, type Browse } from "./recap-archive";
-import { seen, seenKey, sessionSeen } from "./recap-preferences";
+import {
+  seen,
+  seenKey,
+  rememberOpen,
+  type CalendarReturn,
+} from "./recap-preferences";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
@@ -43,6 +48,7 @@ function hasPoints(source: RecapSource, period: string) {
 }
 
 export function RecapEntries({
+  returned,
   scope,
   browse,
   month,
@@ -52,7 +58,12 @@ export function RecapEntries({
   history,
   book,
   onOpen,
-}: Common & { browse: Browse; month: string; stats: CalendarSummary }) {
+}: Common & {
+  returned: CalendarReturn | null;
+  browse: Browse;
+  month: string;
+  stats: CalendarSummary;
+}) {
   const current = today.slice(0, 7) === month;
   const target = current ? previousMonth(month) : month;
   const year = target.slice(0, 4);
@@ -77,6 +88,11 @@ export function RecapEntries({
   );
   return (
     <ArchiveEntrance
+      returned={
+        returned?.scope === scope && returned.recordMonth === month
+          ? returned
+          : null
+      }
       source={source}
       key={scope + month}
       scope={scope}
@@ -398,12 +414,7 @@ export function RecapPage({
   };
   useEffect(() => {
     if (!total && !points) return;
-    sessionSeen.add(key);
-    try {
-      localStorage.setItem(key, "1");
-    } catch {
-      /* a session marker is sufficient */
-    }
+    rememberOpen(key);
   }, [key, total, points]);
   useEffect(() => {
     function escape(e: KeyboardEvent) {

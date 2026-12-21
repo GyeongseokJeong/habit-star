@@ -16,7 +16,7 @@ import type { History } from "@/lib/habits/domain";
 import type { WeeklyBook } from "@/lib/habits/weekly";
 import { calendarSummary } from "@/lib/habits/calendar-summary";
 import { closedPeriod, previousMonth } from "@/lib/habits/recap";
-import { seen, seenKey } from "./recap-preferences";
+import { seen, seenKey, type CalendarReturn } from "./recap-preferences";
 export type ArchiveView = { annual: boolean; year: string; scroll: number };
 export type Browse = (view: ArchiveView) => void;
 type Inputs = {
@@ -30,6 +30,7 @@ type Inputs = {
 export const title = (p: string) =>
   p.length === 4 ? p + "년 연간" : Number(p.slice(-2)) + "월";
 export function ArchiveEntrance({
+  returned,
   source,
   today,
   month,
@@ -42,11 +43,23 @@ export function ArchiveEntrance({
   month: string;
   scope: string;
   source: RecapSource;
+  returned: CalendarReturn | null;
   entries: string[];
   browse: Browse;
   onOpen: (p: string) => void;
 }) {
-  const [folded, fold] = useState(false);
+  const [folded, fold] = useState(!!returned);
+  const [highlight, show] = useState(
+    () => !!returned && returned.hintUntil > Date.now(),
+  );
+  useEffect(() => {
+    if (!highlight || !returned) return;
+    const timer = window.setTimeout(
+      () => show(false),
+      Math.max(0, returned.hintUntil - Date.now()),
+    );
+    return () => clearTimeout(timer);
+  }, [returned, highlight]);
   const current = month === today.slice(0, 7);
   const open = entries.length > 0 && !folded;
   const fresh = entries.filter((p) => !seen(seenKey(scope, p)));
@@ -59,10 +72,16 @@ export function ArchiveEntrance({
         : undefined,
     [source.state, source.growth, coverPeriod, today],
   );
-  const label = fresh.length ? "새 결산 있음" : "월간 결산 · 연간 결산";
+  const label = fresh.length
+    ? "새 결산 있음"
+    : "월간 결산 · 연간 결산";
   return (
     <section
-      className={"rec-vault" + (open ? " expanded" : "")}
+      className={
+        "rec-vault" +
+        (open ? " expanded" : "") +
+        (highlight ? " first-return" : "")
+      }
       aria-label="결산"
     >
       {cover && (
@@ -86,7 +105,12 @@ export function ArchiveEntrance({
           <Archive size={19} aria-hidden="true" />
           <span>
             별빛 보관함{fresh.length > 0 && <i aria-hidden="true" />}
-            {!open && <small>{label}</small>}
+            {!open && highlight && (
+              <small>지난 결산은 여기서 다시 볼 수 있어요</small>
+            )}
+            {!open && (!highlight || fresh.length > 0) && (
+              <small aria-live="polite">{label}</small>
+            )}
           </span>
           {!open && <ChevronRight size={17} aria-hidden="true" />}
         </button>

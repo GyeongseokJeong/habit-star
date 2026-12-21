@@ -161,10 +161,9 @@
   font-size: 14px;
 }
 .yearly .vault-columns {
-  grid-template-columns: minmax(0, 2.2fr) minmax(0, 0.95fr) minmax(
-      0,
-      1.12fr
-    ) 16px;
+  grid-template-columns:
+    minmax(0, 2.2fr) minmax(0, 0.95fr) minmax(0, 1.12fr)
+    16px;
 }
 .vault-labels {
   font-size: 12px;
@@ -297,4 +296,16 @@
   .vault-copy > span {
     column-gap: 4px;
   }
+}
+
+.rec-vault.first-return {
+  border-color: var(--accent);
+  background: linear-gradient(
+    110deg,
+    color-mix(in srgb, var(--accent) 10%, var(--surface)),
+    var(--surface)
+  );
+}
+.first-return #rec-browse small {
+  color: var(--accent);
 }
