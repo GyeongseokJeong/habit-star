@@ -89,3 +89,16 @@ body:has(.rec-zoom[open]){overflow:hidden}
 .rec-page .cal-share p{margin:7px 0;font-size:.8125rem}
 .rec-page .rec-actions button{padding:7px 4px;min-height:46px}
 }
+.rec-page .rec-collections{display:grid;grid-template-columns:1fr;gap:4px}
+.rec-breakdown>details{font-size:12px;color:var(--body)}
+.rec-breakdown>details summary{padding:12px 0;min-height:44px;cursor:pointer}
+.rec-breakdown>details p{margin:0 0 12px}
+.rec-page .rec-collections button{display:grid;width:100%;align-items:center;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;text-align:left;padding:10px;border-radius:11px;font-size:13px;min-height:52px}
+.rec-page .rec-collections button[aria-pressed=true]{background:var(--control-bg);box-shadow:inset 3px 0 var(--home-link)}
+.rec-collections button strong{color:var(--accent)}
+.rec-collections button small{font-size:11px}
+.monthly-footprint input[type=search]{min-height:44px;width:100%;padding:8px 12px;margin:8px auto;background:var(--control-bg);color:var(--ink);font-size:16px;border-radius:12px}
+.rec-week-history summary{display:flex;align-items:center;justify-content:space-between;min-height:48px;gap:8px;cursor:pointer}
+.rec-week-history p{font-size:13px;color:var(--body);margin-block:6px}
+.rec-week-history summary span{overflow-wrap:anywhere}
+.rec-page .rec-options button{min-width:94px}

@@ -471,7 +471,11 @@ test("annual artwork selection changes only the card, and a missing seasonal lay
   await calendar(page);
   await page.getByRole("button", { name: "2026년 연간 결산 보기" }).click();
   const metrics = await page.locator(".rec-metrics").innerText();
-  await expect(page.locator(".rec-collections>div")).toHaveCount(2);
+  await expect(page.locator(".rec-collections>button")).toHaveCount(2);
+  await page.locator(".rec-collections").getByRole("button",{name:/은하 고래/}).click();
+  await expect(page.locator(".rec-art")).toContainText("은하 고래");
+  expect(await page.locator(".rec-metrics").innerText()).toBe(metrics);
+  await page.locator(".rec-collections").getByRole("button",{name:/별빛 사슴/}).click();
   await page.getByRole("button", { name: "결산 카드 만들기" }).click();
   const save = page.getByRole("button", { name: "이미지 저장" });
   await expect(save).toBeEnabled();
@@ -588,19 +592,20 @@ test("the archive remains reachable when arrivals are collapsed", async ({
   await expect(page.locator("#rec-browse")).toBeFocused();
 });
 
-test("monthly milestones and annual representatives use different artwork rules", async ({
+test("monthly milestones and annual representatives keep image-free lists", async ({
   page,
 }, info) => {
   await seed(page, 360, "2027-01-03T06:00:00+09:00");
   await seedConstellationPoints(page, 200);
   await calendar(page);
   await page.locator("#rec-browse").click();
-  await expect(page.locator(".yearly .vault-medal")).toHaveCount(1);
+  await expect(page.locator(".yearly .vault-medal")).toHaveCount(0);
   await page.locator(".vault-tabs button").first().click();
   const rows = page.locator(".vault-record");
   expect(await rows.count()).toBeGreaterThan(4);
   const medals = page.locator(".vault-medal");
-  expect(await medals.count()).toBeGreaterThan(0);
+  expect(await medals.count()).toBe(0);
+  await expect(page.locator(".vault-stage").first()).toBeVisible();
   expect(await medals.count()).toBeLessThan(await rows.count());
   await page.screenshot({
     path: info.outputPath("archive.png"),
@@ -757,11 +762,16 @@ test("small light preview saves offline and enlarged archive rows fit both tabs"
   }
 });
 
-test("keeps December and year-end closed until Jan 2 at 05:00",async({page})=>{
-  await seed(page,320,"2027-01-02T04:59:59+09:00");
-  await expect(page.locator(".rec-entry")).toHaveCount(0);
-  await page.clock.setFixedTime(new Date("2027-01-02T05:00:00+09:00"));
-  await page.reload();
-  await calendar(page);
-  await expect(page.locator(".rec-entry")).toHaveCount(2);
+test("Dec and the year remain locked while yesterday can still change",async({page})=>{
+ await seed(page,320,"2027-01-02T04:59:59+09:00");
+ await expect(page.locator(".rec-entry")).toHaveCount(0);
+ await page.locator("#review-vault").click();
+ await expect(page.locator(".vault-record")).toHaveCount(0);
+ await expect(page.locator(".vault-empty")).toContainText("1월 2일 오전 5시");
+ await page.locator(".vault-tabs button").last().click();
+ await expect(page.locator(".vault-record")).toHaveCount(0);
+ await page.clock.setFixedTime(new Date("2027-01-02T05:00:00+09:00"));
+ await page.reload();
+ await calendar(page);
+ await expect(page.locator(".rec-entry")).toHaveCount(2);
 });

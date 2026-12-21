@@ -1413,6 +1413,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
   const [calendarSelection,setCalendarSelection]=useState<{owner:string;choice:CalendarChoice}|null>(null);
   const [returned,setReturned]=useState<CalendarReturn|null>(null);
   const [reportOpen,setReportOpen]=useState(false);
+  const [archiveSearch,setArchiveSearch]=useState({owner:"",period:"",query:""});
   const [calendarHelp,setCalendarHelp]=useState(false);
   const [month, setMonth] = useState(new Date(2026, 10, 1));
   const [initialTemplate, setInitialTemplate] = useState<HabitTemplate>();
@@ -2420,6 +2421,8 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
           <RecapPage cache={recapCache} key={scope+":"+recap} period={recap} scope={scope}
             today={today} history={allHistory} book={book}
             source={{state:app.snapshot.state,growth,nativeSave,nativeShare,online:app.online}}
+            searchState={{query:archiveSearch.owner===scope&&archiveSearch.period===recap?archiveSearch.query:"",
+              set:query=>setArchiveSearch({owner:scope,period:recap,query})}}
             restoreDetails={!!timelineReturn.current}
             onBack={backRecap} onOpen={openRecap} timelineIds={timelineIds}
             onHabitTimeline={openTimeline} onTimelinePicker={()=>openTimeline()}

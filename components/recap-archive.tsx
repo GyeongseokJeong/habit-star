@@ -5,7 +5,6 @@ import {
 import { annualSummary } from "@/lib/habits/recap";
 import { useState, useEffect, useMemo } from "react";
 import {
-
   Sparkles,
   Archive,
   ChevronRight,
@@ -75,15 +74,6 @@ export function ArchiveEntrance({
       (p === lastYear(today) || p === previousMonth(today)) &&
       !seen(seenKey(scope, p)),
   );
-  const coverPeriod = open && current ? entries[0] : undefined;
-  const cover = useMemo(
-    () =>
-      coverPeriod
-        ? calendarGrowth(source.state, source.growth, coverPeriod, today)
-            .items[0]?.art.homeSrc
-        : undefined,
-    [source.state, source.growth, coverPeriod, today],
-  );
   const label =
     fresh.length > 1
       ? "새로운 결산 2개"
@@ -102,13 +92,6 @@ export function ArchiveEntrance({
       }
       aria-label="결산"
     >
-      {cover && (
-        <div
-          aria-hidden="true"
-          className="vault-cover"
-          style={{ backgroundImage: 'url("' + cover + '")' }}
-        />
-      )}
       <div className="vault-top">
         <button
           id="rec-browse"
@@ -198,7 +181,12 @@ export function RecapArchive({
   book,
   today,
   onOpen,
-}: Inputs & { navigation: React.ReactNode; view: ArchiveView; change: Browse; back: () => void }) {
+}: Inputs & {
+  navigation: React.ReactNode;
+  view: ArchiveView;
+  change: Browse;
+  back: () => void;
+}) {
   const months = useMemo(
     () => listMonths(history, book, source, today),
     [history, book, source.growth, today],
@@ -210,13 +198,20 @@ export function RecapArchive({
   // If a returning user has no finished records this year, open the nearest populated year.
   const year = years.find((y) => y <= view.year) ?? years.at(-1) ?? view.year;
   const currentMonth = Number(today.slice(5, 7));
-  const opens = view.annual ? 1 : (currentMonth % 12) + 1;
+  const closing = today.endsWith("-01") && (!view.annual || currentMonth === 1);
+  const opens = view.annual
+    ? 1
+    : closing
+      ? currentMonth
+      : (currentMonth % 12) + 1;
   useEffect(() => rememberTab(scope, view.annual), [scope, view.annual]);
   const freshMonth = previousMonth(today),
     freshYear = lastYear(today);
   const alerts = [
     months.includes(freshMonth) && !seen(seenKey(scope, freshMonth)),
-    years.includes(freshYear) && !seen(seenKey(scope, freshYear)),
+    closedPeriod(freshYear, today) &&
+      years.includes(freshYear) &&
+      !seen(seenKey(scope, freshYear)),
   ];
   const visible = useMemo(
     () =>
@@ -279,7 +274,14 @@ export function RecapArchive({
           <Sparkles size={30} aria-hidden="true" />
           <h2>첫 별빛을 모으고 있어요</h2>
           <p>
-            {view.annual ? "올해" : currentMonth + "월"}의 실천 기록은
+            {view.annual
+              ? closing
+                ? "지난해"
+                : "올해"
+              : closing
+                ? "지난달"
+                : currentMonth + "월"}
+            의 실천 기록은
             <br />
             {opens}월 2일 오전 5시부터 볼 수 있어요.
           </p>
@@ -317,7 +319,13 @@ function ArchiveRows({
         const days = annual
           ? annualSummary(history, book, period, today)?.days
           : calendarSummary(history, book, period, today).days;
-        return { period, days, points, art: archiveArt(items, annual) };
+        return {
+          period,
+          days,
+          points,
+          art: archiveArt(items, annual),
+          advances: items.filter((i) => i.art.stage > i.before).length,
+        };
       }),
     [periods, state, growth, today, history, book, annual],
   );
@@ -330,7 +338,7 @@ function ArchiveRows({
         <span>모은 별빛</span>
       </div>
       <div>
-        {records.map(({ period, days, points, art }) => {
+        {records.map(({ period, days, points, art, advances }) => {
           const isNew =
             (period === previousMonth(today) || period === lastYear(today)) &&
             !seen(seenKey(scope, period));
@@ -344,10 +352,12 @@ function ArchiveRows({
               aria-label={[
                 label + " 결산 보기",
                 isNew ? "새 결산" : "",
-                art
-                  ? art.label +
-                    (annual ? "" : " " + art.art.stage + "단계 성장")
-                  : "",
+                !annual && advances > 1
+                  ? "카드 " + advances + "개 성장"
+                  : art
+                    ? art.label +
+                      (annual ? "" : " " + art.art.stage + "단계 성장")
+                    : "",
                 days + "일 실천",
                 "별빛 " + points + "점",
               ]
@@ -356,23 +366,18 @@ function ArchiveRows({
             >
               <span className="vault-period">
                 <span className="vault-track" aria-hidden="true">
-                  {art ? (
-                    <i
-                      className="vault-medal"
-                      style={{
-                        backgroundImage: 'url("' + art.art.homeSrc + '")',
-                      }}
-                    />
-                  ) : (
-                    <i className={isNew ? "unread" : ""} />
-                  )}
+                  <i className={isNew ? "unread" : ""} />
                 </span>
                 <span className="vault-copy">
                   <span>
                     <b>{label}</b>
                     {isNew ? <small className="unread">새 결산</small> : null}
                     {!annual && art ? (
-                      <small className="vault-stage">{art.art.stage}단계</small>
+                      <small className="vault-stage">
+                        {advances > 1
+                          ? "카드 " + advances + "개 성장"
+                          : art.art.stage + "단계 달성"}
+                      </small>
                     ) : null}
                   </span>
                   {annual && art && <small>{art.label}</small>}

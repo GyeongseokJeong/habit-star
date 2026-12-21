@@ -54,3 +54,48 @@ it("attributes only recorded points through the target month to their locked own
     items: [],
   });
 });
+
+it("groups repeated owners by actual earning spans and breaks equal-point ties by last credit", () => {
+  const dates = [
+    "2026-12-03",
+    "2026-12-08",
+    "2026-12-09",
+    "2026-12-15",
+    "2026-12-23",
+  ];
+  const state = {
+    entities: Object.fromEntries(
+      dates.map((day, i) => [
+        entityKey("days", day, day),
+        {
+          kind: "days",
+          day,
+          data: { constellationOwner: i === 1 || i === 2 ? "whale" : "deer" },
+        },
+      ]),
+    ),
+  } as unknown as State;
+  const days = dates.map((day, i) => ({
+    day,
+    points: [1, 1, 2, 2, 0][i],
+    completedHabits: 1,
+  }));
+  const result = calendarGrowth(
+    state,
+    { days, totalPoints: 6, totalCompletedHabits: 5 },
+    "2026-12",
+    "2027-01-02",
+  );
+  expect(result.points).toBe(6);
+  expect(result.items).toMatchObject([
+    {
+      id: "deer",
+      points: 3,
+      ranges: [
+        { from: dates[0], to: dates[0] },
+        { from: dates[3], to: dates[3] },
+      ],
+    },
+    { id: "whale", points: 3, ranges: [{ from: dates[1], to: dates[2] }] },
+  ]);
+});

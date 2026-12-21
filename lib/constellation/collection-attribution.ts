@@ -45,7 +45,7 @@ export function lockedCollectionId(state: CollectionState, day: string): string 
 /** Group sorted growth days in one sweep; points are never duplicated. A
  * stored owner survives score reversal, selection changes and day rollover.
  * Missing owner on a legacy/older-client day follows the last dated selection. */
-export function allocateCollectionGrowth(snapshot: Pick<Snapshot, "day" | "state">, growth: ConstellationGrowth) {
+export function allocateCollectionGrowth(snapshot: Pick<Snapshot, "day" | "state">, growth: ConstellationGrowth, onEarned?: (day:string,owner:string)=>void) {
   const selections = Object.values(snapshot.state.entities)
     .filter(row => row.kind === "days" && !row.deleted && validDay(row.day) && collectionId(row.data[COLLECTION_SELECTION], snapshot.state))
     .sort((a, b) => a.day.localeCompare(b.day));
@@ -57,6 +57,7 @@ export function allocateCollectionGrowth(snapshot: Pick<Snapshot, "day" | "state
       selection = collectionId(selections[index++].data[COLLECTION_SELECTION], snapshot.state)!;
     }
     const owner = lockedCollectionId(snapshot.state, day.day) ?? selection;
+    if(day.points>0)onEarned?.(day.day,owner);
     pointsByCollection[owner] = (pointsByCollection[owner] ?? 0) + day.points;
   }
   const selectedId = selectedCollectionId(snapshot.state, snapshot.day);
