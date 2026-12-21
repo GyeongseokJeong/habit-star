@@ -122,6 +122,32 @@ test("announce card preparation and completion outside the busy preview", async 
   await expect(page.locator(".rec-stage")).toHaveAttribute("aria-busy", "false");
 });
 
+test("Android Back dismisses only the enlarged recap and restores the preview", async ({
+  page,
+}) => {
+  // Run the actual WebView dispatcher against the rendered dialog.
+  const java = await readFile("mobile/native/MainActivity.java.template", "utf8");
+  const constant = java.match(/HANDLE_IN_APP_BACK_JS\s*=\s*([\s\S]*?);\s*\n/);
+  if (!constant) throw Error("Missing Android back dispatcher");
+  const dispatch = constant[1]
+    .split(/\s*\+\s*\n/)
+    .map((part) => JSON.parse(part.trim()))
+    .join("");
+  await seed(page, 320, "2027-01-01T05:01:00+09:00");
+  await page.getByRole("button", { name: "12월 결산 보기" }).click();
+  const make = page.getByRole("button", { name: "결산 카드 만들기" });
+  await make.click();
+  const enlarge = page.getByRole("button", { name: "결산 카드 확대 보기" });
+  await enlarge.click();
+  const dialog = page.getByRole("dialog", { name: "결산 카드 확대" });
+  await expect(dialog).toBeVisible();
+  expect(await page.evaluate(dispatch)).toBe("handled");
+  await expect(dialog).toHaveCount(0);
+  await expect(enlarge).toBeFocused();
+  expect(await page.evaluate(dispatch)).toBe("handled");
+  await expect(make).toBeFocused();
+});
+
 test("download a 4:5 aggregate PNG without titles or memos", async ({
   page,
 }, info) => {
@@ -541,6 +567,26 @@ test("monthly milestones and annual representatives use different artwork rules"
   });
 });
 
+test("first archive hint expires without hiding or reading the other recap", async ({
+  page,
+}) => {
+  await seed(page, 320, "2027-01-04T06:00:00+09:00");
+  await page.locator("#rec-2026-12").click();
+  await page.locator("#rec-back").click();
+  const entry = page.locator("#rec-browse");
+  await expect(entry).toBeFocused();
+  await expect(entry).toContainText("지난 결산은 여기서 다시 볼 수 있어요");
+  await expect(entry).toContainText("새 결산");
+  await expect(page.locator("#cal-review")).toBeEnabled();
+  await expect(entry).not.toContainText("다시 볼 수 있어요", { timeout: 6500 });
+  await expect(entry).toContainText("새 결산");
+  await entry.click();
+  await expect(page.locator("#rec-2026")).toBeVisible();
+  await page.locator("#rec-back").click();
+  await expect(entry).not.toContainText("다시 볼 수 있어요");
+  await expect(entry).toContainText("새 결산");
+});
+
 test("first direct return shows the archive once and leaves review available", async ({
   page,
 }) => {
@@ -570,6 +616,7 @@ for (const first of ["2026", "2026-12"]) {
       const entrance = page.locator("#rec-browse");
       await page.locator("#rec-" + first).click();
       await page.locator("#rec-back").click();
+      await expect(entrance).toContainText("지난 결산은 여기서 다시 볼 수 있어요");
       await expect(entrance).toContainText(
         year ? "새 결산 · 2026년 연간 결산" : "새 결산 · 12월 월간 결산",
       );
