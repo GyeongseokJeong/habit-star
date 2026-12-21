@@ -413,16 +413,18 @@ export async function assertForegroundSync(browser, origin) {
     await waiting.locator(".starlight-sync-in-records").getByText("계정 정보를 확인하고 있어요",{exact:true}).waitFor();
     await page.keyboard.press("Escape");await page.keyboard.press("Escape");
     const homeProgress=page.locator(".starlight-sync-home");
-    const homeTrack=homeProgress.getByRole("progressbar",{name:"계정 정보를 확인하고 있어요"});
-    await homeTrack.waitFor({timeout:5000});
-    assert.equal(await homeTrack.getAttribute("aria-valuenow"),null);
+    const homeIndicator=homeProgress.getByRole("progressbar",{name:"계정 정보를 확인하고 있어요"});
+    await homeIndicator.waitFor({timeout:5000});
+    assert.equal(await homeIndicator.getAttribute("aria-valuenow"),null);
     const homeStatus=homeProgress.getByRole("status");
     assert.equal(await homeStatus.locator("strong").innerText(),"기록 동기화 중");
     assert.equal(await homeStatus.locator(".sr-only").textContent(),"계정 정보를 확인하고 있어요");
     assert.doesNotMatch(await homeStatus.textContent(),/기록 가능|동기화하는 동안에도/);
     assert.equal(await homeStatus.locator("p, small").count(),0);
     // Home is a single compact status row, not another account-style card.
-    // Keep phase announcements and a real indeterminate track in both themes.
+    // Foreground sync uses a single star. Startup loading keeps its comet track.
+    assert.equal(await homeProgress.locator(".starlight-waiting-star svg").count(),1);
+    assert.equal(await homeProgress.locator(".starlight-track").count(),0);
     for(const colorScheme of ["dark","light"]){
       await page.emulateMedia({colorScheme,reducedMotion:"reduce"});
       await page.waitForFunction(theme=>document.querySelector(".byeolharu")?.classList.contains(theme)&&document.documentElement.dataset.byeolharuTheme===theme,colorScheme);
@@ -430,19 +432,21 @@ export async function assertForegroundSync(browser, origin) {
         await page.setViewportSize({width,height:852});
         const geometry=await homeProgress.evaluate(e=>{
           const rect=e.getBoundingClientRect(), style=getComputedStyle(e);
-          const track=e.querySelector(".starlight-track").getBoundingClientRect();
+          const star=e.querySelector(".starlight-waiting-star svg");
+          const icon=star.getBoundingClientRect();
           const phase=e.querySelector(".sr-only");
           const hiddenStyle=getComputedStyle(phase);
           return {height:rect.height,border:style.borderTopWidth,background:style.backgroundColor,
-            padding:style.paddingTop,trackHeight:track.height,
+            padding:style.paddingTop,starWidth:icon.width,starHeight:icon.height,
             phaseHidden:hiddenStyle.position==="absolute"&&hiddenStyle.overflow==="hidden"&&phase.getBoundingClientRect().width<=1,
-            animation:getComputedStyle(e.querySelector(".starlight-track-comet")).animationName,
+            animation:getComputedStyle(star).animationName,
             overflow:e.scrollWidth>e.clientWidth||document.documentElement.scrollWidth>innerWidth};
         });
         assert.equal(geometry.border,"0px");
         assert.equal(geometry.background,"rgba(0, 0, 0, 0)");
         assert.equal(geometry.padding,"0px");
-        assert.equal(geometry.trackHeight,4);
+        assert.equal(geometry.starWidth,15);
+        assert.equal(geometry.starHeight,16);
         assert.equal(geometry.phaseHidden,true);
         assert.equal(geometry.animation,"none");
         assert.equal(geometry.overflow,false);
@@ -451,11 +455,11 @@ export async function assertForegroundSync(browser, origin) {
     }
     await page.setViewportSize({width:393,height:852});
     await page.emulateMedia({colorScheme:"light",reducedMotion:"no-preference"});
-    const cometMotion=await homeProgress.locator(".starlight-track-comet").evaluate(e=>{
+    const starMotion=await homeIndicator.locator("svg").evaluate(e=>{
       const style=getComputedStyle(e);
       return {name:style.animationName,direction:style.animationDirection,duration:style.animationDuration,timing:style.animationTimingFunction};
     });
-    assert.deepEqual(cometMotion,{name:"starlight-journey",direction:"normal",duration:"2.5s",timing:"linear"});
+    assert.deepEqual(starMotion,{name:"star-wait",direction:"alternate",duration:"1.5s",timing:"ease-in-out"});
     await page.getByRole("button",{name:"새 습관 추가",exact:true}).click({trial:true});
     assert.equal(await page.locator(".starlight-loading-full").count(),0);
     await page.getByRole("button",{name:"계정 및 데이터 관리"}).click();
