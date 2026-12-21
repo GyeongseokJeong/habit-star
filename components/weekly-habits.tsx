@@ -21,6 +21,7 @@ import {
 } from "@/lib/habits/weekly";
 
 export type WeeklyPage =
+  | { type: "overview" }
   | { type: "review"; beforeBonus?: number; week?: string }
   | { type: "confirm" }
   | { type: "detail"; habit: string; date: string };
@@ -294,8 +295,8 @@ export function WeeklySection({
             {dateLabel(start)} – {dateLabel(shift(start, 6))}
           </small>
         </h2>
-        <button type="button" className="home-icon-action" aria-label="주간 돌아보기" title="주간 돌아보기"
-          onClick={() => open({ type: "review" })}>
+        <button type="button" className="home-icon-action" aria-label="이번 주 현황" title="이번 주 현황"
+          onClick={() => open({ type: weeks.length ? "overview" : "review" })}>
           <ChartColumn size={20} aria-hidden="true" />
         </button>
       </div>

@@ -56,7 +56,7 @@ for (const compact of [false, true]) {
       await expect(form).toHaveCount(0);
     }
     const section = page.locator(".wh-section");
-    await expect(section.locator(".wh-heading button")).toHaveAccessibleName("주간 돌아보기");
+    await expect(section.locator(".wh-heading button")).toHaveAccessibleName("이번 주 현황");
     await expect(section.locator(".wh-heading button svg")).toBeVisible();
     const cards = section.locator(".wh-card");
     const buttons = cards.locator(".wh-action");

@@ -197,7 +197,7 @@ test("focus follows a weekly title during delayed folding without stealing focus
   await expect(fold).toHaveText("오늘 실천한 습관 1개");
   await expect(fold).toBeFocused();
   await week.locator(".wh-action").press("Space");
-  const review = week.getByRole("button", { name: "주간 돌아보기" });
+  const review = week.getByRole("button", { name: "이번 주 현황" });
   await review.focus();
   await expect(fold).toHaveText("오늘 실천한 습관 2개");
   await expect(review).toBeFocused();
