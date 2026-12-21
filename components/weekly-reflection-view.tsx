@@ -12,6 +12,7 @@ import {
   dailyRange,
   dates,
   reviewRows,
+  reviewStatus,
   tally,
   pct,
   weeklyPreview,
@@ -108,7 +109,7 @@ export function HabitReview(props: Props) {
   const [selected, select] = useState("");
   const [full, expand] = useState<"daily" | "weekly" | null>(null);
   const [query, search] = useState("");
-  const [filter, filterBy] = useState("전체");
+  const [selectedFilter, filterBy] = useState("전체");
   const [detail, inspect] = useState<{ item: Item; day: string } | null>(() =>
     initial ? { item: initial, day: today } : null,
   );
@@ -133,7 +134,7 @@ export function HabitReview(props: Props) {
     return [...map.values()];
   }, [history, habits, today, start, current]);
   function period(next: string) {
-    if (filter === "확인할 기록") filterBy("전체");
+    if (selectedFilter === "확인할 기록") filterBy("전체");
     select("");
     change(next);
   }
@@ -148,6 +149,10 @@ export function HabitReview(props: Props) {
     () => reviewRows(inWeek, book, today, pins, compare ? current : start),
     [inWeek, book, today, pins, start, compare, current],
   );
+  const showPending =
+    !compare && waiting.size > 0 && start === shift(current, -7);
+  const filter =
+    selectedFilter === "확인할 기록" && !showPending ? "전체" : selectedFilter;
   function move(y = 0) {
     requestAnimationFrame(() => {
       document
@@ -266,7 +271,8 @@ export function HabitReview(props: Props) {
             {pins.includes(h.id) && <Pin size={12} />}
             <strong>
               {w.count} / {w.rule.n}
-              {ruleUnit(w.rule)} ›<small>{resultLabel(w.rule, w.status)}</small>
+              {ruleUnit(w.rule)} ›
+              <small>{resultLabel(w.rule, reviewStatus(book, w, today))}</small>
             </strong>
           </button>
         </div>
@@ -312,7 +318,9 @@ export function HabitReview(props: Props) {
                 " " +
                 shortDate(past[i].start) +
                 " " +
-                (w ? resultLabel(w.rule, w.status) : "기록 없음")
+                (w
+                  ? resultLabel(w.rule, reviewStatus(book, w, today))
+                  : "기록 없음")
               }
             >
               <i
@@ -395,13 +403,7 @@ export function HabitReview(props: Props) {
                 "전체",
 
                 ...(wk
-                  ? [
-                      "목표",
-                      "제한",
-                      ...(!compare && start === shift(current, -7)
-                        ? ["확인할 기록"]
-                        : []),
-                    ]
+                  ? ["목표", "제한", ...(showPending ? ["확인할 기록"] : [])]
                   : ["아침", "낮", "밤"]),
               ].map((f) => (
                 <button
@@ -442,7 +444,7 @@ export function HabitReview(props: Props) {
             )}
           </div>
         )}
-        {wk && waiting.size > 0 && full && start === shift(current, -7) && (
+        {wk && full && showPending && (
           <button className="rv-link" onClick={confirm}>
             지난주 제한 기록 확인하기 · {waiting.size}개
           </button>
@@ -662,11 +664,13 @@ function Inspection({
   const [end, setEnd] = useState(weekStart(startDay));
   const start = weekStart(day);
   const week = weekly ? book.week(id, start, today) : undefined;
+  const status = week && reviewStatus(book, week, today);
+  const archived = weekly && book.definition(id, today)?.archived;
   const days = dates(start);
   const daily = weekly ? undefined : history[day]?.find((h) => h.id === id);
   const row = weekly ? book.daily(id, day) : undefined;
   const active = weekly
-    ? !!week && !!row && !book.definition(id, today)?.archived
+    ? !!week && !!row && !archived
     : !!daily && isScheduled(daily, day);
   const allowed = editable(day, today) && active;
   const pinned = pins.includes(id);
@@ -700,7 +704,7 @@ function Inspection({
       label: weekly
         ? w
           ? w.rule.mode === "limit"
-            ? resultLabel(w.rule, w.status)
+            ? resultLabel(w.rule, reviewStatus(book, w, today))
             : w.count + "회"
           : "—"
         : t.total
@@ -772,9 +776,11 @@ function Inspection({
               >
                 <Pin size={17} fill={pinned ? "currentColor" : "none"} />
               </button>
-              <button aria-label="습관 설정" onClick={() => settings?.(item)}>
-                <Pencil size={17} />
-              </button>
+              {!archived && (
+                <button aria-label="습관 설정" onClick={() => settings?.(item)}>
+                  <Pencil size={17} />
+                </button>
+              )}
             </div>
           </>
         )}
@@ -858,11 +864,11 @@ function Inspection({
           </small>
           <b>
             {weekly
-              ? week
+              ? week && status
                 ? week.count +
                   ruleUnit(week.rule) +
                   " · " +
-                  resultLabel(week.rule, week.status)
+                  resultLabel(week.rule, status)
                 : "—"
               : stats.done + " / " + stats.total + " " + stats.label}
           </b>
@@ -931,7 +937,7 @@ function Inspection({
         </p>
       )}
       {week?.status === "exempt" && <p>첫 주는 기록만 남겨요.</p>}
-      {week?.status === "pending" && (
+      {status === "pending" && confirm && (
         <button className="rv-link" onClick={confirm}>
           지난주 제한 기록 확인하기 · 화요일 오전 5시 마감
         </button>
