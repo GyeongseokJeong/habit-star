@@ -29,4 +29,17 @@ begin
  delete from auth.users where id=u;
  if exists(select from private.recap_seals where user_id=u) then raise exception 'cascade';end if;
 end $$;
+do $$
+declare u uuid:=gen_random_uuid();
+begin
+ insert into auth.users(id,email_confirmed_at) values(u,now());
+ insert into public.days(user_id,local_date,data,version) values(u,'2020-12-31','{}',1);
+ insert into public.profiles values(u,'Asia/Seoul',1);
+ insert into private.collection_release(id) values('recap-test');
+ insert into private.collection_ownership(user_id,collection_id) values(u,'recap-test');
+ if (select source->'owned' from private.recap_seals where user_id=u and period='2020-12') is distinct from '[]'::jsonb
+ or private.owned_collection_ids(u) is distinct from '["recap-test"]'::jsonb
+ then raise exception 'post-cutoff entitlement leaked';end if;
+ delete from auth.users where id=u;
+end $$;
 rollback;

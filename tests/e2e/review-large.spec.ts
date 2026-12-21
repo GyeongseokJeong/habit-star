@@ -164,7 +164,7 @@ test("40 daily + 20 weekly: switch, search, pin, return, correct and reopen", as
   await loadHabits(page, 40, 20);
   await expect(page.locator(".wh-card")).toHaveCount(20);
   await expect(page.locator(".normal-habit-list")).toHaveCount(1);
-  await expect(page.locator(".metrics")).toContainText("0 / 17");
+  await expect(page.locator(".metrics")).toContainText(/0\s*\/\s*17/);
   await page.locator("#home-review").click();
   await page.locator("#cal-review").click();
   await expect(page.locator("button.rv-row")).toHaveCount(4);
@@ -182,6 +182,17 @@ test("40 daily + 20 weekly: switch, search, pin, return, correct and reopen", as
   await expect(page.getByLabel("습관 검색")).toHaveValue("마시기 40");
   await page.getByLabel("뒤로 가기").click();
   await expect(page.locator("button.rv-row").first()).toContainText("40");
+  await page.getByText("최근 4주 비교 ›").click();
+  await expect(page.locator(".rv-name")).toHaveCount(20);
+  await page.getByLabel("습관 검색").fill("운동 20");
+  await expect(page.locator(".rv-name")).toHaveCount(1);
+  await page.locator(".rv-filters").getByText("제한").click();
+  await expect(page.locator(".rv-name")).toHaveCount(0);
+  await page.locator(".rv-filters").getByText("목표").click();
+  await page.locator(".rv-name").click();
+  await page.getByLabel("뒤로 가기").click();
+  await expect(page.getByLabel("습관 검색")).toHaveValue("운동 20");
+  await page.getByLabel("뒤로 가기").click();
   await page.getByLabel("이전 주", { exact: true }).click();
   await expect(page.locator(".rv-period")).toContainText("12.14");
   await page.getByLabel("주간 습관 전체보기").click();
