@@ -2570,7 +2570,11 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
                   <MonthlyMatrix
                     key={scope} filter={calendarFilter} onFilter={c=>{setCalendarFilter(c);setReportOpen(false);}}
                     month={month} book={book} expanded={reportOpen} onExpand={setReportOpen}
-                    onMonthChange={setMonth}
+                    onMonthChange={(next) => {
+                      // Do not render the new month's statistics before the reset effect.
+                      setReportOpen(false);
+                      setMonth(next);
+                    }}
                     today={today}
                     history={allHistory}
                     onDate={setPastDate}
