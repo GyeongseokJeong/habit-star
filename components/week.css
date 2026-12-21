@@ -273,3 +273,4 @@
     box-shadow: 0 0 0 16px #ffd69900;
   }
 }
+.byeolharu .wk-notice{background:var(--goal-bg);color:var(--home-link);margin:12px 0;justify-content:flex-start;gap:10px}.wk-notice svg:last-child{margin-left:auto}.wk-hero>div:last-child{min-width:0}
