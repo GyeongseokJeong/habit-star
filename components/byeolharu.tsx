@@ -2633,7 +2633,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
       {routineReady && weeklyPage && <Modal period={weeklyPage.type==="overview"?weekRange(weekStart(today),today):weeklyPage.type==="confirm"?weekRange(shift(weekStart(today),-7),today):undefined} title={weeklyPage.type==="overview"?"이번 주 현황":weeklyPage.type==="confirm"?"지난주 기록 확인":weeklyPage.type==="review"?"주간 돌아보기":"날짜별 기록"}
         onOriginRemoved={origin => returnWeeklyFocus.current?.(origin.dataset.weeklyDetail ?? "")}
         onClose={()=>openWeekly(null)} scrollKey={weeklyPage.type}>
-        {weeklyPage.type==="overview" && <WeekOverview weeks={weeks} scope={scope} art={collectionArt(collection,getConstellationStage(growthPoints).stage).homeSrc} first={welcome.first} hasDaily={habits.length>0}
+        {weeklyPage.type==="overview" && <WeekOverview key={scope+today} today={today} save={saveWeeklyRecord} weeks={weeks} scope={scope} art={collectionArt(collection,getConstellationStage(growthPoints).stage).homeSrc} first={welcome.first} hasDaily={habits.length>0}
           onReview={()=>showReflection(welcome.first?"daily":"overview")}/>}
         {weeklyPage.type==="review" && <WeeklyReview {...weeklyActions} onVisit={welcome.mark} beforeBonus={weeklyPage.beforeBonus} week={weeklyPage.week}/>}
         {weeklyPage.type==="confirm" && <WeeklyConfirmation key={scope+today} {...weeklyActions} guard={guardWeekly}

@@ -1,12 +1,14 @@
 "use client";
-import { useState } from "react";
+import { useState, useRef } from "react";
 import {
   ChartColumn,
   ChevronDown,
   ChevronRight,
   CircleCheck,
+  Plus,
+  Sparkles,
 } from "lucide-react";
-import type { Week } from "@/lib/habits/weekly";
+import type { Week, WeeklyCommand } from "@/lib/habits/weekly";
 import { ruleUnit } from "@/lib/habits/weekly-labels";
 import { WeekWelcome } from "./week-welcome";
 import { WeekWin } from "./week-win";
@@ -81,6 +83,8 @@ export function WeekOverview({
   onReview,
   first,
   hasDaily,
+  today,
+  save,
 }: {
   weeks: Week[];
   art: string;
@@ -88,12 +92,51 @@ export function WeekOverview({
   onReview: () => void;
   first: boolean;
   hasDaily: boolean;
+  today: string;
+  save: (cmd: WeeklyCommand) => Promise<void>;
 }) {
   const [expanded, setExpanded] = useState(false);
   const goals = weeks.filter((w) => w.rule.mode === "goal");
   const limits = weeks.filter((w) => w.rule.mode === "limit");
   const done = goals.filter((w) => w.status === "achieved");
   const todo = goals.filter((w) => w.status !== "achieved");
+  const empty = first && !!goals.length && goals.every((w) => w.count === 0);
+  const [saved, setSaved] = useState<{ habit: string; target: string } | null>(
+    null,
+  );
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const lock = useRef(false);
+  const record = async (w?: Week) => {
+    if (lock.current || (!w && !saved)) return;
+    lock.current = true;
+    setBusy(true);
+    setError("");
+    try {
+      if (w) {
+        const id = crypto.randomUUID();
+        await save({
+          type: "add",
+          habit: w.habit,
+          day: today,
+          id,
+          firstProof: w.proof,
+        });
+        setSaved({ habit: w.habit, target: id });
+      } else if (saved) {
+        await save({ type: "undo", day: today, ...saved });
+        setSaved(null);
+      }
+    } catch {
+      setError("저장하지 못했어요. 최신 기록을 확인해 주세요.");
+    } finally {
+      lock.current = false;
+      setBusy(false);
+    }
+  };
+  const hero = {
+    backgroundImage: `linear-gradient(90deg,#20223af7,#16192eae 64%,transparent),url("${art}")`,
+  };
   const last = todo.length === 1 ? todo[0] : null;
   return (
     <div className="wk-wrap">
@@ -101,11 +144,23 @@ export function WeekOverview({
         {!!done.length && !todo.length && (
           <WeekWin week={done[0].start} art={art} scope={scope} />
         )}
-        {first && !!todo.length && (
+        {empty && (
+          <div className="wk-hero" style={hero}>
+            <div>
+              <h3>첫 별을 밝혀볼까요?</h3>
+              <p>
+                오늘 실천한 목표 옆의
+                <br />
+                동그라미를 눌러 주세요.
+              </p>
+            </div>
+          </div>
+        )}
+        {first && !empty && !!todo.length && (
           <WeekWelcome start={todo[0].start} art={art} />
         )}
         {!first && !!todo.length && (
-          <div className="wk-hero">
+          <div className="wk-hero" style={hero}>
             <div
               className="wk-ring"
               style={{
@@ -129,10 +184,39 @@ export function WeekOverview({
             </div>
           </div>
         )}
-        {!!todo.length && <h3>진행 중인 목표</h3>}
-        {todo.map((w) => (
-          <Goal key={w.habit} week={w} />
-        ))}
+        {saved && !empty && (
+          <div className="wk-first" role="status">
+            <Sparkles size={18} />첫 실천을 기록했어요!
+            <button disabled={busy} onClick={() => void record()}>
+              실행 취소
+            </button>
+          </div>
+        )}
+        {error && <p role="alert">{error}</p>}
+        {!!todo.length && (
+          <h3>{empty ? "나의 주간 목표" : "진행 중인 목표"}</h3>
+        )}
+        {empty
+          ? todo.map((w) => (
+              <div key={w.habit} className="wk-row">
+                <span className="wk-icon">{w.settings.icon}</span>
+                <div className="wk-name">
+                  {w.settings.title}
+                  <small>주 {w.rule.n}회</small>
+                </div>
+                <button
+                  className="wk-record"
+                  disabled={busy}
+                  aria-label={w.settings.title + " 첫 실천 기록하기"}
+                  onClick={(e) => {
+                    if (e.detail <= 1) void record(w);
+                  }}
+                >
+                  <span>{!w.rule.once && <Plus size={15} />}</span>
+                </button>
+              </div>
+            ))
+          : todo.map((w) => <Goal key={w.habit} week={w} />)}
         {!!done.length && (
           <>
             <button

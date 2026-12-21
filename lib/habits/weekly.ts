@@ -37,7 +37,7 @@ type EventOf<T extends Fact["type"]> = Extract<Fact, { type: T }>;
 export type WeeklyCommand =
   | { type: "save"; settings: Settings; rule: Rule | null; fromDaily?: boolean; revision?: string }
   | { type: "archive"; habit: string }
-  | { type: "add"; habit: string; day: string; id: string; restore?: { revision: string; rating: number } }
+  | { type: "add"; habit: string; day: string; id: string; firstProof?: string; restore?: { revision: string; rating: number } }
   | { type: "undo"; habit: string; day: string; target: string }
   | {
       type: "edit";
@@ -386,6 +386,15 @@ export function weeklyChanges(
         (prior.type !== "practice" || !prior.add || prior.habit !== habit || prior.day !== day)
       )
         throw Error("weekly_id_reused");
+      // A second tap or a newer synced record must not turn the first check
+      // into an additional count on a repeatable goal.
+      if (!prior && cmd.firstProof !== undefined) {
+        const start = weekStart(today);
+        if (day !== today || rule.mode !== "goal" ||
+            book.week(habit, start, today)?.proof !== cmd.firstProof ||
+            book.weeks(start, today).some(w => w.rule.mode === "goal" && w.count))
+          throw Error("weekly_stale");
+      }
       if (!prior && cmd.restore && (cmd.restore.revision !== row.revision || row.count ||
         !rule.once || (rule.mode === "limit" && cmd.restore.rating))) throw Error("weekly_stale");
       if (!prior && (!rule.once || !row.count)) {
