@@ -417,7 +417,8 @@ html[data-byeolharu-theme="dark"] .byeolharu.light {
   outline-offset: 3px;
 }
 .starlit-card:hover { border-color: #d6b881; }
-.starlit-card-celebrating { animation: constellation-rise 900ms ease-out, teaser-celebrate 1600ms ease-out; }
+.compact-view .starlit-card-celebrating,
+.byeolharu:not(.compact-view) .starlit-hero:has(.starlit-card-celebrating) { animation: constellation-rise 900ms ease-out, teaser-celebrate 1600ms ease-out; }
 @keyframes teaser-celebrate {
   35% { border-color: #ffe1a8; box-shadow: 0 0 0 3px #ffe1a880; }
 }
@@ -5978,7 +5979,7 @@ html[data-byeolharu-theme="dark"] .byeolharu.light .closing-copy p { color: #e1d
   pointer-events: auto;
   background: linear-gradient(90deg, #0b122df2, #0c122cde 26%, #0d1331a8 47%, transparent 65%);
 }
-.byeolharu:not(.compact-view) .starlit-copy { gap: 5px; max-width: 60%; }
+.byeolharu:not(.compact-view) .starlit-copy { gap: 5px; max-width: 60%; z-index: 1; }
 .byeolharu:not(.compact-view) .starlit-title {
   display: flex;
   align-items: center;
@@ -6008,8 +6009,7 @@ html[data-byeolharu-theme="dark"] .byeolharu.light .closing-copy p { color: #e1d
   font-size: .75rem;
   line-height: 1.2;
 }
-.metrics .metric-value { margin-left: auto; align-items: baseline; }
-.metrics .metric-value { font-size: .875rem; color: white; font-weight: 700; }
+.metrics .metric-value { margin-left: auto; align-items: baseline; font-size: .875rem; color: white; font-weight: 700; }
 .metrics .metric-value > span { color: #c2c9de; font-size: .75rem; font-weight: 500; }
 .metric-track { width: 100%; height: 2px; background: #484b68; border-radius: 2px; }
 .metric-track > span { display: block; height: 100%; background: #c3acf5; border-radius: inherit; }
@@ -6056,12 +6056,10 @@ html[data-byeolharu-theme="dark"] .byeolharu.light .closing-copy p { color: #e1d
   position: sticky;
   top: 0;
   z-index: 12;
+  transform: translateY(calc(var(--visible-header) - var(--home-top)));
 }
 .byeolharu[data-header-away]:not(:has(.site-header :focus-visible)) {
   --visible-header: 0px;
-}
-.byeolharu[data-home] > .site-header {
-  transform: translateY(calc(var(--visible-header) - var(--home-top)));
 }
 .home-intro { display: flow-root; }
 .home-routine-bar {

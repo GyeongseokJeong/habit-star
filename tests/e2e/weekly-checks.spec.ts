@@ -122,8 +122,11 @@ for (const compact of [false, true]) {
 test("a weekly check sparkles locally when the artwork is offscreen", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 780 });
   await page.clock.setFixedTime(new Date("2026-12-15T22:00:00+09:00"));
-  await openHome(page);
+  // With the shorter integrated hero, include real daily rows so the
+  // weekly check can still be centered with the artwork fully offscreen.
+  await previousInstall(page);
   await addGoal(page, "근력 운동");
+  await page.locator("#tab-all").click();
   await page.setViewportSize({ width: 390, height: 420 });
   const button = page.locator("#weekly-habits .wh-action");
   await button.evaluate(b => b.scrollIntoView({ block: "center" }));

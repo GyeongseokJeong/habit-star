@@ -2580,6 +2580,9 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
                       )}
                     </div>
                   ))}
+                  {weeklyOnly && !weeks.some(w => visibleInRoutine(w.settings, activeTab)) && (
+                    <div className="empty-state">이 시간대에 예정된 주간 습관이 없어요.</div>
+                  )}
                   <WeeklySection pins={pins} inspect={id=>openDetail(id,true)} returnFocus={returnWeeklyFocus} notify={showToast} key={scope+today} {...weeklyActions} group={weeklyOnly?activeTab:"all"} compact={compactView}/>
                   {filtered.length+weeks.length>=10 && <button className="home-top" onClick={()=>window.scrollTo(0,0)}>맨 위로 ↑</button>}
                   {!weeklyOnly && !compactView && filteredRestingHabits.length > 0 && (

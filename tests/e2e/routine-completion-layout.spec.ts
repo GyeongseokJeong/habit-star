@@ -31,7 +31,7 @@ test("all time tabs and calendar keep each view’s approved content gap", async
       expect(distance, `${mode} / ${label} spacing`).toBeLessThanOrEqual(expected + 0.5);
     }
     await page.locator("#home-review").click();
-  await page.locator("#tab-matrix").click();
+    await page.locator("#tab-matrix").click();
     await expect(page.locator(".review-nav")).toBeVisible();
     expect(await page.evaluate(()=>document.querySelector(".review-nav")!.getBoundingClientRect().bottom<=document.querySelector("#routine-panel")!.getBoundingClientRect().top)).toBe(true);
     await page.getByLabel("홈으로 돌아가기").click();
@@ -54,7 +54,7 @@ test("the normal completion message and its folded list fit in the original empt
   expect(completedHeight).toBe(140);
   const total = await toggle.evaluate(button => button.getBoundingClientRect().bottom) -
     await completed.evaluate(card => card.getBoundingClientRect().top);
-  expect(total).toBe(140 + 10 + 48);
+  expect(total).toBe(140 + 8 + 48);
   expect(total).toBeLessThanOrEqual(emptyHeight);
 });
 

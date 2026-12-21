@@ -73,6 +73,7 @@ async function loadHabits(page: Page, daily: number, weekly: number) {
 }
 for (const [daily, weekly] of [
   [2, 1],
+  [8, 2],
   [10, 2],
   [20, 10],
   [40, 20],

@@ -20,7 +20,8 @@ export function useHomeScroll(enabled: boolean) {
     let hidden = false;
     let pageHeight = home.offsetHeight;
 
-    function update() {
+    let opacity = "";
+    const update = () => {
       frame = 0;
       const y = Math.max(0, window.scrollY);
       const delta = y - last;
@@ -29,11 +30,15 @@ export function useHomeScroll(enabled: boolean) {
       const next = y < 22 || travel < -6 ? false : y > 42 && travel > 12 ? true : hidden;
       if (next !== hidden) {
         hidden = next;
-        home!.toggleAttribute("data-header-away", hidden);
+        home.toggleAttribute("data-header-away", hidden);
       }
       const progress = Math.min(1, y / end);
-      intro!.style.setProperty("--intro-opacity", String(1 - progress * progress));
-    }
+      const nextOpacity = String(1 - progress * progress);
+      if (opacity !== nextOpacity) {
+        opacity = nextOpacity;
+        intro.style.setProperty("--intro-opacity", opacity);
+      }
+    };
     const schedule = () => {
       if (!frame) frame = requestAnimationFrame(update);
     };
