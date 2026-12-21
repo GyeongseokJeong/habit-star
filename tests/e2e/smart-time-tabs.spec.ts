@@ -14,7 +14,7 @@ for (const [localTime, tab] of [
     await page.clock.setFixedTime(new Date(`2026-11-19T${localTime}:00+09:00`));
     await previousInstall(page);
     await expect(page.getByRole("tab", { name: tab, exact: true })).toHaveAttribute("aria-selected", "true");
-    await expect(page.getByRole("tab")).toHaveCount(5);
+    await expect(page.getByRole("tab")).toHaveCount(4);
     await expect(page.getByRole("region", { name: "나의 별자리 미리보기" })).toBeVisible();
   });
 }

@@ -2473,7 +2473,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
             requestAnimationFrame(()=>document.getElementById("daily-habits")?.scrollIntoView({block:"start"}));
           }}>
             <span className="metric-label">오늘 실천 ›</span>
-            <span className="metric-value">{actualScheduledCount ? summary.completed+" / "+actualScheduledCount : "—"}</span>
+            <span className="metric-value">{actualScheduledCount ? summary.completed+"/ "+actualScheduledCount : "—"}</span>
           </button>}
           {weeks.length>0 && <button className="metric wh-link" onClick={toWeek}>
             <span className="metric-label">{goalStats.total?"이번 주 목표":"이번 주 습관"} ›</span>

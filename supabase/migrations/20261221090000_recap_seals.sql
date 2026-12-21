@@ -70,6 +70,8 @@ create trigger seal_before_day before insert or update or delete on public.days
  for each row execute function private.before_recap_change();
 create trigger seal_before_entry before insert or update or delete on public.habit_entries
  for each row execute function private.before_recap_change();
+create trigger seal_before_ownership before insert or update or delete on private.collection_ownership
+ for each row execute function private.before_recap_change();
 create trigger seal_before_zone before update of timezone on public.profiles
  for each row execute function private.before_recap_change();
 
