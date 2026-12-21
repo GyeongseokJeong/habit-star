@@ -1,0 +1,226 @@
+.modal[open]:has(.wk-wrap) {
+  display: flex;
+  flex-direction: column;
+  padding: 18px;
+  max-height: 92dvh;
+  overflow: hidden;
+}
+.modal:has(.wk-wrap) .modal-top {
+  flex: none;
+  margin-bottom: 10px;
+}
+.modal:has(.wk-wrap) .modal-top small {
+  flex: 1;
+  color: var(--muted);
+  font-size: 13px;
+}
+.wk-wrap {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  gap: 14px;
+  overflow-wrap: anywhere;
+}
+.wk-scroll {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 3px;
+}
+.wk-wrap h3 {
+  font-size: 15px;
+  margin: 18px 0 7px;
+  color: var(--ink);
+}
+.wk-wrap h3:first-child {
+  margin-top: 0;
+}
+.wk-hero {
+  background:
+    linear-gradient(90deg, #20223af7, #16192eae 64%, transparent),
+    url(/assets/home-constellation/stage-01.webp) center/cover;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 134px;
+  padding: 16px;
+  border-radius: 18px;
+  color: white;
+}
+.wk-hero h3 {
+  font-size: 18px;
+  color: white;
+  margin: 0;
+}
+.wk-hero em {
+  color: #ffd28f;
+  font-style: normal;
+}
+.wk-hero p {
+  font-size: 13px;
+  color: #e6e9f4;
+  margin: 5px 0 0;
+  line-height: 1.6;
+  max-width: 17ch;
+  word-break: keep-all;
+}
+.wk-ring,
+.wk-ring span,
+.wk-icon {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  flex: none;
+}
+.wk-ring {
+  width: 68px;
+  height: 68px;
+}
+.wk-ring span {
+  background: #26263c;
+  width: 58px;
+  height: 58px;
+  color: #f5cb90;
+  font-size: 22px;
+  font-weight: 700;
+  display: flex;
+  justify-content: center;
+}
+.wk-ring small {
+  color: white;
+  margin-left: 3px;
+  font-size: 13px;
+}
+.wk-row,
+.wk-fold,
+.wk-primary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.wk-row {
+  min-height: 60px;
+  padding: 9px 0;
+}
+.wk-row + .wk-row {
+  border-top: 1px solid var(--line);
+}
+.wk-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 15px;
+}
+.wk-row small {
+  color: var(--muted);
+  font-weight: 500;
+  font-size: 13px;
+}
+.wk-name small,
+.wk-value strong {
+  display: block;
+  font-size: 12px;
+}
+.wk-icon {
+  background: var(--goal-bg);
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  font-size: 18px;
+}
+.wk-meter {
+  display: flex;
+  gap: 3px;
+  width: min(108px, 100%);
+  margin-top: 6px;
+}
+.wk-meter i,
+.wk-meter span {
+  height: 5px;
+  border-radius: 5px;
+  flex: 1;
+  display: block;
+  background: var(--control-border);
+}
+.wk-meter .filled,
+.wk-meter span {
+  background: var(--home-link);
+}
+.wk-fold,
+.wk-primary {
+  border: 0;
+  border-radius: 14px;
+  justify-content: center;
+  background: var(--control-bg);
+  color: var(--ink);
+  padding: 10px 14px;
+  flex: none;
+}
+.wk-fold {
+  margin-top: 10px;
+}
+.wk-fold svg:last-child {
+  margin-left: auto;
+}
+.wk-fold[aria-expanded="true"] svg:last-child {
+  transform: rotate(180deg);
+}
+.wk-primary {
+  background: var(--goal-bg);
+  border: 1px solid color-mix(in srgb, var(--home-link) 38%, transparent);
+  color: var(--home-link);
+  font-size: 15px;
+}
+.wk-gold {
+  color: var(--accent);
+}
+.wk-limits {
+  background: var(--limit-bg);
+  color: var(--limit-fg);
+  border-radius: 15px;
+  padding: 0 13px;
+}
+.wk-value {
+  text-align: right;
+  font-size: 13px;
+}
+.wk-over {
+  color: var(--danger);
+}
+@media (max-width: 480px) {
+  .modal[open]:has(.wk-wrap) {
+    margin: auto auto 0;
+    width: 100%;
+    max-width: none;
+    border-radius: 24px 24px 0 0;
+    padding: 12px clamp(10px, 4vw, 20px)
+      calc(14px + env(safe-area-inset-bottom));
+  }
+  .modal:has(.wk-wrap)::before {
+    content: "";
+    width: 36px;
+    height: 4px;
+    border-radius: 4px;
+    flex: none;
+    margin: 0 auto 10px;
+    background: var(--control-border);
+  }
+}
+@media (max-width: 360px) {
+  .wk-hero {
+    padding: 12px;
+    gap: 9px;
+  }
+  .wk-hero h3 {
+    font-size: 16px;
+  }
+  .modal:has(.wk-wrap) .modal-top h2 {
+    font-size: 17px;
+  }
+  .modal:has(.wk-wrap) .modal-top small {
+    font-size: 12px;
+  }
+}

@@ -10,6 +10,7 @@ import { CheckSparkles, playCheckSparkles } from "./check-sparkles";
 import { useHomeNotice } from "./home-notice";
 import { HABIT_ICONS, QUICK_HABIT_ICONS, QUICK_TEMPLATES, TEMPLATE_GROUPS, type HabitTemplate } from "@/lib/habits/habit-templates";
 import { ruleLabel, ruleUnit, limitActivity } from "@/lib/habits/weekly-labels";
+import { WeekOverview } from "./week-overview";
 import { WeeklySection, WeeklyConfirmation, WeeklyReview, WeeklyDetail, dateLabel, type WeeklyPage } from "./weekly-habits";
 import type { NativeStarlightSave } from "@/lib/constellation/starlight-png";
 
@@ -142,6 +143,7 @@ const uid = () => crypto.randomUUID();
 const initialHabits = (): Habit[] => [];
 
 function Modal({
+  period,
   title,
   children,
   onClose,
@@ -154,6 +156,7 @@ function Modal({
   fallbackFocusId,
   onOriginRemoved,
 }: {
+  period?: string;
   title: string;
   children: ReactNode;
   onClose: () => void;
@@ -221,6 +224,7 @@ function Modal({
       <div className="modal-top">
         {onBack && <button type="button" className="icon-button modal-back" aria-label={backLabel} onClick={onBack}><ChevronLeft size={21} aria-hidden="true"/></button>}
         <h2 id="modal-title" ref={titleRef} tabIndex={accountScreen || scrollKey !== undefined ? -1 : undefined}>{title}</h2>
+        {period && <small>{period}</small>}
         <button className="icon-button" aria-label="닫기" onClick={onClose}>
           <X size={20} />
         </button>
@@ -2606,9 +2610,10 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
         </>
         )}
       </main>
-      {routineReady && weeklyPage && <Modal title={weeklyPage.type==="confirm"?"지난주 확인":weeklyPage.type==="review"?"주간 돌아보기":"날짜별 기록"}
+      {routineReady && weeklyPage && <Modal period={weeklyPage.type==="overview"?dateLabel(weekStart(today))+" – "+dateLabel(shift(weekStart(today),6)):undefined} title={weeklyPage.type==="overview"?"이번 주 현황":weeklyPage.type==="confirm"?"지난주 확인":weeklyPage.type==="review"?"주간 돌아보기":"날짜별 기록"}
         onOriginRemoved={origin => returnWeeklyFocus.current?.(origin.dataset.weeklyDetail ?? "")}
         onClose={()=>openWeekly(null)} scrollKey={weeklyPage.type}>
+        {weeklyPage.type==="overview" && <WeekOverview weeks={weeks} onReview={()=>openWeekly({type:"review"})}/>}
         {weeklyPage.type==="review" && <WeeklyReview {...weeklyActions} beforeBonus={weeklyPage.beforeBonus} week={weeklyPage.week}/>}
         {weeklyPage.type==="confirm" && <WeeklyConfirmation {...weeklyActions}
           ready={!!app.snapshot && book.complete && canConfirm(app.snapshot.state,!!app.user)}/>}

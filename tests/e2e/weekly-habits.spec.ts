@@ -113,3 +113,25 @@ test("weekly target drafts persist across modes and a scheduled change can be ca
   await expect(form).toHaveCount(0);
   await expect(page.locator(".wh-name")).not.toContainText("다음 주부터");
 });
+
+test("overview separates weekly targets from limits and folds completed goals",async({page})=>{
+ await page.clock.setFixedTime(new Date("2026-12-14T12:00:00+09:00"));
+ await openHome(page);
+ await add(page,"음주 줄이기","주간 제한");
+ const open=page.getByRole("button",{name:"이번 주 현황"});
+ await open.click();
+ const sheet=page.getByRole("dialog",{name:"이번 주 현황"});
+ await expect(sheet.locator(".wk-hero")).toHaveCount(0);
+ await expect(sheet).toContainText("기록 없음");
+ await sheet.getByRole("button",{name:"닫기"}).click();
+ await add(page,"운동하기","주간 목표");
+ for(let j=0;j<3;j++){
+   await page.getByRole("button",{name:"운동하기 1회 추가"}).click();
+   await page.waitForTimeout(420);
+ }
+ await open.click();
+ const fold=sheet.getByRole("button",{name:"달성한 목표 1개"});
+ await expect(fold).toHaveAttribute("aria-expanded","false");
+ await fold.click();
+ await expect(sheet).toContainText("운동하기");
+});
