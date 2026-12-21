@@ -64,6 +64,7 @@ import {
   isScheduled,
   stats,
 } from "@/lib/habits/domain";
+import {calendarReturn,type CalendarReturn} from "./recap-preferences";
 import { RecapArchive, type ArchiveView, type Browse } from "./recap-archive";
 import { RecapCache } from "./use-recap-card";
 import { RecapEntries, RecapPage } from "./recap-page";
@@ -982,7 +983,7 @@ function HabitCard({
 }
 
 function MonthlyMatrix({
-  scope, onRecap, browse,
+  scope, onRecap, browse, returned,
   month,
   book,
   source,
@@ -998,7 +999,7 @@ function MonthlyMatrix({
   onHabitTimeline,
   onTimelinePicker,
 }: {
-  scope:string; browse:Browse; onRecap:(period:string)=>void;
+  scope:string; returned:CalendarReturn|null; browse:Browse; onRecap:(period:string)=>void;
   source: RecapSource | null;
   filter: CalendarChoice | null;
   onFilter: (value: CalendarChoice | null) => void;
@@ -1259,7 +1260,7 @@ function MonthlyMatrix({
         </button>
       )}
       {!filter && source && today && keyMonth <= today.slice(0,7) && (
-        <RecapEntries browse={browse} scope={scope} source={source} stats={stats} history={history}
+        <RecapEntries returned={returned} browse={browse} scope={scope} source={source} stats={stats} history={history}
           book={book} today={today} month={keyMonth} onOpen={onRecap}/>
       )}
       {!filter && expanded && (
@@ -1377,6 +1378,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
     setRecapNav(null);
   }, [ready, nativeReminderNavigation]);
   const [calendarSelection,setCalendarSelection]=useState<{owner:string;choice:CalendarChoice}|null>(null);
+  const [returned,setReturned]=useState<CalendarReturn|null>(null);
   const [recapNav,setRecapNav]=useState<{owner:string;periods:string[];scroll:number;vault?:ArchiveView}|null>(null);
   const [reportOpen,setReportOpen]=useState(false);
   const [calendarHelp,setCalendarHelp]=useState(false);
@@ -1840,7 +1842,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
   const period=recapNav?.owner===scope && activeTab==="matrix" && routineReady
     ? recapNav.periods.at(-1) : undefined;
   const recap=period && closedPeriod(period,today)?period:null;
-  useEffect(()=>{setRecapNav(null)},[scope,activeTab]);
+  useEffect(()=>{setRecapNav(null);setReturned(null)},[scope,activeTab]);
   const vault=recapNav?.owner===scope && activeTab==="matrix" && routineReady ? recapNav.vault : undefined;
   const browse:Browse=(view)=>{
     setRecapNav({owner:scope,periods:[],scroll:recapNav?.scroll??window.scrollY,vault:view});
@@ -1862,11 +1864,14 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
     if(!recapNav)return;
     const periods=recapNav.periods.slice(0,-1);
     const toList=!!(recap&&vault&&!periods.length);
+    const direct=!periods.length&&!vault&&dateKey(month).slice(0,7)===today.slice(0,7);
+    if(direct)setReturned(calendarReturn(scope,today));
     setRecapNav(periods.length||toList?{...recapNav,periods}:null);
     requestAnimationFrame(()=>{
       const target=document.getElementById(periods.length?"rec-back":"rec-"+recap);
       (target??document.getElementById(toList?"rec-back":"rec-browse"))?.focus({preventScroll:true});
       window.scrollTo(0,periods.length?0:toList?vault!.scroll:recapNav.scroll);
+      if(direct)document.getElementById("rec-browse")?.scrollIntoView({block:"nearest"});
     });
   };
   const timeline = timelineNav?.scope === scope && activeTab === "matrix" && routineReady ? timelineNav : null;
@@ -2510,7 +2515,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
             >
               {activeTab === "matrix" ? (
                 <>
-                  <MonthlyMatrix browse={browse} scope={scope} onRecap={openRecap}
+                  <MonthlyMatrix returned={returned} browse={browse} scope={scope} onRecap={openRecap}
                     key={scope} filter={calendarFilter} onFilter={c=>{setCalendarFilter(c);setReportOpen(false);}}
                     source={app.snapshot?{state:app.snapshot.state,growth,nativeSave,nativeShare}:null}
                     month={month} book={book} expanded={reportOpen} onExpand={setReportOpen}

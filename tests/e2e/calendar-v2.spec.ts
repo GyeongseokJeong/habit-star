@@ -496,3 +496,22 @@ test("monthly milestones and annual representatives use different artwork rules"
     fullPage: true,
   });
 });
+
+test("first direct return shows the archive once and leaves review available", async ({
+  page,
+}) => {
+  await seed(page, 320, "2027-01-01T05:05:00+09:00");
+  await page.getByRole("button", { name: "12월 결산 보기" }).click();
+  await page.getByRole("button", { name: "2026년 연간 결산 보기" }).click();
+  await page.locator("#rec-back").click();
+  await page.locator("#rec-back").click();
+  const entry = page.locator("#rec-browse");
+  await expect(entry).toBeFocused();
+  await expect(entry).toBeInViewport();
+  await expect(entry).toContainText("다시 볼 수 있어요");
+  await expect(page.locator("#cal-review")).toBeEnabled();
+  await expect(entry).toContainText("월간 결산 · 연간 결산", { timeout: 6500 });
+  await page.reload();
+  await calendar(page);
+  await expect(page.locator(".first-return")).toHaveCount(0);
+});
