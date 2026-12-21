@@ -12,10 +12,11 @@ async function seed(
   page: Page,
   width: number,
   clock = "2026-12-20T12:00:00+09:00",
+  theme = "dark",
 ) {
   await page.setViewportSize({ width, height: 840 });
   await page.clock.setFixedTime(new Date(clock));
-  await page.addInitScript(() => {
+  await page.addInitScript((theme) => {
     const habits = Array.from({ length: 13 }, (_, i) => ({
       id: "id-" + i,
       title:
@@ -33,7 +34,7 @@ async function seed(
     }));
     localStorage.setItem("byeolharu_v1_day", "2026-12-20");
     localStorage.setItem("byeolharu_v1_habits", JSON.stringify(habits));
-    localStorage.setItem("byeolharu_v3_theme_mode", "dark");
+    localStorage.setItem("byeolharu_v3_theme_mode", theme);
     localStorage.setItem(
       "byeolharu_v1_history",
       JSON.stringify(
@@ -45,7 +46,7 @@ async function seed(
         ),
       ),
     );
-  });
+  }, theme);
   await openHome(page);
   await calendar(page);
 }
@@ -524,6 +525,19 @@ test("slow PNG retries independently and a completed card is reused", async ({
   await seed(page, 360, "2027-01-01T05:00:00+09:00");
   await page.getByRole("button", { name: "12월 결산 보기" }).click();
   await page.evaluate(() => {
+    Object.defineProperties(navigator, {
+      canShare: {
+        value: ({ files }: ShareData) => files?.[0]?.type === "image/png",
+      },
+      share: {
+        value: () =>
+          new Promise<void>((resolve) =>
+            window.addEventListener("finish-share", () => resolve(), {
+              once: true,
+            }),
+          ),
+      },
+    });
     const paint = HTMLCanvasElement.prototype.toBlob;
     HTMLCanvasElement.prototype.toBlob = function (cb, ...args) {
       if (this.width !== 1080 || this.height !== 1350)
@@ -546,8 +560,17 @@ test("slow PNG retries independently and a completed card is reused", async ({
     "카드를 완성하고 있어요",
     { timeout: 6500 },
   );
+  const share = page.getByRole("button", { name: "공유", exact: true });
   await expect(save).toBeDisabled();
+  await expect(share).toBeDisabled();
+  const width = await save.evaluate((button) => button.clientWidth);
   await page.locator(".rec-recovery button").click({ timeout: 12000 });
+  await expect(save).toBeEnabled();
+  expect(await save.evaluate((button) => button.clientWidth)).toBe(width);
+  await share.click();
+  await expect(share).toBeDisabled();
+  await expect(save).toBeDisabled();
+  await page.evaluate(() => window.dispatchEvent(new Event("finish-share")));
   await expect(save).toBeEnabled();
   await page.evaluate(() => document.dispatchEvent(new Event("release-old")));
   await expect(page.locator(".rec-recovery")).toHaveCount(0);
@@ -660,6 +683,7 @@ for (const first of ["2026", "2026-12"]) {
       await expect(page.locator(".vault-tabs i")).toHaveCount(0);
       await page.locator(".vault-tabs button").last().click();
       await page.locator("#rec-back").click();
+      await expect(page.locator(".first-return")).toHaveCount(0);
       await expect(entrance).toContainText("월간 결산 · 연간 결산");
       await page.reload();
       await calendar(page);
@@ -679,4 +703,68 @@ test("returning in March still offers last year without empty February", async (
   await page.locator("#rec-2026").click();
   await page.locator("#rec-back").click();
   await expect(page.locator(".rec-entry")).toHaveCount(0);
+  await page.locator("#rec-browse").click();
+  await page.locator(".vault-tabs button").first().click();
+  await expect(page.locator(".vault-year h2")).toHaveText("2026년");
+  await expect(page.locator("#rec-2026-12")).toBeVisible();
+});
+
+test("empty archive explains the next record boundary without offering open periods", async ({
+  page,
+}) => {
+  await seed(page, 320);
+  await page.locator("#rec-browse").click();
+  await expect(page.locator(".vault-empty")).toContainText(
+    "12월의 실천 기록은",
+  );
+  await expect(page.locator(".vault-empty")).toContainText("1월 1일 오전 5시");
+  await expect(page.locator(".vault-record")).toHaveCount(0);
+  await page.locator(".vault-tabs button").last().click();
+  await expect(page.locator(".vault-empty")).toContainText(
+    "올해의 실천 기록은",
+  );
+  await expect(page.locator(".vault-record")).toHaveCount(0);
+});
+
+test("small light preview saves offline and enlarged archive rows fit both tabs", async ({
+  page,
+}, info) => {
+  await page.emulateMedia({ reducedMotion: "reduce", colorScheme: "light" });
+  await seed(page, 320, "2027-01-01T05:01:00+09:00", "light");
+  await page.setViewportSize({ width: 320, height: 640 });
+  await expect(page.locator(".byeolharu")).not.toHaveClass(/dark/);
+  await page.getByRole("button", { name: "12월 결산 보기" }).click();
+  await page.getByRole("button", { name: "결산 카드 만들기" }).click();
+  const save = page.getByRole("button", { name: "이미지 저장" });
+  await expect(save).toBeEnabled();
+  await page.context().setOffline(true);
+  await expect(page.locator(".cal-share")).toContainText("오프라인에서도");
+  await expect(save).toBeInViewport({ ratio: 1 });
+  const download = page.waitForEvent("download");
+  await save.click();
+  expect((await download).suggestedFilename()).toContain("2026-12");
+  await page.context().setOffline(false);
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await page.locator("#rec-browse").click();
+  await page.addStyleTag({ content: "html{font-size: 150% !important}" });
+  for (const width of [320, 390, 430]) {
+    await page.setViewportSize({ width, height: 640 });
+    for (const index of [1, 0]) {
+      await page.locator(".vault-tabs button").nth(index).click();
+      const row = page.locator(".vault-record").first();
+      await expect(row).toBeVisible();
+      expect(
+        await row.evaluate(
+          (el) =>
+            el.scrollWidth <= el.clientWidth &&
+            document.documentElement.scrollWidth <= innerWidth,
+        ),
+      ).toBe(true);
+      if (width === 320)
+        await page.screenshot({
+          path: info.outputPath("large-" + index + ".png"),
+        });
+    }
+  }
 });

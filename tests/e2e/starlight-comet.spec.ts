@@ -27,6 +27,8 @@ for (const theme of ["light", "dark"] as const) {
       .fixture { padding: 16px; }
     </style><main class="byeolharu ${theme} fixture">${surfaces.join("")}</main>`);
     await expect(page.getByRole("progressbar")).toHaveCount(4);
+    await expect(page.locator(".starlight-track-comet")).toHaveCount(2);
+    await expect(page.locator(".starlight-sync-progress .starlight-waiting-star")).toHaveCount(2);
     for (const width of [320, 390, 430]) {
       await page.setViewportSize({ width, height: 852 });
       const results = await page.locator(".starlight-track-comet").evaluateAll(async (comets) => {
@@ -78,6 +80,10 @@ for (const theme of ["light", "dark"] as const) {
     await page.emulateMedia({ reducedMotion: "reduce" });
     for (const progress of await page.getByRole("progressbar").all()) {
       expect(await progress.getAttribute("aria-valuenow")).toBeNull();
+      if (await progress.evaluate(el => el.classList.contains("starlight-waiting-star"))) {
+        await expect(progress.locator("svg")).toHaveCSS("animation-name", "none");
+        continue;
+      }
       await expect(progress.locator(".starlight-track-comet")).toHaveCSS("animation-name", "none");
       await expect(progress.locator(".starlight-track-comet")).toHaveCSS("opacity", "1");
     }

@@ -85,3 +85,7 @@
 .rec-gesture img{width:min(100cqw,80cqh);max-width:none;pointer-events:none}
 body:has(.rec-zoom[open]){overflow:hidden}
 .rec-gesture:focus-visible{outline:2px solid #ffda98;outline-offset:-4px}
+@media(max-height:680px){
+.rec-page .cal-share p{margin:7px 0;font-size:.8125rem}
+.rec-page .rec-actions button{padding:7px 4px;min-height:46px}
+}

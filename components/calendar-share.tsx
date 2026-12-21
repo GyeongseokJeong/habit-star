@@ -13,12 +13,14 @@ import {
 } from "@/lib/constellation/starlight-png";
 
 export type CalendarExport = {
+  online?: boolean;
   nativeSave?: NativeStarlightSave;
   nativeShare?: (png: Blob, filename: string) => Promise<void>;
 };
 export function CalendarShare({
   data,
   cache,
+  online,
   nativeSave,
   nativeShare,
   children,
@@ -45,13 +47,14 @@ export function CalendarShare({
     blob && typeof File === "function"
       ? new File([blob], filename, { type: "image/png" })
       : null;
+  // Reserve the disabled action while encoding, then check the actual PNG.
   const shareable =
-    nativeShare ||
-    !!(
-      file &&
+    !!nativeShare ||
+    (typeof navigator !== "undefined" &&
+      typeof File === "function" &&
       typeof navigator.share === "function" &&
-      navigator.canShare?.({ files: [file] })
-    );
+      typeof navigator.canShare === "function" &&
+      (!blob || (file && navigator.canShare({ files: [file] }))));
   async function send(share: boolean) {
     if (!blob || lock.current) return;
     lock.current = true;
@@ -176,7 +179,12 @@ export function CalendarShare({
           </button>
         )}
       </div>
-      <p role="status">{message}</p>
+      <p role="status">
+        {message ||
+          (online === false && blob
+            ? "오프라인에서도 이미지를 저장할 수 있어요."
+            : "")}
+      </p>
     </section>
   );
 }
