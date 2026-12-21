@@ -7,6 +7,7 @@ export function routinePeriod(habit: Routine): RoutinePeriod {
 }
 
 export function visibleInRoutine(habit: Routine, tab: string): boolean {
+  if (tab === "anytime") return !!habit.anytime;
   return tab === "all" || tab === "matrix" || habit.anytime === true || habit.timeGroup === tab;
 }
 
@@ -56,7 +57,7 @@ export function startupDataReady(
  * Callers pass today's scheduled habits only; no stored records are changed.
  */
 export function countEarlierPendingHabits<T extends Routine & { completed: boolean }>(
-  tab: "all" | TimeGroup | "matrix",
+  tab: "all" | RoutinePeriod | "matrix",
   scheduledHabits: ReadonlyArray<T>,
   localHour: number,
   isCompleted: (habit: T) => boolean = (habit) => habit.completed,
@@ -79,7 +80,7 @@ export function countEarlierPendingHabits<T extends Routine & { completed: boole
  * Includes upcoming periods, but never previews their habit cards here.
  */
 export function countOtherPendingHabits<T extends Routine & { completed: boolean }>(
-  tab: "all" | TimeGroup | "matrix",
+  tab: "all" | RoutinePeriod | "matrix",
   scheduledHabits: ReadonlyArray<T>,
   isCompleted: (habit: T) => boolean = (habit) => habit.completed,
 ): number {

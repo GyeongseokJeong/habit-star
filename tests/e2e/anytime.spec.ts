@@ -68,3 +68,19 @@ test("one weekly goal stays in its own section across three periods",async ({pag
   await expect(page.locator(".wh-card")).toHaveCount(1);
   await expect(page.locator(".wh-card")).toContainText("2회 남음");
 });
+
+test("the anytime tab never announces a finished day while another routine remains", async ({page}) => {
+  const tab = (name:string) => page.getByRole("tab",{name,exact:true}).click();
+  await page.getByRole("button",{name:"물 마시기",exact:true}).click();
+  await page.getByRole("button",{name:"새 습관 추가하기"}).click();
+  await tab("아침");
+  await page.locator(".add-button").click();
+  await page.getByPlaceholder("예: 하루 10분 책 읽기").fill("아침 고정");
+  await page.getByRole("button",{name:"새 습관 추가하기"}).click();
+  await tab("언제든");
+  await page.getByRole("button",{name:"물 마시기 실천하기"}).click();
+  await expect(page.locator(".routine-completion-label")).toHaveText("언제든 습관을 모두 마쳤어요");
+  await expect(page.locator(".routine-completion-link")).toContainText("다른 시간대에 예정된 습관 1개");
+  await page.locator(".routine-completion-link").click();
+  await expect(page.getByRole("button",{name:"아침 고정 실천하기"})).toBeVisible();
+});

@@ -5,7 +5,7 @@ import {
 import { annualSummary } from "@/lib/habits/recap";
 import { useState, useEffect, useMemo } from "react";
 import {
-  ArrowLeft,
+
   Sparkles,
   Archive,
   ChevronRight,
@@ -188,6 +188,7 @@ function listMonths(
 }
 
 export function RecapArchive({
+  navigation,
   view,
   change,
   back,
@@ -197,7 +198,7 @@ export function RecapArchive({
   book,
   today,
   onOpen,
-}: Inputs & { view: ArchiveView; change: Browse; back: () => void }) {
+}: Inputs & { navigation: React.ReactNode; view: ArchiveView; change: Browse; back: () => void }) {
   const months = useMemo(
     () => listMonths(history, book, source, today),
     [history, book, source.growth, today],
@@ -235,12 +236,8 @@ export function RecapArchive({
   }, [back]);
   return (
     <article className="rec-page rec-archive">
-      <header>
-        <button id="rec-back" aria-label="뒤로 가기" onClick={back}>
-          <ArrowLeft size={21} />
-        </button>
-        <h1>별빛 보관함</h1>
-      </header>
+      {navigation}
+      <h2 className="sr-only">별빛 보관함</h2>
       <div className="vault-tabs">
         {[false, true].map((annual, index) => (
           <button

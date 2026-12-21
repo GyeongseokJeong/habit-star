@@ -34,7 +34,7 @@ export function useHomeNotice(identity: string) {
       setNotice(null);
       return;
     }
-    const timer = setTimeout(() => setNotice(null), notice.undo ? 7500 : 3500);
+    const timer = setTimeout(() => setNotice(null), notice.undo ? 4000 : 3500);
     return () => clearTimeout(timer);
   }, [notice, identity]);
 

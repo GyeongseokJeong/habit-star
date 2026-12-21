@@ -46,14 +46,14 @@ for (const width of [320, 390, 430]) {
 
       const tabs = page.getByRole("tablist", { name: "시간대별 루틴" });
       await expect(tabs.getByRole("tab")).toHaveCount(5);
-      const calendar = tabs.getByRole("tab", { name: "달력", exact: true });
+      const calendar = page.locator("#home-review");
       const tabBounds = await calendar.boundingBox();
       expect(tabBounds).not.toBeNull();
       expect(tabBounds!.height).toBeGreaterThanOrEqual(44);
       await expect(tabs.getByRole("tab", { name: /별점 매트릭스/ })).toHaveCount(0);
       await calendar.click();
-      await expect(calendar).toHaveAttribute("aria-selected", "true");
-      await expect(page.getByRole("heading", { name: "차곡차곡 쌓인 나의 별" })).toBeVisible();
+      await expect(page.getByRole("tab",{name:"달력"})).toHaveAttribute("aria-selected", "true");
+      await expect(page.getByRole("heading", { name: "돌아보기", exact:true })).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     });
   }

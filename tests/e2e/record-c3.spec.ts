@@ -48,8 +48,8 @@ test("C3 reflection entry for insufficient history returns directly to today's a
   await page.setViewportSize({ width: 390, height: 844 });
   await openHome(page);
   await expect(page.getByRole("button", { name: "새 습관 추가", exact: true })).toBeEnabled();
-  await page.getByRole("tab", { name: "달력", exact: true }).click();
-  await page.getByRole("button", { name: "최근 7일 돌아보기" }).click();
+  await page.locator("#home-review").click();
+  await page.locator("#cal-review").click();
   await expect(page.getByText("조금 더 기록이 쌓이면 알려드릴게요.")).toBeVisible();
   await page.getByRole("button", { name: "오늘의 습관 보기" }).click();
   await expect(page.getByRole("heading", { name: "최근 7일 돌아보기" })).toHaveCount(0);
