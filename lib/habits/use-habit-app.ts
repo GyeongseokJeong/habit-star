@@ -1,4 +1,5 @@
 "use client";
+import {boundaryFor,readMemberArchive,type SealBatch} from "./sealed-recap";
 import type { WeeklyCommand } from "./weekly";
 import { recordDayKey } from "./record-day.js";
 import { failurePhase, syncStatus } from "./sync-status";
@@ -1002,7 +1003,35 @@ export function useHabitApp(samples: () => Habit[], nativeBackupExport?: (conten
       coordinator.current?.foregroundChanged();
     }
   };
+  const [archiveRetry,retryArchive]=useState(0);
+  const [archivePhase,archiveStatus]=useState<"loading"|"failed"|"ready">("ready");
+  const account=user?.id, recordDay=snapshot?.day, sealed=snapshot?.state.recapV1;
+  const boundary=recordDay?boundaryFor(recordDay):"";
+  const cached=sealed?.owner===account?sealed?.boundary:undefined;
+  const connected=!!cloud.current;
+  useEffect(()=>{
+    const r=repo.current,transport=cloud.current,token=epoch.current;
+    if(!account||!boundary||!r||r.scope!=="member:"+account||!online||!transport||(cached&&cached>=boundary)){
+      archiveStatus("ready");return;
+    }
+    let cancelled=false;
+    const active=()=>!cancelled&&epoch.current===token&&repo.current===r&&cloud.current===transport;
+    archiveStatus("loading");
+    void readMemberArchive(account,after=>{
+      if(!active())throw Error("account_changed");
+      return transport.rpc<SealBatch>("recap_seals_v1",{p_after:after});
+    },sealed).then(async archive=>{
+      if(!active())return;
+      await r.mutate(s=>{
+        if(!active())throw Error("account_changed");
+        if(s.recapV1?.owner!==account||s.recapV1.boundary<archive.boundary)s.recapV1=archive;
+      });
+      if(active())archiveStatus("ready");
+    }).catch(()=>{if(active())archiveStatus("failed");});
+    return ()=>{cancelled=true};
+  },[account,boundary,cached,online,connected,archiveRetry]);
   return {
+    archivePhase,reloadArchive:()=>retryArchive(n=>n+1),
     snapshot,
     user,
     error,

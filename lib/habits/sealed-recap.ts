@@ -1,0 +1,285 @@
+// v1 is a read model over immutable record-day inputs. Never join a saved
+// report to live habit definitions, card selection, or mutable calendar rows.
+import { calculateConstellationGrowth } from "../constellation/growth";
+import { calendarGrowth } from "../constellation/calendar-growth";
+import { calendarSummary, type CalendarChoice } from "./calendar-summary";
+import { entityKey, view, type History, type Entity } from "./domain";
+import { actualPracticeHistory } from "./practice-statistics";
+import { addCalendarDays } from "./record-day";
+import type { State } from "./repository";
+import { WeeklyBook } from "./weekly";
+import catalog from "../constellation/collection-assets.json";
+
+export type SealedRow = CalendarChoice & { days: number; count: number };
+type Art = ReturnType<typeof calendarGrowth>["items"][number] & {
+  assetHash: string;
+};
+export type Report = {
+  period: string;
+  version: 1;
+  zone: string;
+  baseline: boolean;
+  days: number;
+  total: number;
+  points: number;
+  rows: SealedRow[];
+  items: Art[];
+  months?: { month: string; days: number; points: number; total: number }[];
+};
+export type Archive = {
+  owner: string;
+  boundary: string;
+  reports: Record<string, Report>;
+};
+type Day = {
+  date: string;
+  data: Entity["data"];
+  entries: Record<string, Entity["data"]>;
+};
+type Seal = {
+  period: string;
+  zone: string;
+  baseline: boolean;
+  source: { owned?: string[]; days?: Day[]; months?: string[] };
+};
+export type SealBatch = {
+  owner: string;
+  version: number;
+  boundary: string;
+  batch: Seal[];
+};
+export const boundaryFor = (day: string) =>
+  addCalendarDays(day, -1).slice(0, 7) + "-01";
+export const closesOn = (period: string) =>
+  period.length === 4
+    ? String(Number(period) + 1) + "-01-02"
+    : addCalendarDays(period + "-01", 32).slice(0, 7) + "-02";
+function ordered(rows: SealedRow[]) {
+  return rows.sort(
+    (a, b) => b.days - a.days || b.count - a.count || a.id.localeCompare(b.id),
+  );
+}
+function yearReport(
+  period: string,
+  reports: Archive["reports"],
+  zone: string,
+  baseline: boolean,
+): Report {
+  const rows = new Map<string, SealedRow>(),
+    items = new Map<string, Art>();
+  let days = 0,
+    total = 0,
+    points = 0;
+  const months = Array.from({ length: 12 }, (_, i) => {
+    const month = period + "-" + String(i + 1).padStart(2, "0");
+    const r = reports[month];
+    if (!r) return { month, days: 0, points: 0, total: 0 };
+    days += r.days;
+    total += r.total;
+    points += r.points;
+    for (const row of r.rows) {
+      const key = row.kind + ":" + row.id,
+        prior = rows.get(key);
+      rows.set(key, {
+        ...row,
+        count: row.count + (prior?.count ?? 0),
+        days: row.days + (prior?.days ?? 0),
+      });
+    }
+    for (const a of r.items) {
+      const prior = items.get(a.id);
+      items.set(a.id, {
+        ...a,
+        before: prior?.before ?? a.before,
+        points: a.points + (prior?.points ?? 0),
+        ranges: [...(prior?.ranges ?? []), ...a.ranges],
+      });
+    }
+    return { month, days: r.days, points: r.points, total: r.total };
+  });
+  return {
+    period,
+    version: 1,
+    zone,
+    baseline,
+    days,
+    total,
+    points,
+    months,
+    rows: ordered([...rows.values()]),
+    items: [...items.values()].sort(
+      (a, b) =>
+        b.points - a.points ||
+        b.art.stage - b.before - (a.art.stage - a.before) ||
+        b.ranges.at(-1)!.to.localeCompare(a.ranges.at(-1)!.to) ||
+        a.id.localeCompare(b.id),
+    ),
+  };
+}
+function project(
+  state: State,
+  owner: string,
+  boundary: string,
+  seals: Seal[],
+  prior?: Archive,
+): Archive {
+  const reports = { ...prior?.reports };
+  const groups = new Map<string, Entity[]>();
+  for (const e of Object.values(state.entities)) {
+    if (e.deleted || !e.day || e.day >= boundary) continue;
+    const rows = groups.get(e.day) ?? [];
+    rows.push(e);
+    groups.set(e.day, rows);
+  }
+  const history: History = {};
+  for (const [d, entities] of groups) history[d] = view(entities, d);
+  const actual = actualPracticeHistory(history, state);
+  const book = new WeeklyBook(state);
+  const growth = calculateConstellationGrowth({
+    day: boundary,
+    habits: [],
+    state,
+    history,
+  });
+  for (const { period, zone, baseline, source } of seals) {
+    if (period.length !== 7 || reports[period]) continue;
+    const stats = calendarSummary(actual, book, period, boundary);
+    const { points, items } = calendarGrowth(
+      {
+        ...state,
+        collectionOwnedIds: source.owned ?? state.collectionOwnedIds,
+      },
+      growth,
+      period,
+      boundary,
+    );
+    if (!stats.total && !points) continue;
+    reports[period] = {
+      period,
+      version: 1,
+      zone,
+      baseline,
+      days: stats.days,
+      total: stats.total,
+      points,
+      rows: ordered(
+        stats.list.map(({ id, title, icon, kind, count, days }) => ({
+          id,
+          title,
+          icon,
+          kind,
+          count,
+          days: days.size,
+        })),
+      ),
+      items: items.map((item) => ({
+        ...item,
+        assetHash: catalog.collections
+          .find((c) => c.id === item.id)!
+          .stages.find((s) => s.stage === item.art.stage)!.home.sha256,
+      })),
+    };
+  }
+  for (const { period, zone, baseline } of seals) {
+    if (period.length !== 4 || reports[period]) continue;
+    const year = yearReport(period, reports, zone, baseline);
+    if (year.total || year.points) reports[period] = year;
+  }
+  return { boundary, owner, reports };
+}
+// Called in the same IndexedDB transaction as the guest mutation, before it.
+export function sealGuest(state: State, day: string) {
+  const boundary = boundaryFor(day);
+  const prior = state.recapV1?.owner === "guest" ? state.recapV1 : undefined;
+  if (prior && prior.boundary >= boundary) return;
+  const periods = new Set<string>();
+  for (const e of Object.values(state.entities)) {
+    if (e.kind !== "days" || e.deleted || e.day >= boundary) continue;
+    if (!prior || e.day >= prior.boundary) periods.add(e.day.slice(0, 7));
+    if (e.day.slice(0, 4) < boundary.slice(0, 4))
+      periods.add(e.day.slice(0, 4));
+  }
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  state.recapV1 = periods.size
+    ? project(
+        state,
+        "guest",
+        boundary,
+        [...periods].map((period) => ({
+          period,
+          zone,
+          baseline: !prior,
+          source: {},
+        })),
+        prior,
+      )
+    : { owner: "guest", boundary, reports: prior?.reports ?? {} };
+}
+
+// A server page is never combined with offline edits. Publish the entire
+// authenticated prefix atomically, only after all pages have been verified.
+export async function readMemberArchive(
+  owner: string,
+  read: (after: string) => Promise<SealBatch>,
+  prior?: Archive,
+) {
+  const seals: Seal[] = [];
+  let after = "",
+    boundary = "";
+  for (;;) {
+    const page = await read(after);
+    if (
+      page.owner !== owner ||
+      page.version !== 1 ||
+      !/^\d{4}-\d{2}-01$/.test(page.boundary) ||
+      (boundary && page.boundary !== boundary)
+    )
+      throw Error("recap_scope");
+    boundary = page.boundary;
+    for (const seal of page.batch) {
+      if (
+        seal.period <= after ||
+        !/^\d{4}(-\d{2})?$/.test(seal.period) ||
+        closesOn(seal.period) > addCalendarDays(boundary, 1)
+      )
+        throw Error("recap_order");
+      after = seal.period;
+      seals.push(seal);
+    }
+    if (page.batch.length < 6) break;
+  }
+  const state: State = {
+    entities: {},
+    timezone: "UTC",
+    outbox: [],
+    conflicts: [],
+    cursor: 0,
+  };
+  for (const { source, period } of seals) {
+    for (const { date, data, entries } of source.days ?? []) {
+      if (!date.startsWith(period + "-")) throw Error("recap_date");
+      function add(kind: Entity["kind"], id: string, data: Entity["data"]) {
+        const key = entityKey(kind, id, date);
+        state.entities[key] = {
+          key,
+          id,
+          day: date,
+          data,
+          kind,
+          version: 1,
+          deleted: false,
+        };
+      }
+      add("days", date, data);
+      for (const [id, entry] of Object.entries(entries))
+        add("habit_entries", id, entry);
+    }
+  }
+  return project(
+    state,
+    owner,
+    boundary,
+    seals,
+    prior?.owner === owner ? prior : undefined,
+  );
+}

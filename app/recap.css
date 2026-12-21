@@ -102,3 +102,9 @@ body:has(.rec-zoom[open]){overflow:hidden}
 .rec-week-history p{font-size:13px;color:var(--body);margin-block:6px}
 .rec-week-history summary span{overflow-wrap:anywhere}
 .rec-page .rec-options button{min-width:94px}
+.rec-page>header button.rec-info{right:0;left:auto}
+.rec-basis p,.rec-basis small{font-size:13px;color:var(--muted);margin:8px 0}
+.rec-basis button{min-height:44px;color:var(--home-link)}
+.rec-page .rec-highlight:first-child{border:0;padding-top:0;margin-top:0}
+.rec-page .rec-highlight strong{white-space:nowrap;font-size:13px}
+.rec-page .cal-recap input{display:block;width:100%;margin:10px 0}

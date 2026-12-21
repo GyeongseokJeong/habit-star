@@ -1,195 +1,43 @@
-import {
-  calendarGrowth,
-  archiveArt,
-} from "@/lib/constellation/calendar-growth";
-import { annualSummary } from "@/lib/habits/recap";
-import { useState, useEffect, useMemo } from "react";
-import {
-  Sparkles,
-  Archive,
-  ChevronRight,
-  ChevronLeft,
-  ChevronDown,
-} from "lucide-react";
-import type { RecapSource } from "./calendar-recap";
-import type { History } from "@/lib/habits/domain";
-import type { WeeklyBook } from "@/lib/habits/weekly";
-import { calendarSummary } from "@/lib/habits/calendar-summary";
+import { archiveArt } from "@/lib/constellation/calendar-growth";
+import type { Archive } from "@/lib/habits/sealed-recap";
+import { useEffect, useMemo } from "react";
+import { Sparkles, ChevronRight, ChevronLeft } from "lucide-react";
 import { closedPeriod, previousMonth } from "@/lib/habits/recap";
-import {
-  lastYear,
-  openAnnual,
-  rememberTab,
-  seen,
-  seenKey,
-  type CalendarReturn,
-} from "./recap-preferences";
+import { lastYear, rememberTab, seen, seenKey } from "./recap-preferences";
 export type ArchiveView = { annual: boolean; year: string; scroll: number };
 export type Browse = (view: ArchiveView) => void;
 type Inputs = {
   today: string;
-  source: RecapSource;
-  history: History;
-  book: WeeklyBook;
+  reports: Archive["reports"];
   scope: string;
   onOpen: (period: string) => void;
 };
 export const title = (p: string) =>
   p.length === 4 ? p + "년 연간" : Number(p.slice(-2)) + "월";
-export function ArchiveEntrance({
-  returned,
-  source,
-  today,
-  month,
-  scope,
-  entries,
-  browse,
-  onOpen,
-}: {
-  today: string;
-  month: string;
-  scope: string;
-  source: RecapSource;
-  returned: CalendarReturn | null;
-  entries: string[];
-  browse: Browse;
-  onOpen: (p: string) => void;
-}) {
-  const [folded, fold] = useState(!!returned);
-  const [highlight, show] = useState(
-    () => !!returned && returned.hintUntil > Date.now(),
-  );
-  useEffect(() => {
-    if (!highlight || !returned) return;
-    const timer = window.setTimeout(
-      () => show(false),
-      Math.max(0, returned.hintUntil - Date.now()),
-    );
-    return () => clearTimeout(timer);
-  }, [returned, highlight]);
-  const current = month === today.slice(0, 7);
-  const open = entries.length > 0 && !folded;
-  const fresh = entries.filter(
-    (p) =>
-      (p === lastYear(today) || p === previousMonth(today)) &&
-      !seen(seenKey(scope, p)),
-  );
-  const label =
-    fresh.length > 1
-      ? "새로운 결산 2개"
-      : fresh.length
-        ? "새 결산 · " +
-          title(fresh[0]) +
-          (fresh[0].length === 4 ? " 결산" : " 월간 결산")
-        : "월간 결산 · 연간 결산";
-  return (
-    <section
-      className={
-        "rec-vault" +
-        (open ? " expanded" : "") +
-        (highlight ? " first-return" : "") +
-        (fresh.length ? " pending" : "")
-      }
-      aria-label="결산"
-    >
-      <div className="vault-top">
-        <button
-          id="rec-browse"
-          onClick={() =>
-            browse({
-              annual: current ? openAnnual(scope, fresh) : false,
-              year: (current ? previousMonth(month) : month).slice(0, 4),
-              scroll: 0,
-            })
-          }
-        >
-          <Archive size={19} aria-hidden="true" />
-          <span>
-            별빛 보관함{fresh.length > 0 && <i aria-hidden="true" />}
-            {!open && highlight && (
-              <small>지난 결산은 여기서 다시 볼 수 있어요</small>
-            )}
-            {!open && (!highlight || fresh.length > 0) && (
-              <small aria-live="polite">{label}</small>
-            )}
-          </span>
-          {!open && <ChevronRight size={17} aria-hidden="true" />}
-        </button>
-        {open && (
-          <button
-            aria-label="보관함 접기"
-            onClick={() => {
-              fold(true);
-              document
-                .getElementById("rec-browse")
-                ?.focus({ preventScroll: true });
-            }}
-          >
-            <ChevronDown size={18} />
-          </button>
-        )}
-      </div>
-      {open &&
-        entries.map((p) => (
-          <button
-            className="rec-entry"
-            id={"rec-" + p}
-            key={p}
-            onClick={() => onOpen(p)}
-          >
-            {title(p)} 결산 보기
-            <ChevronRight size={16} aria-hidden="true" />
-          </button>
-        ))}
-    </section>
-  );
-}
-
-function listMonths(
-  history: History,
-  book: WeeklyBook,
-  source: RecapSource,
-  today: string,
-) {
-  const months = new Set<string>();
-  const earned = new Set(
-    source.growth.days
-      .filter((d) => d.points > 0)
-      .map((d) => d.day.slice(0, 7)),
-  );
-  for (const day of [...Object.keys(history), ...book.days, ...earned]) {
-    const p = day.slice(0, 7);
-    if (closedPeriod(p, today)) months.add(p);
-  }
-  return [...months]
-    .sort()
-    .reverse()
-    .filter(
-      (p) =>
-        earned.has(p) || calendarSummary(history, book, p, today).total > 0,
-    );
-}
-
 export function RecapArchive({
   navigation,
+  notice,
   view,
   change,
   back,
   scope,
-  source,
-  history,
-  book,
+  reports,
   today,
   onOpen,
 }: Inputs & {
   navigation: React.ReactNode;
+  notice?: React.ReactNode;
   view: ArchiveView;
   change: Browse;
   back: () => void;
 }) {
   const months = useMemo(
-    () => listMonths(history, book, source, today),
-    [history, book, source.growth, today],
+    () =>
+      Object.keys(reports)
+        .filter((p) => p.length === 7 && closedPeriod(p, today))
+        .sort()
+        .reverse(),
+    [reports, today],
   );
   const years = useMemo(
     () => [...new Set(months.map((m) => m.slice(0, 4)))],
@@ -216,9 +64,9 @@ export function RecapArchive({
   const visible = useMemo(
     () =>
       view.annual
-        ? years.filter((y) => closedPeriod(y, today))
+        ? years.filter((y) => reports[y] && closedPeriod(y, today))
         : months.filter((m) => m.startsWith(year)),
-    [months, years, year, today, view.annual],
+    [months, years, year, today, view.annual, reports],
   );
   const older = years.find((y) => y < year),
     newer = years.filter((y) => y > year).at(-1);
@@ -269,7 +117,8 @@ export function RecapArchive({
           </button>
         </div>
       )}
-      {!visible.length && (
+      {notice}
+      {!notice && !visible.length && (
         <div className="vault-empty">
           <Sparkles size={30} aria-hidden="true" />
           <h2>첫 별빛을 모으고 있어요</h2>
@@ -290,9 +139,7 @@ export function RecapArchive({
       <ArchiveRows
         periods={visible}
         annual={view.annual}
-        source={source}
-        history={history}
-        book={book}
+        reports={reports}
         today={today}
         scope={scope}
         onOpen={onOpen}
@@ -304,31 +151,21 @@ export function RecapArchive({
 function ArchiveRows({
   periods,
   annual,
-  source,
-  history,
-  book,
+  reports,
   today,
   scope,
   onOpen,
 }: Inputs & { periods: string[]; annual: boolean }) {
-  const { state, growth } = source;
-  const records = useMemo(
-    () =>
-      periods.map((period) => {
-        const { items, points } = calendarGrowth(state, growth, period, today);
-        const days = annual
-          ? annualSummary(history, book, period, today)?.days
-          : calendarSummary(history, book, period, today).days;
-        return {
-          period,
-          days,
-          points,
-          art: archiveArt(items, annual),
-          advances: items.filter((i) => i.art.stage > i.before).length,
-        };
-      }),
-    [periods, state, growth, today, history, book, annual],
-  );
+  const records = periods.map((period) => {
+    const { items, points, days } = reports[period];
+    return {
+      period,
+      days,
+      points,
+      art: archiveArt(items, annual),
+      advances: items.filter((i) => i.art.stage > i.before).length,
+    };
+  });
   if (!records.length) return null;
   return (
     <div className={"vault-list" + (annual ? " yearly" : "")}>
