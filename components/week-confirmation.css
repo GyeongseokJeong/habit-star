@@ -1,0 +1,195 @@
+.wc {
+  font-size: 14px;
+  gap: 9px;
+}
+.wc p {
+  margin: 6px 0 12px;
+  color: var(--body);
+  line-height: 1.6;
+}
+.wc button {
+  min-width: 44px;
+  min-height: 44px;
+  cursor: pointer;
+}
+.wc button:disabled {
+  opacity: 0.53;
+  cursor: default;
+}
+.wc-card,
+.wc-editor {
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--limit-bg);
+  color: var(--ink);
+  margin-bottom: 10px;
+  padding: 8px 5px 8px 12px;
+}
+.wc-card,
+.wc-card label,
+.wc-actions,
+.wc-total,
+.wc-step,
+.wc-deadline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.wc-card {
+  gap: 2px;
+  min-height: 78px;
+}
+.wc-card label {
+  flex: 1;
+  min-width: 0;
+  align-self: stretch;
+  cursor: pointer;
+}
+.wc-card input {
+  width: 21px;
+  height: 21px;
+  flex: none;
+  margin: 0;
+  accent-color: var(--selection-bg);
+}
+.wc-card[data-checked="true"] {
+  border-color: var(--home-link);
+  background: var(--goal-bg);
+}
+.wc-card strong {
+  font-size: 12px;
+  color: var(--sage);
+}
+.wc-card strong.wk-over {
+  color: var(--danger);
+}
+.wc-card small,
+.wc-total small,
+.wc-editor small,
+.wc-deadline {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--body);
+}
+.wc-pen {
+  background: none;
+  border: 0;
+  color: var(--home-link);
+}
+.wc-total {
+  border-top: 1px solid var(--line);
+  padding: 13px 0;
+  font-weight: 600;
+}
+.wc-total span {
+  flex: 1;
+}
+.wc-total b,
+.wc-total svg {
+  color: var(--accent);
+}
+.wc-editor {
+  padding: 5px 10px 0;
+}
+.wc-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  padding: 10px 0;
+  border-block: 1px solid var(--line);
+}
+.wc-days button,
+.wc-step button,
+.wc-actions button:first-child {
+  background: var(--control-bg);
+  color: var(--ink);
+  border: 0;
+  border-radius: 12px;
+  padding: 0;
+}
+.wc-days button {
+  background: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  flex-direction: column;
+  min-height: 85px;
+  font-size: 12px;
+}
+.wc-days button[aria-pressed="true"] {
+  background: var(--selection-bg);
+  color: var(--selection-fg);
+  font-weight: 700;
+}
+.wc-days b {
+  font-size: 15px;
+}
+.wc-days span {
+  height: 20px;
+  overflow-wrap: anywhere;
+}
+.wc-step {
+  justify-content: space-between;
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--surface);
+  margin: 10px 0;
+}
+.wc-step button {
+  display: grid;
+  place-items: center;
+}
+.wc-actions button:first-child {
+  flex: 1;
+}
+.wc-actions .wk-primary {
+  flex: 2;
+}
+.wc-footer,
+.wc-actions {
+  flex: none;
+}
+@media (max-width: 388px) {
+  .wc-editor {
+    padding-inline: 3px;
+    margin-inline: -2px;
+  }
+  .wc-days {
+    overflow-x: auto;
+  }
+  .wc .wk-name {
+    font-size: 14px;
+  }
+  .wc .wk-icon {
+    width: 30px;
+    height: 31px;
+  }
+  .wc-card {
+    padding-left: 7px;
+  }
+  .wc-total {
+    gap: 4px;
+  }
+  .wc-card:not([data-checked="true"]) strong {
+    max-width: 34px;
+  }
+}
+@media (max-width: 350px) {
+  .wc-card .wk-icon {
+    display: none;
+  }
+  .wc-days {
+    grid-template-columns: repeat(7, 44px);
+  }
+  .wc-editor {
+    margin-inline: -8px;
+  }
+}
+@media(max-width:350px){
+ .modal[open]:has(.wc-editor){padding-inline:4px}
+ .modal:has(.wc-editor) .modal-top,.wc:has(.wc-editor) .wc-actions,.wc:has(.wc-editor) .wk-scroll>p{padding-inline:10px}
+ .wc:has(.wc-editor) .wk-scroll{padding-inline:0}
+ .wc-editor{margin-inline:0;padding-inline:0}
+ .wc-editor .wk-row,.wc-editor .wc-total{padding-inline:9px}
+ .wc-days{grid-template-columns:repeat(7,minmax(44px,1fr))}
+}

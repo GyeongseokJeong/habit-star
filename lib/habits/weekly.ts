@@ -48,6 +48,7 @@ export type WeeklyCommand =
       memo: string;
       revision: string;
     }
+  | { type: "correctLimit"; week: string; habit: string; proof: string; confirmed: boolean; counts: number[] }
   | { type: "confirm"; week: string; selected: { habit: string; proof: string }[] };
 
 function uuid(s: unknown): s is string {
@@ -327,6 +328,26 @@ export function weeklyChanges(
     const def = book.definition(cmd.habit, today);
     if (!def || (!def.rule && !def.next) || def.archived) throw Error("weekly_stale");
     append(cmd.habit, today, { type: "define", settings: def.settings, rule: def.rule, archived: true });
+  } else if (cmd.type === "correctLimit") {
+    // One repository mutation for the whole move. Keep existing daily memo facts.
+    if (!canConfirm(state, member) || cmd.week !== shift(weekStart(today), -7))
+      throw Error("weekly_read_only");
+    const week = book.week(cmd.habit, cmd.week, today);
+    if (!week || week.rule.mode !== "limit" || week.partial ||
+        week.proof !== cmd.proof || !!week.eligible !== cmd.confirmed ||
+        book.definition(cmd.habit, today)?.archived) throw Error("weekly_stale");
+    if (cmd.counts.length !== 7) throw Error("invalid_weekly");
+    for (const [i, row] of week.days.entries()) {
+      const count = cmd.counts[i];
+      if (!row || !Number.isSafeInteger(count) || count < 0 ||
+          (week.rule.once && count > 1) || count - row.count > 1000)
+        throw Error("invalid_weekly");
+      if (count === row.count) continue;
+      if (count < row.count)
+        append(cmd.habit, row.day, { type: "practice", add: false, remove: row.active.slice(count) });
+      for (let n = row.count; n < count; n++)
+        append(cmd.habit, row.day, { type: "practice", add: true, remove: [] });
+    }
   } else if (cmd.type === "confirm") {
     if (!canConfirm(state, member) || cmd.week !== shift(weekStart(today), -7) || !cmd.selected.length)
       throw Error("weekly_incomplete");

@@ -591,3 +591,39 @@ it("keeps widget, reminders and weekly totals consistent across remote add, repl
   expect(project().summary?.rows[0]).toMatchObject({ completed: false, title: "test · 1/2" });
   expect(dates()).toEqual(remaining);
 });
+
+it("moves a confirmed limit between dates atomically and invalidates the old proof", async()=>{
+ const habit=crypto.randomUUID();
+ await make(habit,limit);
+ await repo.weekly(add(habit),start);
+ setDay(next);
+ const week=()=>read().then(book=>book.week(habit,start,next)!);
+ const {proof}=await week();
+ await repo.weekly({type:"confirm",week:start,selected:[{habit,proof}]},next);
+ const shiftDay={type:"correctLimit",week:start,habit,proof,confirmed:true,counts:[0,0,0,0,0,0,1]} as const;
+ await expect(repo.weekly({...shiftDay,counts:[0,0,0,0,0,0,2]},next)).rejects.toThrow("invalid_weekly");
+ expect((await week()).eligible).toBe(1);
+ await repo.weekly({...shiftDay,counts:[...shiftDay.counts]},next);
+ const moved=await week();
+ expect(moved.days.map(d=>d?.count)).toEqual(shiftDay.counts);
+ expect(moved.status).toBe("pending");
+ expect(moved.proof).not.toBe(proof);
+ await expect(repo.weekly({...shiftDay,counts:[1,0,0,0,0,0,0]},next)).rejects.toThrow("weekly_stale");
+ expect((await week()).proof).toBe(moved.proof);
+});
+it("edits repeated daily counts without overwriting memos and enforces expiry",async()=>{
+ const habit=crypto.randomUUID();
+ await make(habit,{...limit,once:false});
+ const rev=(await read()).daily(habit,start)!.revision;
+ await repo.weekly({type:"edit",day:start,habit,count:2,memo:"저녁",rating:0,revision:rev},start);
+ setDay(next);
+ const get=async()=> (await read()).week(habit,start,next)!;
+ const cmd={type:"correctLimit" as const,week:start,habit,proof:(await get()).proof,confirmed:false,counts:[1,2,0,0,0,0,0]};
+ await repo.weekly(cmd,next);
+ expect((await get()).status).toBe("over");
+ expect((await get()).days[0]?.memo).toBe("저녁");
+ const expired=addCalendarDays(next,7);
+ setDay(expired);
+ await expect(repo.weekly({...cmd,proof:(await get()).proof},expired)).rejects.toThrow("weekly_read_only");
+});
+
