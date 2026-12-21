@@ -192,3 +192,28 @@ test("first week and Tuesday return share a single notice and preserve prior wee
  await page.getByRole("button",{name:"이번 주 현황으로 돌아가기"}).click();
  await expect(dialog).toBeVisible();
 });
+
+test("first check in overview commits once, undoes and survives reload",async({page})=>{
+ await page.setViewportSize({width:320,height:640});
+ await page.clock.setFixedTime(new Date("2026-12-16T12:00:00+09:00"));
+ await openHome(page,"은하 고래");
+ await add(page,"걷기","주간 목표");
+ const chart=page.getByRole("button",{name:"이번 주 현황",exact:true});
+ await chart.click();
+ const dialog=page.getByRole("dialog",{name:"이번 주 현황"});
+ await expect(dialog).toContainText("첫 별을 밝혀볼까요?");
+ const check=dialog.getByRole("button",{name:"걷기 첫 실천 기록하기"});
+ await check.dblclick({delay:40});
+ await expect(dialog).toContainText("첫 실천을 기록했어요!");
+ await expect(dialog.locator(".wk-row")).toContainText("1 / 3회");
+ await dialog.getByRole("button",{name:"실행 취소"}).click();
+ await expect(check).toBeVisible();
+ await check.click();
+ await expect(dialog).toContainText("첫 실천을 기록했어요!");
+ await page.reload();
+ await page.getByRole("tab",{name:"전체",exact:true}).click();
+ await chart.click();
+ await expect(check).toHaveCount(0);
+ await expect(dialog.locator(".wk-row")).toContainText("1 / 3회");
+ await expect(dialog.locator(".wk-hero")).toHaveCSS("background-image",/whale/);
+});

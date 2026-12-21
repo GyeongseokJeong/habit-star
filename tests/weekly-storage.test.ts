@@ -627,3 +627,14 @@ it("edits repeated daily counts without overwriting memos and enforces expiry",a
  await expect(repo.weekly({...cmd,proof:(await get()).proof},expired)).rejects.toThrow("weekly_read_only");
 });
 
+
+it("allows the first check only once even for repeatable goals across concurrent views", async()=>{
+ const habit=crypto.randomUUID();
+ await make(habit);
+ const firstProof=(await read()).week(habit,start,start)!.proof;
+ const command={...add(habit),firstProof};
+ await repo.weekly(command,start);
+ await repo.weekly(command,start);
+ await expect(repo.weekly({...add(habit),firstProof},start)).rejects.toThrow("weekly_stale");
+ expect((await read()).week(habit,start,start)?.count).toBe(1);
+});
