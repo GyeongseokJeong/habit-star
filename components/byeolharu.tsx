@@ -1701,7 +1701,11 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
   function setCalendarFilter(c:CalendarChoice|null) {
     setCalendarSelection(c?{owner:scope,choice:{id:c.id,title:c.title,icon:c.icon,kind:c.kind}}:null);
   }
-  useEffect(()=>{setCalendarSelection(null);},[scope,activeTab]);
+  // Keep a selection supplied by the home review while entering the calendar.
+  useEffect(() => { setCalendarSelection(null); }, [scope]);
+  useEffect(() => {
+    if (activeTab !== "matrix") setCalendarSelection(null);
+  }, [activeTab]);
   useEffect(()=>{setReportOpen(false);setCalendarHelp(false);setPastDate(null);},[scope,activeTab,month.getTime()]);
   const weeks = today ? book.weeks(weekStart(today),today) : [];
   const weeklyOnly = !habits.length && weeks.length>0;
