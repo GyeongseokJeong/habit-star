@@ -1704,7 +1704,11 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
   function setCalendarFilter(c:CalendarChoice|null) {
     setCalendarSelection(c?{owner:scope,choice:{id:c.id,title:c.title,icon:c.icon,kind:c.kind}}:null);
   }
-  useEffect(()=>{setCalendarSelection(null);},[scope,activeTab]);
+  // Keep a selection supplied by the home review while entering the calendar.
+  useEffect(() => { setCalendarSelection(null); }, [scope]);
+  useEffect(() => {
+    if (activeTab !== "matrix") setCalendarSelection(null);
+  }, [activeTab]);
   useEffect(()=>{setReportOpen(false);setCalendarHelp(false);setPastDate(null);},[scope,activeTab,month.getTime()]);
   const weeks = today ? book.weeks(weekStart(today),today) : [];
   const welcome=useWeekWelcome(book,today,scope);
@@ -2330,10 +2334,16 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
               setMonth(new Date(y,m-1,1));window.scrollTo(0,0);
             }}/>}
             onBack={() => {
-              if(reviewOrigin!=="calendar"){
+              if (reviewOrigin !== "calendar") {
                 setReflectionOpen(false);
-                window.requestAnimationFrame(()=>{window.scrollTo(0,reflectionScroll.current);document.querySelector<HTMLButtonElement>(".wh-heading button")?.focus({preventScroll:true});});
-                if(reviewOrigin!=="notice"&&weeks.length)openWeekly({type:"overview"});return;
+                const reopen = reviewOrigin !== "notice" && weeks.length > 0;
+                if (reopen) openWeekly({ type: "overview" });
+                window.requestAnimationFrame(() => {
+                  window.scrollTo(0, reflectionScroll.current);
+                  // The one-time notice is gone and this tab may have no weekly rows.
+                  if (!reopen) document.getElementById(`tab-${activeTab}`)?.focus({ preventScroll: true });
+                });
+                return;
               }
               setReflectionOpen(false); setActiveTab("matrix");
               requestAnimationFrame(()=>{
