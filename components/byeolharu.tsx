@@ -1018,7 +1018,7 @@ function MonthlyMatrix({
   onDate,
   timelineIds,
   onHabitTimeline,
-  onTimelinePicker,
+  onTimelinePicker,sealed,
 }: {
 
   filter: CalendarChoice | null;
@@ -1033,7 +1033,7 @@ function MonthlyMatrix({
   onDate: (key: string) => void;
   timelineIds: ReadonlySet<string>;
   onHabitTimeline: (id: string) => void;
-  onTimelinePicker: () => void;
+  sealed?:{days:number;total:number};onTimelinePicker: () => void;
 }) {
   const year = month.getFullYear(),
     index = month.getMonth();
@@ -1279,6 +1279,8 @@ function MonthlyMatrix({
           <small>{timelineIds.has(filter.id) ? "날짜별 보기 ›" : "기록 없음"}</small>
         </button>
       )}
+      {!filter&&sealed&&(sealed.days!==stats.days||sealed.total!==stats.total)&&
+        <p className="rec-difference">확정 후 반영된 기록이 있어요. 보관함의 결산은 그대로예요.</p>}
       {!filter && expanded && (
         <details
           className="panel cal-recap"
@@ -2567,7 +2569,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
             >
               {activeTab === "matrix" ? (
                 <>
-                  <MonthlyMatrix
+                  <MonthlyMatrix sealed={reports[dateKey(month).slice(0,7)]}
                     key={scope} filter={calendarFilter} onFilter={c=>{setCalendarFilter(c);setReportOpen(false);}}
                     month={month} book={book} expanded={reportOpen} onExpand={setReportOpen}
                     onMonthChange={(next) => {

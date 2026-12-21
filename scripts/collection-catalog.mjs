@@ -130,6 +130,14 @@ function verifyApprovedSourceMap(repositoryRoot, entry, runtimeBytes) {
 
 export function verifyCollectionAssets(repositoryRoot = root, value = catalog) {
   const entries = validateCollectionCatalog(value);
+  // A new gallery release must retain the exact art referenced by v1 recaps.
+  if (value === catalog) {
+    const pinned = JSON.parse(readFileSync(join(root,"lib/constellation/recap-art-v1.json"),"utf8"));
+    for (const c of pinned.collections) for (const {home} of c.stages) {
+      assert.equal(digest(readFileSync(join(repositoryRoot,"public",home.path))),home.sha256,
+        "Keep the original sealed recap artwork: " + home.path);
+    }
+  }
   for (const entry of entries) {
     let runtimeBytes = 0;
     for (const row of entry.stages) {

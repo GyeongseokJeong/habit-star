@@ -6032,3 +6032,7 @@ html[data-byeolharu-theme="dark"] .byeolharu.light .closing-copy p { color: #e1d
 .rv .rv-filters {display:flex;gap:4px;flex-wrap:wrap;margin:10px 0}
 .rv-filters button:last-child{margin-left:auto}
 .rv-graph b{font-size:13px;word-break:keep-all}
+.rv-progress .rv-name small{display:block;margin-top:3px;font-size:12px}
+.rv-key span{white-space:nowrap;display:inline-flex;align-items:center;gap:4px}
+.rv-key {column-gap:10px}
+.rec-difference{font-size:13px;line-height:1.6;color:var(--muted);margin:12px 0}
