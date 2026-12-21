@@ -14,7 +14,10 @@ import {
   ImageIcon,
   Sparkles,
 } from "lucide-react";
-import { calendarGrowth } from "@/lib/constellation/calendar-growth";
+import {
+  calendarGrowth,
+  archiveArt,
+} from "@/lib/constellation/calendar-growth";
 import {
   calendarSummary,
   type CalendarSummary,
@@ -117,12 +120,58 @@ function Growth({ item }: { item: Art }) {
     </span>
   );
 }
-function Avatar({ item }: { item: Art }) {
+function PeriodCards({
+  items,
+  selected,
+  annual,
+  choose,
+}: {
+  items: Art[];
+  selected: string;
+  annual: boolean;
+  choose: (id: string) => void;
+}) {
+  const format = (d: string) =>
+    annual ? d.slice(5).replace("-", ".") : String(Number(d.slice(-2))) + "일";
   return (
-    <i
-      aria-hidden="true"
-      style={{ backgroundImage: 'url("' + item.art.homeSrc + '")' }}
-    />
+    <section className="rec-box rec-breakdown">
+      <h3>{annual ? "한 해" : "이달"}의 성장 카드</h3>
+      <details>
+        <summary>카드별 적립 내역</summary>
+        <p>
+          {annual
+            ? "별빛이 많은 순서로 보여줘요. 동점이면 성장 단계가 더 많이 오른 카드, 최근 적립한 카드 순이에요."
+            : "단계가 오른 카드를 먼저 보여줘요. 그 안에서는 별빛이 많은 순서로, 동점이면 최근 적립한 순서로 보여줘요."}{" "}
+          날짜는 해당 카드로 별빛을 모은 첫날과 마지막 날이에요. 원화를 바꿔
+          봐도 기록과 현재 성장 카드는 그대로예요.
+        </p>
+      </details>
+      <div className="rec-collections">
+        {items.map((item) => (
+          <button
+            type="button"
+            key={item.id}
+            aria-pressed={item.id === selected}
+            onClick={() => choose(item.id)}
+          >
+            <b>
+              {item.label}
+              <small>
+                {item.ranges
+                  .map(({ from, to }) =>
+                    from === to
+                      ? format(from)
+                      : format(from) + "–" + format(to),
+                  )
+                  .join(" · ")}
+              </small>
+            </b>
+            <Growth item={item} />
+            <strong>+{item.points}점</strong>
+          </button>
+        ))}
+      </div>
+    </section>
   );
 }
 function Hero({
@@ -162,7 +211,7 @@ function Hero({
           <>
             <span>{hero.label}</span>
             <div className="rec-level">
-              {year ? hero.art.stage + "단계" : <Growth item={hero} />}
+              <Growth item={hero} />
               {!year &&
                 hero.before === hero.art.stage &&
                 hero.remaining > 0 && (
@@ -397,7 +446,17 @@ export function RecapPage({
     [source.state, source.growth, period, today],
   );
   const { days, total } = year ?? stats!;
-  const hero = items[0];
+  const ordered = year
+    ? items
+    : [...items].sort(
+        (a, b) =>
+          Number(b.art.stage > b.before) - Number(a.art.stage > a.before),
+      );
+  const [display, setDisplay] = useState("");
+  const hero =
+    ordered.find((i) => i.id === display) ??
+    archiveArt(items, !!year) ??
+    items[0];
   const art = items.find((item) => item.id === chosen) ?? hero;
   const card = art && {
     period,
@@ -449,11 +508,11 @@ export function RecapPage({
           nativeSave={source.nativeSave}
           nativeShare={source.nativeShare}
         >
-          {year && items.length > 1 && (
+          {items.length > 1 && (
             <fieldset>
               <legend>카드에 담을 별자리</legend>
               <div ref={options} className="rec-options">
-                {items.map((item) => (
+                {ordered.map((item) => (
                   <button
                     key={item.id}
                     aria-pressed={art.id === item.id}
@@ -463,7 +522,6 @@ export function RecapPage({
                       choose(item.id);
                     }}
                   >
-                    <Avatar item={item} />
                     {item.label}
                     {art.id === item.id && (
                       <Check size={15} aria-hidden="true" />
@@ -484,6 +542,18 @@ export function RecapPage({
             points={points}
             first={first}
           />
+          {hero && (
+            <PeriodCards
+              items={ordered}
+              selected={hero.id}
+              annual={!!year}
+              choose={(id) => {
+                setDisplay(id);
+                choose(id);
+                setFirst(false);
+              }}
+            />
+          )}
           {year ? (
             <YearChart
               year={year}
@@ -513,21 +583,6 @@ export function RecapPage({
                 </details>
               </section>
             )
-          )}
-          {(year || items.length > 1) && items.length > 0 && (
-            <section className="rec-box">
-              <h3>함께 자란 별자리</h3>
-              <div className="rec-collections">
-                {items.map((item) => (
-                  <div key={item.id}>
-                    <Avatar item={item} />
-                    {item.label}
-                    <Growth item={item} />
-                    <small>+{item.points}점</small>
-                  </div>
-                ))}
-              </div>
-            </section>
           )}
           {card && (
             <button

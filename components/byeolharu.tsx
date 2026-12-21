@@ -1405,6 +1405,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
   const [returned,setReturned]=useState<CalendarReturn|null>(null);
   const [recapNav,setRecapNav]=useState<{owner:string;periods:string[];scroll:number;vault?:ArchiveView}|null>(null);
   const [reportOpen,setReportOpen]=useState(false);
+  const [archiveSearch,setArchiveSearch]=useState({owner:"",period:"",query:""});
   const [calendarHelp,setCalendarHelp]=useState(false);
   const [month, setMonth] = useState(new Date(2026, 10, 1));
   const [initialTemplate, setInitialTemplate] = useState<HabitTemplate>();
@@ -2028,7 +2029,11 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
   }, [routineReady, pendingMilestone, savedMilestone, scope, today, app.observeCollectionMilestone]);
   const lockedTodayOwner = app.snapshot ? lockedCollectionId(app.snapshot.state, app.snapshot.day) ??
     (growth.days.find(day => day.day === app.snapshot?.day && day.points > 0) ? collectionGrowth.todayOwner : "") : "";
-  const reviewNav = (active:ReviewTab) => <ReviewNav active={active} select={selectReview} back={exitReview}
+  const returnFromReview=()=>{
+    exitReview();
+    if((reviewOrigin==="overview"||reviewOrigin==="daily")&&weeks.length)openWeekly({type:"overview"});
+  };
+  const reviewNav = (active:ReviewTab) => <ReviewNav active={active} select={selectReview} back={active==="보관함"&&lastReview.current?.tab!=="보관함"?backRecap:active==="습관"?returnFromReview:exitReview}
     help={()=>active==="달력"?setCalendarHelp(true):setReviewHelp(true)}
     fresh={!!today && [previousMonth(today),lastYear(today)].some(p=>closedPeriod(p,today)&&!seen(seenKey(scope,p))&&growth.days.some(d=>d.day.startsWith(p)&&d.points>0))}/>;
   const firstCollectionPending = useMemo(() => !!app.snapshot && needsFirstCollectionChoice(app.snapshot, !!app.user), [app.snapshot, app.user]);
@@ -2414,6 +2419,8 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
           <RecapPage cache={recapCache} key={scope+":"+recap} period={recap} scope={scope}
             today={today} history={allHistory} book={book}
             source={{state:app.snapshot.state,growth,nativeSave,nativeShare,online:app.online}}
+            searchState={{query:archiveSearch.owner===scope&&archiveSearch.period===recap?archiveSearch.query:"",
+              set:query=>setArchiveSearch({owner:scope,period:recap,query})}}
             restoreDetails={!!timelineReturn.current}
             onBack={backRecap} onOpen={openRecap} timelineIds={timelineIds}
             onHabitTimeline={openTimeline} onTimelinePicker={()=>openTimeline()}
@@ -2423,7 +2430,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
               setMonth(new Date(y,m-1,1));window.scrollTo(0,0);
             }}/>
         ) : vault && app.snapshot ? (
-          <RecapArchive navigation={reviewNav("보관함")} view={vault} change={browse} back={exitReview} onOpen={openRecap}
+          <RecapArchive navigation={reviewNav("보관함")} view={vault} change={browse} back={lastReview.current?.tab==="보관함"?exitReview:backRecap} onOpen={openRecap}
             scope={scope} today={today} history={allHistory} book={book} source={{state:app.snapshot.state,growth}}/>
         ) : reflectionOpen && app.snapshot && today ? (
           <HabitReview key={scope+today} nav={reviewNav("습관")} book={book} history={allHistory}
@@ -2440,10 +2447,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
               const h=item.weekly?book.definition(item.id,today)?.settings:habits.find(h=>h.id===item.id);
               if(h)setEditing({...h,completed:false,rating:0,memo:""});
             }}
-            back={()=>{
-              exitReview();
-              if((reviewOrigin==="overview"||reviewOrigin==="daily")&&weeks.length)openWeekly({type:"overview"});
-            }}/>
+            back={returnFromReview}/>
         ) : (
         <>
         {activeTab !== "matrix" && <>

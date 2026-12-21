@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { CalendarExport } from "./calendar-share";
 
 import { ChevronRight, Sparkles } from "lucide-react";
@@ -25,7 +26,9 @@ export function CalendarFootprint({
   onHabitTimeline,
   onTimelinePicker,
   onFilter,
+  searchState,
 }: {
+  searchState?: { query: string; set: (query: string) => void };
   month: string;
   today: string;
   stats: CalendarSummary;
@@ -36,6 +39,13 @@ export function CalendarFootprint({
   onFilter: (c: CalendarChoice) => void;
 }) {
   const name = Number(month.slice(-2)) + "월";
+  const [local, set] = useState("");
+  const query = searchState?.query ?? local;
+  const searchable = stats.list.length > 10;
+  const matches = (h: CalendarChoice) =>
+    !searchable ||
+    h.title.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase());
+  const ordinary = stats.ordinary.filter(matches);
   return (
     <section
       className="monthly-footprint"
@@ -49,14 +59,24 @@ export function CalendarFootprint({
           총 <strong>{stats.total}회</strong> 실천
         </span>
       </div>
+      {searchable && (
+        <input
+          type="search"
+          placeholder="습관 검색"
+          aria-label="월간 습관 검색"
+          value={query}
+          onChange={(e) => (searchState?.set ?? set)(e.target.value)}
+        />
+      )}
+      {searchable && !stats.list.some(matches) && <p>검색 결과가 없어요.</p>}
       {stats.total === 0 && (
         <p className="monthly-footprint-empty">아직 실천 기록이 없어요.</p>
       )}
-      {stats.ordinary.length > 0 && (
+      {ordinary.length > 0 && (
         <>
           <p className="cal-extra">일일 습관 {stats.daily}회 · 달성률순</p>
           <ul className="monthly-footprint-list">
-            {stats.ordinary.map((h) => {
+            {ordinary.map((h) => {
               const percent = rate(h.count, h.planned) ?? 0;
               const content = (
                 <>
@@ -102,7 +122,7 @@ export function CalendarFootprint({
         </>
       )}
       {(["goal", "limit"] as const).map((kind) => {
-        const rows = stats.list.filter((h) => h.kind === kind);
+        const rows = stats.list.filter((h) => h.kind === kind && matches(h));
         if (!rows.length) return null;
         return (
           <section key={kind} className="cal-week-recap">
@@ -122,22 +142,44 @@ export function CalendarFootprint({
                 (w) => w?.eligible || w?.status === "achieved",
               ).length;
               return (
-                <button key={h.id} onClick={() => onFilter(h)}>
-                  <span>
-                    {h.icon} {h.title}
-                  </span>
-                  <small>
-                    {h.count}회 ·{" "}
-                    {prior.length
-                      ? done +
-                        "/" +
-                        prior.length +
-                        "주 " +
-                        (kind === "goal" ? "달성" : "준수 확인")
-                      : "종료 주 없음"}{" "}
-                    ›
-                  </small>
-                </button>
+                <details key={h.id} className="rec-week-history">
+                  <summary>
+                    <span>
+                      {h.icon} {h.title}
+                    </span>
+                    <small>
+                      {h.count}회 ·{" "}
+                      {prior.length
+                        ? done +
+                          "/" +
+                          prior.length +
+                          "주 " +
+                          (kind === "goal" ? "달성" : "준수 확인")
+                        : "종료 주 없음"}{" "}
+                      ›
+                    </small>
+                  </summary>
+                  {prior.map(
+                    (w) =>
+                      w && (
+                        <p key={w.start}>
+                          {w.start.slice(5)} – {w.end.slice(5)} · {w.count}회 ·{" "}
+                          {w.status === "confirmed"
+                            ? "준수 확인"
+                            : w.status === "achieved"
+                              ? "달성"
+                              : w.status === "over"
+                                ? "한도 초과"
+                                : w.status === "missed"
+                                  ? "목표 미달"
+                                  : "미확인"}
+                        </p>
+                      ),
+                  )}
+                  <button onClick={() => onFilter(h)}>
+                    {h.title} 달력에서 보기
+                  </button>
+                </details>
               );
             })}
           </section>

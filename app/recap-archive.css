@@ -374,3 +374,7 @@
     left: 0;
   }
 }
+.rec-archive .vault-list{--medal:14px;--gap:8px}
+.rec-archive .vault-record{min-height:64px}
+.rec-archive .review-nav [role=tablist]{margin-bottom:4px}
+.vault-record .vault-copy>span{flex-wrap:wrap}
