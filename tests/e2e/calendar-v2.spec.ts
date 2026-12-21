@@ -572,6 +572,7 @@ for (const first of ["2026", "2026-12"]) {
       await expect(page.locator(".vault-tabs i")).toHaveCount(0);
       await page.locator(".vault-tabs button").last().click();
       await page.locator("#rec-back").click();
+      await expect(page.locator(".first-return")).toHaveCount(0);
       await expect(entrance).toContainText("월간 결산 · 연간 결산");
       await page.reload();
       await calendar(page);
