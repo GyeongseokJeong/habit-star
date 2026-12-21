@@ -22,6 +22,17 @@ const dust = Array.from({ length: 152 }, (_, i) => {
   );
 });
 
+// Mount the live region before its first announcement, outside the busy preview.
+export function RecapStatus({ children }: { children: string }) {
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  return (
+    <span role="status" aria-atomic="true" className="sr-only">
+      {mounted ? children : ""}
+    </span>
+  );
+}
+
 export function RecapSky({
   period,
   duration,
