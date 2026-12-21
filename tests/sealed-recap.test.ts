@@ -170,3 +170,29 @@ it("accepts the stored winner after a race and rejects an external artwork URL",
   a.reports["2026"].items[0].art.homeSrc = "https://example.org/foreign";
   await expect(syncReports("a", rpc, async () => page)).rejects.toThrow();
 });
+it("aggregates the stored monthly winner before proposing a missing annual report", async () => {
+  const a = await readMemberArchive("a", async () => page);
+  const month = structuredClone(a.reports["2026-12"]);
+  month.total = 9;
+  month.rows[0].count = 9;
+  const server: ReportPage = {
+    owner: "a",
+    boundary: page.boundary,
+    batch: [
+      { period: "2026", report: null },
+      { period: "2026-12", report: month },
+    ],
+  };
+  const result = await syncReports(
+    "a",
+    async ({ p_write }) => {
+      if (p_write) server.batch[0].report = p_write["2026"];
+      return structuredClone(server);
+    },
+    async () => page,
+    a,
+  );
+  expect(result.reports["2026"].total).toBe(9);
+  expect(result.reports["2026"].months?.[11].total).toBe(9);
+  expect(result.reports["2026"].rows[0].count).toBe(9);
+});

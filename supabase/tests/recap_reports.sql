@@ -11,7 +11,15 @@ do $$
 declare d date; saved jsonb; p jsonb:='{"2020-12":{"version":1,"period":"2020-12","zone":"UTC","baseline":false,"days":1,"total":3,"points":2,"rows":[],"items":[]}}';
 begin
  d:=(public.recap_reports_v1()->>'boundary')::date;
+ begin
+  perform public.recap_reports_v1('',d,'{"2020":{"empty":true}}');
+  raise exception 'year before months';
+ exception when others then if sqlerrm<>'missing_recap_months' then raise;end if;end;
  saved:=public.recap_reports_v1('',d,p);
+ begin
+  perform public.recap_reports_v1('',d,'{"2020":{"empty":true}}');
+  raise exception 'lost monthly total';
+ exception when others then if sqlerrm<>'recap_year_mismatch' then raise;end if;end;
  if saved#>>'{batch,1,report,total}' is distinct from '3' or
   public.recap_reports_v1('',d,jsonb_set(p,'{2020-12,total}','4'))<>saved or
   public.recap_reports_v1()<>saved then raise exception 'first result lost';end if;

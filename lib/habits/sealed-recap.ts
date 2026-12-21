@@ -422,8 +422,37 @@ export async function syncReports(
     boundary = "",
     built: Archive | undefined;
   const reports: Archive["reports"] = {};
+  const years = new Map<string, Seal>();
+  const pending: { cursor: string; page: ReportPage; periods: string[] }[] = [];
+  async function save(
+    cursor: string,
+    page: ReportPage,
+    p_write: Record<string, Stored>,
+  ) {
+    const saved = await read({
+      p_after: cursor,
+      p_boundary: boundary,
+      p_write,
+    });
+    if (
+      saved.owner !== owner ||
+      saved.boundary !== boundary ||
+      saved.batch.length !== page.batch.length ||
+      saved.batch.some((s, i) => s.period !== page.batch[i].period)
+    )
+      throw Error("recap_stale");
+    return saved;
+  }
+  function accept(period: string, report: Stored | null) {
+    if (!report) throw Error("recap_missing");
+    if ("empty" in report) {
+      if (report.empty !== true || Object.keys(report).length !== 1)
+        throw Error("recap_invalid");
+    } else reports[period] = report;
+  }
   for (;;) {
-    let page = await read({ p_after: after });
+    const cursor = after;
+    let page = await read({ p_after: cursor });
     if (
       page.owner !== owner ||
       !validDay(page.boundary) ||
@@ -431,37 +460,59 @@ export async function syncReports(
     )
       throw Error("recap_scope");
     boundary = page.boundary;
-    const missing = page.batch.filter((r) => r.report === null);
-    if (missing.length) {
-      built ??= await readMemberArchive(owner, inputs, prior);
-      if (built.boundary !== boundary) throw Error("recap_boundary");
-      const p_write = Object.fromEntries(
-        missing.map(({ period }) => [
-          period,
-          built!.reports[period] ?? { empty: true },
-        ]),
-      );
-      const saved = await read({
-        p_after: after,
-        p_boundary: boundary,
-        p_write,
-      });
-      if (
-        saved.owner !== owner ||
-        saved.boundary !== boundary ||
-        saved.batch.length !== page.batch.length ||
-        saved.batch.some((s, i) => s.period !== page.batch[i].period)
-      )
-        throw Error("recap_stale");
-      page = saved;
-    }
-    for (const { period, report } of page.batch) {
-      if (!report || period <= after || !/^\d{4}(-\d{2})?$/.test(period))
+    for (const { period } of page.batch) {
+      if (period <= after || !/^\d{4}(-\d{2})?$/.test(period))
         throw Error("recap_order");
-      if (!("empty" in report)) reports[period] = report;
       after = period;
     }
+    const missing = page.batch.filter((r) => r.report === null);
+    if (missing.length) {
+      built ??= await readMemberArchive(
+        owner,
+        async (key) => {
+          const data = await inputs(key);
+          for (const s of data.batch)
+            if (s.period.length === 4) years.set(s.period, s);
+          return data;
+        },
+        prior,
+      );
+      if (built.boundary !== boundary) throw Error("recap_boundary");
+      const months = missing.filter((s) => s.period.length === 7);
+      if (months.length)
+        page = await save(
+          cursor,
+          page,
+          Object.fromEntries(
+            months.map(({ period }) => [
+              period,
+              built!.reports[period] ?? { empty: true },
+            ]),
+          ),
+        );
+    }
+    const periods: string[] = [];
+    for (const { period, report } of page.batch) {
+      if (!report && period.length === 4) periods.push(period);
+      else accept(period, report);
+    }
+    if (periods.length) pending.push({ cursor, page, periods });
     if (page.batch.length < 6) break;
+  }
+  // Lexical pagination puts the year before its months. Sum only winners
+  // returned by the server, including months on later pages and empty seals.
+  verifiedArchive({ owner, boundary, reports }, owner);
+  for (const { cursor, page, periods } of pending) {
+    const write: Record<string, Stored> = {};
+    for (const period of periods) {
+      const meta = years.get(period);
+      if (!meta) throw Error("recap_manifest");
+      const year = yearReport(period, reports, meta.zone, meta.baseline);
+      write[period] = year.total || year.points ? year : { empty: true };
+    }
+    const saved = await save(cursor, page, write);
+    for (const { period, report } of saved.batch)
+      if (period in write) accept(period, report);
   }
   return {
     ...verifiedArchive({ owner, boundary, reports }, owner),

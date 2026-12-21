@@ -366,9 +366,8 @@ export function HabitReview(props: Props) {
       start,
       new Set((full ? filtered : rows).map((h) => h.id)),
     );
-    const shown = compare
-      ? weekly
-      : full
+    const shown =
+      compare || full
         ? filtered
         : wk
           ? start === shift(current, -7) && weekly.length > 2
@@ -378,10 +377,12 @@ export function HabitReview(props: Props) {
     if (!rows.length && !full) return null;
     return (
       <section aria-label={title}>
-        {full ? (
+        {full || compare ? (
           <>
-            <Heading title={title + " " + rows.length + "개"} back={back} />
-            {picker}
+            {!compare && (
+              <Heading title={title + " " + rows.length + "개"} back={back} />
+            )}
+            {!compare && picker}
             <input
               type="search"
               value={query}
@@ -397,7 +398,9 @@ export function HabitReview(props: Props) {
                   ? [
                       "목표",
                       "제한",
-                      ...(start === shift(current, -7) ? ["확인할 기록"] : []),
+                      ...(!compare && start === shift(current, -7)
+                        ? ["확인할 기록"]
+                        : []),
                     ]
                   : ["아침", "낮", "밤"]),
               ].map((f) => (
@@ -559,6 +562,9 @@ export function HabitReview(props: Props) {
               className="rv-link"
               onClick={() => {
                 scroll.current[0] = window.scrollY;
+                search("");
+                filterBy("전체");
+                setPinned(false);
                 setCompare(true);
                 move();
               }}
