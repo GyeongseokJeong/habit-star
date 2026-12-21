@@ -95,6 +95,21 @@ export function RecapZoom({
       </div>
       <div
         className="rec-gesture"
+        tabIndex={0}
+        role="group"
+        aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Home"
+        aria-label="확대된 카드 이동, 방향키로 이동하고 Home 키로 원래 크기로 돌아갑니다"
+        onKeyDown={(event) => {
+          if (event.altKey || event.metaKey || event.ctrlKey) return;
+          const { key } = event;
+          if (key === "Home") move(0);
+          else if (key === "ArrowLeft") move(1, { x: 48, y: 0 });
+          else if (key === "ArrowRight") move(1, { x: -48, y: 0 });
+          else if (key === "ArrowUp") move(1, { x: 0, y: 48 });
+          else if (key === "ArrowDown") move(1, { x: 0, y: -48 });
+          else return;
+          event.preventDefault();
+        }}
         onPointerDown={(e) => {
           if (pointers.current.size >= 2) return;
           e.currentTarget.setPointerCapture(e.pointerId);
