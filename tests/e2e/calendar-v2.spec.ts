@@ -476,3 +476,23 @@ test("the archive remains reachable when arrivals are collapsed", async ({
   await page.keyboard.press("Escape");
   await expect(page.locator("#rec-browse")).toBeFocused();
 });
+
+test("monthly milestones and annual representatives use different artwork rules", async ({
+  page,
+}, info) => {
+  await seed(page, 360, "2027-01-03T06:00:00+09:00");
+  await seedConstellationPoints(page, 200);
+  await calendar(page);
+  await page.locator("#rec-browse").click();
+  await expect(page.locator(".yearly .vault-medal")).toHaveCount(1);
+  await page.locator(".vault-tabs button").first().click();
+  const rows = page.locator(".vault-record");
+  expect(await rows.count()).toBeGreaterThan(4);
+  const medals = page.locator(".vault-medal");
+  expect(await medals.count()).toBeGreaterThan(0);
+  expect(await medals.count()).toBeLessThan(await rows.count());
+  await page.screenshot({
+    path: info.outputPath("archive.png"),
+    fullPage: true,
+  });
+});

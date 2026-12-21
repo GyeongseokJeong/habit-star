@@ -1,5 +1,8 @@
 import { it, expect } from "vitest";
-import { calendarGrowth } from "@/lib/constellation/calendar-growth";
+import {
+  calendarGrowth,
+  archiveArt,
+} from "@/lib/constellation/calendar-growth";
 import { BASE_COLLECTIONS } from "@/lib/constellation/collections";
 import { entityKey } from "@/lib/habits/domain";
 import type { State } from "@/lib/habits/repository";
@@ -42,6 +45,9 @@ it("attributes only recorded points through the target month to their locked own
     { id: other, points: 3, before: 1, art: { stage: 1 } },
     { id: "deer", points: 1, before: 1, art: { stage: 2 } },
   ]);
+  expect(archiveArt(r.items, false)?.id).toBe("deer");
+  expect(archiveArt(r.items, true)?.id).toBe(other);
+  expect(archiveArt([r.items[0]], false)).toBeUndefined();
   expect(calendarGrowth(state, growth, "2026-11", "2027-01-01").points).toBe(6);
   expect(calendarGrowth(state, growth, "2026-10", day)).toEqual({
     points: 0,
