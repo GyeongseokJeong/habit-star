@@ -71,7 +71,7 @@ for (const width of [320, 390, 430]) {
       // The existing weekly action and back path remain intact.
       await weekly.click();
       await expect(page.locator(".weekly-reflection")).toBeVisible();
-      await page.getByRole("button", {name:"달력으로 돌아가기"}).click();
+      await page.locator("#tab-matrix").click();
       await expect(footprint).toBeVisible();
     });
   }

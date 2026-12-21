@@ -97,21 +97,24 @@ for (const compact of [false, true]) {
     await expect(goalRow.locator("em")).toHaveText("2회 남음");
     await expect(limitRow.locator("em")).toHaveText("최대 2일");
     await limitRow.locator(".wh-name").click();
-    await expect(page.getByRole("dialog")).toContainText(
-      "12.21(월) 오전 5시부터 평가해요",
-    );
-    await page.getByRole("button", { name: "닫기", exact: true }).click();
+    await expect(page.locator(".weekly-reflection")).toContainText("12.21(월) 오전 5시부터 평가해요");
+    await page.getByLabel("뒤로 가기").click();
+    await section.locator(".wh-today-toggle").click();
     await goalRow.locator(".wh-name").click();
+    await page.getByRole("button",{name:/일 기록 수정$/}).click();
     await expect(page.locator(".wh-stars")).toHaveCount(0);
     await page.getByRole("dialog").getByRole("textbox").fill("걷기");
-    await page.getByRole("button", { name: "수정한 기록 저장" }).click();
+    await page.getByRole("button", { name: "저장",exact:true }).click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
+    await page.getByLabel("뒤로 가기").click();
+    await section.locator(".wh-today-toggle").click();
     await goal.click();
     await expect(goal).toHaveAttribute("aria-pressed", "false");
     await page.getByRole("button", { name: "실행 취소" }).click();
     await section.locator(".wh-today-toggle").click();
     await expect(goal).toHaveAttribute("aria-pressed", "true");
     await goalRow.locator(".wh-name").click();
+    await page.getByRole("button",{name:/일 기록 수정$/}).click();
     await expect(page.getByRole("button", { name: /^[1-5]점$/ })).toHaveCount(0);
     await expect(page.getByRole("dialog").getByRole("textbox")).toHaveValue(
       "걷기",

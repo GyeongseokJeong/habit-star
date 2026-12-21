@@ -49,10 +49,28 @@ test("C3 reflection entry for insufficient history returns directly to today's a
   await openHome(page);
   await expect(page.getByRole("button", { name: "새 습관 추가", exact: true })).toBeEnabled();
   await page.locator("#home-review").click();
-  await page.locator("#cal-review").click();
-  await expect(page.getByText("조금 더 기록이 쌓이면 알려드릴게요.")).toBeVisible();
-  await page.getByRole("button", { name: "오늘의 습관 보기" }).click();
-  await expect(page.getByRole("heading", { name: "최근 7일 돌아보기" })).toHaveCount(0);
+  await page.getByRole("tab", { name: "습관", exact: true }).click();
+  await expect(page.getByText("홈에서 습관을 추가하면 이곳에 기록이 쌓여요.")).toBeVisible();
+  await page.getByRole("button", { name: "홈으로 돌아가기" }).click();
+  await expect(page.getByRole("heading", { name: "돌아보기", exact: true })).toHaveCount(0);
   await expect(page.getByRole("tab", { name: "전체", exact: true })).toHaveAttribute("aria-selected", "true");
   await expect(page.locator(".metrics")).toBeVisible();
+});
+
+test("declining Escape once preserves the nested correction and memo",async({page})=>{
+  await page.clock.setFixedTime(new Date("2026-12-15T12:00:00+09:00"));
+  await createHabit(page,"메모 보호");
+  await page.clock.setFixedTime(new Date("2026-12-16T12:00:00+09:00"));
+  await page.reload();
+  await page.getByRole("tab",{name:"전체",exact:true}).click();
+  await page.locator(".habit-card .card-content").click();
+  await page.getByLabel("12.15 기록 보기").click();
+  await page.getByText("15일 기록 수정").click();
+  const sheet=page.getByRole("dialog",{name:"기록 수정"});
+  await sheet.getByLabel("메모").fill("유지할 메모");
+  let prompts=0;
+  page.on("dialog",async dialog=>{prompts++;await dialog.dismiss()});
+  await page.keyboard.press("Escape");
+  await expect(sheet.getByLabel("메모")).toHaveValue("유지할 메모");
+  expect(prompts).toBe(1);
 });

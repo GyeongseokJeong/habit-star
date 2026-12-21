@@ -95,7 +95,7 @@ test("weekly target drafts persist across modes and a scheduled change can be ca
   await add(page, "달리기", "주간 목표");
   const openEditor = async () => {
     await page.locator(".wh-name").first().click();
-    await page.getByRole("button", { name: "습관 수정", exact: true }).click();
+    await page.getByRole("button", { name: "습관 설정", exact: true }).click();
     return page.getByRole("dialog", { name: "습관 수정하기" });
   };
   const form = await openEditor();
@@ -178,8 +178,8 @@ test("first week and Tuesday return share a single notice and preserve prior wee
  await morning.click();
  await expect(page.locator(".wh-heading")).toHaveCount(0);
  await page.locator(".wk-notice").click();
- await expect(page.getByRole("button",{name:"주간 습관",exact:true})).toHaveAttribute("aria-pressed","true");
- await expect(page.locator(".wr")).toContainText("첫 주는 기록만");
+ await expect(page.locator("#cal-review")).toHaveAttribute("aria-selected","true");
+ await expect(page.locator(".rv-week:not(.rv-dates)")).toContainText("적응 주");
  await page.getByRole("button",{name:"홈으로 돌아가기"}).click();
  await expect(morning).toBeFocused();
  await page.reload();
@@ -189,8 +189,8 @@ test("first week and Tuesday return share a single notice and preserve prior wee
  await chart.click();
  await expect(dialog).toContainText("첫 주는 기록만");
  await dialog.getByRole("button",{name:"최근 4주 돌아보기"}).click();
- await expect(page.locator(".wr-chart button")).toHaveCount(4);
- await page.getByRole("button",{name:"이번 주 현황으로 돌아가기"}).click();
+ await expect(page.locator(".rv-dates .rv-cells small")).toHaveCount(4);
+ await page.getByRole("button",{name:"홈으로 돌아가기"}).click();
  await expect(dialog).toBeVisible();
 });
 
@@ -220,7 +220,7 @@ test("first check in overview commits once, undoes and survives reload",async({p
 });
 
 test("explicit Today navigation unfolds the daily list after reviewing a busy week", async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 850 });
+  await page.setViewportSize({ width: 1280, height: 850 });
   await page.clock.setFixedTime(new Date("2026-12-15T12:00:00+09:00"));
   await page.addInitScript(() => {
     localStorage.setItem("byeolharu_v1_day", "2026-12-15");
@@ -241,7 +241,7 @@ test("explicit Today navigation unfolds the daily list after reviewing a busy we
   await page.locator("#home-review").click();
   await page.locator("#cal-review").click();
   await expect(page.locator(".weekly-reflection")).toBeVisible();
-  await page.getByRole("button", { name: "오늘의 습관 보기", exact: true }).click();
+  await page.getByRole("button", { name: "오늘의 습관", exact: true }).click();
   await expect(periods.first()).toHaveAttribute("aria-pressed", "true");
   await expect(daily).toHaveAttribute("aria-expanded", "true");
   await expect(page.locator("#tab-all")).toHaveAttribute("aria-selected", "true");

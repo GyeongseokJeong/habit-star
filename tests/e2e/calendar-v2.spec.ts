@@ -243,30 +243,18 @@ test("goal and limit observations, then four-week review back to filtered calend
   await page.reload();
   await calendar(page);
   await page.locator("#cal-review").click();
-  await expect(page.locator(".cal-trend [role=img]")).toHaveCount(7);
-  await page.getByRole("button", { name: "주간 습관", exact: true }).click();
-  await expect(page.locator(".wr")).toContainText("최근 4주");
-  await page
-    .locator(".wr-item")
-    .filter({ hasText: "러닝" })
-    .getByRole("button", { name: /달력에서 보기/ })
-    .click();
+  await expect(page.locator(".rv-week.rv-dates small")).toHaveCount(5);
+  await page.getByLabel("러닝 상세").click();
+  await page.getByRole("button",{name:"달력에서 보기"}).click();
   await expect(page.locator(".cal-chip")).toContainText("러닝");
-
-  // The same link must carry its filter across a home → calendar tab change.
   await page.getByLabel("홈으로 돌아가기").click();
-  await page.getByRole("tab", { name: "전체", exact: true }).click();
   await page.getByRole("button", { name: "이번 주 현황", exact: true }).click();
   await page.getByRole("button", { name: "최근 4주 돌아보기" }).click();
-  await page
-    .locator(".wr-item")
-    .filter({ hasText: "러닝" })
-    .getByRole("button", { name: /달력에서 보기/ })
-    .click();
+  await page.getByLabel("러닝 상세").click();
+  await page.getByRole("button",{name:"달력에서 보기"}).click();
   await expect(page.locator(".cal-chip")).toContainText("러닝");
   await expect(page.locator(".cal-chip.selected")).toHaveCount(1);
   await page.getByLabel("홈으로 돌아가기").click();
-  await page.getByRole("tab", { name: "전체", exact: true }).click();
   await calendar(page);
   await expect(page.locator(".cal-chip.selected")).toHaveCount(0);
 });
@@ -319,11 +307,9 @@ test("horizontal touch changes month, vertical motion preserves selection and re
   await expect(page.locator(".cal-month")).toContainText("11월");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.locator("#cal-review").click();
-  await expect(
-    page.getByRole("button", { name: "달력으로 돌아가기" }),
-  ).toBeFocused();
-  await page.getByRole("button", { name: "달력으로 돌아가기" }).click();
   await expect(page.locator("#cal-review")).toBeFocused();
+  await page.locator("#tab-matrix").click();
+  await expect(page.locator("#tab-matrix")).toBeFocused();
   await expect(page.locator(".cal-month")).toContainText("11월");
 });
 
