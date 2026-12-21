@@ -12,7 +12,9 @@ import { HABIT_ICONS, QUICK_HABIT_ICONS, QUICK_TEMPLATES, TEMPLATE_GROUPS, type 
 import { ruleLabel, ruleUnit, limitActivity } from "@/lib/habits/weekly-labels";
 import { WeekOverview } from "./week-overview";
 import { WeeklyReview } from "./week-review";
-import { WeeklySection, WeeklyConfirmation, WeeklyDetail, dateLabel, type WeeklyPage } from "./weekly-habits";
+import { WeeklyConfirmation } from "./week-confirmation";
+import {weekRange} from "@/lib/habits/week-trend";
+import { WeeklySection, WeeklyDetail, dateLabel, type WeeklyPage } from "./weekly-habits";
 import type { NativeStarlightSave } from "@/lib/constellation/starlight-png";
 
 import {
@@ -2621,7 +2623,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
         </>
         )}
       </main>
-      {routineReady && weeklyPage && <Modal period={weeklyPage.type==="overview"?dateLabel(weekStart(today))+" – "+dateLabel(shift(weekStart(today),6)):undefined} title={weeklyPage.type==="overview"?"이번 주 현황":weeklyPage.type==="confirm"?"지난주 확인":weeklyPage.type==="review"?"주간 돌아보기":"날짜별 기록"}
+      {routineReady && weeklyPage && <Modal period={weeklyPage.type==="overview"?weekRange(weekStart(today),today):weeklyPage.type==="confirm"?weekRange(shift(weekStart(today),-7),today):undefined} title={weeklyPage.type==="overview"?"이번 주 현황":weeklyPage.type==="confirm"?"지난주 기록 확인":weeklyPage.type==="review"?"주간 돌아보기":"날짜별 기록"}
         onOriginRemoved={origin => returnWeeklyFocus.current?.(origin.dataset.weeklyDetail ?? "")}
         onClose={()=>openWeekly(null)} scrollKey={weeklyPage.type}>
         {weeklyPage.type==="overview" && <WeekOverview weeks={weeks} scope={scope} art={collectionArt(collection,getConstellationStage(growthPoints).stage).homeSrc} onReview={()=>{
@@ -2630,7 +2632,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
           requestAnimationFrame(()=>{window.scrollTo(0,0);document.getElementById("weekly-reflection-back")?.focus({preventScroll:true});});
         }}/>}
         {weeklyPage.type==="review" && <WeeklyReview {...weeklyActions} beforeBonus={weeklyPage.beforeBonus} week={weeklyPage.week}/>}
-        {weeklyPage.type==="confirm" && <WeeklyConfirmation {...weeklyActions}
+        {weeklyPage.type==="confirm" && <WeeklyConfirmation key={scope+today} {...weeklyActions} guard={guardWeekly}
           ready={!!app.snapshot && book.complete && canConfirm(app.snapshot.state,!!app.user)}/>}
         {weeklyPage.type==="detail" && <WeeklyDetail key={weeklyPage.habit+weeklyPage.date} {...weeklyActions}
           guard={guardWeekly} habit={weeklyPage.habit} date={weeklyPage.date}

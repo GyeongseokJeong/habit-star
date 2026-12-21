@@ -45,12 +45,12 @@ for (const width of [320, 360, 390, 412, 430])
     await page.reload();
     await page.getByRole("tab", { name: "전체", exact: true }).click();
     await page.getByRole("button", { name: /지난주 기록 1개/ }).click();
-    const confirm = page.getByRole("dialog", { name: "지난주 확인" });
+    const confirm = page.getByRole("dialog", { name: "지난주 기록 확인" });
     await expect(confirm.getByRole("checkbox")).not.toBeChecked();
     await confirm.getByRole("checkbox").check();
-    await expect(confirm).toContainText("별빛 +1점");
-    await confirm.getByRole("button", { name: "선택한 기록 확인하기" }).click();
-    await expect(page.getByRole("dialog", { name: "주간 돌아보기" })).toContainText("제한 습관 별빛 +1점");
+    await expect(confirm.locator(".wc-total b")).toHaveText("1점");
+    await confirm.getByRole("button", { name: /선택한 1개 확인하기|확인할 기록을 선택해 주세요/ }).click();
+    await expect(confirm).toContainText("확인 완료");
   });
 
 test("explicit zero, correction and reconfirmation change the original week's bonus", async ({
@@ -64,25 +64,24 @@ test("explicit zero, correction and reconfirmation change the original week's bo
   await page.reload();
   await page.getByRole("tab", { name: "전체", exact: true }).click();
   await page.getByRole("button", { name: /지난주 기록 1개/ }).click();
-  const confirm = page.getByRole("dialog", { name: "지난주 확인" });
-  const submit = confirm.getByRole("button", { name: "선택한 기록 확인하기" });
+  const confirm = page.getByRole("dialog", { name: "지난주 기록 확인" });
+  const submit = confirm.getByRole("button", { name: /선택한 1개 확인하기|확인할 기록을 선택해 주세요/ });
   await expect(submit).toBeDisabled();
   await confirm.getByLabel("0일로 확인").check();
   await submit.click();
-  const review = page.getByRole("dialog", { name: "주간 돌아보기" });
-  await expect(review).toContainText("이번 변경으로 별빛 +1점");
-  await review.locator(".wr-detail").last().click();
-  const detail = page.getByRole("dialog", { name: "날짜별 기록" });
-  await expect(detail.locator(".wh-stars")).toHaveCount(0);
-  await detail.getByLabel("1회 기록").check();
-  await expect(detail).toContainText("지난주 별빛 −1점");
-  await detail.getByRole("button", { name: "수정한 기록 저장" }).click();
-  await expect(review).toContainText("이번 변경으로 별빛 -1점");
-  await review.getByRole("button", { name: /지난주 기록 1개 확인하기/ }).click();
+  await expect(confirm).toContainText("별빛 +1점");
+  await confirm.getByRole("button",{name:/날짜별 기록 수정/}).click();
+  await expect(confirm.locator(".wh-stars")).toHaveCount(0);
+  await confirm.locator(".wc-days button").first().click();
+  await expect(confirm).toContainText("지난주 별빛 −1점");
+  await confirm.getByRole("button",{name:"변경 내용 저장"}).click();
+  await expect(confirm).toContainText("다시 확인");
+  await expect(confirm.locator(".wc-total b")).toHaveCount(0);
   await expect(confirm.getByLabel("1일이 맞아요")).not.toBeChecked();
   await confirm.getByLabel("1일이 맞아요").check();
   await submit.click();
-  await expect(review).toContainText("제한 습관 별빛 +1점");
+  await expect(confirm).toContainText("별빛 +1점");
+  await expect(confirm.locator(".wc-total b")).toHaveText("1점");
 });
 
 test("weekly target drafts persist across modes and a scheduled change can be cancelled", async ({
@@ -139,4 +138,23 @@ test("overview separates weekly targets from limits and folds completed goals",a
  await expect(fold).toHaveAttribute("aria-expanded","false");
  await fold.click();
  await expect(sheet).toContainText("운동하기");
+});
+
+test("partial confirmation leaves the other habit pending after reopening",async({page})=>{
+ await page.clock.setFixedTime(new Date("2026-12-14T12:00:00+09:00"));
+ await openHome(page);
+ await add(page,"음주 줄이기","주간 제한");
+ await add(page,"야식 줄이기","주간 제한");
+ await page.clock.setFixedTime(new Date("2026-12-22T12:00:00+09:00"));
+ await page.reload();
+ await page.getByRole("tab",{name:"전체",exact:true}).click();
+ await page.getByRole("button",{name:/지난주 기록 2개/}).click();
+ const dialog=page.getByRole("dialog",{name:"지난주 기록 확인"});
+ await dialog.getByRole("checkbox",{name:/야식/}).check();
+ await dialog.getByRole("button",{name:"선택한 1개 확인하기"}).click();
+ await expect(dialog.getByRole("checkbox")).toHaveCount(1);
+ await dialog.getByRole("button",{name:"나중에 확인"}).click();
+ await page.getByRole("button",{name:/지난주 기록 1개/}).click();
+ await expect(dialog.getByRole("checkbox",{name:/음주/})).not.toBeChecked();
+ await expect(dialog.locator(".wc-total b")).toHaveText("1점");
 });

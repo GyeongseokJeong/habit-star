@@ -74,7 +74,16 @@ export function WeeklyReview({
       <article key={w.habit} className="wr-item">
         <button
           className="wr-detail"
-          onClick={() => open({ type: "detail", habit: w.habit, date: start })}
+          onClick={() =>
+            open(
+              last &&
+                w.rule.mode === "limit" &&
+                !w.partial &&
+                !book.definition(w.habit, today)?.archived
+                ? { type: "confirm" }
+                : { type: "detail", habit: w.habit, date: start },
+            )
+          }
         >
           <span className="wk-icon">{w.settings.icon}</span>
           <span className="wk-name">
