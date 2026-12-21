@@ -95,6 +95,34 @@ for (const width of [320, 390, 430])
     await page.getByRole("button", { name: "습관 필터 해제" }).click();
     await expect(page.getByText(/12월 결산/)).toHaveCount(0);
   });
+test("announce card preparation and completion outside the busy preview", async ({
+  page,
+}) => {
+  await seed(page, 320, "2027-01-01T05:00:00+09:00");
+  await page.getByRole("button", { name: "12월 결산 보기" }).click();
+  await page.evaluate(() => {
+    const encode = HTMLCanvasElement.prototype.toBlob;
+    HTMLCanvasElement.prototype.toBlob = function (callback, ...args) {
+      if (this.width !== 1080 || this.height !== 1350)
+        return encode.call(this, callback, ...args);
+      document.body.dataset.encoding = "pending";
+      document.addEventListener(
+        "finish-encoding",
+        () => encode.call(this, callback, ...args),
+        { once: true },
+      );
+    };
+  });
+  await page.getByRole("button", { name: "결산 카드 만들기" }).click();
+  await expect(page.locator("body")).toHaveAttribute("data-encoding", "pending");
+  const status = page.locator(".cal-share > [role=status][aria-atomic=true]");
+  await expect(page.locator(".rec-stage")).toHaveAttribute("aria-busy", "true");
+  await expect(status).toHaveText("결산 카드를 준비하고 있어요");
+  await page.evaluate(() => document.dispatchEvent(new Event("finish-encoding")));
+  await expect(status).toHaveText("결산 카드가 완성됐어요");
+  await expect(page.locator(".rec-stage")).toHaveAttribute("aria-busy", "false");
+});
+
 test("download a 4:5 aggregate PNG without titles or memos", async ({
   page,
 }, info) => {
@@ -123,16 +151,22 @@ test("download a 4:5 aggregate PNG without titles or memos", async ({
   const dialog = page.getByRole("dialog", { name: "결산 카드 확대" });
   await dialog.getByRole("button", { name: "확대", exact: true }).click();
   await expect(dialog).toContainText("150%");
-  const area = dialog.locator(".rec-gesture");
-  await expect(area.locator("img")).toHaveJSProperty("complete", true);
-  await area.press("ArrowRight");
-  await area.press("ArrowDown");
-  await expect(area.locator("img")).toHaveAttribute(
-    "style",
-    /translate\(-48px,\s*-48px\)/,
-  );
-  await area.press("Home");
+  const area = dialog.getByRole("group", { name: /확대된 카드 이동/ });
+  const image = area.locator("img");
+  await expect(image).toHaveJSProperty("complete", true);
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  await expect(area).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowDown");
+  await expect(image).toHaveAttribute("style", /translate\(-48px,\s*-48px\)/);
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("ArrowUp");
+  await expect(image).toHaveAttribute("style", /translate\(0px,\s*0px\)/);
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("Home");
   await expect(dialog).toContainText("100%");
+  await expect(image).toHaveAttribute("style", /translate\(0px,\s*0px\)/);
   await page.keyboard.press("Escape");
   await expect(enlarge).toBeFocused();
   const download = page.waitForEvent("download");

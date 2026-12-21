@@ -97,6 +97,7 @@ export function RecapZoom({
         className="rec-gesture"
         tabIndex={0}
         role="group"
+        aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Home"
         aria-label="확대된 카드 이동, 방향키로 이동하고 Home 키로 원래 크기로 돌아갑니다"
         onKeyDown={(event) => {
           if (event.altKey || event.metaKey || event.ctrlKey) return;

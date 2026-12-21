@@ -1,7 +1,7 @@
 import { seasonFor, type RecapCard } from "@/lib/constellation/recap-card";
 
 import { RecapZoom } from "./recap-zoom";
-import { RecapSky } from "./recap-sky";
+import { RecapSky, RecapStatus } from "./recap-sky";
 import { useRecapCard, type RecapCache } from "./use-recap-card";
 import { useRef, useState } from "react";
 import { Download, Share2 } from "lucide-react";
@@ -154,7 +154,7 @@ export function CalendarShare({
           </RecapSky>
         )}
       </div>
-      <span role="status" className="sr-only">
+      <RecapStatus>
         {blob
           ? "결산 카드가 완성됐어요"
           : phase === "error"
@@ -164,7 +164,7 @@ export function CalendarShare({
               : phase === "delay"
                 ? "카드를 완성하고 있어요"
                 : "결산 카드를 준비하고 있어요"}
-      </span>
+      </RecapStatus>
       {children && <div inert={busy}>{children}</div>}
       <p>습관 이름과 메모는 카드에 담기지 않아요.</p>
       <div className="rec-actions">
