@@ -70,9 +70,9 @@ import {
 import {calendarReturn,type CalendarReturn} from "./recap-preferences";
 import { RecapArchive, type ArchiveView, type Browse } from "./recap-archive";
 import { RecapCache } from "./use-recap-card";
-import { RecapPage } from "./recap-page";
+import { RecapEntries, RecapPage } from "./recap-page";
 import { closedPeriod } from "@/lib/habits/recap";
-import { CalendarFootprint } from "./calendar-recap";
+import { CalendarFootprint, type RecapSource } from "./calendar-recap";
 import { CalendarDay } from "./calendar-day";
 import { CalendarWeeks } from "./calendar-weeks";
 import { CalendarFilter } from "./calendar-filter";
@@ -1006,8 +1006,10 @@ function useHomeFold(scope:string, section:string) {
 }
 
 function MonthlyMatrix({
+  scope, onRecap, browse, returned,
   month,
   book,
+  source,
   expanded,
   onExpand,
   filter,
@@ -1020,7 +1022,8 @@ function MonthlyMatrix({
   onHabitTimeline,
   onTimelinePicker,
 }: {
-
+  scope:string; returned:CalendarReturn|null; browse:Browse; onRecap:(period:string)=>void;
+  source: RecapSource | null;
   filter: CalendarChoice | null;
   onFilter: (value: CalendarChoice | null) => void;
   expanded: boolean;
@@ -1278,6 +1281,10 @@ function MonthlyMatrix({
           </span>
           <small>{timelineIds.has(filter.id) ? "날짜별 보기 ›" : "기록 없음"}</small>
         </button>
+      )}
+      {!filter && source && today && keyMonth <= today.slice(0,7) && (
+        <RecapEntries returned={returned} browse={browse} scope={scope} source={source} stats={stats} history={history}
+          book={book} today={today} month={keyMonth} onOpen={onRecap}/>
       )}
       {!filter && expanded && (
         <details
@@ -2482,7 +2489,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
             requestAnimationFrame(()=>document.getElementById("daily-habits")?.scrollIntoView({block:"start"}));
           }}>
             <span className="metric-label">오늘 실천 ›</span>
-            <span className="metric-value">{actualScheduledCount ? summary.completed+" / "+actualScheduledCount : "—"}</span>
+            <span className="metric-value">{actualScheduledCount ? summary.completed+"/ "+actualScheduledCount : "—"}</span>
           </button>}
           {weeks.length>0 && <button className="metric wh-link" onClick={toWeek}>
             <span className="metric-label">{goalStats.total?"이번 주 목표":"이번 주 습관"} ›</span>
@@ -2576,7 +2583,8 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
             >
               {activeTab === "matrix" ? (
                 <>
-                  <MonthlyMatrix
+                  <MonthlyMatrix returned={returned} browse={browse} scope={scope} onRecap={openRecap}
+                    source={app.snapshot?{state:app.snapshot.state,growth,nativeSave,nativeShare}:null}
                     key={scope} filter={calendarFilter} onFilter={c=>{setCalendarFilter(c);setReportOpen(false);}}
                     month={month} book={book} expanded={reportOpen} onExpand={setReportOpen}
                     onMonthChange={setMonth}
