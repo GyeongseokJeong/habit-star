@@ -219,7 +219,7 @@ test("first check in overview commits once, undoes and survives reload",async({p
  await expect(dialog.locator(".wk-hero")).toHaveCSS("background-image",/whale/);
 });
 
-test("explicit Today navigation unfolds the daily list after reviewing a busy week", async ({ page }) => {
+test("explicit Today navigation ignores legacy folds after reviewing a busy week", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 850 });
   await page.clock.setFixedTime(new Date("2026-12-15T12:00:00+09:00"));
   await page.addInitScript(() => {
@@ -234,17 +234,20 @@ test("explicit Today navigation unfolds the daily list after reviewing a busy we
   const periods = page.locator(".home-periods button");
   await expect(periods).toHaveCount(0);
   const daily = page.locator("#daily-habits");
-  await daily.click();
-  await expect(daily).toHaveAttribute("aria-expanded", "false");
+  await page.evaluate(() => {
+    localStorage.setItem("home-fold:guest:daily", "1");
+    localStorage.setItem("home-fold:guest:weekly", "1");
+  });
   await page.reload();
-  await expect(daily).toHaveAttribute("aria-expanded","false");
+  await expect(daily).toBeVisible();
+  await expect(page.locator(".home-fold")).toHaveCount(0);
   await expect(page.locator(".wh-card")).toHaveCount(1);
   await page.locator("#home-review").click();
   await page.locator("#cal-review").click();
   await expect(page.locator(".weekly-reflection")).toBeVisible();
   await page.getByRole("button", { name: "오늘의 습관", exact: true }).click();
 
-  await expect(daily).toHaveAttribute("aria-expanded", "true");
+  await expect(daily).toBeVisible();
   await expect(page.locator("#tab-all")).toHaveAttribute("aria-selected", "true");
   await expect(page.locator(".normal-pending-list .habit-card")).toHaveCount(10);
   await expect(page.locator(".wh-card")).toHaveCount(1);

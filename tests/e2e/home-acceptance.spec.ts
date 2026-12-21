@@ -65,7 +65,7 @@ for (const [width, compact, dark] of [
         .filter({ hasText: name })
         .locator(".wh-action");
     const folded = weekly.locator(".wh-today-toggle");
-    await tab("밤");
+    await tab("저녁");
     await action("매일 산책").click();
     await expect(folded).toHaveAttribute("aria-expanded", "false");
     await action("야식 줄이기").click();

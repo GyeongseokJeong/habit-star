@@ -93,7 +93,7 @@ test("normal view groups completed habits below pending and preserves their orde
 
   await page.getByRole("tab", { name: "전체", exact: true }).click();
   await expect.poll(pendingTitles).toEqual([book, stretch]);
-  await page.getByRole("tab", { name: "밤", exact: true }).click();
+  await page.getByRole("tab", { name: "저녁", exact: true }).click();
   await expect.poll(pendingTitles).toEqual([book, stretch]);
 
   await page.getByRole("button", { name: `${book} 실천하기` }).click();
@@ -110,7 +110,7 @@ test("normal view groups completed habits below pending and preserves their orde
   await expect.poll(completedTitles).toEqual([...morning, lunch, book]);
 
   await page.reload();
-  await page.getByRole("tab", { name: "밤", exact: true }).click();
+  await page.getByRole("tab", { name: "저녁", exact: true }).click();
   await expect.poll(pendingTitles).toEqual([stretch]);
   await page.getByRole("button", { name: "완료한 습관 1개", exact: true }).click();
   await page.getByRole("button", { name: `${book} 실천 취소` }).click();
@@ -215,13 +215,13 @@ test("time-of-day tabs update their heading and visible habit count", async ({
     page.getByRole("heading", { name: "미온수 한 잔 & 영양제" }),
   ).toBeVisible();
   for (const [tab, heading, count] of [
-    ["아침", "나의 아침 루틴", "2"],
-    ["낮", "나의 낮 루틴", "1"],
-    ["밤", "나의 밤 루틴", "2"],
-    ["전체", "오늘의 습관", "5"],
+    ["아침", "나의 아침 습관", "2"],
+    ["낮", "나의 낮 습관", "1"],
+    ["저녁", "나의 저녁 습관", "2"],
+    ["전체", "나의 하루 습관", "5"],
   ]) {
     await page.getByRole("tab", { name: tab, exact: true }).click();
-    await expect(page.locator(".routine-heading h2")).toContainText("나의 습관");
+    await expect(page.locator(".routine-heading h2")).toHaveText(heading);
     await expect(page.locator(".routine-heading h2 > span")).toHaveCount(0);
     const toggle = page.locator(".normal-done-toggle");
     if (await toggle.isVisible()) await toggle.click();

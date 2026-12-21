@@ -526,7 +526,7 @@ html[data-byeolharu-theme="dark"] .byeolharu.light {
   border-radius: 11px;
 }
 /* One content rhythm for All, time-group and calendar panels. */
-.tabs + #routine-panel { margin-top: 16px; }
+.home-routine-bar + #routine-panel { margin-top: 16px; }
 .tabs > button {
   min-height: 44px;
   display: flex;
@@ -542,9 +542,7 @@ html[data-byeolharu-theme="dark"] .byeolharu.light {
   flex: 1;
   white-space: nowrap;
 }
-.tabs > button:last-child {
-  flex: 1.5;
-}
+
 .tabs > button > .tab-count {
   font-size: 11px;
 }
@@ -2332,12 +2330,12 @@ html[data-byeolharu-theme="dark"] .byeolharu.light .closing-copy p { color: #e1d
   .byeolharu:not(.compact-view) .routine-heading {
     margin-bottom: 12px;
   }
-  .byeolharu:not(.compact-view) .tabs + #routine-panel {
-    margin-top: 12px;
+  .byeolharu:not(.compact-view) .home-routine-bar + #routine-panel {
+    margin-top: 8px;
   }
   .byeolharu:not(.compact-view) .habit-grid,
   .byeolharu:not(.compact-view) .normal-habit-list {
-    gap: 10px;
+    gap: 8px;
   }
   .sidebar {
     display: flex;
@@ -5660,7 +5658,7 @@ html[data-byeolharu-theme="dark"] .byeolharu.light .closing-copy p { color: #e1d
   .byeolharu:not(.compact-view) .routine-heading { margin-bottom: 6px; }
   .compact-view .dashboard-layout { margin-top: 6px; }
   .compact-view .routine-heading { margin-bottom: 3px; }
-  .compact-view .tabs + #routine-panel { margin-top: 8px; }
+  .compact-view .home-routine-bar + #routine-panel { margin-top: 8px; }
   .habit-emoji { width: 39px; height: 39px; font-size: 22px; margin-right: 8px; }
   .card-content { min-height: 44px; }
   .card-content h3 { margin-bottom: 3px; }
@@ -5832,21 +5830,16 @@ html[data-byeolharu-theme="dark"] .byeolharu.light .closing-copy p { color: #e1d
 }
 
 /* V4.4 · Home */
-.home-actions, .home-actions #home-review, .home-fold, .home-periods {display:flex;align-items:center;gap:8px}
-.home-actions #home-review {min-height:44px;min-width:44px;justify-content:center;color:var(--home-link)}
-.home-actions small {font-size:11px;background:var(--control-bg);padding:4px;border-radius:6px}
+.home-periods {display:flex;align-items:center;gap:8px}
 .growth-delay {font-size:13px;text-align:center;color:var(--accent);margin:8px auto}
 .home-periods {margin:0 0 12px;border-bottom:1px solid var(--control-border)}
 .home-periods button {min-height:44px;padding:0 10px;color:var(--muted);border-bottom:2px solid transparent}
 .home-periods button[aria-pressed=true] {color:var(--accent);border-color:currentColor;font-weight:700}
-.home-fold {width:100%;min-height:44px;font-size:15px;font-weight:700}
-.home-fold small,.home-periods small {font-size:12px;color:var(--muted);font-weight:500}
-.home-fold svg {margin-left:auto;color:var(--muted)}
-.home-fold[aria-expanded=true] svg {transform:rotate(180deg)}
+.wh-heading small,.home-periods small {font-size:12px;color:var(--muted);font-weight:500}
 .wh-heading h2 {flex:1}
 .byeolharu .compact-metrics .metric {display:flex;gap:8px;align-items:center}
 .byeolharu .compact-metrics .metric-value,.byeolharu .compact-metrics .metric-label {font-size:13px;margin:0}
-@media(max-width:360px){.home-actions {gap:2px}.home-actions small{font-size:10px}.tabs button svg{display:none}}
+
 .review-nav>div,.review-nav button{display:flex;align-items:center;justify-content:center;gap:6px}
 .review-nav>div:first-child{justify-content:space-between;margin-bottom:12px}
 .review-nav h1{font-size:19px;letter-spacing:-.04em;font-weight:750}
@@ -5933,7 +5926,6 @@ html[data-byeolharu-theme="dark"] .byeolharu.light .closing-copy p { color: #e1d
 }
 
 .byeolharu.reflection-layout > .main-container { width:100%; min-width:0 }
-.home-actions #home-review { border:1px solid color-mix(in srgb,var(--home-link) 45%,transparent);border-radius:14px;padding:0 9px }
 .home-top {display:block;margin:16px auto;min-height:44px;color:var(--home-link)}
 #weekly-habits,#daily-habits {scroll-margin-top:80px}
 .rv-period {display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;margin:12px 0}
@@ -6036,4 +6028,20 @@ html[data-byeolharu-theme="dark"] .byeolharu.light .closing-copy p { color: #e1d
 @media (min-width: 621px) {
   .byeolharu:not(.compact-view) .starlit-hero { min-height: clamp(180px, 30vw, 270px); padding-inline: 5%; }
   .byeolharu:not(.compact-view) .starlit-title { font-size: 1.4rem; }
+}
+
+.home-actions { display: flex; margin-left: auto; }
+.home-routine-bar .routine-heading { justify-content: flex-start; gap: 7px; }
+.home-routine-bar h2 { font-size: 1rem; word-break: keep-all; }
+.home-routine-bar small { font-size: .8125rem; color: var(--home-link); font-weight: 600; white-space: nowrap; }
+.home-routine-bar small:empty { display: none; }
+.home-routine-bar .tabs > button { flex: 1 1 0; padding-inline: 2px; font-size: .875rem; }
+.home-routine-bar .tabs svg { display: block; flex-shrink: 0; }
+@media (max-width: 355px) {
+  .home-routine-bar h2 { font-size: .9375rem; }
+  .home-routine-bar small { font-size: .75rem; }
+  .home-routine-bar .tabs > button { font-size: .8125rem; }
+}
+@media (max-width: 309px) {
+  .home-routine-bar .tabs svg { display: none; }
 }

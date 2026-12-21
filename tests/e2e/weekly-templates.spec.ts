@@ -138,7 +138,7 @@ test("template categories apply editable rules and preserve manual name, time an
   );
   await page.locator(".wh-check").click();
   await expect(page.locator(".wh-card")).toContainText("3회 남음");
-  await page.getByRole("tab", { name: "밤", exact: true }).click();
+  await page.getByRole("tab", { name: "저녁", exact: true }).click();
   await expect(page.locator(".wh-card")).toHaveCount(0);
   await page.getByRole("tab", { name: "아침", exact: true }).click();
   await expect(page.locator(".wh-check")).toHaveAttribute(

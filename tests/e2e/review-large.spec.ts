@@ -89,18 +89,13 @@ for (const [daily, weekly] of [
           ),
         ).toBe(true);
       await expect(page.locator(".wh-card")).toHaveCount(weekly);
-      await page.locator("#daily-habits").click();
-      await page.locator("#weekly-habits .home-fold").click();
+      await expect(page.locator(".home-fold")).toHaveCount(0);
+      await expect(page.locator(".routine-heading small")).toHaveText(daily + "개 남음");
       await page.locator(".metrics button").last().click();
-      await expect(page.locator("#weekly-habits .home-fold")).toHaveAttribute(
-        "aria-expanded",
-        "true",
-      );
-      await expect(page.locator("#daily-habits")).toHaveAttribute(
-        "aria-expanded",
-        "false",
-      );
+      await expect(page.locator(".wh-heading")).toBeInViewport();
+      await expect(page.locator("#daily-habits .habit-card")).toHaveCount(daily);
       await page.locator(".metrics button").first().click();
+      await expect(page.locator("#daily-habits .habit-card").first()).toBeInViewport();
       await fits();
       await page.locator("#home-review").click();
       await expect(page.locator(".rv-period")).toContainText("12.21");

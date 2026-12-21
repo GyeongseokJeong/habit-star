@@ -29,7 +29,7 @@ test("normal view highlights only when a newly completed habit enters its fold",
   await expect(toggle).not.toHaveClass(/completion-nudge/, { timeout: 4000 });
 
   // Revisiting a tab or reloading an existing completion never fakes feedback.
-  await page.getByRole("tab", { name: "밤", exact: true }).click();
+  await page.getByRole("tab", { name: "저녁", exact: true }).click();
   await page.getByRole("tab", { name: "전체", exact: true }).click();
   await expect(toggle).not.toHaveClass(/completion-nudge/);
   await page.reload();

@@ -8,7 +8,7 @@ for (const [localTime, tab] of [
   ["08:30", "아침"],
   // No seeded daytime routine in V5.3; start on All instead.
   ["13:30", "전체"],
-  ["20:30", "밤"],
+  ["20:30", "저녁"],
 ] as const) {
   test(`startup at ${localTime} selects existing ${tab} tab without adding controls`, async ({ page }) => {
     await page.clock.setFixedTime(new Date(`2026-11-19T${localTime}:00+09:00`));
