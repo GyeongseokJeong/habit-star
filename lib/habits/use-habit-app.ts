@@ -672,6 +672,15 @@ export function useHabitApp(samples: () => Habit[], nativeBackupExport?: (conten
     await refresh(target);
     if (!androidPackaged) void sync(false);
   };
+  const correctDaily = async (base: import("./domain").Entity, patch: import("./domain").DailyRecordPatch) => {
+    const target = repo.current, token = epoch.current;
+    if (!target || !snapshot || !isBackupScopeCurrent(target, token)) throw Error("account_changed");
+    const allowed = () => !deletionInFlight.current && !widgetLogoutPending.current && isBackupScopeCurrent(target, token);
+    await target.correctDaily(base, patch, snapshot.day, allowed);
+    if (!allowed()) throw Error("account_changed");
+    await refresh(target);
+    if (!androidPackaged) void sync(false);
+  };
   const chooseCollection = async (id: string) => {
     const target = repo.current, token = epoch.current;
     if (!target || !snapshot || !isBackupScopeCurrent(target, token)) throw Error("account_changed");
@@ -1011,6 +1020,7 @@ export function useHabitApp(samples: () => Habit[], nativeBackupExport?: (conten
     deleteAccount,
     setHabits,
     saveWeekly,
+    correctDaily,
     chooseCollection,
     claimCollection,
     observeCollectionMilestone,

@@ -1,3 +1,4 @@
+import { confirmationDeadline, editable } from "./record-window";
 import {
   entityKey,
   isHabit,
@@ -210,7 +211,7 @@ export class WeeklyBook {
     const count = days.reduce((sum, d) => sum + (d?.count ?? 0), 0);
     const partial = !days[0];
     const phase: Phase =
-      today <= end ? "open" : partial ? "firstClosed" : today >= shift(start, 14) ? "expired" : "closed";
+      today <= end ? "open" : partial ? "firstClosed" : today >= confirmationDeadline(start) ? "expired" : "closed";
     // Bind confirmation to the rule and every quantity mutation, not to the total or memo.
     const proof = [
       start,
@@ -330,7 +331,7 @@ export function weeklyChanges(
     append(cmd.habit, today, { type: "define", settings: def.settings, rule: def.rule, archived: true });
   } else if (cmd.type === "correctLimit") {
     // One repository mutation for the whole move. Keep existing daily memo facts.
-    if (!canConfirm(state, member) || cmd.week !== shift(weekStart(today), -7))
+    if (!canConfirm(state, member) || cmd.week !== shift(weekStart(today), -7) || today >= confirmationDeadline(cmd.week))
       throw Error("weekly_read_only");
     const week = book.week(cmd.habit, cmd.week, today);
     if (!week || week.rule.mode !== "limit" || week.partial ||
@@ -343,13 +344,14 @@ export function weeklyChanges(
           (week.rule.once && count > 1) || count - row.count > 1000)
         throw Error("invalid_weekly");
       if (count === row.count) continue;
+      if (!editable(row.day,today)) throw Error("weekly_read_only");
       if (count < row.count)
         append(cmd.habit, row.day, { type: "practice", add: false, remove: row.active.slice(count) });
       for (let n = row.count; n < count; n++)
         append(cmd.habit, row.day, { type: "practice", add: true, remove: [] });
     }
   } else if (cmd.type === "confirm") {
-    if (!canConfirm(state, member) || cmd.week !== shift(weekStart(today), -7) || !cmd.selected.length)
+    if (!canConfirm(state, member) || cmd.week !== shift(weekStart(today), -7) || today >= confirmationDeadline(cmd.week) || !cmd.selected.length)
       throw Error("weekly_incomplete");
     for (const { habit, proof } of cmd.selected) {
       const week = book.week(habit, cmd.week, today);
@@ -366,8 +368,7 @@ export function weeklyChanges(
     if (
       !rule ||
       !row ||
-      day > today ||
-      day < shift(weekStart(today), -7) ||
+      !editable(day, today) ||
       book.definition(habit, today)?.archived
     )
       throw Error("weekly_read_only");

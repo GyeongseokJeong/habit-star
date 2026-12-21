@@ -1,4 +1,5 @@
 "use client";
+import { confirmationDeadline } from "@/lib/habits/record-window";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowRight,
@@ -45,7 +46,7 @@ function LimitEditor({
   useEffect(() => heading.current?.focus(), []);
   const [values, update] = useState(() => days(week));
   const [index, choose] = useState(() =>
-    Math.max(0, values.findIndex(Boolean)),
+    6,
   );
   const changed = values.some((v, i) => v !== week.days[i]?.count);
   const stale =
@@ -70,8 +71,8 @@ function LimitEditor({
         </h3>
         <p>
           {rule.once
-            ? "기록한 날짜를 선택하거나 해제해 주세요."
-            : "수정할 날짜를 고르고 횟수를 조정해 주세요."}
+            ? "어제 기록만 선택하거나 해제할 수 있어요."
+            : "어제 기록만 조정할 수 있어요."}
         </p>
         <div className="wc-editor">
           <div className="wk-row">
@@ -95,7 +96,7 @@ function LimitEditor({
             {values.map((n, i) => (
               <button
                 key={i}
-                disabled={!ready || stale}
+                disabled={!ready || stale || i !== 6}
                 aria-label={date(i) + " " + (rule.once ? "기록" : n + "회")}
                 aria-pressed={rule.once ? !!n : index === i}
                 onClick={() => (rule.once ? set(i, n ? 0 : 1) : choose(i))}
@@ -216,7 +217,7 @@ export function WeeklyConfirmation({
   const valid = book.validIds(start, today);
   const points = weeklyBonus(valid);
   const next = weeklyBonus([...valid, ...choices.map((w) => w.habit)]);
-  const deadline = shift(start, 14);
+  const deadline = confirmationDeadline(start);
   const submit = async (cmd: WeeklyCommand) => {
     if (lock.current || !ready) return;
     lock.current = true;
@@ -333,8 +334,8 @@ export function WeeklyConfirmation({
                     <strong className="wk-over">한도 초과</strong>
                   )}
                   <button
-                    className="wc-pen"
-                    disabled={!ready || busy}
+                    className="wc-pen" hidden={today >= deadline}
+                    disabled={!ready || busy || today >= deadline}
                     onClick={() => {
                       edit(w);
                       setError("");
@@ -348,7 +349,7 @@ export function WeeklyConfirmation({
             })}
             <p className="wc-deadline">
               <Clock3 size={15} />
-              {short(deadline)}(월) 오전 5시 전까지 확인·수정 가능
+              {short(deadline)}(화) 오전 5시 전까지 확인·수정 가능
             </p>
           </div>
           <div className="wc-footer">

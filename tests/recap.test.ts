@@ -23,7 +23,8 @@ const book = {
 it("uses the effective record date at year rollover", () => {
   for (const p of ["2026", "2026-12"]) {
     expect(closedPeriod(p, "2026-12-31")).toBe(false);
-    expect(closedPeriod(p, "2027-01-01")).toBe(true);
+    expect(closedPeriod(p, "2027-01-01")).toBe(false);
+    expect(closedPeriod(p, "2027-01-02")).toBe(true);
   }
   expect(closedPeriod("2027-13", "2028-01-01")).toBe(false);
   expect(previousMonth("2027-01")).toBe("2026-12");
@@ -43,7 +44,7 @@ it("counts distinct days, carries per-habit streaks across leap February and exc
     },
     book,
     "2024",
-    "2025-01-01",
+    "2025-01-02",
   )!;
   expect(r).toMatchObject({
     days: 5,
@@ -54,7 +55,7 @@ it("counts distinct days, carries per-habit streaks across leap February and exc
   expect(r.months).toHaveLength(12);
   expect(monthHighlight(r.months[2].stats)?.count).toBe(2);
   expect(monthHighlight(r.months[0].stats)).toBeUndefined();
-  expect(annualSummary({}, book, "2023", "2024-01-01")).toMatchObject({
+  expect(annualSummary({}, book, "2023", "2024-01-02")).toMatchObject({
     days: 0,
     total: 0,
     peak: 0,
