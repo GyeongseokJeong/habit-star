@@ -150,6 +150,7 @@ export function ReviewSheet({
       ref={dialog}
       onCancel={(e) => {
         e.preventDefault();
+        e.stopPropagation();
         cancel();
       }}
     >

@@ -2180,7 +2180,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
   const hasPeriodHabits = isTimeRoutine && filtered.some(h => !h.anytime);
   const showRoutineCompletion = hasPeriodHabits && !compactPending.some(h => !h.anytime);
   const doneHere = showRoutineCompletion || ((activeTab === "all" || activeTab === "anytime") && filtered.length > 0 && !compactPending.length);
-  const otherPendingCount = showRoutineCompletion && completionDataReady
+  const otherPendingCount = doneHere && completionDataReady
     ? countOtherPendingHabits(activeTab, scheduledHabits,
         (habit) => heldCompletion.get(habit.id) ?? habit.completed)
     : 0;
@@ -2203,7 +2203,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
     <div className="routine-completion-card">
       <Check size={22} aria-hidden="true" />
       <p className="routine-completion-label">
-        {isTimeRoutine ? `${GROUPS[activeTab].name} 루틴을 모두 마쳤어요` : "오늘의 실천을 모두 마쳤어요 ✨"}
+        {activeTab === "anytime" ? "언제든 습관을 모두 마쳤어요" : isTimeRoutine ? `${GROUPS[activeTab].name} 루틴을 모두 마쳤어요` : "오늘의 실천을 모두 마쳤어요 ✨"}
       </p>
       {otherPendingCount > 0 && (
         <button
