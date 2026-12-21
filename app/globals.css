@@ -6016,3 +6016,19 @@ html[data-byeolharu-theme="dark"] .byeolharu.light .closing-copy p { color: #e1d
 .home-actions #home-review { border:1px solid color-mix(in srgb,var(--home-link) 45%,transparent);border-radius:14px;padding:0 9px }
 .home-top {display:block;margin:16px auto;min-height:44px;color:var(--home-link)}
 #weekly-habits,#daily-habits {scroll-margin-top:80px}
+.rv-period {display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;margin:12px 0}
+.rv-period button,.rv-filters button,.rv .rv-link {min-width:44px;min-height:44px;display:inline-grid;place-items:center;color:var(--home-link)}
+.rv-period small {color:var(--muted)}
+.rv-row.rv-graph>strong:last-child{font-size:clamp(20px,6vw,26px)!important;letter-spacing:-.06em}
+.rv-row.rv-graph{grid-template-columns:minmax(0,1fr) 45% 21%}
+.rv-graph button:disabled{opacity:.45}
+.rv-dot.future {height:2px;width:8px;background:var(--muted);opacity:.5}
+.rv-panel.rv-full {overflow:visible}
+.rv-full .rv-graph .rv-cells small{display:none}
+.rv-sticky{position:sticky;top:0;background:var(--surface);z-index:2;min-height:44px!important;text-align:center}
+.rv-progress+.rv-progress {border-top:1px solid var(--line)}
+.rv-progress .rv-name{width:100%;display:flex;align-items:center;gap:8px;padding:12px 0;min-height:64px}
+.rv-progress strong {margin-left:auto;text-align:right;white-space:nowrap;font-size:14px;color:var(--accent)}
+.rv .rv-filters {display:flex;gap:4px;flex-wrap:wrap;margin:10px 0}
+.rv-filters button:last-child{margin-left:auto}
+.rv-graph b{font-size:13px;word-break:keep-all}

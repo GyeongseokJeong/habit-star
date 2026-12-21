@@ -38,7 +38,7 @@ test("desktop main navigation exits the weekly reflection and shows the selected
   await expect(page.getByRole("button", { name: "새 습관 추가", exact: true })).toBeEnabled();
   const launch=page.locator(".desktop-nav").getByRole("button",{name:"돌아보기"});
   await launch.click();
-  await expect(page.locator("#tab-matrix")).toHaveAttribute("aria-selected","true");
+  await expect(page.locator("#cal-review")).toHaveAttribute("aria-selected","true");
   await page.locator("#cal-review").click();
   await expect(page.locator(".weekly-reflection")).toBeVisible();
   await page.getByRole("button",{name:"오늘의 습관",exact:true}).click();

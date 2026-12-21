@@ -30,6 +30,7 @@ import { resultLabel } from "./weekly-habits";
 import { StarlitClosingFooter } from "./starlit-closing-footer";
 
 type Props = {
+  comparison?: boolean;
   nav: ReactNode;
   context: EditContext;
   history: History;
@@ -59,6 +60,48 @@ function Heading({ title, back }: { title: string; back: () => void }) {
   );
 }
 
+function Period({
+  start,
+  current,
+  change,
+}: {
+  start: string;
+  current: string;
+  change: (s: string) => void;
+}) {
+  return (
+    <div className="rv-period">
+      <button
+        aria-label="이전 주"
+        disabled={start <= shift(current, -728)}
+        onClick={() => change(shift(start, -7))}
+      >
+        <ChevronLeft size={18} />
+      </button>
+      <b>
+        {start === current
+          ? "이번 주"
+          : start === shift(current, -7)
+            ? "지난주"
+            : start.slice(0, 4) + "년"}
+      </b>
+      <small>
+        {shortDate(start)} – {shortDate(shift(start, 6))}
+      </small>
+      <button
+        aria-label="다음 주"
+        disabled={start >= current}
+        onClick={() => change(shift(start, 7))}
+      >
+        <ChevronRight size={18} />
+      </button>
+      {start < shift(current, -7) && (
+        <button onClick={() => change(current)}>이번 주</button>
+      )}
+    </div>
+  );
+}
+
 export function HabitReview(props: Props) {
   const { history, book, habits, pins, initial, nav, confirm, context } = props;
   const { today } = context;
@@ -71,7 +114,30 @@ export function HabitReview(props: Props) {
   );
   const [editing, edit] = useState(false);
   const scroll = useRef([0, 0]);
-  const range = useMemo(() => dailyRange(history, today), [history, today]);
+  const current = weekStart(today);
+  const [start, change] = useState(current);
+  const [compare, setCompare] = useState(!!props.comparison);
+  const [pinned, setPinned] = useState(false);
+  const memory = useRef(
+    new Map<
+      string,
+      { y: number; filter: string; query: string; pinned: boolean }
+    >(),
+  );
+  const days = dates(start);
+  const inWeek = useMemo(() => {
+    const map = new Map<string, Habit>();
+    for (const d of dates(start))
+      if (d <= today) for (const h of history[d] ?? []) map.set(h.id, h);
+    if (start === current) for (const h of habits) map.set(h.id, h);
+    return [...map.values()];
+  }, [history, habits, today, start, current]);
+  function period(next: string) {
+    if (filter === "확인할 기록") filterBy("전체");
+    select("");
+    change(next);
+  }
+  const picker = <Period start={start} current={current} change={period} />;
   const {
     daily,
     weekly,
@@ -79,8 +145,8 @@ export function HabitReview(props: Props) {
     pending: waiting,
     series,
   } = useMemo(
-    () => reviewRows(habits, book, today, pins),
-    [habits, book, today, pins],
+    () => reviewRows(inWeek, book, today, pins, start),
+    [inWeek, book, today, pins, start],
   );
   function move(y = 0) {
     requestAnimationFrame(() => {
@@ -94,7 +160,16 @@ export function HabitReview(props: Props) {
     if (detail && !initial) {
       inspect(null);
       move(scroll.current[1]);
+    } else if (compare && !props.comparison) {
+      setCompare(false);
+      move(scroll.current[0]);
     } else if (full) {
+      memory.current.set(full + start, {
+        y: window.scrollY,
+        query,
+        filter,
+        pinned,
+      });
       expand(null);
       move(scroll.current[0]);
     } else props.back();
@@ -113,25 +188,37 @@ export function HabitReview(props: Props) {
   });
   function show(weekly: boolean, only = false) {
     scroll.current[0] = window.scrollY;
-    expand(weekly ? "weekly" : "daily");
-    filterBy(only ? "확인할 기록" : "전체");
-    search("");
-    move();
+    const type = weekly ? "weekly" : "daily";
+    const key = only ? shift(current, -7) : start;
+    if (only) period(key);
+    const saved = only ? undefined : memory.current.get(type + key);
+    expand(type);
+    filterBy(only ? "확인할 기록" : (saved?.filter ?? "전체"));
+    search(saved?.query ?? "");
+    setPinned(saved?.pinned ?? false);
+    move(saved?.y);
   }
   function open(item: Item, day: string) {
     scroll.current[1] = window.scrollY;
     inspect({ item, day });
     move();
   }
-  const days = range.columns.map((c) => c.day);
+  const focus = selected || (start === current ? today : days[6]);
   function dailyRow(h: Habit) {
-    const cells = dailyCells(history, days, h.id);
-    const { label } = tally(cells);
+    const cells = dailyCells(history, days, h.id, today);
+    const value = cells[days.indexOf(selected)];
+    const label = selected
+      ? value == null
+        ? "—"
+        : value
+          ? "완료"
+          : "미완료"
+      : tally(cells).label;
     return (
       <button
         className="rv-row"
         key={h.id}
-        onClick={() => open({ ...h, weekly: false }, selected || days[6])}
+        onClick={() => open({ ...h, weekly: false }, focus)}
         aria-label={h.title + " 상세 " + label}
       >
         <span className="rv-name">
@@ -143,7 +230,16 @@ export function HabitReview(props: Props) {
           {cells.map((n, i) => (
             <i
               key={i}
-              className={"rv-dot " + (n === null ? "empty" : n ? "done" : "")}
+              className={
+                "rv-dot " +
+                (days[i] > today
+                  ? "future"
+                  : n === null
+                    ? "empty"
+                    : n
+                      ? "done"
+                      : "")
+              }
               data-selected={days[i] === selected}
             />
           ))}
@@ -153,6 +249,28 @@ export function HabitReview(props: Props) {
     );
   }
   function weeklyRow(h: (typeof weekly)[number]) {
+    const w = h.week;
+    if (!compare)
+      return (
+        <div className="rv-week rv-progress" key={h.id}>
+          <button
+            className="rv-name"
+            aria-label={h.title + " 상세"}
+            onClick={() => open(h, focus)}
+          >
+            <span>{h.icon}</span>
+            <b>
+              {h.title}
+              <small>{ruleLabel(h.rule).split(" · ")[0]}</small>
+            </b>
+            {pins.includes(h.id) && <Pin size={12} />}
+            <strong>
+              {w.count} / {w.rule.n}
+              {ruleUnit(w.rule)} ›<small>{resultLabel(w.rule, w.status)}</small>
+            </strong>
+          </button>
+        </div>
+      );
     const cells = series.get(h.id)!;
     const done = cells.filter(success).length,
       unknown = cells.filter(pending).length;
@@ -227,6 +345,7 @@ export function HabitReview(props: Props) {
     const title = wk ? "주간 습관" : "일일 습관";
     const filtered = rows.filter(
       (h) =>
+        (!pinned || pins.includes(h.id)) &&
         h.title
           .toLocaleLowerCase()
           .includes(query.trim().toLocaleLowerCase()) &&
@@ -237,25 +356,32 @@ export function HabitReview(props: Props) {
             ? filter === "목표"
               ? h.rule.mode === "goal"
               : filter === "제한" && h.rule.mode === "limit"
-            : filter ===
-              (h.anytime
-                ? "언제든"
-                : { morning: "아침", day: "낮", night: "밤" }[h.timeGroup]))),
+            : h.anytime ||
+              filter ===
+                { morning: "아침", day: "낮", night: "밤" }[h.timeGroup])),
     );
-    const shown = full
-      ? filtered
-      : wk
-        ? weeklyPreview(weekly, waiting)
-        : daily.slice(0, 4);
+    const range = dailyRange(
+      history,
+      today,
+      start,
+      new Set((full ? filtered : rows).map((h) => h.id)),
+    );
+    const shown = compare
+      ? weekly
+      : full
+        ? filtered
+        : wk
+          ? start === shift(current, -7)
+            ? weeklyPreview(weekly, waiting)
+            : weekly.slice(0, 2)
+          : daily.slice(0, 4);
     if (!rows.length && !full) return null;
     return (
       <section aria-label={title}>
         {full ? (
           <>
-            <Heading
-              title={title + " " + filtered.length + " / " + rows.length}
-              back={back}
-            />
+            <Heading title={title + " " + rows.length + "개"} back={back} />
+            {picker}
             <input
               type="search"
               value={query}
@@ -266,10 +392,14 @@ export function HabitReview(props: Props) {
             <div className="rv-filters">
               {[
                 "전체",
-                "고정",
+
                 ...(wk
-                  ? ["목표", "제한", "확인할 기록"]
-                  : ["아침", "낮", "밤", "언제든"]),
+                  ? [
+                      "목표",
+                      "제한",
+                      ...(start === shift(current, -7) ? ["확인할 기록"] : []),
+                    ]
+                  : ["아침", "낮", "밤"]),
               ].map((f) => (
                 <button
                   aria-pressed={filter === f}
@@ -279,6 +409,13 @@ export function HabitReview(props: Props) {
                   {f}
                 </button>
               ))}
+              <button
+                aria-label="고정한 습관만"
+                aria-pressed={pinned}
+                onClick={() => setPinned(!pinned)}
+              >
+                <Pin size={16} />
+              </button>
             </div>
           </>
         ) : (
@@ -286,15 +423,14 @@ export function HabitReview(props: Props) {
             <h2>
               {title} <em>{rows.length}</em>
             </h2>
-            <small>
-              {wk
-                ? "최근 4주"
-                : shortDate(days[0]) + " – " + shortDate(days[6])}
-            </small>
-            {wk && waiting.size > 0 && (
-              <button className="rv-chip" onClick={() => show(true, true)}>
-                확인할 기록 {waiting.size}
-              </button>
+            {wk && (
+              <small>
+                {compare
+                  ? "최근 4주"
+                  : start === current
+                    ? "이번 주 진행 상황"
+                    : "지난 기록"}
+              </small>
             )}
             {rows.length > shown.length && (
               <button aria-label={title + " 전체보기"} onClick={() => show(wk)}>
@@ -303,27 +439,77 @@ export function HabitReview(props: Props) {
             )}
           </div>
         )}
-        {wk && waiting.size > 0 && full && (
+        {wk && waiting.size > 0 && full && start === shift(current, -7) && (
           <button className="rv-link" onClick={confirm}>
             지난주 제한 기록 확인하기 · {waiting.size}개
           </button>
         )}
-        <div className="rv-panel">
-          {wk ? (
-            <div className="rv-row rv-week rv-dates">
-              <span />
-              <div className="rv-cells">
-                {past.map((w) => (
-                  <small key={w.start}>{shortDate(w.start)}</small>
-                ))}
-              </div>
-              <small>결과</small>
-            </div>
-          ) : (
-            <ReviewGraph range={range} selected={selected} select={select} />
-          )}
+        <div className={"rv-panel" + (full ? " rv-full" : "")}>
+          {wk
+            ? compare && (
+                <div className="rv-row rv-week rv-dates">
+                  <span />
+                  <div className="rv-cells">
+                    {past.map((w) => (
+                      <small key={w.start}>{shortDate(w.start)}</small>
+                    ))}
+                  </div>
+                  <small>결과</small>
+                </div>
+              )
+            : !!shown.length && (
+                <>
+                  <ReviewGraph
+                    caption={
+                      full && (filter !== "전체" || pinned || query.trim())
+                        ? "선택 달성률"
+                        : start === current
+                          ? "오늘까지 달성률"
+                          : "전체 달성률"
+                    }
+                    range={range}
+                    selected={selected}
+                    select={select}
+                  />
+                  {full && (
+                    <div className="rv-row rv-sticky">
+                      <small>습관</small>
+                      <div className="rv-cells">
+                        {days.map((d) => (
+                          <small key={d}>
+                            {weekday(d)}
+                            <br />
+                            {Number(d.slice(-2))}
+                          </small>
+                        ))}
+                      </div>
+                      <small>결과</small>
+                    </div>
+                  )}
+                </>
+              )}
           {shown.map((h) => ("rule" in h ? weeklyRow(h) : dailyRow(h)))}
-          {!shown.length && <p>조건에 맞는 습관이 없어요.</p>}
+          {!shown.length && (
+            <p>
+              {pinned && !pins.length
+                ? "습관 상세에서 상단에 고정해 보세요."
+                : !rows.length
+                  ? "이 주에는 기록이 없어요."
+                  : query
+                    ? "검색 결과가 없어요."
+                    : "조건에 맞는 습관이 없어요."}
+              <button
+                className="rv-link"
+                onClick={() => {
+                  search("");
+                  filterBy("전체");
+                  setPinned(false);
+                }}
+              >
+                검색·필터 초기화
+              </button>
+            </p>
+          )}
         </div>
       </section>
     );
@@ -341,17 +527,57 @@ export function HabitReview(props: Props) {
         />
       ) : (
         <>
-          {!full && nav}
-          {full !== "weekly" && group(false)}
+          {compare ? (
+            props.comparison ? (
+              nav
+            ) : (
+              <Heading title="최근 4주 비교" back={back} />
+            )
+          ) : (
+            !full && (
+              <>
+                {nav}
+                {picker}
+              </>
+            )
+          )}
+          {!compare && full !== "weekly" && group(false)}
           {full !== "daily" && group(true)}
-          {!daily.length && !weekly.length ? (
-            <p>홈에서 습관을 추가하면 이곳에 기록이 쌓여요.</p>
+          {!full &&
+            !compare &&
+            waiting.size > 0 &&
+            (start === current || start === shift(current, -7)) && (
+              <button
+                className="rv-link rv-chip"
+                onClick={() => show(true, true)}
+              >
+                지난주 제한 기록 확인 · {waiting.size}개 ›
+              </button>
+            )}
+          {!full && !compare && weekly.length > 0 && (
+            <button
+              className="rv-link"
+              onClick={() => {
+                scroll.current[0] = window.scrollY;
+                setCompare(true);
+                move();
+              }}
+            >
+              최근 4주 비교 ›
+            </button>
+          )}
+          {!daily.length && !weekly.length && !full ? (
+            <p>
+              {start === current
+                ? "홈에서 습관을 추가하면 이곳에 기록이 쌓여요."
+                : "이 주에는 기록이 없어요."}
+            </p>
           ) : (
             <div className="rv-key">
               <i className="rv-dot done" />
               달성 <i className="rv-dot" />
               미달성 <i className="rv-dot empty" />
-              집계 제외
+              미기록·예정 없음 {start === current && <> — 예정</>}
               {weekly.length > 0 && (
                 <>
                   <i className="rv-dot part" />
@@ -416,8 +642,8 @@ function Inspection({
   const current = weekStart(today);
   const [day, select] = useState(startDay);
   // Hold the comparison window to the entry point even after paging.
-  const last = weekStart(startDay) === current ? current : shift(current, -7);
-  const [end, setEnd] = useState(last);
+  const last = current;
+  const [end, setEnd] = useState(weekStart(startDay));
   const start = weekStart(day);
   const week = weekly ? book.week(id, start, today) : undefined;
   const days = dates(start);
@@ -428,7 +654,7 @@ function Inspection({
     : !!daily && isScheduled(daily, day);
   const allowed = editable(day, today) && active;
   const pinned = pins.includes(id);
-  const stats = tally(dailyCells(history, days, id));
+  const stats = tally(dailyCells(history, days, id, today));
   const columns = [-3, -2, -1, 0].map((i) => {
     const date = shift(end, i * 7);
     const w = weekly ? book.week(id, date, today) : undefined;
@@ -536,6 +762,14 @@ function Inspection({
             </div>
           </>
         )}
+        <Period
+          start={start}
+          current={current}
+          change={(next) => {
+            setEnd(next);
+            jump(next);
+          }}
+        />
         <div className="rv-panel">
           <div className="rv-label">
             {inline && (

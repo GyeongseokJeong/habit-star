@@ -92,14 +92,15 @@ test("40 daily + 20 weekly: switch, search, pin, return, correct and reopen", as
   await expect(page.getByLabel("습관 검색")).toHaveValue("마시기 40");
   await page.getByLabel("뒤로 가기").click();
   await expect(page.locator("button.rv-row").first()).toContainText("40");
+  await page.getByLabel("이전 주",{exact:true}).click(); await expect(page.locator(".rv-period")).toContainText("12.14");
   await page.getByLabel("주간 습관 전체보기").click();
   await page.getByLabel("습관 검색").fill("운동 20");
   await page.locator(".rv-name").click();
   const next = page.getByLabel("다음 4주");
-  await expect(next).toBeDisabled();
+  await expect(next).toBeEnabled();
   await page.getByLabel("이전 4주").click();
   await next.click();
-  await expect(next).toBeDisabled();
+  await expect(next).toBeEnabled();
   await expect(page.locator(".rv-bars button").last()).toContainText("12.14");
   await page.getByText("20일 기록 수정").click();
   await page.getByLabel("기록 늘리기").click();

@@ -1,6 +1,7 @@
 import { isScheduled, type History, type Habit } from "./domain";
 import { dailyStarlight } from "./daily-starlight";
 import { addCalendarDays as shift } from "./record-day";
+import { weekStart } from "./weekly-policy";
 import { recentWeeks } from "./week-trend";
 import type { WeeklyBook, Week } from "./weekly";
 
@@ -9,10 +10,23 @@ export const dates = (start: string) =>
   Array.from({ length: 7 }, (_, i) => shift(start, i));
 export const pct = (done: number, total: number) =>
   total ? Math.round((done * 100) / total) + "%" : "—";
-export function dailyRange(history: History, today: string) {
-  const columns = dates(shift(today, -7)).map((day) => ({
+export function dailyRange(
+  history: History,
+  today: string,
+  start = weekStart(today),
+  ids?: Set<string>,
+) {
+  const columns = dates(start).map((day) => ({
     day,
-    ...dailyStarlight(history[day], day),
+    future: day > today,
+    ...dailyStarlight(
+      day > today
+        ? undefined
+        : ids
+          ? history[day]?.filter((h) => ids.has(h.id))
+          : history[day],
+      day,
+    ),
   }));
   return {
     columns,
@@ -20,8 +34,14 @@ export function dailyRange(history: History, today: string) {
     scheduledCount: columns.reduce((n, v) => n + v.scheduledCount, 0),
   };
 }
-export function dailyCells(history: History, days: string[], id: string) {
+export function dailyCells(
+  history: History,
+  days: string[],
+  id: string,
+  today = "9999-12-31",
+) {
   return days.map((day) => {
+    if (day > today) return null;
     const row = history[day]?.find((h) => h.id === id);
     return row && isScheduled(row, day) ? Number(row.completed) : null;
   });
@@ -60,14 +80,13 @@ export function reviewRows(
   book: WeeklyBook,
   today: string,
   pins: string[],
+  start = weekStart(today),
 ) {
   const past = recentWeeks(book, today);
-  const weekly = book.weeks(shift(past[3].start, 7), today);
-  const active = new Set(weekly.map((w) => w.habit));
+  const weekly = book.weeks(start, today);
+
   const pending = new Set(
-    past[3].rows
-      .filter((w) => w.status === "pending" && active.has(w.habit))
-      .map((w) => w.habit),
+    past[3].rows.filter((w) => w.status === "pending").map((w) => w.habit),
   );
   const series = new Map<string, (Week | undefined)[]>();
   for (const w of weekly)
@@ -84,9 +103,14 @@ export function reviewRows(
       pins,
     ),
     weekly: prioritize(
-      weekly.map((w) => ({ ...w.settings, weekly: true, rule: w.rule })),
+      weekly.map((w) => ({
+        ...w.settings,
+        weekly: true,
+        rule: w.rule,
+        week: w,
+      })),
       pins,
-      pending,
+      start === past[3].start ? pending : new Set<string>(),
     ),
   };
 }

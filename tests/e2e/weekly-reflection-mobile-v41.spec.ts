@@ -80,7 +80,7 @@ async function seedMissedHabit(page: import("@playwright/test").Page) {
 
 for (const width of [320, 390, 430]) {
   for (const theme of ["light", "dark"] as const) {
-    test(`V4.4 reflection keeps selected date, locks prior records and saves yesterday at ${width}px in ${theme}`, async ({ page }) => {
+    test(`V4.5.1 reflection keeps selected date, locks prior records and saves yesterday at ${width}px in ${theme}`, async ({ page }) => {
       await page.clock.setFixedTime(new Date("2026-11-20T12:00:00+09:00"));
       await page.setViewportSize({ width, height: 844 });
       await page.addInitScript(mode => localStorage.setItem("byeolharu_v3_theme_mode", mode), theme);
@@ -94,7 +94,7 @@ for (const width of [320, 390, 430]) {
       await expect(row).toContainText("0%");
       await expect(page.locator(".rv-graph .rv-track")).toHaveCount(7);
       expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-      await page.locator(".rv-graph button").nth(4).click();
+      await page.locator(".rv-graph button").nth(1).click();
       await row.click();
       await expect(page.locator(".rv-days [aria-pressed=true]")).toContainText("17");
       await expect(page.locator(".rv-bars button")).toHaveCount(4);
@@ -110,7 +110,7 @@ for (const width of [320, 390, 430]) {
       await sheet.getByRole("button",{name:"저장"}).click();
       await expect(sheet).toHaveCount(0);
       await page.getByLabel("뒤로 가기").click();
-      await expect(row).toContainText("17%");
+      await expect(row).toContainText("미완료"); await page.locator(".rv-graph button").nth(1).click(); await expect(row).toContainText("20%");
       expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
     });
   }
@@ -178,7 +178,7 @@ test("V4.2 small viewport scrolls to footer after the habit card without overlap
 /* V4.4: the same SVG, dusk palette, and responsive silhouette as home. */
 for (const width of [320, 390, 430]) {
   for (const theme of ["light", "dark"] as const) {
-    test(`V4.4 reflection shares home sunset and stays 122px at ${width}px in ${theme}`, async ({ page }) => {
+    test(`V4.5.1 reflection shares home sunset and stays 122px at ${width}px in ${theme}`, async ({ page }) => {
       await page.clock.setFixedTime(new Date("2026-11-20T12:00:00+09:00"));
       await page.setViewportSize({ width, height: 900 });
       await page.addInitScript(mode => localStorage.setItem("byeolharu_v3_theme_mode", mode), theme);
@@ -227,7 +227,7 @@ for (const width of [320, 390, 430]) {
   }
 }
 
-test("V4.4 today is independent from the seven finished record days", async ({page})=>{
+test("V4.5.1 today is included in the current week", async ({page})=>{
  await page.clock.setFixedTime(new Date("2026-11-20T12:00:00+09:00"));
  await openHome(page);
  await seedMissedHabit(page);
@@ -235,8 +235,8 @@ test("V4.4 today is independent from the seven finished record days", async ({pa
  await expect(page.getByRole("button",{name:"실행 취소"})).toBeVisible();
  await page.locator("#home-review").click();
  await page.locator("#cal-review").click();
- await expect(page.locator(".rv-graph")).toContainText("6회 중 0회");
- await expect(page.locator("button.rv-row")).toContainText("0%");
+ await expect(page.locator(".rv-graph")).toContainText("5회 중 1회");
+ await expect(page.locator("button.rv-row")).toContainText("20%");
 });
 
 /** V2.1: only the existing editor writes settings, including while offline. */
@@ -266,6 +266,7 @@ test("reflection edits current schedule in place and preserves every past entry"
   expect(original).toHaveLength(6);
   await page.locator("#home-review").click();
   await page.locator("#cal-review").click();
+  await page.locator(".rv-graph button").nth(3).click();
   await page.locator("button.rv-row").click();
   const card=page.locator(".rv-item");
   const edit=card.getByLabel("습관 설정");
