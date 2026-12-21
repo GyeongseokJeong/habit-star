@@ -16,7 +16,7 @@ for (const width of [320, 390, 430]) {
       await expect(page.getByRole("button", { name: "새 습관 추가", exact: true })).toHaveCount(1);
       await expect(page.locator(".habit-sample-badge")).toHaveCount(0);
       await expect(page.locator(".metrics")).toBeVisible();
-      await expect(page.locator(".tabs [role=tab]")).toHaveCount(5);
+      await expect(page.locator(".tabs [role=tab]")).toHaveCount(4);
       await expect(page.getByRole("group", { name: "첫 습관 추천" })).toHaveAccessibleDescription(/내 일정/);
       await expect(page.locator(".first-habit-choices [role=group] button")).toHaveCount(3);
       await page.getByRole("button", { name:"독서 20분",exact:true }).click();
