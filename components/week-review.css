@@ -1,0 +1,138 @@
+.wr {
+  display: grid;
+  gap: 16px;
+  margin-top: 14px;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+  min-width: 0;
+}
+.wr h3 {
+  font-size: 16px;
+  margin: 0 0 10px;
+}
+.wr small {
+  color: var(--muted);
+  font-weight: 500;
+  font-size: 13px;
+}
+.wr-panel,
+.wr-list {
+  padding: 16px;
+  background: var(--surface);
+  border-radius: 18px;
+  border: 1px solid var(--line);
+}
+.wr button {
+  min-height: 44px;
+  min-width: 44px;
+  background: none;
+  color: inherit;
+  border: 0;
+  font: inherit;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  cursor: pointer;
+}
+.wr-chart {
+  display: flex;
+  align-items: end;
+  gap: 3px;
+}
+.wr-chart button {
+  flex: 1;
+  flex-direction: column;
+  gap: 7px;
+  font-size: 13px;
+}
+.wr-chart i {
+  background: var(--control-border);
+  width: 31px;
+  border-radius: 8px 8px 2px 2px;
+}
+.wr-chart [aria-pressed="true"] i {
+  background: var(--home-link);
+}
+.wr-chart button i[data-full="true"] {
+  background: var(--gold);
+}
+.wr-chart span {
+  border-radius: 7px;
+  padding: 4px;
+  font-size: 12px;
+}
+.wr-chart [aria-pressed="true"] span {
+  background: var(--selection-bg);
+  color: var(--selection-fg);
+  font-weight: 700;
+}
+.wr-note {
+  border-top: 1px solid var(--line);
+  padding-top: 13px;
+  margin: 12px 0 0;
+  color: var(--accent);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 14px;
+}
+.wr svg {
+  flex: none;
+}
+.wr-list {
+  padding: 0 12px;
+}
+.wr-list.wr-limit,
+.wr .wr-verify {
+  background: var(--limit-bg);
+  color: var(--limit-fg);
+  margin-top: 10px;
+}
+.wr-item {
+  display: flex;
+  align-items: center;
+}
+.wr-item + .wr-item {
+  border-top: 1px solid var(--line);
+}
+.wr .wr-detail {
+  flex: 1;
+  min-height: 64px;
+  gap: 8px;
+  font-weight: 600;
+  font-size: 13px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.wr .wk-gold {
+  color: var(--accent);
+}
+.wr .wr-cal {
+  color: var(--home-link);
+}
+.wr .wr-verify {
+  padding: 14px;
+  gap: 12px;
+  border-radius: 16px;
+  font-weight: 600;
+  margin: 0;
+}
+.wr-verify svg:last-child {
+  margin-left: auto;
+}
+@media (max-width: 360px) {
+  .wr-panel {
+    padding: 12px;
+  }
+  .wr-list {
+    padding-inline: 8px;
+  }
+  .wr .wk-icon {
+    width: 28px;
+    height: 30px;
+  }
+  .wr .wk-name {
+    font-size: 14px;
+  }
+}
