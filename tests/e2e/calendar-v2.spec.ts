@@ -122,6 +122,32 @@ test("announce card preparation and completion outside the busy preview", async 
   await expect(page.locator(".rec-stage")).toHaveAttribute("aria-busy", "false");
 });
 
+test("Android Back dismisses only the enlarged recap and restores the preview", async ({
+  page,
+}) => {
+  // Run the actual WebView dispatcher against the rendered dialog.
+  const java = await readFile("mobile/native/MainActivity.java.template", "utf8");
+  const constant = java.match(/HANDLE_IN_APP_BACK_JS\s*=\s*([\s\S]*?);\s*\n/);
+  if (!constant) throw Error("Missing Android back dispatcher");
+  const dispatch = constant[1]
+    .split(/\s*\+\s*\n/)
+    .map((part) => JSON.parse(part.trim()))
+    .join("");
+  await seed(page, 320, "2027-01-01T05:01:00+09:00");
+  await page.getByRole("button", { name: "12월 결산 보기" }).click();
+  const make = page.getByRole("button", { name: "결산 카드 만들기" });
+  await make.click();
+  const enlarge = page.getByRole("button", { name: "결산 카드 확대 보기" });
+  await enlarge.click();
+  const dialog = page.getByRole("dialog", { name: "결산 카드 확대" });
+  await expect(dialog).toBeVisible();
+  expect(await page.evaluate(dispatch)).toBe("handled");
+  await expect(dialog).toHaveCount(0);
+  await expect(enlarge).toBeFocused();
+  expect(await page.evaluate(dispatch)).toBe("handled");
+  await expect(make).toBeFocused();
+});
+
 test("download a 4:5 aggregate PNG without titles or memos", async ({
   page,
 }, info) => {
