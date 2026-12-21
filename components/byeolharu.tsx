@@ -1847,6 +1847,8 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
   const browse:Browse=(view)=>{
     setRecapNav({owner:scope,periods:[],scroll:recapNav?.scroll??window.scrollY,vault:view});
     if(!vault){
+      // Reaching the archive completes the one-time prompt. Preserve the fold on return.
+      setReturned(previous => previous?.hintUntil ? {...previous,hintUntil:0} : previous);
       window.scrollTo(0,0);
       requestAnimationFrame(()=>document.getElementById("rec-back")?.focus());
     }

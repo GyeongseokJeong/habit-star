@@ -74,9 +74,7 @@ export function ArchiveEntrance({
   );
   const label = fresh.length
     ? "새 결산 있음"
-    : highlight
-      ? "지난 결산은 여기서 다시 볼 수 있어요"
-      : "월간 결산 · 연간 결산";
+    : "월간 결산 · 연간 결산";
   return (
     <section
       className={
@@ -107,7 +105,12 @@ export function ArchiveEntrance({
           <Archive size={19} aria-hidden="true" />
           <span>
             별빛 보관함{fresh.length > 0 && <i aria-hidden="true" />}
-            {!open && <small aria-live="polite">{label}</small>}
+            {!open && highlight && (
+              <small>지난 결산은 여기서 다시 볼 수 있어요</small>
+            )}
+            {!open && (!highlight || fresh.length > 0) && (
+              <small aria-live="polite">{label}</small>
+            )}
           </span>
           {!open && <ChevronRight size={17} aria-hidden="true" />}
         </button>
