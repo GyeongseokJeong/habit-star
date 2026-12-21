@@ -85,7 +85,7 @@ import { useReminderPermissionGuide } from "@/components/reminder-permission-dia
 import { THEME_PREFERENCE_KEY, parseThemePreference, resolveTheme, type ThemePreference } from "@/lib/theme-preference";
 import { allocateCollectionGrowth, lockedCollectionId, needsFirstCollectionChoice, storedCollectionPeak } from "@/lib/constellation/collection-growth";
 import { COLLECTION_FIRST_CHOICE_POINTS, COLLECTION_CHOICE_INTERVAL } from "@/lib/constellation/collection-choice-policy";
-import { BASE_COLLECTIONS, DEFAULT_COLLECTION, resolveCollection, collectionAccess } from "@/lib/constellation/collections";
+import { collectionArt, BASE_COLLECTIONS, DEFAULT_COLLECTION, resolveCollection, collectionAccess } from "@/lib/constellation/collections";
 import { FirstCollectionDialog } from "@/components/constellation-collection-selector";
 import { StarlitHero } from "@/components/starlit-hero";
 import { calendarDayKey, recordDayKey, zonedParts } from "@/lib/habits/record-day.js";
@@ -2613,7 +2613,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
       {routineReady && weeklyPage && <Modal period={weeklyPage.type==="overview"?dateLabel(weekStart(today))+" – "+dateLabel(shift(weekStart(today),6)):undefined} title={weeklyPage.type==="overview"?"이번 주 현황":weeklyPage.type==="confirm"?"지난주 확인":weeklyPage.type==="review"?"주간 돌아보기":"날짜별 기록"}
         onOriginRemoved={origin => returnWeeklyFocus.current?.(origin.dataset.weeklyDetail ?? "")}
         onClose={()=>openWeekly(null)} scrollKey={weeklyPage.type}>
-        {weeklyPage.type==="overview" && <WeekOverview weeks={weeks} onReview={()=>openWeekly({type:"review"})}/>}
+        {weeklyPage.type==="overview" && <WeekOverview weeks={weeks} scope={scope} art={collectionArt(collection,getConstellationStage(growthPoints).stage).homeSrc} onReview={()=>openWeekly({type:"review"})}/>}
         {weeklyPage.type==="review" && <WeeklyReview {...weeklyActions} beforeBonus={weeklyPage.beforeBonus} week={weeklyPage.week}/>}
         {weeklyPage.type==="confirm" && <WeeklyConfirmation {...weeklyActions}
           ready={!!app.snapshot && book.complete && canConfirm(app.snapshot.state,!!app.user)}/>}

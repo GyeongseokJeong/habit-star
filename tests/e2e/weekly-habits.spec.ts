@@ -130,6 +130,11 @@ test("overview separates weekly targets from limits and folds completed goals",a
    await page.waitForTimeout(420);
  }
  await open.click();
+ await expect(sheet.locator(".wk-win")).toContainText("모두 달성했어요!");
+ await expect(sheet.locator(".wk-win")).toHaveClass(/wk-shine/);
+ await sheet.getByRole("button",{name:"닫기"}).click();
+ await open.click();
+ await expect(sheet.locator(".wk-win")).not.toHaveClass(/wk-shine/);
  const fold=sheet.getByRole("button",{name:"달성한 목표 1개"});
  await expect(fold).toHaveAttribute("aria-expanded","false");
  await fold.click();

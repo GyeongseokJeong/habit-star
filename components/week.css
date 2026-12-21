@@ -224,3 +224,52 @@
     font-size: 12px;
   }
 }
+.wk-win {
+  min-height: 172px;
+  justify-content: space-between;
+  background-position: 65% center;
+}
+.wk-win h3 {
+  color: #ffdea7;
+  margin: 7px 0 0;
+}
+.wk-win div > svg {
+  border-radius: 50%;
+  background: #ffd491;
+  color: #352b36;
+  padding: 4px;
+  outline: 2px solid #ffd491;
+  outline-offset: 3px;
+  margin-left: 3px;
+}
+.wk-win > svg {
+  color: #ffdf97;
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .wk-shine > svg {
+    animation: wk-twinkle 2.5s ease-out;
+  }
+  .wk-shine div > svg {
+    animation: wk-halo 1.8s ease-out;
+  }
+}
+@keyframes wk-twinkle {
+  0%,
+  100% {
+    opacity: 0;
+    transform: scale(0.7);
+  }
+  40% {
+    opacity: 1;
+    transform: scale(1.15) translateY(-12px);
+  }
+}
+@keyframes wk-halo {
+  from {
+    box-shadow: 0 0 0 0 #ffd699ac;
+  }
+  to {
+    box-shadow: 0 0 0 16px #ffd69900;
+  }
+}
