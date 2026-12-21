@@ -84,3 +84,4 @@
 .rec-gesture{display:grid;flex:1;place-items:center;width:100%;min-height:0;overflow:hidden;touch-action:none;user-select:none;container-type:size}
 .rec-gesture img{width:min(100cqw,80cqh);max-width:none;pointer-events:none}
 body:has(.rec-zoom[open]){overflow:hidden}
+.rec-gesture:focus-visible{outline:2px solid #ffda98;outline-offset:-4px}
