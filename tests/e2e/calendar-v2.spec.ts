@@ -517,3 +517,42 @@ test("annual artwork selection changes only the card, and a missing seasonal lay
   await page.getByRole("button", { name: "다시 시도", exact: true }).click();
   await expect(save).toBeEnabled();
 });
+
+test("slow PNG retries independently and a completed card is reused", async ({
+  page,
+}) => {
+  await seed(page, 360, "2027-01-01T05:00:00+09:00");
+  await page.getByRole("button", { name: "12월 결산 보기" }).click();
+  await page.evaluate(() => {
+    const paint = HTMLCanvasElement.prototype.toBlob;
+    HTMLCanvasElement.prototype.toBlob = function (cb, ...args) {
+      if (this.width !== 1080 || this.height !== 1350)
+        return paint.call(this, cb, ...args);
+      const counter = Number(document.body.dataset.count ?? 0) + 1;
+      document.body.dataset.count = String(counter);
+      if (counter === 1) {
+        document.addEventListener("release-old", () => cb(null), {
+          once: true,
+        });
+        return;
+      }
+      paint.call(this, cb, ...args);
+    };
+  });
+  const make = page.getByRole("button", { name: "결산 카드 만들기" });
+  await make.click();
+  const save = page.getByRole("button", { name: "이미지 저장" });
+  await expect(page.locator(".rec-sky-caption")).toHaveText(
+    "카드를 완성하고 있어요",
+    { timeout: 6500 },
+  );
+  await expect(save).toBeDisabled();
+  await page.locator(".rec-recovery button").click({ timeout: 12000 });
+  await expect(save).toBeEnabled();
+  await page.evaluate(() => document.dispatchEvent(new Event("release-old")));
+  await expect(page.locator(".rec-recovery")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await make.click();
+  await expect(save).toBeEnabled();
+  await expect(page.locator("body")).toHaveAttribute("data-count", "2");
+});

@@ -21,10 +21,16 @@ export function seasonFor(period: string) {
     ? seasons[Math.floor((Number(period.slice(-2)) % 12) / 3)]
     : null;
 }
-async function load(src: string) {
+async function load(src: string, signal?: AbortSignal) {
   const img = new Image();
   img.src = src;
-  await img.decode();
+  const cancel = () => img.removeAttribute("src");
+  signal?.addEventListener("abort", cancel, { once: true });
+  try {
+    await img.decode();
+  } finally {
+    signal?.removeEventListener("abort", cancel);
+  }
   return img;
 }
 type Context = CanvasRenderingContext2D;
@@ -132,13 +138,18 @@ function constellation(ctx: Context, values: number[]) {
   });
   ctx.restore();
 }
-export async function paintRecap(canvas: HTMLCanvasElement, data: RecapCard) {
+export async function paintRecap(
+  canvas: HTMLCanvasElement,
+  data: RecapCard,
+  signal?: AbortSignal,
+) {
   const season = seasonFor(data.period);
   const [art, layer] = await Promise.all([
-    load(data.art),
-    season ? load("/assets/recap/" + season.asset + ".webp") : null,
+    load(data.art, signal),
+    season ? load("/assets/recap/" + season.asset + ".webp", signal) : null,
     document.fonts.ready,
   ]);
+  signal?.throwIfAborted();
   const ctx = canvas.getContext("2d");
   if (!ctx) throw Error("Canvas unavailable");
   ctx.textAlign = "center";

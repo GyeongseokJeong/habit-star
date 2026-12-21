@@ -20,6 +20,7 @@ import {
 import type { History } from "@/lib/habits/domain";
 import type { WeeklyBook } from "@/lib/habits/weekly";
 import { CalendarFootprint, type RecapSource } from "./calendar-recap";
+import type { RecapCache } from "./use-recap-card";
 import { CalendarShare } from "./calendar-share";
 
 type Common = {
@@ -329,9 +330,11 @@ type Props = Common &
   Omit<React.ComponentProps<typeof CalendarFootprint>, "month" | "stats"> & {
     period: string;
     onBack: () => void;
+    cache: RecapCache;
     restoreDetails: boolean;
   };
 export function RecapPage({
+  cache,
   period,
   scope,
   source,
@@ -441,6 +444,7 @@ export function RecapPage({
         <p>이 기간에는 실천 기록이 없어요.</p>
       ) : preview && card ? (
         <CalendarShare
+          cache={cache}
           key={JSON.stringify(card)}
           data={card}
           nativeSave={source.nativeSave}
