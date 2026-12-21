@@ -28,6 +28,7 @@ export type Report = {
 };
 export type Archive = {
   owner: string;
+  canonical?: boolean;
   boundary: string;
   reports: Record<string, Report>;
 };
@@ -310,12 +311,15 @@ export async function readMemberArchive(
 // Only guest backups may carry a local archive. Never take an arbitrary URL
 // or an account entitlement from a user-selected file.
 export function restoreGuestArchive(archive: Archive): Archive {
+  return verifiedArchive(archive, "guest");
+}
+function verifiedArchive(archive: Archive, owner: string): Archive {
   const invalid = () => {
     throw Error("결산 보관 정보가 올바르지 않아요.");
   };
   const count = (n: number) => Number.isSafeInteger(n) && n >= 0;
   if (
-    archive?.owner !== "guest" ||
+    archive?.owner !== owner ||
     !validDay(archive.boundary) ||
     !archive.boundary.endsWith("-01") ||
     !archive.reports ||
@@ -334,11 +338,24 @@ export function restoreGuestArchive(archive: Archive): Archive {
       closesOn(period) > addCalendarDays(archive.boundary, 1)
     )
       return invalid();
-    if (period.length === 4) continue;
+    const year = period.length === 4;
     if (
-      r.months !== undefined ||
+      year &&
+      (!Array.isArray(r.months) ||
+        r.months.length !== 12 ||
+        r.months.some(
+          (m, i) =>
+            !m ||
+            m.month !== period + "-" + String(i + 1).padStart(2, "0") ||
+            ![m.days, m.total, m.points].every(count),
+        ))
+    )
+      return invalid();
+
+    if (
+      (!year && r.months !== undefined) ||
       ![r.days, r.total, r.points].every(count) ||
-      r.days > 31 ||
+      r.days > (year ? 366 : 31) ||
       !Array.isArray(r.rows) ||
       !Array.isArray(r.items)
     )
@@ -377,7 +394,77 @@ export function restoreGuestArchive(archive: Archive): Archive {
     }
     reports[period] = r;
   }
-  for (const [p, r] of Object.entries(archive.reports))
-    if (p.length === 4) reports[p] = yearReport(p, reports, r.zone, r.baseline);
-  return { owner: "guest", boundary: archive.boundary, reports };
+  return { owner, boundary: archive.boundary, reports };
+}
+
+type Stored = Report | { empty: true };
+export type ReportPage = {
+  owner: string;
+  boundary: string;
+  batch: { period: string; report: Stored | null }[];
+};
+export type ReportArgs = {
+  p_after: string;
+  p_boundary?: string;
+  p_write?: Record<string, Stored>;
+};
+
+// Reinstalls read final totals and artwork directly. Only missing documents
+// require the immutable input stream. Retry partial writes safely and use
+// the server winner (never a competing device's local proposal).
+export async function syncReports(
+  owner: string,
+  read: (args: ReportArgs) => Promise<ReportPage>,
+  inputs: (after: string) => Promise<SealBatch>,
+  prior?: Archive,
+): Promise<Archive> {
+  let after = "",
+    boundary = "",
+    built: Archive | undefined;
+  const reports: Archive["reports"] = {};
+  for (;;) {
+    let page = await read({ p_after: after });
+    if (
+      page.owner !== owner ||
+      !validDay(page.boundary) ||
+      (boundary && boundary !== page.boundary)
+    )
+      throw Error("recap_scope");
+    boundary = page.boundary;
+    const missing = page.batch.filter((r) => r.report === null);
+    if (missing.length) {
+      built ??= await readMemberArchive(owner, inputs, prior);
+      if (built.boundary !== boundary) throw Error("recap_boundary");
+      const p_write = Object.fromEntries(
+        missing.map(({ period }) => [
+          period,
+          built!.reports[period] ?? { empty: true },
+        ]),
+      );
+      const saved = await read({
+        p_after: after,
+        p_boundary: boundary,
+        p_write,
+      });
+      if (
+        saved.owner !== owner ||
+        saved.boundary !== boundary ||
+        saved.batch.length !== page.batch.length ||
+        saved.batch.some((s, i) => s.period !== page.batch[i].period)
+      )
+        throw Error("recap_stale");
+      page = saved;
+    }
+    for (const { period, report } of page.batch) {
+      if (!report || period <= after || !/^\d{4}(-\d{2})?$/.test(period))
+        throw Error("recap_order");
+      if (!("empty" in report)) reports[period] = report;
+      after = period;
+    }
+    if (page.batch.length < 6) break;
+  }
+  return {
+    ...verifiedArchive({ owner, boundary, reports }, owner),
+    canonical: true,
+  };
 }

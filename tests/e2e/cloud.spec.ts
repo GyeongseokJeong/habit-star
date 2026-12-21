@@ -741,7 +741,7 @@ test("fresh member resolves startup tab only after cloud hydration, unless manua
           .toHaveAttribute("aria-selected", "true");
         if (manuallyNavigate) {
           await second.locator("#home-review").click();
-  await second.locator("#tab-matrix").click();
+          await second.locator("#tab-matrix").click();
         }
 
         let release!: () => void;
