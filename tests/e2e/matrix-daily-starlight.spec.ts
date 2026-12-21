@@ -64,6 +64,7 @@ test("actual home, streak and calendar exclude prefilled demo completion without
   await expect(detail.getByRole("heading", { name: "0/1 실천 · 하루 별빛 0%" })).toBeVisible();
   await expect(detail.getByText("미온수 한 잔 & 영양제", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "닫기", exact: true }).click();
+  await page.getByLabel("홈으로 돌아가기").click();
   await page.getByRole("tab", { name: "전체", exact: true }).click();
   await page.getByRole("button", { name: "완료한 습관 1개", exact: true }).click();
   const demo = page.locator(".habit-card").filter({ has: page.getByRole("heading", { name: "미온수 한 잔 & 영양제", exact: true }) });
@@ -93,6 +94,7 @@ test("actual home, streak and calendar exclude prefilled demo completion without
   await verified.click();
   await expect(detail.getByText("미온수 한 잔 & 영양제", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "닫기", exact: true }).click();
+  await page.getByLabel("홈으로 돌아가기").click();
   await page.getByRole("tab", { name: "전체", exact: true }).click();
   if (!await demo.isVisible()) await page.locator(".normal-done-toggle").click();
   await demo.locator(".daily-check").click();

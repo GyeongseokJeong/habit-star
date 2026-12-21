@@ -65,6 +65,7 @@ function homeWeekStatus(w: Week) {
 }
 
 export function WeeklySection({
+  pins, inspect,
   today,
   book,
   open,
@@ -73,14 +74,15 @@ export function WeeklySection({
   compact,
   notify,
   returnFocus,
-}: Actions & { group: string; compact: boolean; notify: Notify; returnFocus: Ref<(habit: string) => void> }) {
+}: Actions & { pins:string[];inspect:(id:string)=>void; group: string; compact: boolean; notify: Notify; returnFocus: Ref<(habit: string) => void> }) {
   const [folded,fold]=useState(false);
   const descriptionPrefix = useId();
   const start = weekStart(today);
+  const rank=(id:string)=>pins.includes(id)?pins.indexOf(id):pins.length;
   const weeks = book
     .weeks(start, today)
     .filter((w) => visibleInRoutine(w.settings, group))
-    .sort((a,b) => Number(!!a.settings.anytime) - Number(!!b.settings.anytime));
+    .sort((a,b) => rank(a.habit)-rank(b.habit) || Number(!!a.settings.anytime) - Number(!!b.settings.anytime));
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const guard = useRef(new Map<string, number>());
@@ -234,7 +236,7 @@ export function WeeklySection({
         onBlur={event => { if (event.relatedTarget) focusAfterMove.current = null; }}>
         <button type="button" className="wh-name" data-weekly-detail={habit}
           aria-label={`${settings.title}, ${ruleLabel(rule)}, 현재 ${w.count}${ruleUnit(rule)}, ${summary}, 오늘 ${daily}회, 날짜별 기록 보기`}
-          onClick={() => open({ type: "detail", habit, date: today })}>
+          onClick={() => inspect(habit)}>
           <span className="wh-icon" aria-hidden="true">{settings.icon}</span>
           <span className="wh-info">
             <span className="wh-title">

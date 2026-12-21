@@ -73,7 +73,8 @@ test("explicit zero, correction and reconfirmation change the original week's bo
   await expect(confirm).toContainText("별빛 +1점");
   await confirm.getByRole("button",{name:/날짜별 기록 수정/}).click();
   await expect(confirm.locator(".wh-stars")).toHaveCount(0);
-  await confirm.locator(".wc-days button").first().click();
+  await expect(confirm.locator(".wc-days button").first()).toBeDisabled();
+  await confirm.locator(".wc-days button").last().click();
   await expect(confirm).toContainText("지난주 별빛 −1점");
   await confirm.getByRole("button",{name:"변경 내용 저장"}).click();
   await expect(confirm).toContainText("다시 확인");
@@ -94,7 +95,7 @@ test("weekly target drafts persist across modes and a scheduled change can be ca
   await add(page, "달리기", "주간 목표");
   const openEditor = async () => {
     await page.locator(".wh-name").first().click();
-    await page.getByRole("button", { name: "습관 수정", exact: true }).click();
+    await page.getByRole("button", { name: "습관 설정", exact: true }).click();
     return page.getByRole("dialog", { name: "습관 수정하기" });
   };
   const form = await openEditor();
@@ -146,7 +147,7 @@ test("partial confirmation leaves the other habit pending after reopening",async
  await openHome(page);
  await add(page,"음주 줄이기","주간 제한");
  await add(page,"야식 줄이기","주간 제한");
- await page.clock.setFixedTime(new Date("2026-12-22T12:00:00+09:00"));
+ await page.clock.setFixedTime(new Date("2026-12-22T04:00:00+09:00"));
  await page.reload();
  await page.getByRole("tab",{name:"전체",exact:true}).click();
  await page.getByRole("button",{name:/지난주 기록 2개/}).click();
@@ -177,8 +178,8 @@ test("first week and Tuesday return share a single notice and preserve prior wee
  await morning.click();
  await expect(page.locator(".wh-heading")).toHaveCount(0);
  await page.locator(".wk-notice").click();
- await expect(page.getByRole("button",{name:"주간 습관",exact:true})).toHaveAttribute("aria-pressed","true");
- await expect(page.locator(".wr")).toContainText("첫 주는 기록만");
+ await expect(page.locator("#cal-review")).toHaveAttribute("aria-selected","true");
+ await expect(page.locator(".rv-week:not(.rv-dates)")).toContainText("적응 주");
  await page.getByRole("button",{name:"홈으로 돌아가기"}).click();
  await expect(morning).toBeFocused();
  await page.reload();
@@ -188,8 +189,8 @@ test("first week and Tuesday return share a single notice and preserve prior wee
  await chart.click();
  await expect(dialog).toContainText("첫 주는 기록만");
  await dialog.getByRole("button",{name:"최근 4주 돌아보기"}).click();
- await expect(page.locator(".wr-chart button")).toHaveCount(4);
- await page.getByRole("button",{name:"이번 주 현황으로 돌아가기"}).click();
+ await expect(page.locator(".rv-dates .rv-cells small")).toHaveCount(4);
+ await page.getByRole("button",{name:"홈으로 돌아가기"}).click();
  await expect(dialog).toBeVisible();
 });
 

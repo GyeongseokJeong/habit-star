@@ -105,9 +105,9 @@ import { sortHabitsForDisplay } from "@/lib/habits/display-order";
 import { ConstellationGrowthView } from "@/components/constellation-growth-view";
 import { calculateConstellationGrowth, earnedStageFromCompletion } from "@/lib/constellation/growth";
 import { getConstellationStage } from "@/lib/constellation/art";
-import { calculateWeeklyReflection } from "@/lib/habits/weekly-reflection";
+import { prioritize, type Item } from "@/lib/habits/review";
 import { hasMemoKeyword, toggleMemoKeyword } from "@/lib/habits/memo-keywords";
-import { WeeklyReflectionView } from "@/components/weekly-reflection-view";
+import { HabitReview, HomeInsight, type HomeHistory } from "@/components/weekly-reflection-view";
 import { StarlitClosingFooter } from "@/components/starlit-closing-footer";
 import { SyncNotice } from "@/components/sync-notice";
 import { StarlightLoading, StarlightSyncProgress } from "@/components/starlight-loading";
@@ -797,6 +797,7 @@ function HabitEditor({
 }
 
 function HabitDetail({
+  insights,
   habit,
   onEdit,
   onSave,
@@ -805,6 +806,7 @@ function HabitDetail({
   guardUnsaved = false,
   recordDayChanged = false,
 }: {
+  insights: HomeHistory;
   habit: Habit;
   recordDayChanged?: boolean;
   onEdit: () => void;
@@ -822,6 +824,8 @@ function HabitDetail({
   const initialDraft = useRef(draft);
   const [pendingExit, setPendingExit] = useState<"close" | "edit" | null>(null);
   const requestClose = () => {
+    const sheet=document.querySelector<HTMLButtonElement>("dialog[open] .rv-sheet[open] .modal-top button");
+    if(sheet){sheet.click();return}
     if (guardUnsaved && hasUnsavedDailyRecord(initialDraft.current, draft)) {
       setPendingExit("close");
       return;
@@ -841,6 +845,7 @@ function HabitDetail({
         </button>
       </div>
       {recordDayChanged && <p className="intro-subtitle" role="status">기록 날짜가 바뀌었어요. 이 화면을 닫고 오늘의 습관을 다시 열어 주세요.</p>}
+      <HomeInsight {...insights} item={{...habit,weekly:false}}>
       <fieldset>
         <legend>어떤 순간이었나요?</legend>
         <div className="keyword-chips">
@@ -898,6 +903,7 @@ function HabitDetail({
           오늘 실천 기록 취소
         </button>
       )}
+      </HomeInsight>
     </Modal>
   );
 }
@@ -1339,6 +1345,21 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
   const constellationOpen = constellationPage !== null;
   const [reviewOrigin,setReviewOrigin]=useState<"overview"|"notice"|"calendar"|"daily">("calendar");
   const reflectionScroll=useRef(0);
+  const [inspection,setInspection]=useState<Item>();
+  const scope = app.user?.id ?? "guest";
+  const [pinList,setPinList]=useState<{scope:string;ids:string[]}>({scope:"",ids:[]});
+  const pins=pinList.scope===scope?pinList.ids:[];
+  useEffect(()=>{
+    try {
+      const ids=JSON.parse(localStorage.getItem("review-pins:"+scope)??"[]");
+      if(Array.isArray(ids))setPinList({scope,ids:ids.filter(id=>typeof id==="string")});
+    }catch{}
+  },[scope]);
+  function pin(id:string){
+    const ids=pins.includes(id)?pins.filter(v=>v!==id):[id,...pins];
+    setPinList({scope,ids});
+    try{localStorage.setItem("review-pins:"+scope,JSON.stringify(ids))}catch{}
+  }
   const [reflectionOpen, setReflectionOpen] = useState(false);
   const [timelineNav, setTimelineNav] = useState<{
     scope: string; originMonth: string; originControl: string; originScroll: number;
@@ -1412,7 +1433,6 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
   const reorderTimers = useRef(
     new Map<string, ReturnType<typeof setTimeout>>(),
   );
-  const scope = app.user?.id ?? "guest";
   const recapCache=useMemo(()=>new RecapCache(),[scope,app.snapshot?.state]);
   const activeScope = useRef(scope);
   activeScope.current = scope;
@@ -1653,7 +1673,8 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
         revision:meta.revision, fromDaily });
 
       tabChosenManually.current=true;
-      setActiveTab("all");
+      if(inspection)exitReview();
+      else if(!reflectionOpen){selectWeekly(true);setActiveTab("all");}
       showToast(meta.alarmPermissionDenied ? "습관을 저장했어요. 알림은 꺼져 있어요." : "습관을 저장했어요.");
     } else if (editing === "new") {
       const newHabit: Habit = {
@@ -1673,7 +1694,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
       // Preserve the existing return-to-All behavior. Explain rest days rather
       // than implying the newly created habit will appear in today's list.
       tabChosenManually.current = true;
-      setActiveTab("all");
+      selectWeekly(false);setFoldDaily(false);setActiveTab("all");
       const scheduledToday = app.snapshot?.day
         ? isScheduled(newHabit, app.snapshot.day)
         : true;
@@ -1704,6 +1725,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
     if (book.definition(id,today)?.rule || book.definition(id,today)?.next) await app.saveWeekly({type:"archive",habit:id});
     else await setHabits((prev) => prev.filter((h) => String(h.id) !== String(id)));
     setEditing(null);
+    if(reflectionOpen)exitReview();
     showToast("습관이 삭제되었습니다.");
   };
   const today = app.snapshot?.day ?? "";
@@ -1737,7 +1759,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
   const lastReview=useRef<{owner:string;tab:ReviewTab} | null>(null);
   function selectReview(tab:ReviewTab) {
     lastReview.current={owner:scope,tab};
-    setReflectionOpen(tab==="습관");
+    setInspection(undefined);setReflectionOpen(tab==="습관");
     setReviewOrigin("calendar");
     setRecapNav(tab==="보관함"?{owner:scope,periods:[],scroll:0,vault:{
       annual:openAnnual(scope,[]), year:previousMonth(today).slice(0,4),scroll:0}}:null);
@@ -1753,10 +1775,11 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
     selectReview(lastReview.current?.owner===scope ? lastReview.current.tab : "달력");
   }
   function exitReview() {
-    setReflectionOpen(false);setTimelineNav(null);setRecapNav(null);
+    setInspection(undefined);setReflectionOpen(false);setTimelineNav(null);setRecapNav(null);
     setActiveTab(homeOrigin.current.tab);
     requestAnimationFrame(()=>{
-      document.getElementById("home-review")?.focus({preventScroll:true});
+      if(inspection?.weekly) returnWeeklyFocus.current?.(inspection.id);
+      else document.getElementById(reviewOrigin==="notice"?"tab-"+homeOrigin.current.tab:"home-review")?.focus({preventScroll:true});
       window.scrollTo(0,homeOrigin.current.scroll);
     });
   }
@@ -1786,7 +1809,9 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
   const weeklyActions={book,today,open:openWeekly,save:saveWeeklyRecord};
   const showReflection=(source:typeof reviewOrigin)=>{
     reflectionScroll.current=window.scrollY;
-    openWeekly(null);setReviewOrigin(source);setReflectionOpen(true);
+    welcome.mark();openWeekly(null);setReviewOrigin(source);setInspection(undefined);setReflectionOpen(true);
+    homeOrigin.current={tab:activeTab,scroll:window.scrollY};
+    setActiveTab("matrix");
     requestAnimationFrame(()=>{window.scrollTo(0,0);document.getElementById("weekly-reflection-back")?.focus({preventScroll:true});});
   };
   const toWeek = () => {
@@ -1809,9 +1834,21 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
     setMonth(current => !previous || calendarDayKey(current).slice(0, 7) === previous
       ? new Date(year, monthNumber - 1, 1) : current);
   }, [today]);
-  const openDetail = (id: string) => {
-    setNativeDetailOrigin({ scope, day: today });
-    setDetailId(id);
+  const openDetail = (id:string,weekly=false) => {
+    if(!weekly){
+      setNativeDetailOrigin({scope,day:today});
+      setDetailId(id);
+      return;
+    }
+    const h=book.definition(id,today)?.settings;
+    if(!h)return;
+    homeOrigin.current={tab:activeTab,scroll:window.scrollY};
+    tabChosenManually.current=true;
+    setInspection({id,title:h.title,icon:h.icon,weekly});
+    setReviewOrigin("calendar");
+    setActiveTab("matrix");setReflectionOpen(true);
+    window.scrollTo(0,0);
+    requestAnimationFrame(()=>document.getElementById("weekly-reflection-back")?.focus({preventScroll:true}));
   };
   const firstUse = useMemo(() => app.snapshot
     ? getFirstUseState(app.snapshot, !!app.user) : null,
@@ -1998,10 +2035,6 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
   const firstCollectionOpen = routineReady && firstCollectionPending && !accountOpen && !constellationOpen &&
     !editing && !detailId && !reflectionOpen && !pastDate && !sampleCleanupOpen;
 
-  const weeklyReflection = useMemo(() => {
-    if (!app.snapshot || (app.user && !app.snapshot.state.hydrated)) return null;
-    return calculateWeeklyReflection({ ...app.snapshot, habits: visibleHabits });
-  }, [app.snapshot, app.user, visibleHabits]);
   const displayHour = now ? zonedParts(now, recordTimezone).hour : null;
   // A newly signed-in member may publish an empty, unhydrated local snapshot
   // before the initial cloud pull. Wait for hydrated member data so that
@@ -2094,10 +2127,10 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
     (!nativeReminderNavigation || nativeReminderNavigation.serial <= handledReminderNavigation.current));
   // Only visual order changes. Keep the held-completion period (900ms),
   // then sort each group by scheduled HH:mm; unscheduled routines come last.
-  const filtered = sortHabitsForDisplay(
+  const filtered = prioritize(sortHabitsForDisplay(
     scheduledHabits.filter(h => visibleInRoutine(h, activeTab)),
     (habit) => heldCompletion.get(habit.id) ?? habit.completed,
-  );
+  ),pins);
   const compactPending = filtered.filter(
     (habit) => !(heldCompletion.get(habit.id) ?? habit.completed),
   );
@@ -2185,7 +2218,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
   );
   // The reflection belongs to one local day and one account scope only.
   useEffect(() => {
-    setReflectionOpen(false);
+    setInspection(undefined);setReflectionOpen(false);
   }, [today, scope]);
 
   // Only after this time group is clear, gently surface earlier pending habits.
@@ -2392,48 +2425,25 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
         ) : vault && app.snapshot ? (
           <RecapArchive navigation={reviewNav("보관함")} view={vault} change={browse} back={exitReview} onOpen={openRecap}
             scope={scope} today={today} history={allHistory} book={book} source={{state:app.snapshot.state,growth}}/>
-        ) : reflectionOpen ? (
-          <WeeklyReflectionView
-            origin={reviewOrigin} reflection={weeklyReflection}
-            history={allHistory} book={book}
-            weeklyView={<WeeklyReview {...weeklyActions} onVisit={welcome.mark} onCalendar={choice=>{
-              setCalendarFilter(choice);setReportOpen(false);setReflectionOpen(false);setActiveTab("matrix");
-              const [y,m]=today.split("-").map(Number);
-              setMonth(new Date(y,m-1,1));window.scrollTo(0,0);
-            }}/>}
-            onBack={() => {
-              if (reviewOrigin !== "calendar") {
-                setReflectionOpen(false);
-                const reopen = reviewOrigin !== "notice" && weeks.length > 0;
-                if (reopen) openWeekly({ type: "overview" });
-                window.requestAnimationFrame(() => {
-                  window.scrollTo(0, reflectionScroll.current);
-                  // The one-time notice is gone and this tab may have no weekly rows.
-                  if (!reopen) document.getElementById(`tab-${activeTab}`)?.focus({ preventScroll: true });
-                });
-                return;
-              }
-              setReflectionOpen(false); setActiveTab("matrix");
-              requestAnimationFrame(()=>{
-                document.getElementById("cal-review")?.focus({preventScroll:true});
-                window.scrollTo(0,reflectionScroll.current);
-              });
+        ) : reflectionOpen && app.snapshot && today ? (
+          <HabitReview key={scope+today} nav={reviewNav("습관")} book={book} history={allHistory}
+            habits={visibleHabits} initial={inspection} pins={pins} pin={pin}
+            context={{state:app.snapshot.state,member:!!app.user,today,points:collectionGrowth.pointsByCollection,save:saveWeeklyRecord,correct:app.correctDaily}}
+            confirm={()=>{welcome.mark();openWeekly({type:"confirm"})}}
+            calendar={(item,date)=>{
+              selectReview("달력");
+              setCalendarFilter({...item,kind:item.weekly?book.definition(item.id,date)?.rule?.mode??"goal":"daily"});
+              const [year,month]=date.split("-").map(Number);
+              setMonth(new Date(year,month-1,1));
             }}
-            onToday={() => {
-              tabChosenManually.current = true;
-              setReflectionOpen(false);
-              setActiveTab("all");
+            settings={item=>{
+              const h=item.weekly?book.definition(item.id,today)?.settings:habits.find(h=>h.id===item.id);
+              if(h)setEditing({...h,completed:false,rating:0,memo:""});
             }}
-            onRecord={(habitId) => {
-              const habit = visibleHabits.find((item) => item.id === habitId);
-              if (habit && today && isScheduled(habit, today) && !habit.completed)
-                openDetail(habitId);
-            }}
-            onEdit={(habitId) => {
-              const habit = habits.find((item) => item.id === habitId);
-              if (habit) setEditing(habit);
-            }}
-          />
+            back={()=>{
+              exitReview();
+              if((reviewOrigin==="overview"||reviewOrigin==="daily")&&weeks.length)openWeekly({type:"overview"});
+            }}/>
         ) : (
         <>
         {activeTab !== "matrix" && <>
@@ -2493,7 +2503,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
                 </button>
               </div>
             )}
-            {activeTab!=="matrix" && !weeklyFocus && <div className="tabs" role="tablist" aria-label="시간대별 루틴">
+            {activeTab!=="matrix" && !(splitHome && weeklyPane) && <div className="tabs" role="tablist" aria-label="시간대별 루틴">
               {(
                 [
                   { id: "all", label: "전체", Icon: LayoutGrid },
@@ -2552,8 +2562,8 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
             </div>}
             <div
               id="routine-panel"
-              role={weeklyFocus || activeTab==="matrix"?undefined:"tabpanel"}
-              aria-labelledby={weeklyFocus || activeTab==="matrix"?undefined:`tab-${activeTab}`}
+              role={splitHome && weeklyPane || activeTab==="matrix"?undefined:"tabpanel"}
+              aria-labelledby={splitHome && weeklyPane || activeTab==="matrix"?undefined:`tab-${activeTab}`}
             >
               {activeTab === "matrix" ? (
                 <>
@@ -2640,7 +2650,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
                       )}
                     </div>
                   ))}
-                  {(!splitHome || weeklyPane) && <WeeklySection returnFocus={returnWeeklyFocus} notify={showToast} key={scope+today} {...weeklyActions} group="all" compact={compactView}/>}
+                  {(!splitHome || weeklyPane) && <WeeklySection pins={pins} inspect={id=>openDetail(id,true)} returnFocus={returnWeeklyFocus} notify={showToast} key={scope+today} {...weeklyActions} group={weeklyOnly?activeTab:"all"} compact={compactView}/>}
                   {!weeklyFocus && !foldDaily && !compactView && filteredRestingHabits.length > 0 && (
                     <section
                       className="resting-habits"
@@ -2772,8 +2782,9 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
           onDismissPermission={nativeReminders?.onDismissPermissionOffer}
         />
       )}
-      {detail && (
+      {detail && app.snapshot && (
         <HabitDetail
+          insights={{book,pin,pins,history:allHistory,context:{state:app.snapshot.state,member:!!app.user,today,points:collectionGrowth.pointsByCollection,save:saveWeeklyRecord,correct:app.correctDaily}}}
           key={detail.id}
           habit={detail}
           fallbackFocusId={reflectionOpen ? "weekly-reflection-back" : `tab-${activeTab}`}
