@@ -2456,6 +2456,15 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
         </div>}
         {closingDay && <p className="closing-reminder">하루를 마무리하는 시간이에요.</p>}
         <StarlitHero
+          daily={weeklyOnly ? undefined : {
+            count: summary.completed, total: actualScheduledCount,
+            open: () => {
+              openDailyHome();
+              requestAnimationFrame(() => document.getElementById("daily-habits")?.scrollIntoView({block:"start"}));
+            },
+          }}
+          weekly={weeks.length ? {...goalStats, habits: weeks.length, open: toWeek} : undefined}
+          streak={streak}
           pulseRef={pulse}
           compact={compactView}
           collection={collection}
@@ -2469,22 +2478,6 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
         }}/>}
         {lockedTodayOwner && lockedTodayOwner!==collection.id &&
           <p className="growth-delay">{collection.label} · {closingDay?"오늘":"내일"} 오전 5시부터 적립</p>}
-        <section className={compactView?"compact-metrics":"metrics"} aria-label="오늘의 통계">
-          {!weeklyOnly && <button className="metric completion-metric wh-link" onClick={()=>{
-            openDailyHome();
-            requestAnimationFrame(()=>document.getElementById("daily-habits")?.scrollIntoView({block:"start"}));
-          }}>
-            <span className="metric-label">오늘 실천 ›</span>
-            <span className="metric-value">{actualScheduledCount ? summary.completed+"/ "+actualScheduledCount : "—"}</span>
-          </button>}
-          {weeks.length>0 && <button className="metric wh-link" onClick={toWeek}>
-            <span className="metric-label">{goalStats.total?"이번 주 목표":"이번 주 습관"} ›</span>
-            <span className="metric-value">{goalStats.total ? goalStats.count+" / "+goalStats.total : weeks.length+"개"}</span>
-          </button>}
-          {(weeklyOnly || !weeks.length) && <div className="metric"><div className="metric-label">연속 실천</div>
-            <div className="metric-value">{streak}<span>일</span></div>
-          </div>}
-        </section>
         </>}
         <div className="dashboard-layout">
           <section className="routine-section" aria-label="습관 목록">

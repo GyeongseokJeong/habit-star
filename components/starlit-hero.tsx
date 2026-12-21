@@ -1,10 +1,35 @@
 import { useId, useImperativeHandle, useRef, type Ref } from "react";
 import { practiceLights, pulseTiming } from "@/lib/constellation/practice-lights";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, ChevronRight } from "lucide-react";
 import { getConstellationStage } from "@/lib/constellation/art";
 import { collectionArt, DEFAULT_COLLECTION, type ConstellationCollection } from "@/lib/constellation/collections";
 
+type ProgressLink = { count: number; total: number; open: () => void };
+
+function ProgressRow({ daily, value, habits }: {
+  daily?: boolean;
+  value: ProgressLink;
+  habits?: number;
+}) {
+  const { count, total, open } = value;
+  const label = daily ? "오늘 전체" : total ? "이번 주 목표" : "이번 주 습관";
+  return (
+    <button type="button" className={daily ? "metric completion-metric" : "metric"} onClick={open}>
+      <span className="metric-label">{label}<ChevronRight size={11} aria-hidden="true" /></span>
+      <span className="metric-value">
+        {total ? <>{count}<span>{daily ? "/ " : " / "}{total}</span></> : daily ? "—" : habits + "개"}
+      </span>
+      {total > 0 && <span aria-hidden="true" className="metric-track">
+        <span style={{ width: Math.min(100, count * 100 / total) + "%" }} />
+      </span>}
+    </button>
+  );
+}
+
 export function StarlitHero({
+  daily,
+  weekly,
+  streak,
   pulseRef,
   compact,
   points,
@@ -12,6 +37,9 @@ export function StarlitHero({
   celebratedStage,
   collection = DEFAULT_COLLECTION,
 }: {
+  daily?: ProgressLink;
+  weekly?: ProgressLink & { habits: number };
+  streak: number;
   pulseRef?: Ref<() => void>;
   compact?: boolean;
   points?: number;
@@ -60,7 +88,7 @@ export function StarlitHero({
           />
           {lights.length > 0 && !celebratedStage && (
             <svg ref={sky} key={art.homeSrc} className="practice-lights" viewBox={`0 0 ${art.homeWidth} ${art.homeHeight}`}
-              preserveAspectRatio={compact ? "xMaxYMid meet" : "xMidYMid meet"} aria-hidden="true" focusable="false">
+              preserveAspectRatio="xMaxYMid meet" aria-hidden="true" focusable="false">
               <defs>
                 <radialGradient id={halo}>
                   <stop stopColor="#fff2bd" stopOpacity=".94" />
@@ -78,8 +106,11 @@ export function StarlitHero({
           )}
           <span className="starlit-copy" aria-hidden="true">
             <span className="starlit-kicker">STAGE {art.stage}</span>
-            <span className="starlit-title">{art.title}</span>
-            <ArrowRight className="starlit-arrow" size={19} strokeWidth={1.7} />
+            <span className="starlit-title">
+              {art.title}
+              {!compact && <ChevronRight className="starlit-arrow" size={16} />}
+            </span>
+            {compact && <ArrowRight className="starlit-arrow" size={19} strokeWidth={1.7} />}
           </span>
         </button>
       ) : (
@@ -87,6 +118,14 @@ export function StarlitHero({
           <span className="starlit-copy">별자리를 불러오고 있어요</span>
         </div>
       )}
+      <section className={compact ? "compact-metrics" : "metrics"} aria-label="오늘의 통계">
+        {daily && <ProgressRow daily value={daily} />}
+        {weekly && <ProgressRow value={weekly} habits={weekly.habits} />}
+        {(!daily || !weekly) && <div className="metric">
+          <span className="metric-label">연속 실천</span>
+          <span className="metric-value">{streak}<span>일</span></span>
+        </div>}
+      </section>
       {celebratedStage ? (
         <span className="sr-only constellation-stage-celebration" role="status" aria-live="polite" aria-atomic="true">
           별자리가 한층 밝아졌어요 · STAGE {celebratedStage}
