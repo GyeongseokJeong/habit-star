@@ -798,6 +798,8 @@ test("fresh member resolves startup tab only after cloud hydration, unless manua
           exact: true,
         })).toHaveAttribute("aria-selected", "true");
         if (manuallyNavigate) {
+          // The calendar has its own tab list. Return to the home routines before selecting a time.
+          await second.getByRole("button", { name: "홈으로 돌아가기", exact: true }).click();
           await second.getByRole("tab", { name: currentPeriod, exact: true }).click();
         }
         await expect(second.getByRole("heading", { name: title, exact: true }))
