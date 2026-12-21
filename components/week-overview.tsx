@@ -9,6 +9,7 @@ import {
 import type { Week } from "@/lib/habits/weekly";
 import { ruleUnit } from "@/lib/habits/weekly-labels";
 import "./week.css";
+import { WeekWin } from "./week-win";
 
 function Progress({ week: w }: { week: Week }) {
   const n = w.rule.n;
@@ -75,9 +76,13 @@ function Limit({ week: w }: { week: Week }) {
 }
 export function WeekOverview({
   weeks,
+  art,
+  scope,
   onReview,
 }: {
   weeks: Week[];
+  art: string;
+  scope: string;
   onReview: () => void;
 }) {
   const [expanded, setExpanded] = useState(false);
@@ -89,7 +94,10 @@ export function WeekOverview({
   return (
     <div className="wk-wrap">
       <div className="wk-scroll">
-        {!!goals.length && (
+        {!!done.length && !todo.length && (
+          <WeekWin week={done[0].start} art={art} scope={scope} />
+        )}
+        {!!todo.length && (
           <div className="wk-hero">
             <div
               className="wk-ring"
@@ -109,9 +117,7 @@ export function WeekOverview({
               <p>
                 {last
                   ? `${last.settings.title} ${last.rule.n - last.count}회면 이번 주 목표를 모두 달성해요.`
-                  : todo.length
-                    ? "이번 주도 차근차근 이어가요."
-                    : "이번 주 목표를 모두 달성했어요!"}
+                  : "이번 주도 차근차근 이어가요."}
               </p>
             </div>
           </div>
