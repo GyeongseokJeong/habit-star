@@ -422,6 +422,7 @@ export function RecapPage({
           cache={cache}
           key={JSON.stringify(card)}
           data={card}
+          online={source.online}
           nativeSave={source.nativeSave}
           nativeShare={source.nativeShare}
         >

@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useId, useState } from "react";
-import { Sparkles } from "lucide-react";
 import { loadingPhaseLabel, type StartupLoadingView, type SyncProgressPhase } from "@/lib/habits/starlight-loading";
 
 const LONG_WAIT_MS = 8000;
@@ -112,6 +111,12 @@ export function StarlightLoading({ view, onRetry, onLogin, onRecords, onAccount,
   );
 }
 
+export function WaitingStar({ label }: { label: string }) {
+  return <span className="starlight-waiting-star" role="progressbar" aria-label={label}>
+    <svg viewBox="-96 -106 192 212" width="15" height="16" aria-hidden="true"><path d={STAR_OUTLINE} fill="currentColor" /></svg>
+  </span>;
+}
+
 export function StarlightSyncProgress({ phase, inRecords = false }: {
   phase: SyncProgressPhase;
   inRecords?: boolean;
@@ -119,15 +124,15 @@ export function StarlightSyncProgress({ phase, inRecords = false }: {
   const label = loadingPhaseLabel[phase];
   return (
     <section className={`starlight-sync-progress ${inRecords ? "starlight-sync-in-records" : "starlight-sync-home"}`} aria-label="동기화 진행 상태">
+      <WaitingStar label={label} />
       <div role="status" aria-live="polite" aria-atomic="true">
         {inRecords ? <p>{label}</p> : (
           <>
-            <strong><Sparkles size={17} aria-hidden="true" /> 기록 동기화 중</strong>
+            <strong>기록 동기화 중</strong>
             <span className="sr-only">{label}</span>
           </>
         )}
       </div>
-      <StarlightTrack label={label} />
     </section>
   );
 }

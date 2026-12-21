@@ -6,6 +6,7 @@ import { annualSummary } from "@/lib/habits/recap";
 import { useState, useEffect, useMemo } from "react";
 import {
   ArrowLeft,
+  Sparkles,
   Archive,
   ChevronRight,
   ChevronLeft,
@@ -165,11 +166,12 @@ function listMonths(
   today: string,
 ) {
   const months = new Set<string>();
-  for (const day of [
-    ...Object.keys(history),
-    ...book.days,
-    ...source.growth.days.map((d) => d.day),
-  ]) {
+  const earned = new Set(
+    source.growth.days
+      .filter((d) => d.points > 0)
+      .map((d) => d.day.slice(0, 7)),
+  );
+  for (const day of [...Object.keys(history), ...book.days, ...earned]) {
     const p = day.slice(0, 7);
     if (closedPeriod(p, today)) months.add(p);
   }
@@ -178,8 +180,7 @@ function listMonths(
     .reverse()
     .filter(
       (p) =>
-        source.growth.days.some((d) => d.day.startsWith(p) && d.points > 0) ||
-        calendarSummary(history, book, p, today).total > 0,
+        earned.has(p) || calendarSummary(history, book, p, today).total > 0,
     );
 }
 
@@ -198,9 +199,14 @@ export function RecapArchive({
     () => listMonths(history, book, source, today),
     [history, book, source.growth, today],
   );
-  const years = [...new Set(months.map((m) => m.slice(0, 4)))];
-
-  const { year } = view;
+  const years = useMemo(
+    () => [...new Set(months.map((m) => m.slice(0, 4)))],
+    [months],
+  );
+  // If a returning user has no finished records this year, open the nearest populated year.
+  const year = years.find((y) => y <= view.year) ?? years.at(-1) ?? view.year;
+  const currentMonth = Number(today.slice(5, 7));
+  const opens = view.annual ? 1 : (currentMonth % 12) + 1;
   useEffect(() => rememberTab(scope, view.annual), [scope, view.annual]);
   const freshMonth = previousMonth(today),
     freshYear = lastYear(today);
@@ -211,11 +217,9 @@ export function RecapArchive({
   const visible = useMemo(
     () =>
       view.annual
-        ? [...new Set(months.map((m) => m.slice(0, 4)))].filter((y) =>
-            closedPeriod(y, today),
-          )
+        ? years.filter((y) => closedPeriod(y, today))
         : months.filter((m) => m.startsWith(year)),
-    [months, year, view.annual],
+    [months, years, year, today, view.annual],
   );
   const older = years.find((y) => y < year),
     newer = years.filter((y) => y > year).at(-1);
@@ -251,7 +255,7 @@ export function RecapArchive({
           </button>
         ))}
       </div>
-      {!view.annual && (
+      {!view.annual && months.length > 0 && (
         <div className="vault-year">
           <h2>{year}년</h2>
           <button
@@ -271,11 +275,15 @@ export function RecapArchive({
         </div>
       )}
       {!visible.length && (
-        <p className="vault-empty">
-          {view.annual
-            ? "아직 연간 결산이 없어요."
-            : "이 해의 월간 결산이 없어요."}
-        </p>
+        <div className="vault-empty">
+          <Sparkles size={30} aria-hidden="true" />
+          <h2>첫 별빛을 모으고 있어요</h2>
+          <p>
+            {view.annual ? "올해" : currentMonth + "월"}의 실천 기록은
+            <br />
+            {opens}월 1일 오전 5시부터 볼 수 있어요.
+          </p>
+        </div>
       )}
       <ArchiveRows
         periods={visible}
@@ -362,9 +370,8 @@ function ArchiveRows({
                 <span className="vault-copy">
                   <span>
                     <b>{label}</b>
-                    {isNew ? (
-                      <small className="unread">새 결산</small>
-                    ) : !annual && art ? (
+                    {isNew ? <small className="unread">새 결산</small> : null}
+                    {!annual && art ? (
                       <small className="vault-stage">{art.art.stage}단계</small>
                     ) : null}
                   </span>

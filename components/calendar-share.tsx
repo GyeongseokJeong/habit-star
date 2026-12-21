@@ -13,12 +13,14 @@ import {
 } from "@/lib/constellation/starlight-png";
 
 export type CalendarExport = {
+  online?: boolean;
   nativeSave?: NativeStarlightSave;
   nativeShare?: (png: Blob, filename: string) => Promise<void>;
 };
 export function CalendarShare({
   data,
   cache,
+  online,
   nativeSave,
   nativeShare,
   children,
@@ -176,7 +178,12 @@ export function CalendarShare({
           </button>
         )}
       </div>
-      <p role="status">{message}</p>
+      <p role="status">
+        {message ||
+          (online === false && blob
+            ? "오프라인에서도 이미지를 저장할 수 있어요."
+            : "")}
+      </p>
     </section>
   );
 }

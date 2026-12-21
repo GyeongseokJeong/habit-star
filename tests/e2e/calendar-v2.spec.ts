@@ -12,10 +12,11 @@ async function seed(
   page: Page,
   width: number,
   clock = "2026-12-20T12:00:00+09:00",
+  theme = "dark",
 ) {
   await page.setViewportSize({ width, height: 840 });
   await page.clock.setFixedTime(new Date(clock));
-  await page.addInitScript(() => {
+  await page.addInitScript((theme) => {
     const habits = Array.from({ length: 13 }, (_, i) => ({
       id: "id-" + i,
       title:
@@ -33,7 +34,7 @@ async function seed(
     }));
     localStorage.setItem("byeolharu_v1_day", "2026-12-20");
     localStorage.setItem("byeolharu_v1_habits", JSON.stringify(habits));
-    localStorage.setItem("byeolharu_v3_theme_mode", "dark");
+    localStorage.setItem("byeolharu_v3_theme_mode", theme);
     localStorage.setItem(
       "byeolharu_v1_history",
       JSON.stringify(
@@ -45,7 +46,7 @@ async function seed(
         ),
       ),
     );
-  });
+  }, theme);
   await openHome(page);
   await calendar(page);
 }
@@ -122,6 +123,16 @@ test("download a 4:5 aggregate PNG without titles or memos", async ({
   const dialog = page.getByRole("dialog", { name: "결산 카드 확대" });
   await dialog.getByRole("button", { name: "확대", exact: true }).click();
   await expect(dialog).toContainText("150%");
+  const area = dialog.locator(".rec-gesture");
+  await expect(area.locator("img")).toHaveJSProperty("complete", true);
+  await area.press("ArrowRight");
+  await area.press("ArrowDown");
+  await expect(area.locator("img")).toHaveAttribute(
+    "style",
+    /translate\(-48px,\s*-48px\)/,
+  );
+  await area.press("Home");
+  await expect(dialog).toContainText("100%");
   await page.keyboard.press("Escape");
   await expect(enlarge).toBeFocused();
   const download = page.waitForEvent("download");
@@ -558,4 +569,68 @@ test("returning in March still offers last year without empty February", async (
   await page.locator("#rec-2026").click();
   await page.locator("#rec-back").click();
   await expect(page.locator(".rec-entry")).toHaveCount(0);
+  await page.locator("#rec-browse").click();
+  await page.locator(".vault-tabs button").first().click();
+  await expect(page.locator(".vault-year h2")).toHaveText("2026년");
+  await expect(page.locator("#rec-2026-12")).toBeVisible();
+});
+
+test("empty archive explains the next record boundary without offering open periods", async ({
+  page,
+}) => {
+  await seed(page, 320);
+  await page.locator("#rec-browse").click();
+  await expect(page.locator(".vault-empty")).toContainText(
+    "12월의 실천 기록은",
+  );
+  await expect(page.locator(".vault-empty")).toContainText("1월 1일 오전 5시");
+  await expect(page.locator(".vault-record")).toHaveCount(0);
+  await page.locator(".vault-tabs button").last().click();
+  await expect(page.locator(".vault-empty")).toContainText(
+    "올해의 실천 기록은",
+  );
+  await expect(page.locator(".vault-record")).toHaveCount(0);
+});
+
+test("small light preview saves offline and enlarged archive rows fit both tabs", async ({
+  page,
+}, info) => {
+  await page.emulateMedia({ reducedMotion: "reduce", colorScheme: "light" });
+  await seed(page, 320, "2027-01-01T05:01:00+09:00", "light");
+  await page.setViewportSize({ width: 320, height: 640 });
+  await expect(page.locator(".byeolharu")).not.toHaveClass(/dark/);
+  await page.getByRole("button", { name: "12월 결산 보기" }).click();
+  await page.getByRole("button", { name: "결산 카드 만들기" }).click();
+  const save = page.getByRole("button", { name: "이미지 저장" });
+  await expect(save).toBeEnabled();
+  await page.context().setOffline(true);
+  await expect(page.locator(".cal-share")).toContainText("오프라인에서도");
+  await expect(save).toBeInViewport({ ratio: 1 });
+  const download = page.waitForEvent("download");
+  await save.click();
+  expect((await download).suggestedFilename()).toContain("2026-12");
+  await page.context().setOffline(false);
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await page.locator("#rec-browse").click();
+  await page.addStyleTag({ content: "html{font-size: 150% !important}" });
+  for (const width of [320, 390, 430]) {
+    await page.setViewportSize({ width, height: 640 });
+    for (const index of [1, 0]) {
+      await page.locator(".vault-tabs button").nth(index).click();
+      const row = page.locator(".vault-record").first();
+      await expect(row).toBeVisible();
+      expect(
+        await row.evaluate(
+          (el) =>
+            el.scrollWidth <= el.clientWidth &&
+            document.documentElement.scrollWidth <= innerWidth,
+        ),
+      ).toBe(true);
+      if (width === 320)
+        await page.screenshot({
+          path: info.outputPath("large-" + index + ".png"),
+        });
+    }
+  }
 });

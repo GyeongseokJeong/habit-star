@@ -20,7 +20,7 @@ import { AccountSectionTitle } from "./account-design";
 import { accountFeedbackTone } from "./account-feedback-tone";
 import { recordStorageView, type StorageTone } from "@/lib/habits/record-storage-view";
 import { ConfirmDialog } from "@/components/confirm-dialog";
-import { StarlightLoading, StarlightSyncProgress } from "@/components/starlight-loading";
+import { StarlightLoading, StarlightSyncProgress, WaitingStar } from "@/components/starlight-loading";
 import { startupLoadingView } from "@/lib/habits/starlight-loading";
 import { useReminderPermissionGuide } from "@/components/reminder-permission-dialog";
 import type { ThemePreference } from "@/lib/theme-preference";
@@ -145,6 +145,7 @@ export function AccountPanel({
   const [showImportReceipt, setShowImportReceipt] = useState(false);
   const observedReceipt = useRef(app.snapshot?.state.importReceipt?.verifiedAt ?? null);
   const [backupBusy, setBackupBusy] = useState(false);
+  const [reading, setReading] = useState<{ loaded: number; total: number } | null>(null);
   const [pendingRestore, setPendingRestore] = useState<{
     content: string;
     scope: string;
@@ -319,7 +320,16 @@ export function AccountPanel({
           throw Error("25MB 이하의 별하루 JSON 백업 파일을 선택해주세요.");
         }
       }
-      const content = await file.text();
+      const content = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onprogress = ({ lengthComputable, loaded, total }) => {
+          if (lengthComputable && total > 0) setReading({ loaded, total });
+        };
+        reader.onabort = reader.onerror = () => reject(Error("백업 파일을 읽지 못했어요."));
+        reader.onload = () => resolve(String(reader.result));
+        reader.readAsText(file, "UTF-8");
+      });
+      setReading(null);
       if (nativeBackup) {
         // Validate the complete JSON, account scope, and record counts before
         // displaying a confirmation. Do not restore during file selection.
@@ -333,6 +343,7 @@ export function AccountPanel({
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "복원 실패");
     } finally {
+      setReading(null);
       setBackupBusy(false);
     }
   };
@@ -543,7 +554,7 @@ export function AccountPanel({
           <AccountSectionTitle className="account-section-title">백업 및 복원</AccountSectionTitle>
           <div className="account-ui-card account-action-group">
           <button type="button" className="account-action-row" disabled={backupBusy || app.busy || workingAction !== null || !app.snapshot} aria-busy={workingAction === "backup"} onClick={() => void runOnce("backup", exportBackup)}>
-            <Download size={18} /><span>{workingAction === "backup" ? "백업 준비 중…" : nativeBackup ? "기록 백업 파일 내보내기" : "기록 백업 내려받기"}</span><ChevronRight size={16} />
+            {workingAction === "backup" ? <WaitingStar label="기록 백업 준비 중" /> : <Download size={18} />}<span>{workingAction === "backup" ? "백업 준비 중…" : nativeBackup ? "기록 백업 파일 내보내기" : "기록 백업 내려받기"}</span><ChevronRight size={16} />
           </button>
           {app.legacyBackupAvailable && (
             <div className="account-restore-details">
@@ -564,7 +575,16 @@ export function AccountPanel({
                 e.target.value = "";
               }} />
             </label>
-            {(backupBusy || workingAction === "restore") && <p role="status">백업 파일을 확인하고 있어요…</p>}
+            {reading ? (
+              <div className="backup-wait">
+                <span>백업 파일 읽는 중 · {Math.floor(100 * reading.loaded / reading.total)}%</span>
+                <progress value={reading.loaded} max={reading.total} aria-label="백업 파일 읽기" />
+              </div>
+            ) : (backupBusy && workingAction !== "backup" || workingAction === "restore") && (
+              <div className="backup-wait"><WaitingStar label="복원 준비 중" />
+                <span role="status">{workingAction === "restore" ? "백업을 복원하고 있어요" : "백업 파일을 확인하고 있어요"}</span>
+              </div>
+            )}
           </details>
           </div>
           {!!state?.migration?.issues.length && (

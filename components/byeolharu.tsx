@@ -2332,7 +2332,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
         ) : recap && app.snapshot ? (
           <RecapPage cache={recapCache} key={scope+":"+recap} period={recap} scope={scope}
             today={today} history={allHistory} book={book}
-            source={{state:app.snapshot.state,growth,nativeSave,nativeShare}}
+            source={{state:app.snapshot.state,growth,nativeSave,nativeShare,online:app.online}}
             restoreDetails={!!timelineReturn.current}
             onBack={backRecap} onOpen={openRecap} timelineIds={timelineIds}
             onHabitTimeline={openTimeline} onTimelinePicker={()=>openTimeline()}
