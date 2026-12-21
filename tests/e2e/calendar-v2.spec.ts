@@ -444,6 +444,36 @@ test("all annual month controls keep 44px targets on mobile", async ({
   }
 });
 
+test("annual artwork stays visible after a narrow selector remount", async ({
+  page,
+}) => {
+  await seed(page, 320, "2027-01-01T09:00:00+09:00");
+  await seedConstellationPoints(page, 12, ["whale", "worldtree"]);
+  await calendar(page);
+  await page.getByRole("button", { name: "2026년 연간 결산 보기" }).click();
+  await page.getByRole("button", { name: "결산 카드 만들기" }).click();
+  const strip = page.locator(".rec-options");
+  const options = strip.getByRole("button");
+  await expect(options).toHaveCount(3);
+  const last = options.last();
+  const before = await strip.evaluate((el) => {
+    el.scrollLeft = el.scrollWidth;
+    return el.scrollLeft;
+  });
+  expect(before).toBeGreaterThan(0);
+  await last.click();
+  await expect(last).toHaveAttribute("aria-pressed", "true");
+  await expect(last).toBeFocused();
+  await expect(last).toBeInViewport({ ratio: 1 });
+  expect(await strip.evaluate((el) => el.scrollLeft)).toBe(before);
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Enter");
+  await expect(options.nth(1)).toHaveAttribute("aria-pressed", "true");
+  await expect(options.nth(1)).toBeFocused();
+  await expect(options.nth(1)).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole("button", { name: "이미지 저장" })).toBeEnabled();
+});
+
 test("annual artwork selection changes only the card, and a missing seasonal layer can be retried", async ({
   page,
 }, info) => {

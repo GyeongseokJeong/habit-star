@@ -6,7 +6,7 @@ import {
   lastYear,
   type CalendarReturn,
 } from "./recap-preferences";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
   Check,
@@ -352,6 +352,29 @@ export function RecapPage({
   const [expanded, setExpanded] = useState(restoreDetails);
   const [preview, setPreview] = useState(false);
   const [chosen, choose] = useState("");
+  const options = useRef<HTMLDivElement>(null);
+  const pendingScroll = useRef<number | null>(null);
+
+  // Changing the PNG remounts CalendarShare. Restore only the horizontal
+  // strip before paint, accounting for the check mark moving between buttons.
+  useLayoutEffect(() => {
+    const left = pendingScroll.current;
+    pendingScroll.current = null;
+    const strip = options.current;
+    if (left === null || !strip) return;
+    const selected = strip.querySelector<HTMLButtonElement>(
+      '[aria-pressed="true"]',
+    );
+    if (!selected) return;
+    strip.scrollLeft = left;
+    const bounds = strip.getBoundingClientRect();
+    const button = selected.getBoundingClientRect();
+    if (button.left < bounds.left)
+      strip.scrollLeft -= Math.ceil(bounds.left - button.left);
+    else if (button.right > bounds.right)
+      strip.scrollLeft += Math.ceil(button.right - bounds.right);
+    selected.focus({ preventScroll: true });
+  }, [chosen]);
   const key = seenKey(scope, period);
   const [first, setFirst] = useState(() => !seen(key));
   const year = useMemo(
@@ -428,20 +451,15 @@ export function RecapPage({
           {year && items.length > 1 && (
             <fieldset>
               <legend>카드에 담을 별자리</legend>
-              <div className="rec-options">
+              <div ref={options} className="rec-options">
                 {items.map((item) => (
                   <button
                     key={item.id}
                     aria-pressed={art.id === item.id}
                     onClick={() => {
+                      if (art.id === item.id) return;
+                      pendingScroll.current = options.current?.scrollLeft ?? 0;
                       choose(item.id);
-                      requestAnimationFrame(() =>
-                        document
-                          .querySelector<HTMLButtonElement>(
-                            '.rec-options [aria-pressed="true"]',
-                          )
-                          ?.focus({ preventScroll: true }),
-                      );
                     }}
                   >
                     <Avatar item={item} />
