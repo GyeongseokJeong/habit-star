@@ -85,20 +85,35 @@ test("selected month updates inline, preserves archived history, and does not sh
   await page.locator("#tab-matrix").click();
   await openRecap(page);
   await expect(page.getByRole("region", { name: "11월의 발자취" })).toContainText("총 8회 실천");
-  await page.getByRole("button", { name: "이전 달" }).click();
-  await openRecap(page);
+  async function changeMonth(direction: "이전 달" | "다음 달", month: number) {
+    // Observe the first commit, not just the state after a delayed close.
+    const transition = await page.locator(".cal-month h3").evaluateHandle((heading) => {
+      const state = { open: null as boolean | null };
+      const observer = new MutationObserver(() => {
+        observer.disconnect();
+        state.open = !!document.querySelector(".cal-recap[open]");
+      });
+      observer.observe(heading, { childList: true, subtree: true, characterData: true });
+      return state;
+    });
+    await page.getByRole("button", { name: direction }).click();
+    await expect(page.locator(".cal-month h3")).toHaveText(`2026년 ${month}월`);
+    expect(await transition.evaluate((state) => state.open)).toBe(false);
+    await transition.dispose();
+    await expect(page.locator(".cal-recap")).toHaveCount(0);
+    await openRecap(page);
+  }
+  await changeMonth("이전 달", 10);
   const october = page.getByRole("region", { name: "10월의 발자취" });
   await expect(october).toContainText("총 1회 실천");
   await expect(october.getByRole("listitem")).toContainText("지난달의 습관");
   await expect(october.locator(".monthly-footprint-other")).toHaveCount(0);
-  await page.getByRole("button", { name: "이전 달" }).click();
-  await openRecap(page);
+  await changeMonth("이전 달", 9);
   await expect(page.getByRole("region", { name: "9월의 발자취" })).toContainText("총 0회 실천");
   await expect(page.getByRole("region", { name: "9월의 발자취" })).toContainText("아직 실천 기록이 없어요.");
-  await page.getByRole("button", { name: "다음 달" }).click();
-  await openRecap(page);
-  await page.getByRole("button", { name: "다음 달" }).click();
-  await openRecap(page);
+  await changeMonth("다음 달", 10);
+  await expect(october).toContainText("총 1회 실천");
+  await changeMonth("다음 달", 11);
   await expect(page.getByRole("region", { name: "11월의 발자취" })).toContainText("총 8회 실천");
   await expect(page.getByRole("button", { name: "다음 달" })).toBeDisabled();
   await expect(page.locator(".weekday span").first()).toHaveText("월");
