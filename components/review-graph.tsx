@@ -6,9 +6,11 @@ export const weekday = (d: string) =>
   "일월화수목금토"[new Date(d + "T12:00Z").getUTCDay()];
 export function ReviewGraph({
   range,
+  caption,
   selected,
   select,
 }: {
+  caption: string;
   range: ReturnType<typeof dailyRange>;
   selected: string;
   select: (day: string) => void;
@@ -21,9 +23,7 @@ export function ReviewGraph({
     <div className="rv-row rv-graph">
       <div aria-live="polite">
         <b>
-          {current
-            ? shortDate(selected) + " " + weekday(selected)
-            : "전체 달성률"}
+          {current ? shortDate(selected) + " " + weekday(selected) : caption}
         </b>
         <small>
           {total
@@ -68,6 +68,7 @@ export function ReviewGraph({
               ),
             ),
           );
+          if (columns[i].future) return;
           if (drag.current.day !== columns[i].day) {
             drag.current.day = columns[i].day;
             navigator.vibrate?.(8);
@@ -75,22 +76,28 @@ export function ReviewGraph({
           select(columns[i].day);
         }}
         onPointerUp={() => {
-          if (!drag.current.moved)
+          if (
+            !drag.current.moved &&
+            !columns.find((c) => c.day === drag.current.day)?.future
+          )
             select(drag.current.day === selected ? "" : drag.current.day);
         }}
       >
         {columns.map((c) => (
           <button
             key={c.day}
+            disabled={c.future}
             aria-pressed={selected === c.day}
             aria-label={
               shortDate(c.day) +
               " " +
-              (c.scheduledCount
-                ? c.completedCount + "/" + c.scheduledCount
-                : c.state === "rest"
-                  ? "예정 없음"
-                  : "미기록")
+              (c.future
+                ? "예정"
+                : c.scheduledCount
+                  ? c.completedCount + "/" + c.scheduledCount
+                  : c.state === "rest"
+                    ? "예정 없음"
+                    : "미기록")
             }
             onClick={(e) => {
               if (e.detail === 0) select(selected === c.day ? "" : c.day);
@@ -99,7 +106,11 @@ export function ReviewGraph({
             <span className="rv-track">
               <i style={{ height: c.percent + "%" }} />
             </span>
-            <small>{weekday(c.day)}</small>
+            <small>
+              {weekday(c.day)}
+              <br />
+              {Number(c.day.slice(-2))}
+            </small>
           </button>
         ))}
       </div>

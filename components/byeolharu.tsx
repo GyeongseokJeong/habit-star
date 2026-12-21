@@ -1372,6 +1372,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
   function pin(id:string){
     const ids=pins.includes(id)?pins.filter(v=>v!==id):[id,...pins];
     setPinList({scope,ids});
+    showToast(pins.includes(id)?"상단 고정을 해제했어요.":"상단에 고정했어요.");
     try{localStorage.setItem("review-pins:"+scope,JSON.stringify(ids))}catch{}
   }
   const [reflectionOpen, setReflectionOpen] = useState(false);
@@ -2447,7 +2448,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
           <RecapArchive navigation={reviewNav("보관함")} view={vault} change={browse} back={lastReview.current?.tab==="보관함"?exitReview:backRecap} onOpen={openRecap}
             scope={scope} today={today} history={allHistory} book={book} source={{state:app.snapshot.state,growth}}/>
         ) : reflectionOpen && app.snapshot && today ? (
-          <HabitReview key={scope+today} nav={reviewNav("습관")} book={book} history={allHistory}
+          <HabitReview comparison={reviewOrigin==="overview"||reviewOrigin==="notice"} key={scope+today} nav={reviewNav("습관")} book={book} history={allHistory}
             habits={visibleHabits} initial={inspection} pins={pins} pin={pin}
             context={{state:app.snapshot.state,member:!!app.user,today,points:collectionGrowth.pointsByCollection,save:saveWeeklyRecord,correct:app.correctDaily}}
             confirm={()=>{welcome.mark();openWeekly({type:"confirm"})}}
@@ -2955,7 +2956,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
         </Modal>
       )}
       {reviewHelp && <Modal title="돌아보기 안내" onClose={()=>setReviewHelp(false)}>
-        <p>습관에서 지난 7일과 최근 4주를 살펴보세요. 오늘과 어제의 기록만 수정할 수 있어요.</p>
+        <p>월요일 오전 5시부터 새 주가 시작돼요. 달성률에는 기록이 있는 날의 예정된 습관만 포함돼요. 오늘과 어제의 기록만 수정할 수 있어요.</p>
         <p>월간·연간 결산은 다음 달 또는 다음 해 2일 오전 5시에 보관함에서 열려요.</p>
       </Modal>}
       {calendarHelp && <Modal title="달력 보는 법" onClose={()=>setCalendarHelp(false)}>

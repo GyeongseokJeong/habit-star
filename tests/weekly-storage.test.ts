@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { reviewRows } from "@/lib/habits/review";
 import { LocalRepository } from "@/lib/habits/repository";
 import { canConfirm, WeeklyBook, type WeeklyCommand } from "@/lib/habits/weekly";
 import { addCalendarDays } from "@/lib/habits/record-day";
@@ -722,4 +723,23 @@ it("keeps an offline correction and its dated owner together across the cutoff a
   } finally {
     member.close();
   }
+});
+
+it("retains archived limits in last week's history without offering confirmation", async () => {
+  const archived = crypto.randomUUID();
+  const active = crypto.randomUUID();
+  await make(archived, limit);
+  await make(active, limit);
+  await repo.weekly(add(archived), start);
+  setDay(next);
+  await repo.weekly({ type: "archive", habit: archived }, next);
+  const book = await read();
+  const prior = reviewRows([], book, next, [], start);
+  expect(prior.weekly.find((w) => w.id === archived)?.week.count).toBe(1);
+  expect(prior.pending).toEqual(new Set([active]));
+  expect(reviewRows([], book, next, []).pending).toEqual(prior.pending);
+  await repo.weekly({ type: "archive", habit: active }, next);
+  const history = reviewRows([], await read(), next, [], start);
+  expect(history.weekly).toHaveLength(2);
+  expect(history.pending.size).toBe(0);
 });

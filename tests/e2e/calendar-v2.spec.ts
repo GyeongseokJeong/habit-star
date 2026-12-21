@@ -242,6 +242,7 @@ test("goal and limit observations, then four-week review back to filtered calend
   await page.reload();
   await calendar(page);
   await page.locator("#cal-review").click();
+  await page.getByText("최근 4주 비교 ›").click();
   await expect(page.locator(".rv-week.rv-dates small")).toHaveCount(5);
   await page.getByLabel("러닝 상세").click();
   await page.getByRole("button",{name:"달력에서 보기"}).click();
