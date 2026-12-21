@@ -4,6 +4,8 @@ import {
   type RecapCard,
 } from "@/lib/constellation/recap-card";
 
+import { RecapSky } from "./recap-sky";
+import { revealDuration } from "@/lib/constellation/recap-motion";
 import { useEffect, useRef, useState } from "react";
 import { Download, Share2 } from "lucide-react";
 import {
@@ -27,6 +29,7 @@ export function CalendarShare({
   const [blob, setBlob] = useState<Blob | null>(null);
   const [message, setMessage] = useState("");
   const [attempt, retry] = useState(0);
+  const [duration, reveal] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const { period, points, total, days } = data;
   const season = seasonFor(period);
@@ -37,15 +40,28 @@ export function CalendarShare({
   useEffect(() => {
     if (!canvas.current) return;
     let active = true;
+    let timer: number | undefined;
+    const start = performance.now();
     paintRecap(canvas.current, initial.current)
       .then((png) => {
-        if (active) setBlob(png);
+        if (!active) return;
+        const ms = revealDuration(
+          performance.now() - start,
+          matchMedia("(prefers-reduced-motion: reduce)").matches,
+        );
+        if (!ms) {
+          setBlob(png);
+          return;
+        }
+        reveal(ms);
+        timer = window.setTimeout(() => setBlob(png), ms);
       })
       .catch(() => {
         if (active) setMessage("카드를 만들지 못했어요.");
       });
     return () => {
       active = false;
+      clearTimeout(timer);
     };
   }, [attempt]);
   const file =
@@ -87,17 +103,30 @@ export function CalendarShare({
   }
   return (
     <section className="cal-share">
-      {!blob && !message && <p role="status">카드를 만들고 있어요…</p>}
-      <canvas
-        hidden={!blob}
-        ref={canvas}
-        width={STARLIGHT_PNG_WIDTH}
-        height={STARLIGHT_PNG_HEIGHT}
-        role="img"
-        aria-label={
-          period + " 별빛 " + points + "점, " + days + "일 " + total + "회 실천"
-        }
-      />
+      <div className="rec-stage" aria-busy={!blob && !message}>
+        <canvas
+          aria-hidden={!blob}
+          ref={canvas}
+          width={STARLIGHT_PNG_WIDTH}
+          height={STARLIGHT_PNG_HEIGHT}
+          role="img"
+          aria-label={
+            period +
+            " 별빛 " +
+            points +
+            "점, " +
+            days +
+            "일 " +
+            total +
+            "회 실천"
+          }
+        />
+        {!blob && (
+          <RecapSky period={period} duration={duration}>
+            {message || undefined}
+          </RecapSky>
+        )}
+      </div>
       {!blob && message && (
         <button
           onClick={() => {

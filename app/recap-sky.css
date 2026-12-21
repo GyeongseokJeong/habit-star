@@ -1,0 +1,117 @@
+.rec-stage {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  width: min(100%, 420px, max(225px, calc((100svh - 340px) * 0.8)));
+  aspect-ratio: 4/5;
+  border-radius: 18px;
+  margin: auto;
+  background: #101531;
+  color: #fff;
+  box-shadow: 0 0 0 1px var(--line);
+}
+.rec-page .cal-share .rec-stage canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: none;
+}
+.rec-sky {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(ellipse 68% 17% at 48% 91%, #aa7e9666, transparent),
+    linear-gradient(154deg, transparent 30%, #a593f527 38%, transparent 46%),
+    radial-gradient(ellipse at 85% 32%, #663b9855, transparent 54%),
+    linear-gradient(#0e142f, #20264e 45%, #1c1d3d 76%, #49385d);
+}
+.rec-sky > svg {
+  width: 100%;
+  height: 100%;
+}
+.rec-links {
+  transform-origin: 180px 181px;
+  animation:
+    rec-connect 0.14s 0.7s both,
+    rec-pulse 0.38s 1.6s,
+    rec-breathe 2.6s 2s ease-in-out infinite alternate;
+}
+.rec-thread {
+  stroke-dasharray: 1;
+  animation: rec-join 0.9s 0.7s cubic-bezier(0.34, 0.42, 0.67, 1) both;
+}
+.rec-spark {
+  filter: drop-shadow(0 0 4px #ffd990) drop-shadow(0 0 9px #ffc878a0);
+  animation: rec-connect 0.16s both;
+}
+.rec-sky-caption {
+  position: absolute;
+  top: 62%;
+  width: 94%;
+  font-size: clamp(14px, 4vw, 17px);
+  font-weight: 600;
+  animation: rec-connect 0.16s 0.7s both;
+}
+.rec-sky[data-out] {
+  animation: rec-fade var(--exit) ease-in both;
+  pointer-events: none;
+}
+.rec-sky[data-out] .rec-sky-caption {
+  animation: rec-fade 0.1s both;
+}
+.rec-sky[data-out="108"] .rec-links,
+.rec-sky[data-out="108"] .rec-sky-caption {
+  visibility: hidden;
+}
+.rec-sky:is([data-out="172"], [data-out="260"]) .rec-links {
+  transition: transform calc(var(--exit) * 0.74) ease-in-out;
+  transform: scale(0.09);
+}
+.rec-sky[data-paused="true"],
+.rec-sky[data-paused="true"] * {
+  animation-play-state: paused !important;
+}
+@keyframes rec-connect {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes rec-fade {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes rec-join {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes rec-pulse {
+  50% {
+    filter: brightness(1.26);
+  }
+}
+@keyframes rec-breathe {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.71;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rec-sky,
+  .rec-sky * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
