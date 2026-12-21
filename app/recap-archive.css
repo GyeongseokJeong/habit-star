@@ -1,0 +1,123 @@
+.rec-vault {
+  margin-top: 12px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  border-radius: 17px;
+  overflow: hidden;
+  color: var(--ink);
+}
+.vault-top,
+.vault-year,
+.vault-tabs,
+.rec-vault button,
+.rec-archive button {
+  display: flex;
+  align-items: center;
+}
+.vault-top button,
+.vault-year button,
+.vault-tabs button {
+  min-width: 44px;
+  min-height: 44px;
+  justify-content: center;
+  color: inherit;
+  font-size: 14px;
+}
+.vault-top #rec-browse {
+  flex: 1;
+  justify-content: flex-start;
+  gap: 10px;
+  text-align: left;
+  padding: 10px 15px;
+  min-height: 64px;
+  font-weight: 650;
+  font-size: 15px;
+}
+#rec-browse > svg:first-child {
+  color: var(--accent);
+  flex: none;
+}
+#rec-browse > svg:last-child {
+  margin-left: auto;
+  color: var(--muted);
+}
+#rec-browse small {
+  display: block;
+  margin-top: 3px;
+  font-weight: 450;
+  color: var(--body);
+  font-size: 13px;
+}
+.rec-vault i,
+.vault-tabs i {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin: 0 0 6px 5px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.rec-vault.expanded {
+  background: linear-gradient(
+    118deg,
+    var(--surface),
+    color-mix(in srgb, var(--selection-bg) 20%, var(--surface))
+  );
+}
+.expanded .vault-top #rec-browse {
+  min-height: 48px;
+}
+.byeolharu .rec-vault .rec-entry {
+  min-height: 46px;
+  margin: 0 14px;
+  padding: 8px 2px;
+  border: 0;
+  border-top: 1px solid var(--line);
+  width: calc(100% - 28px);
+  background: transparent;
+  border-radius: 0;
+  text-align: left;
+}
+.rec-vault .rec-entry:first-of-type {
+  color: var(--accent);
+}
+.rec-vault button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -3px;
+}
+.vault-tabs {
+  background: var(--control-bg);
+  padding: 4px;
+  gap: 4px;
+  border-radius: 15px;
+}
+.vault-tabs button {
+  flex: 1;
+  font-weight: 600;
+  border-radius: 11px;
+  color: var(--muted);
+}
+.vault-tabs button[aria-pressed="true"] {
+  background: var(--selection-bg);
+  color: var(--selection-fg);
+}
+.vault-year h2 {
+  font-size: 17px;
+  margin-right: auto;
+  font-weight: 650;
+}
+.vault-year button:disabled {
+  opacity: 0.3;
+}
+.vault-empty {
+  text-align: center;
+  padding: 32px 12px;
+  color: var(--body);
+}
+.vault-record {
+  width: 100%;
+  min-height: 64px;
+  border-bottom: 1px solid var(--line);
+  color: inherit;
+  justify-content: space-between;
+}

@@ -556,3 +556,23 @@ test("slow PNG retries independently and a completed card is reused", async ({
   await expect(save).toBeEnabled();
   await expect(page.locator("body")).toHaveAttribute("data-count", "2");
 });
+
+test("the archive remains reachable when arrivals are collapsed", async ({
+  page,
+}) => {
+  await seed(page, 320, "2027-01-01T05:05:00+09:00");
+  await page.getByRole("button", { name: "보관함 접기" }).click();
+  await expect(page.locator(".rec-entry")).toHaveCount(0);
+  await page.locator("#rec-browse").click();
+  await expect(
+    page.getByRole("heading", { name: "별빛 보관함" }),
+  ).toBeVisible();
+  await page.locator(".vault-tabs button").first().click();
+  const row = page.locator("#rec-2026-12");
+  await row.click();
+  await expect(page.locator(".rec-art")).toContainText("12월의 별빛");
+  await page.keyboard.press("Escape");
+  await expect(row).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#rec-browse")).toBeFocused();
+});

@@ -1,3 +1,5 @@
+import { ArchiveEntrance, type Browse } from "./recap-archive";
+import { seen, seenKey, sessionSeen } from "./recap-preferences";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
@@ -34,16 +36,6 @@ type Common = {
 type Art = ReturnType<typeof calendarGrowth>["items"][number];
 type Year = NonNullable<ReturnType<typeof annualSummary>>;
 const monthName = (s: string) => Number(s.slice(-2)) + "월";
-const seenKey = (scope: string, period: string) =>
-  "byeolharu_recap_seen_v1:" + scope + ":" + period;
-const sessionSeen = new Set<string>();
-function seen(key: string) {
-  try {
-    return sessionSeen.has(key) || localStorage.getItem(key) === "1";
-  } catch {
-    return sessionSeen.has(key);
-  }
-}
 function hasPoints(source: RecapSource, period: string) {
   return source.growth.days.some(
     (d) => d.points > 0 && d.day.startsWith(period + "-"),
@@ -52,6 +44,7 @@ function hasPoints(source: RecapSource, period: string) {
 
 export function RecapEntries({
   scope,
+  browse,
   month,
   today,
   source,
@@ -59,7 +52,7 @@ export function RecapEntries({
   history,
   book,
   onOpen,
-}: Common & { month: string; stats: CalendarSummary }) {
+}: Common & { browse: Browse; month: string; stats: CalendarSummary }) {
   const current = today.slice(0, 7) === month;
   const target = current ? previousMonth(month) : month;
   const year = target.slice(0, 4);
@@ -83,26 +76,15 @@ export function RecapEntries({
     [showYear, source.growth, year, history, book, today],
   );
   return (
-    <>
-      {[eligible ? target : null, annual ? year : null].map(
-        (period) =>
-          period && (
-            <button
-              className="rec-entry"
-              id={"rec-" + period}
-              key={period}
-              onClick={() => onOpen(period)}
-            >
-              <Sparkles size={17} className="gold" />
-              {period.length === 4
-                ? period + "년 연간"
-                : monthName(period)}{" "}
-              결산 보기
-              <ChevronRight size={16} />
-            </button>
-          ),
-      )}
-    </>
+    <ArchiveEntrance
+      key={scope + month}
+      scope={scope}
+      today={today}
+      month={month}
+      browse={browse}
+      onOpen={onOpen}
+      entries={[...(annual ? [year] : []), ...(eligible ? [target] : [])]}
+    />
   );
 }
 
