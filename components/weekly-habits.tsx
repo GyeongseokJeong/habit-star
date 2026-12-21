@@ -65,7 +65,7 @@ function homeWeekStatus(w: Week) {
 }
 
 export function WeeklySection({
-  pins, inspect,
+  pins, inspect, folded, fold,
   today,
   book,
   open,
@@ -74,8 +74,8 @@ export function WeeklySection({
   compact,
   notify,
   returnFocus,
-}: Actions & { pins:string[];inspect:(id:string)=>void; group: string; compact: boolean; notify: Notify; returnFocus: Ref<(habit: string) => void> }) {
-  const [folded,fold]=useState(false);
+}: Actions & { folded:boolean;fold:(value:boolean)=>void; pins:string[];inspect:(id:string)=>void; group: string; compact: boolean; notify: Notify; returnFocus: Ref<(habit: string) => void> }) {
+
   const descriptionPrefix = useId();
   const start = weekStart(today);
   const rank=(id:string)=>pins.includes(id)?pins.indexOf(id):pins.length;

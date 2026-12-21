@@ -49,6 +49,7 @@ test("C3 reflection entry for insufficient history returns directly to today's a
   await openHome(page);
   await expect(page.getByRole("button", { name: "새 습관 추가", exact: true })).toBeEnabled();
   await page.locator("#home-review").click();
+  await page.locator("#tab-matrix").click();
   await page.getByRole("tab", { name: "습관", exact: true }).click();
   await expect(page.getByText("홈에서 습관을 추가하면 이곳에 기록이 쌓여요.")).toBeVisible();
   await page.getByRole("button", { name: "홈으로 돌아가기" }).click();

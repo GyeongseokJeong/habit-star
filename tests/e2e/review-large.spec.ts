@@ -71,9 +71,9 @@ test("40 daily + 20 weekly: switch, search, pin, return, correct and reopen", as
   });
   await page.clock.setFixedTime(new Date("2026-12-21T12:00:00+09:00"));
   await page.reload();
-  await page.locator(".home-periods button").last().click();
+  await page.locator("#tab-all").click();
   await expect(page.locator(".wh-card")).toHaveCount(20);
-  await expect(page.locator(".normal-habit-list")).toHaveCount(0);
+  await expect(page.locator(".normal-habit-list")).toHaveCount(1);
   await expect(page.locator(".metrics")).toContainText("0 / 17");
   await page.locator("#home-review").click();
   await page.locator("#cal-review").click();

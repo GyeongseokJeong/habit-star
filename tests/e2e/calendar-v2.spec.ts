@@ -4,8 +4,7 @@ import { openHome } from "./fixtures/open-home";
 import { readFile } from "node:fs/promises";
 test.use({ timezoneId: "Asia/Seoul" });
 
-const calendar = (page: Page) =>
-  page.locator("#home-review").click();
+async function calendar(page:Page) { await page.locator("#home-review").click(); await page.locator("#tab-matrix").click(); }
 const choose = (page: Page) =>
   page.getByRole("button", { name: /습관 선택,/ }).click();
 async function seed(

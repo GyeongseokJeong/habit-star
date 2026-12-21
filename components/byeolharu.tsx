@@ -991,6 +991,20 @@ function HabitCard({
   );
 }
 
+function useHomeFold(scope:string, section:string) {
+  const key="home-fold:"+scope+":"+section;
+  const [value,update]=useState({key:"",folded:false});
+  useEffect(()=>{
+    try { update({key,folded:localStorage.getItem(key)==="1"}); }
+    catch { update({key,folded:false}); }
+  },[key]);
+  const change=useCallback((folded:boolean)=>{
+    update({key,folded});
+    try {localStorage.setItem(key,folded?"1":"0");} catch {}
+  },[key]);
+  return [value.key===key && value.folded,change] as const;
+}
+
 function MonthlyMatrix({
   scope, onRecap, browse, returned,
   month,
@@ -1389,18 +1403,18 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
   const startupTabResolved = useRef<string | null>(null);
   const tabChosenManually = useRef(false);
   const [recapNav,setRecapNav]=useState<{owner:string;periods:string[];scroll:number;vault?:ArchiveView}|null>(null);
-  const [weeklyPane,selectWeekly] = useState(false);
-  const [foldDaily, setFoldDaily] = useState(false);
+  const [foldDaily,setFoldDaily]=useHomeFold(scope,"daily");
+  const [foldWeek,setFoldWeek]=useHomeFold(scope,"weekly");
   // Explicit daily destinations must reveal the list. Back keeps the previous pane and fold.
   const openDailyHome = useCallback((tab: "all" | TimeGroup = "all") => {
     tabChosenManually.current = true;
     setReflectionOpen(false);
     setTimelineNav(null);
     setRecapNav(null);
-    selectWeekly(false);
+
     setFoldDaily(false);
     setActiveTab(tab);
-  }, []);
+  }, [setFoldDaily]);
   const handledReminderNavigation = useRef(0);
   useEffect(() => {
     if (!ready || !nativeReminderNavigation ||
@@ -1683,7 +1697,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
 
       tabChosenManually.current=true;
       if(inspection)exitReview();
-      else if(!reflectionOpen){selectWeekly(true);setActiveTab("all");}
+      else if(!reflectionOpen){setFoldWeek(false);setActiveTab("all");}
       showToast(meta.alarmPermissionDenied ? "습관을 저장했어요. 알림은 꺼져 있어요." : "습관을 저장했어요.");
     } else if (editing === "new") {
       const newHabit: Habit = {
@@ -1703,7 +1717,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
       // Preserve the existing return-to-All behavior. Explain rest days rather
       // than implying the newly created habit will appear in today's list.
       tabChosenManually.current = true;
-      selectWeekly(false);setFoldDaily(false);setActiveTab("all");
+      setFoldDaily(false);setActiveTab("all");
       const scheduledToday = app.snapshot?.day
         ? isScheduled(newHabit, app.snapshot.day)
         : true;
@@ -1755,12 +1769,8 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
   const [visited, setVisited] = useState(false);
   const homeOrigin = useRef<{tab:Tab; scroll:number}>({tab:"all",scroll:0});
   useEffect(()=>{
-    selectWeekly(false);
-    setFoldDaily(false);
     try { setVisited(localStorage.getItem("review-seen:"+scope)==="1"); } catch { setVisited(false); }
   },[scope]);
-  const splitHome = habits.length>0 && weeks.length>0 && habits.length+weeks.length>10;
-  const weeklyFocus = weeklyOnly || (splitHome && weeklyPane);
   const goalStats = summarizeGoals(weeks);
   const [reviewHelp,setReviewHelp]=useState(false);
   const lastReview=useRef<{owner:string;tab:ReviewTab} | null>(null);
@@ -1779,7 +1789,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
     setVisited(true);
     try { localStorage.setItem("review-seen:"+scope,"1"); } catch {}
     setActiveTab("matrix");
-    selectReview(lastReview.current?.owner===scope ? lastReview.current.tab : "달력");
+    selectReview("습관");
   }
   function exitReview() {
     setInspection(undefined);setReflectionOpen(false);setTimelineNav(null);setRecapNav(null);
@@ -1822,7 +1832,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
     requestAnimationFrame(()=>{window.scrollTo(0,0);document.getElementById("weekly-reflection-back")?.focus({preventScroll:true});});
   };
   const toWeek = () => {
-    selectWeekly(true);
+    setFoldWeek(false);
     tabChosenManually.current=true;
     setActiveTab("all");
     requestAnimationFrame(()=>document.getElementById("weekly-habits")?.scrollIntoView({block:"center"}));
@@ -2474,16 +2484,20 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
         {lockedTodayOwner && lockedTodayOwner!==collection.id &&
           <p className="growth-delay">{collection.label} · {closingDay?"오늘":"내일"} 오전 5시부터 적립</p>}
         <section className={compactView?"compact-metrics":"metrics"} aria-label="오늘의 통계">
-          {weeklyFocus ? <button className="metric wh-link" onClick={toWeek}>
-            <span className="metric-label">주간 목표</span>
-            <span className="metric-value">{goalStats.total ? goalStats.count+" / "+goalStats.total : "—"}</span>
-          </button> : <div className="metric completion-metric">
-            <div className="metric-label">일일 습관</div>
-            <div className="metric-value">{actualScheduledCount ? summary.completed+"/ "+actualScheduledCount : "—"}</div>
-          </div>}
-          <div className="metric"><div className="metric-label">연속 실천</div>
+          {!weeklyOnly && <button className="metric completion-metric wh-link" onClick={()=>{
+            openDailyHome();
+            requestAnimationFrame(()=>document.getElementById("daily-habits")?.scrollIntoView({block:"start"}));
+          }}>
+            <span className="metric-label">오늘 실천 ›</span>
+            <span className="metric-value">{actualScheduledCount ? summary.completed+"/ "+actualScheduledCount : "—"}</span>
+          </button>}
+          {weeks.length>0 && <button className="metric wh-link" onClick={toWeek}>
+            <span className="metric-label">{goalStats.total?"이번 주 목표":"이번 주 습관"} ›</span>
+            <span className="metric-value">{goalStats.total ? goalStats.count+" / "+goalStats.total : weeks.length+"개"}</span>
+          </button>}
+          {(weeklyOnly || !weeks.length) && <div className="metric"><div className="metric-label">연속 실천</div>
             <div className="metric-value">{streak}<span>일</span></div>
-          </div>
+          </div>}
         </section>
         </>}
         <div className="dashboard-layout">
@@ -2499,10 +2513,6 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
                 </button>
               </div>
             </div>}
-            {splitHome && activeTab!=="matrix" && <div className="home-periods">
-              <button aria-pressed={!weeklyFocus} onClick={()=>{selectWeekly(false);setFoldDaily(false)}}>오늘 <small>{scheduledHabits.length}</small></button>
-              <button aria-pressed={weeklyFocus} onClick={()=>selectWeekly(true)}>이번 주 <small>{weeks.length}</small></button>
-            </div>}
             {activeTab!=="matrix" && sampleHabits.length > 0 && (
               <div className="sample-cleanup-strip">
                 <span>예시 습관 {sampleHabits.length}개</span>
@@ -2511,14 +2521,13 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
                 </button>
               </div>
             )}
-            {activeTab!=="matrix" && !(splitHome && weeklyPane) && <div className="tabs" role="tablist" aria-label="시간대별 루틴">
+            {activeTab!=="matrix" && <div className="tabs" role="tablist" aria-label="시간대별 루틴">
               {(
                 [
                   { id: "all", label: "전체", Icon: LayoutGrid },
                   { id: "morning", label: "아침", Icon: Sunrise },
                   { id: "day", label: "낮", Icon: Sun },
                   { id: "night", label: "밤", Icon: Moon },
-                  { id: "anytime", label: "언제든", Icon: Clock3 },
                 ] as const
               ).map(({ id, label, Icon }) => (
                 <button
@@ -2535,14 +2544,13 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
                       "morning",
                       "day",
                       "night",
-                      "anytime",
                     ];
                     if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
                       e.preventDefault();
                       const next =
                         ids[
-                          (ids.indexOf(id) + (e.key === "ArrowRight" ? 1 : 4)) %
-                            5
+                          (ids.indexOf(id) + (e.key === "ArrowRight" ? 1 : ids.length - 1)) %
+                            ids.length
                         ];
                       tabChosenManually.current = true;
                       setActiveTab(next);
@@ -2570,14 +2578,14 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
             </div>}
             <div
               id="routine-panel"
-              role={splitHome && weeklyPane || activeTab==="matrix"?undefined:"tabpanel"}
-              aria-labelledby={splitHome && weeklyPane || activeTab==="matrix"?undefined:`tab-${activeTab}`}
+              role={activeTab==="matrix"?undefined:"tabpanel"}
+              aria-labelledby={activeTab==="matrix"?undefined:`tab-${activeTab}`}
             >
               {activeTab === "matrix" ? (
                 <>
                   <MonthlyMatrix returned={returned} browse={browse} scope={scope} onRecap={openRecap}
-                    key={scope} filter={calendarFilter} onFilter={c=>{setCalendarFilter(c);setReportOpen(false);}}
                     source={app.snapshot?{state:app.snapshot.state,growth,nativeSave,nativeShare}:null}
+                    key={scope} filter={calendarFilter} onFilter={c=>{setCalendarFilter(c);setReportOpen(false);}}
                     month={month} book={book} expanded={reportOpen} onExpand={setReportOpen}
                     onMonthChange={setMonth}
                     today={today}
@@ -2590,9 +2598,9 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
                 </>
               ) : (
                 <>
-                  {!weeklyFocus && habits.length>0 && <button className="home-fold" aria-expanded={!foldDaily} onClick={()=>setFoldDaily(!foldDaily)}>
+                  {!weeklyOnly && habits.length>0 && <button id="daily-habits" className="home-fold" aria-expanded={!foldDaily} onClick={()=>setFoldDaily(!foldDaily)}>
                     오늘 <small>{filtered.length}개</small><ChevronDown size={16}/></button>}
-                  {!weeklyFocus && (!foldDaily || !habits.length) && (compactView ? (
+                  {!weeklyOnly && (!foldDaily || !habits.length) && (compactView ? (
                     <div className="compact-habit-list" aria-label="간편 습관 목록">
                       {filtered.length === 0 && (
                         <p className="compact-all-done">{emptyRoutineTitle}{isRestDay ? " · 선택한 요일에 다시 만나요." : ""}</p>
@@ -2658,8 +2666,9 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
                       )}
                     </div>
                   ))}
-                  {(!splitHome || weeklyPane) && <WeeklySection pins={pins} inspect={id=>openDetail(id,true)} returnFocus={returnWeeklyFocus} notify={showToast} key={scope+today} {...weeklyActions} group={weeklyOnly?activeTab:"all"} compact={compactView}/>}
-                  {!weeklyFocus && !foldDaily && !compactView && filteredRestingHabits.length > 0 && (
+                  {<WeeklySection folded={foldWeek} fold={setFoldWeek} pins={pins} inspect={id=>openDetail(id,true)} returnFocus={returnWeeklyFocus} notify={showToast} key={scope+today} {...weeklyActions} group={activeTab} compact={compactView}/>}
+                  {filtered.length+weeks.length>=10 && <button className="home-top" onClick={()=>window.scrollTo(0,0)}>맨 위로 ↑</button>}
+                  {!weeklyOnly && !foldDaily && !compactView && filteredRestingHabits.length > 0 && (
                     <section
                       className="resting-habits"
                       aria-label="오늘 쉬는 습관"
@@ -2679,7 +2688,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
                         ))}
                     </section>
                   )}
-                  {!weeklyFocus && !foldDaily && earlierPendingCount > 0 && !showRoutineCompletion && (
+                  {!weeklyOnly && !foldDaily && earlierPendingCount > 0 && !showRoutineCompletion && (
                     <button
                       type="button"
                       className="earlier-pending-link"
