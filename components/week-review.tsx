@@ -17,7 +17,6 @@ import {
 } from "@/lib/habits/week-trend";
 import type { CalendarChoice } from "@/lib/habits/calendar-summary";
 import type { WeeklyPage } from "./weekly-habits";
-import "./week-review.css";
 
 export function WeeklyReview({
   today,

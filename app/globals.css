@@ -2,6 +2,9 @@
 @import "./starlight-loading.css";
 @import "./calendar.css";
 @import "./recap.css";
+@import "../components/week.css";
+@import "../components/week-review.css";
+@import "../components/week-confirmation.css";
 
 /* The previous SVG-only color font loaded but painted blank in Chromium. Use local COLRv1 after native emoji fonts. */
 @font-face {

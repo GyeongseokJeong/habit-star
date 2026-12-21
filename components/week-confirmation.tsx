@@ -13,7 +13,6 @@ import type { Week, WeeklyBook, WeeklyCommand } from "@/lib/habits/weekly";
 import { ruleUnit } from "@/lib/habits/weekly-labels";
 import { weekStart, weeklyBonus } from "@/lib/habits/weekly-policy";
 import { addCalendarDays as shift } from "@/lib/habits/record-day";
-import "./week-confirmation.css";
 
 type Props = {
   book: WeeklyBook;

@@ -8,7 +8,6 @@ import {
 } from "lucide-react";
 import type { Week } from "@/lib/habits/weekly";
 import { ruleUnit } from "@/lib/habits/weekly-labels";
-import "./week.css";
 import { WeekWin } from "./week-win";
 
 function Progress({ week: w }: { week: Week }) {
