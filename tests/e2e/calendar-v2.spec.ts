@@ -122,6 +122,32 @@ test("announce card preparation and completion outside the busy preview", async 
   await expect(page.locator(".rec-stage")).toHaveAttribute("aria-busy", "false");
 });
 
+test("Android Back dismisses only the enlarged recap and restores the preview", async ({
+  page,
+}) => {
+  // Run the actual WebView dispatcher against the rendered dialog.
+  const java = await readFile("mobile/native/MainActivity.java.template", "utf8");
+  const constant = java.match(/HANDLE_IN_APP_BACK_JS\s*=\s*([\s\S]*?);\s*\n/);
+  if (!constant) throw Error("Missing Android back dispatcher");
+  const dispatch = constant[1]
+    .split(/\s*\+\s*\n/)
+    .map((part) => JSON.parse(part.trim()))
+    .join("");
+  await seed(page, 320, "2027-01-01T05:01:00+09:00");
+  await page.getByRole("button", { name: "12월 결산 보기" }).click();
+  const make = page.getByRole("button", { name: "결산 카드 만들기" });
+  await make.click();
+  const enlarge = page.getByRole("button", { name: "결산 카드 확대 보기" });
+  await enlarge.click();
+  const dialog = page.getByRole("dialog", { name: "결산 카드 확대" });
+  await expect(dialog).toBeVisible();
+  expect(await page.evaluate(dispatch)).toBe("handled");
+  await expect(dialog).toHaveCount(0);
+  await expect(enlarge).toBeFocused();
+  expect(await page.evaluate(dispatch)).toBe("handled");
+  await expect(make).toBeFocused();
+});
+
 test("download a 4:5 aggregate PNG without titles or memos", async ({
   page,
 }, info) => {
@@ -145,6 +171,29 @@ test("download a 4:5 aggregate PNG without titles or memos", async ({
   await page
     .locator(".cal-share")
     .screenshot({ path: info.outputPath("card.png") });
+  const enlarge = page.getByRole("button", { name: "결산 카드 확대 보기" });
+  await enlarge.click();
+  const dialog = page.getByRole("dialog", { name: "결산 카드 확대" });
+  await dialog.getByRole("button", { name: "확대", exact: true }).click();
+  await expect(dialog).toContainText("150%");
+  const area = dialog.getByRole("group", { name: /확대된 카드 이동/ });
+  const image = area.locator("img");
+  await expect(image).toHaveJSProperty("complete", true);
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  await expect(area).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowDown");
+  await expect(image).toHaveAttribute("style", /translate\(-48px,\s*-48px\)/);
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("ArrowUp");
+  await expect(image).toHaveAttribute("style", /translate\(0px,\s*0px\)/);
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("Home");
+  await expect(dialog).toContainText("100%");
+  await expect(image).toHaveAttribute("style", /translate\(0px,\s*0px\)/);
+  await page.keyboard.press("Escape");
+  await expect(enlarge).toBeFocused();
   const download = page.waitForEvent("download");
   await save.click();
   const file = await download;
@@ -393,6 +442,36 @@ test("all annual month controls keep 44px targets on mobile", async ({
     await expect(page.locator(".rec-art")).toContainText(month + "월의 별빛");
     await page.getByRole("button", { name: "뒤로 가기", exact: true }).click();
   }
+});
+
+test("annual artwork stays visible after a narrow selector remount", async ({
+  page,
+}) => {
+  await seed(page, 320, "2027-01-01T09:00:00+09:00");
+  await seedConstellationPoints(page, 12, ["whale", "worldtree"]);
+  await calendar(page);
+  await page.getByRole("button", { name: "2026년 연간 결산 보기" }).click();
+  await page.getByRole("button", { name: "결산 카드 만들기" }).click();
+  const strip = page.locator(".rec-options");
+  const options = strip.getByRole("button");
+  await expect(options).toHaveCount(3);
+  const last = options.last();
+  const before = await strip.evaluate((el) => {
+    el.scrollLeft = el.scrollWidth;
+    return el.scrollLeft;
+  });
+  expect(before).toBeGreaterThan(0);
+  await last.click();
+  await expect(last).toHaveAttribute("aria-pressed", "true");
+  await expect(last).toBeFocused();
+  await expect(last).toBeInViewport({ ratio: 1 });
+  expect(await strip.evaluate((el) => el.scrollLeft)).toBe(before);
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Enter");
+  await expect(options.nth(1)).toHaveAttribute("aria-pressed", "true");
+  await expect(options.nth(1)).toBeFocused();
+  await expect(options.nth(1)).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole("button", { name: "이미지 저장" })).toBeEnabled();
 });
 
 test("annual artwork selection changes only the card, and a missing seasonal layer can be retried", async ({
