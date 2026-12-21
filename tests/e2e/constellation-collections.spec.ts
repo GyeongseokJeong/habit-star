@@ -358,9 +358,15 @@ test("first actual practice freezes today's attribution while switching artwork 
   await expect(detail.locator(".constellation-growth-numbers strong")).toHaveText("0점");
   await expect(detail.locator(".constellation-day-owner")).toContainText("별빛 사슴");
   await page.keyboard.press("Escape");
+  const delay = page.locator(".growth-delay");
+  await expect(delay).toContainText("은하 고래 · 내일 오전 5시부터 적립");
+  await page.clock.setFixedTime(new Date("2026-12-09T04:59:59+09:00"));
+  await page.reload();
+  await expect(delay).toContainText("오늘 오전 5시부터 적립");
   await page.clock.setFixedTime(new Date("2026-12-09T05:00:00+09:00"));
   await page.reload();
   await expect(hero).toBeVisible();
+  await expect(delay).toHaveCount(0);
   await hero.click();
   await expect(detail.locator(".constellation-day-owner")).toHaveCount(0);
   await expect(detail.locator(".constellation-growth-numbers strong")).toHaveText("0점");

@@ -2040,6 +2040,8 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
     if((reviewOrigin==="overview"||reviewOrigin==="daily")&&weeks.length)openWeekly({type:"overview"});
   };
   const reviewNav = (active:ReviewTab) => <ReviewNav active={active} select={selectReview} back={active==="보관함"&&lastReview.current?.tab!=="보관함"?backRecap:active==="습관"?returnFromReview:exitReview}
+    backLabel={active==="보관함"&&lastReview.current?.tab!=="보관함"?"달력으로 돌아가기":
+      active==="습관"&&(reviewOrigin==="overview"||reviewOrigin==="daily")&&weeks.length?"이번 주 현황으로 돌아가기":undefined}
     help={()=>active==="달력"?setCalendarHelp(true):setReviewHelp(true)}
     fresh={!!today && [previousMonth(today),lastYear(today)].some(p=>closedPeriod(p,today)&&!seen(seenKey(scope,p))&&growth.days.some(d=>d.day.startsWith(p)&&d.points>0))}/>;
   const firstCollectionPending = useMemo(() => !!app.snapshot && needsFirstCollectionChoice(app.snapshot, !!app.user), [app.snapshot, app.user]);
@@ -2470,7 +2472,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
           else showReflection("notice");
         }}/>}
         {lockedTodayOwner && lockedTodayOwner!==collection.id &&
-          <p className="growth-delay">{collection.label} · 내일 오전 5시부터 적립</p>}
+          <p className="growth-delay">{collection.label} · {closingDay?"오늘":"내일"} 오전 5시부터 적립</p>}
         <section className={compactView?"compact-metrics":"metrics"} aria-label="오늘의 통계">
           {weeklyFocus ? <button className="metric wh-link" onClick={toWeek}>
             <span className="metric-label">주간 목표</span>

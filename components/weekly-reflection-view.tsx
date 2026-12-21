@@ -13,6 +13,7 @@ import {
   dates,
   reviewRows,
   tally,
+  pct,
   weeklyPreview,
   type Item,
 } from "@/lib/habits/review";
@@ -414,9 +415,9 @@ function Inspection({
   const { id, weekly } = item;
   const current = weekStart(today);
   const [day, select] = useState(startDay);
-  const [end, setEnd] = useState(
-    weekStart(startDay) === current ? current : shift(current, -7),
-  );
+  // Hold the comparison window to the entry point even after paging.
+  const last = weekStart(startDay) === current ? current : shift(current, -7);
+  const [end, setEnd] = useState(last);
   const start = weekStart(day);
   const week = weekly ? book.week(id, start, today) : undefined;
   const days = dates(start);
@@ -452,6 +453,8 @@ function Inspection({
     return {
       date,
       height,
+      week: w,
+      tally: t,
       label: weekly
         ? w
           ? w.rule.mode === "limit"
@@ -463,6 +466,32 @@ function Inspection({
           : "—",
     };
   });
+  const finished = columns.flatMap((c) =>
+    c.week && c.date < current && c.week.status !== "exempt" ? [c.week] : [],
+  );
+  const unknown = finished.filter(pending).length;
+  const met = finished.filter(success).length;
+  const aggregate = weekly
+    ? [
+        finished.length > unknown
+          ? met +
+            "주 " +
+            (finished.every((w) => w.rule.mode === "limit")
+              ? "준수"
+              : finished.every((w) => w.rule.mode === "goal")
+                ? "달성"
+                : "달성·준수")
+          : "",
+        unknown ? unknown + "주 미확인" : "",
+        end === current ? "이번 주 진행 중" : "",
+      ]
+        .filter(Boolean)
+        .join(" · ") || "평가할 기록이 없어요"
+    : "4주 달성률 " +
+      pct(
+        columns.reduce((n, c) => n + c.tally.done, 0),
+        columns.reduce((n, c) => n + c.tally.total, 0),
+      );
   function jump(date: string) {
     select(date === current ? today : shift(date, 6));
   }
@@ -534,13 +563,13 @@ function Inspection({
             </button>
             <button
               aria-label="다음 4주"
-              disabled={end === current}
+              disabled={end >= last}
               onClick={() =>
                 page(
                   Math.min(
                     4,
                     Math.round(
-                      (Date.parse(current) - Date.parse(end)) / 604800000,
+                      (Date.parse(last) - Date.parse(end)) / 604800000,
                     ),
                   ),
                 )
@@ -549,6 +578,7 @@ function Inspection({
               <ChevronRight size={18} />
             </button>
           </div>
+          <small className="rv-aggregate">{aggregate}</small>
           <div className="rv-bars">
             {columns.map((c) => (
               <button
@@ -644,7 +674,12 @@ function Inspection({
           오전 5시 마감
         </p>
       )}
-      {week?.partial&&week.phase==="open"&&<p>첫 주는 기록만 남겨요. {shortDate(shift(start,7))}(월) 오전 5시부터 평가해요.</p>}
+      {week?.partial && week.phase === "open" && (
+        <p>
+          첫 주는 기록만 남겨요. {shortDate(shift(start, 7))}(월) 오전 5시부터
+          평가해요.
+        </p>
+      )}
       {week?.status === "exempt" && <p>첫 주는 기록만 남겨요.</p>}
       {week?.status === "pending" && (
         <button className="rv-link" onClick={confirm}>
