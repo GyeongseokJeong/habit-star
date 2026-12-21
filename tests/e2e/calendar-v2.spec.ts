@@ -98,7 +98,7 @@ for (const width of [320, 390, 430])
 test("announce card preparation and completion outside the busy preview", async ({
   page,
 }) => {
-  await seed(page, 320, "2027-01-01T05:00:00+09:00");
+  await seed(page, 320, "2027-01-02T05:00:00+09:00");
   await page.getByRole("button", { name: "12월 결산 보기" }).click();
   await page.evaluate(() => {
     const encode = HTMLCanvasElement.prototype.toBlob;
@@ -134,7 +134,7 @@ test("Android Back dismisses only the enlarged recap and restores the preview", 
     .split(/\s*\+\s*\n/)
     .map((part) => JSON.parse(part.trim()))
     .join("");
-  await seed(page, 320, "2027-01-01T05:01:00+09:00");
+  await seed(page, 320, "2027-01-02T05:01:00+09:00");
   await page.getByRole("button", { name: "12월 결산 보기" }).click();
   const make = page.getByRole("button", { name: "결산 카드 만들기" });
   await make.click();
@@ -152,7 +152,7 @@ test("Android Back dismisses only the enlarged recap and restores the preview", 
 test("download a 4:5 aggregate PNG without titles or memos", async ({
   page,
 }, info) => {
-  await seed(page, 390, "2027-01-01T05:00:00+09:00");
+  await seed(page, 390, "2027-01-02T05:00:00+09:00");
   await page.getByRole("button", { name: "12월 결산 보기" }).click();
   await page.evaluate(() => {
     const draw = CanvasRenderingContext2D.prototype.fillText;
@@ -242,7 +242,7 @@ test("goal and limit observations, then four-week review back to filtered calend
   await page.clock.setFixedTime(new Date("2026-12-21T05:00:00+09:00"));
   await page.reload();
   await calendar(page);
-  await page.locator(".cal-review-link").click();
+  await page.locator("#cal-review").click();
   await expect(page.locator(".cal-trend [role=img]")).toHaveCount(7);
   await page.getByRole("button", { name: "주간 습관", exact: true }).click();
   await expect(page.locator(".wr")).toContainText("최근 4주");
@@ -254,6 +254,7 @@ test("goal and limit observations, then four-week review back to filtered calend
   await expect(page.locator(".cal-chip")).toContainText("러닝");
 
   // The same link must carry its filter across a home → calendar tab change.
+  await page.getByLabel("홈으로 돌아가기").click();
   await page.getByRole("tab", { name: "전체", exact: true }).click();
   await page.getByRole("button", { name: "이번 주 현황", exact: true }).click();
   await page.getByRole("button", { name: "최근 4주 돌아보기" }).click();
@@ -264,6 +265,7 @@ test("goal and limit observations, then four-week review back to filtered calend
     .click();
   await expect(page.locator(".cal-chip")).toContainText("러닝");
   await expect(page.locator(".cal-chip.selected")).toHaveCount(1);
+  await page.getByLabel("홈으로 돌아가기").click();
   await page.getByRole("tab", { name: "전체", exact: true }).click();
   await calendar(page);
   await expect(page.locator(".cal-chip.selected")).toHaveCount(0);
@@ -316,12 +318,12 @@ test("horizontal touch changes month, vertical motion preserves selection and re
   await gesture(200, 106);
   await expect(page.locator(".cal-month")).toContainText("11월");
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await page.locator(".cal-review-link").click();
+  await page.locator("#cal-review").click();
   await expect(
     page.getByRole("button", { name: "달력으로 돌아가기" }),
   ).toBeFocused();
   await page.getByRole("button", { name: "달력으로 돌아가기" }).click();
-  await expect(page.locator(".cal-review-link")).toBeFocused();
+  await expect(page.locator("#cal-review")).toBeFocused();
   await expect(page.locator(".cal-month")).toContainText("11월");
 });
 
@@ -335,7 +337,7 @@ test("record midnight does not prematurely close the month or year", async ({
 test("closed month, year chart, yearly export, return and archived access", async ({
   page,
 }, info) => {
-  await seed(page, 320, "2027-01-01T05:01:00+09:00");
+  await seed(page, 320, "2027-01-02T05:01:00+09:00");
   const month = page.getByRole("button", {
     name: "12월 결산 보기",
     exact: true,
@@ -402,7 +404,7 @@ test("closed month, year chart, yearly export, return and archived access", asyn
 test("all annual month controls keep 44px targets on mobile", async ({
   page,
 }, info) => {
-  await seed(page, 320, "2027-01-01T09:00:00+09:00");
+  await seed(page, 320, "2027-01-02T09:00:00+09:00");
   await seedConstellationPoints(page, 12, "whale");
   await calendar(page);
   await page.getByRole("button", { name: "2026년 연간 결산 보기" }).click();
@@ -448,7 +450,7 @@ test("all annual month controls keep 44px targets on mobile", async ({
 test("annual artwork stays visible after a narrow selector remount", async ({
   page,
 }) => {
-  await seed(page, 320, "2027-01-01T09:00:00+09:00");
+  await seed(page, 320, "2027-01-02T09:00:00+09:00");
   await seedConstellationPoints(page, 12, ["whale", "worldtree"]);
   await calendar(page);
   await page.getByRole("button", { name: "2026년 연간 결산 보기" }).click();
@@ -478,7 +480,7 @@ test("annual artwork stays visible after a narrow selector remount", async ({
 test("annual artwork selection changes only the card, and a missing seasonal layer can be retried", async ({
   page,
 }, info) => {
-  await seed(page, 390, "2027-01-01T09:00:00+09:00");
+  await seed(page, 390, "2027-01-02T09:00:00+09:00");
   await seedConstellationPoints(page, 12, "whale");
   await calendar(page);
   await page.getByRole("button", { name: "2026년 연간 결산 보기" }).click();
@@ -522,7 +524,7 @@ test("annual artwork selection changes only the card, and a missing seasonal lay
 test("slow PNG retries independently and a completed card is reused", async ({
   page,
 }) => {
-  await seed(page, 360, "2027-01-01T05:00:00+09:00");
+  await seed(page, 360, "2027-01-02T05:00:00+09:00");
   await page.getByRole("button", { name: "12월 결산 보기" }).click();
   await page.evaluate(() => {
     Object.defineProperties(navigator, {
@@ -583,7 +585,7 @@ test("slow PNG retries independently and a completed card is reused", async ({
 test("the archive remains reachable when arrivals are collapsed", async ({
   page,
 }) => {
-  await seed(page, 320, "2027-01-01T05:05:00+09:00");
+  await seed(page, 320, "2027-01-02T05:05:00+09:00");
   await page.getByRole("button", { name: "보관함 접기" }).click();
   await expect(page.locator(".rec-entry")).toHaveCount(0);
   await page.locator("#rec-browse").click();
@@ -643,7 +645,7 @@ test("first archive hint expires without hiding or reading the other recap", asy
 test("first direct return shows the archive once and leaves review available", async ({
   page,
 }) => {
-  await seed(page, 320, "2027-01-01T05:05:00+09:00");
+  await seed(page, 320, "2027-01-02T05:05:00+09:00");
   await page.getByRole("button", { name: "12월 결산 보기" }).click();
   await page.getByRole("button", { name: "2026년 연간 결산 보기" }).click();
   await page.locator("#rec-back").click();
@@ -717,7 +719,7 @@ test("empty archive explains the next record boundary without offering open peri
   await expect(page.locator(".vault-empty")).toContainText(
     "12월의 실천 기록은",
   );
-  await expect(page.locator(".vault-empty")).toContainText("1월 1일 오전 5시");
+  await expect(page.locator(".vault-empty")).toContainText("1월 2일 오전 5시");
   await expect(page.locator(".vault-record")).toHaveCount(0);
   await page.locator(".vault-tabs button").last().click();
   await expect(page.locator(".vault-empty")).toContainText(
@@ -730,7 +732,7 @@ test("small light preview saves offline and enlarged archive rows fit both tabs"
   page,
 }, info) => {
   await page.emulateMedia({ reducedMotion: "reduce", colorScheme: "light" });
-  await seed(page, 320, "2027-01-01T05:01:00+09:00", "light");
+  await seed(page, 320, "2027-01-02T05:01:00+09:00", "light");
   await page.setViewportSize({ width: 320, height: 640 });
   await expect(page.locator(".byeolharu")).not.toHaveClass(/dark/);
   await page.getByRole("button", { name: "12월 결산 보기" }).click();
@@ -767,4 +769,13 @@ test("small light preview saves offline and enlarged archive rows fit both tabs"
         });
     }
   }
+});
+
+test("keeps December and year-end closed until Jan 2 at 05:00",async({page})=>{
+  await seed(page,320,"2027-01-02T04:59:59+09:00");
+  await expect(page.locator(".rec-entry")).toHaveCount(0);
+  await page.clock.setFixedTime(new Date("2027-01-02T05:00:00+09:00"));
+  await page.reload();
+  await calendar(page);
+  await expect(page.locator(".rec-entry")).toHaveCount(2);
 });

@@ -55,10 +55,10 @@ for (const width of [320, 390, 430]) {
       await expect(matrix.locator(".calendar-summary > div").first()).toContainText("3일");
       await expect(matrix.locator(".calendar-summary")).not.toContainText("별점");
       await expect(page.locator(".cal-recap[open] .monthly-footprint")).toHaveCount(1);
-      const weekly = page.getByRole("button", { name: "최근 7일 돌아보기", exact: true });
+      const weekly = page.locator("#cal-review");
       const bounds = await footprint.boundingBox();
       expect(bounds!.height).toBeLessThanOrEqual(400); // All four rows and rates are now in the expanded panel.
-      expect((await weekly.boundingBox())!.y).toBeGreaterThan(bounds!.y + bounds!.height);
+      expect((await weekly.boundingBox())!.y).toBeLessThan(bounds!.y);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       expect(await footprint.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
       for (const row of await rows.all()) {
@@ -70,8 +70,8 @@ for (const width of [320, 390, 430]) {
       }
       // The existing weekly action and back path remain intact.
       await weekly.click();
-      await expect(page.getByRole("heading", { name: "최근 7일 돌아보기" })).toBeVisible();
-      await page.getByRole("button", { name: "달력으로 돌아가기" }).click();
+      await expect(page.locator(".weekly-reflection")).toBeVisible();
+      await page.getByRole("button", {name:"달력으로 돌아가기"}).click();
       await expect(footprint).toBeVisible();
     });
   }
@@ -104,7 +104,7 @@ test("selected month updates inline, preserves archived history, and does not sh
   await page.getByRole("button", { name: "이전 달" }).click();
   await page.getByRole("button", { name: "이번 달로" }).click();
   await expect(page.locator(".cal-month")).toContainText("2026년 11월");
-  await expect(page.getByRole("button", { name: "최근 7일 돌아보기" })).toBeVisible();
+  await expect(page.locator("#cal-review")).toBeVisible();
 });
 
 test("long title and enlarged text do not overlap counts or overflow the calendar", async ({ page }) => {

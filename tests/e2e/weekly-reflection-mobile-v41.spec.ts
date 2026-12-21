@@ -89,7 +89,7 @@ for (const width of [320, 390, 430]) {
       await seedMissedHabit(page);
       await expect(page.locator(".byeolharu")).toHaveClass(new RegExp(`\\b${theme}\\b`));
       await page.locator("#home-review").click();
-      await page.getByRole("button", { name: "최근 7일 돌아보기" }).click();
+      await page.locator("#cal-review").click();
 
       const main = page.locator(".main-container.reflection-main");
       await expect(main).toBeVisible();
@@ -142,7 +142,7 @@ for (const width of [320, 390, 430]) {
       await expect(page.getByRole("button", { name: "새 습관 추가", exact: true })).toBeEnabled();
       await expect(page.locator(".byeolharu")).toHaveClass(new RegExp(`\\b${theme}\\b`));
       await page.locator("#home-review").click();
-      await page.getByRole("button", { name: "최근 7일 돌아보기" }).click();
+      await page.locator("#cal-review").click();
       const footer = page.locator("footer.closing-footer--reflection");
       await expect(footer).toBeVisible();
       const placement = await page.evaluate(() => ({
@@ -158,7 +158,7 @@ for (const width of [320, 390, 430]) {
       expect(placement.document).toBeLessThanOrEqual(placement.viewport + 2);
 
       await page.getByRole("button", { name: "달력으로 돌아가기" }).click();
-      await expect(page.locator(".byeolharu")).not.toHaveClass(/reflection-layout/);
+      await expect(page.locator(".weekly-reflection")).toHaveCount(0);
       await expect(page.getByRole("tab", { name: "달력", exact: true })).toBeVisible();
     });
   }
@@ -171,7 +171,7 @@ test("V4.2 small viewport scrolls to footer after the habit card without overlap
   await expect(page.getByRole("button", { name: "새 습관 추가", exact: true })).toBeEnabled();
   await seedMissedHabit(page);
   await page.locator("#home-review").click();
-  await page.getByRole("button", { name: "최근 7일 돌아보기" }).click();
+  await page.locator("#cal-review").click();
   await expect(page.locator(".weekly-reflection-card")).toHaveCount(1);
   const bounds = await page.evaluate(() => ({
     cardBottom: document.querySelector(".weekly-reflection-card")!.getBoundingClientRect().bottom,
@@ -212,7 +212,7 @@ for (const width of [320, 390, 430]) {
         glow: !!el.querySelector(".closing-horizon-light"),
       }));
       await page.locator("#home-review").click();
-      await page.getByRole("button", { name: "최근 7일 돌아보기" }).click();
+      await page.locator("#cal-review").click();
       const closing = page.locator("footer.closing-footer--reflection[aria-label='돌아보기 마무리']");
       await expect(closing).toHaveCount(1);
       await expect(closing).toContainText("다시 시작하는 하루도 충분히 빛나요.");
@@ -250,7 +250,7 @@ test("V4.5 returning after recording a habit acknowledges recovery without rewri
   await expect(page.getByRole("button", { name: "새 습관 추가", exact: true })).toBeEnabled();
   await seedMissedHabit(page);
   await page.locator("#home-review").click();
-  await page.getByRole("button", { name: "최근 7일 돌아보기" }).click();
+  await page.locator("#cal-review").click();
   const card = page.locator(".weekly-reflection-card").filter({ hasText: "V4.1 물 마시기" });
   await expect(page.getByRole("heading", { name: "다시 이어갈 습관" })).toBeVisible();
   await expect(card).toContainText("확인된 예정일 6일 중 0일 실천");
@@ -269,7 +269,7 @@ test("V4.5 returning after recording a habit acknowledges recovery without rewri
   await page.reload();
   await expect(page.getByRole("button", { name: "새 습관 추가", exact: true })).toBeEnabled();
   await page.locator("#home-review").click();
-  await page.getByRole("button", { name: "최근 7일 돌아보기" }).click();
+  await page.locator("#cal-review").click();
   await expect(page.getByRole("heading", { name: "오늘도 다시 이어갔어요" })).toBeVisible();
   await expect(card).toContainText("오늘 실천 완료");
 });
@@ -301,7 +301,7 @@ test("reflection edits current schedule in place and preserves every past entry"
   const original = await readPast();
   expect(original).toHaveLength(6);
   await page.locator("#home-review").click();
-  await page.getByRole("button", { name: "최근 7일 돌아보기" }).click();
+  await page.locator("#cal-review").click();
   const card = page.locator(".weekly-reflection-card").filter({ hasText: "V4.1 물 마시기" });
   const edit = card.getByRole("button", { name: "V4.1 물 마시기 습관 수정" });
   await edit.focus();
@@ -331,7 +331,7 @@ test("reflection edits current schedule in place and preserves every past entry"
   await page.reload();
   await expect(page.getByRole("button", { name: "새 습관 추가", exact: true })).toBeEnabled();
   await page.locator("#home-review").click();
-  await page.getByRole("button", { name: "최근 7일 돌아보기" }).click();
+  await page.locator("#cal-review").click();
   await expect(card).toContainText("주말 · 밤 10:30");
   await expect(card).toContainText("확인된 예정일 6일 중 0일 실천");
   await edit.click();

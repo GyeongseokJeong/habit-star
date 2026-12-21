@@ -19,7 +19,7 @@ test("all time tabs and calendar keep each view’s approved content gap", async
 
   for (const mode of ["normal", "compact"]) {
     if (mode === "compact") await setCompact(page);
-    for (const label of ["전체", "아침", "낮", "밤", "달력"]) {
+    for (const label of ["전체", "아침", "낮", "밤", "언제든"]) {
       await page.getByRole("tab", { name: label, exact: true }).click();
       const distance = await page.evaluate(() => {
         const tabs = document.querySelector(".tabs")!.getBoundingClientRect();
@@ -30,6 +30,10 @@ test("all time tabs and calendar keep each view’s approved content gap", async
       expect(distance, `${mode} / ${label} spacing`).toBeGreaterThanOrEqual(expected - 0.5);
       expect(distance, `${mode} / ${label} spacing`).toBeLessThanOrEqual(expected + 0.5);
     }
+    await page.locator("#home-review").click();
+    await expect(page.locator(".review-nav")).toBeVisible();
+    expect(await page.evaluate(()=>document.querySelector(".review-nav")!.getBoundingClientRect().bottom<=document.querySelector("#routine-panel")!.getBoundingClientRect().top)).toBe(true);
+    await page.getByLabel("홈으로 돌아가기").click();
   }
 });
 
