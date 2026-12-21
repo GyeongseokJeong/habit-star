@@ -306,3 +306,29 @@ test("reflection edits current schedule in place and preserves every past entry"
   await expect(dialog.getByLabel("예정 시간")).toHaveValue("22:30");
   await dialog.getByRole("button", { name: "취소", exact: true }).click();
 });
+
+test("deleted daily habits retain historical details without a dead settings button", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-11-20T12:00:00+09:00"));
+  await page.setViewportSize({ width: 320, height: 760 });
+  await openHome(page);
+  await seedMissedHabit(page);
+  const openLastWeek = async () => {
+    await page.locator("#home-review").click();
+    await page.getByLabel("이전 주", { exact: true }).click();
+    await page.locator("button.rv-row").filter({ hasText: "V4.1 물 마시기" }).click();
+    await expect(page.getByRole("heading", { name: "V4.1 물 마시기" })).toBeVisible();
+    await expect(page.getByLabel("11.15 기록 보기")).toContainText("미완료");
+  };
+  await openLastWeek();
+  const settings = page.getByRole("button", { name: "습관 설정", exact: true });
+  await settings.click();
+  await page.getByRole("button", { name: "이 습관 삭제하기" }).click();
+  await page.getByRole("button", { name: "삭제하기", exact: true }).click();
+  await expect(page.getByText("습관이 삭제되었습니다.")).toBeVisible();
+  await page.reload();
+  await openLastWeek();
+  await expect(settings).toHaveCount(0);
+  await page.getByLabel("11.14 기록 보기").click();
+  await expect(page.getByLabel("11.14 기록 보기")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText("수정 기간이 지났어요")).toBeVisible();
+});
