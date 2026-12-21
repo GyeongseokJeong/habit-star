@@ -3,6 +3,7 @@
 @import "./calendar.css";
 @import "./recap.css";
 @import "./recap-sky.css";
+@import "./recap-archive.css";
 @import "../components/week.css";
 @import "../components/week-review.css";
 @import "../components/week-confirmation.css";
