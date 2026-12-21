@@ -515,3 +515,47 @@ test("first direct return shows the archive once and leaves review available", a
   await calendar(page);
   await expect(page.locator(".first-return")).toHaveCount(0);
 });
+
+for (const first of ["2026", "2026-12"]) {
+  test(
+    "the other arrival stays named after reading " + first,
+    async ({ page }) => {
+      await seed(page, 320, "2027-01-04T06:00:00+09:00");
+      const year = first.length === 7,
+        remaining = year ? "2026" : "2026-12";
+      const entrance = page.locator("#rec-browse");
+      await page.locator("#rec-" + first).click();
+      await page.locator("#rec-back").click();
+      await expect(entrance).toContainText(
+        year ? "새 결산 · 2026년 연간 결산" : "새 결산 · 12월 월간 결산",
+      );
+      await entrance.click();
+      await expect(
+        page.locator('.vault-tabs [aria-pressed="true"]'),
+      ).toContainText(year ? "연간 결산" : "월간 결산");
+      await expect(page.locator(".vault-tabs i")).toHaveCount(1);
+      await page.locator("#rec-" + remaining).click();
+      await page.locator("#rec-back").click();
+      await expect(page.locator(".vault-tabs i")).toHaveCount(0);
+      await page.locator(".vault-tabs button").last().click();
+      await page.locator("#rec-back").click();
+      await expect(entrance).toContainText("월간 결산 · 연간 결산");
+      await page.reload();
+      await calendar(page);
+      await entrance.click();
+      await expect(
+        page.locator('.vault-tabs [aria-pressed="true"]'),
+      ).toContainText("연간 결산");
+    },
+  );
+}
+test("returning in March still offers last year without empty February", async ({
+  page,
+}) => {
+  await seed(page, 390, "2027-03-01T05:00:00+09:00");
+  await expect(page.locator(".rec-entry")).toHaveCount(1);
+  await expect(page.locator("#rec-2026")).toBeVisible();
+  await page.locator("#rec-2026").click();
+  await page.locator("#rec-back").click();
+  await expect(page.locator(".rec-entry")).toHaveCount(0);
+});

@@ -3,6 +3,7 @@ import {
   seen,
   seenKey,
   rememberOpen,
+  lastYear,
   type CalendarReturn,
 } from "./recap-preferences";
 import { useEffect, useMemo, useState } from "react";
@@ -66,7 +67,7 @@ export function RecapEntries({
 }) {
   const current = today.slice(0, 7) === month;
   const target = current ? previousMonth(month) : month;
-  const year = target.slice(0, 4);
+  const year = current ? lastYear(today) : target.slice(0, 4);
   const showMonth =
     closedPeriod(target, today) && (!current || !seen(seenKey(scope, target)));
   const showYear =
@@ -83,7 +84,10 @@ export function RecapEntries({
     () =>
       showYear &&
       (hasPoints(source, year) ||
-        !!annualSummary(history, book, year, today)?.total),
+        ([...Object.keys(history), ...book.days].some((d) =>
+          d.startsWith(year + "-"),
+        ) &&
+          !!annualSummary(history, book, year, today)?.total)),
     [showYear, source.growth, year, history, book, today],
   );
   return (
