@@ -2362,7 +2362,7 @@ html[data-byeolharu-theme="dark"] .byeolharu.light .closing-copy p { color: #e1d
   }
   .tabs {
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 2px;
   }
   .tabs > button,
@@ -6011,3 +6011,8 @@ html[data-byeolharu-theme="dark"] .byeolharu.light .closing-copy p { color: #e1d
 .rv-name b{font-size:12px}.rv-days{gap:2px}.rv-days small{font-size:9px}
 .rv-name>span{font-size:14px}.rv-dot{width:9px;height:9px}.rv-track{width:9px}
 }
+
+.byeolharu.reflection-layout > .main-container { width:100%; min-width:0 }
+.home-actions #home-review { border:1px solid color-mix(in srgb,var(--home-link) 45%,transparent);border-radius:14px;padding:0 9px }
+.home-top {display:block;margin:16px auto;min-height:44px;color:var(--home-link)}
+#weekly-habits,#daily-habits {scroll-margin-top:80px}

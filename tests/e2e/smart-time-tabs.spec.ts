@@ -25,6 +25,7 @@ test("explicit selection is respected through clock boundary and account panel n
   await expect(page.getByRole("tab", { name: "아침", exact: true })).toHaveAttribute("aria-selected", "true");
 
   await page.locator("#home-review").click();
+  await page.locator("#tab-matrix").click();
   await expect(page.getByRole("tab", { name: "달력" })).toHaveAttribute("aria-selected", "true");
 
   await page.clock.setFixedTime(new Date("2026-11-19T18:15:00+09:00"));

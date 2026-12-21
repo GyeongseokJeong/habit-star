@@ -168,6 +168,7 @@ for (const width of [320, 395]) {
         await page.keyboard.press("Enter");
       }
       await page.locator("#home-review").click();
+  await page.locator("#tab-matrix").click();
       await expect(
         page.getByRole("heading", { name: "돌아보기", exact:true }),
       ).toBeVisible();

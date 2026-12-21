@@ -14,7 +14,7 @@ for (const width of [320, 390, 430]) {
 
       const metrics = page.getByRole("region", { name: "오늘의 통계" });
       await expect(metrics).toBeVisible();
-      await expect(metrics.getByText("일일 습관")).toBeVisible();
+      await expect(metrics.getByText("오늘 실천",{exact:false})).toBeVisible();
       await expect(metrics.getByText("평균 별점")).toHaveCount(0);
       await expect(metrics.getByText("연속 실천")).toBeVisible();
       await expect(metrics.locator(".metric-star")).toHaveCount(0);
@@ -45,13 +45,14 @@ for (const width of [320, 390, 430]) {
       expect(await add.evaluate(el => getComputedStyle(el, "::before").borderTopStyle)).toBe("solid");
 
       const tabs = page.getByRole("tablist", { name: "시간대별 루틴" });
-      await expect(tabs.getByRole("tab")).toHaveCount(5);
+      await expect(tabs.getByRole("tab")).toHaveCount(4);
       const calendar = page.locator("#home-review");
       const tabBounds = await calendar.boundingBox();
       expect(tabBounds).not.toBeNull();
       expect(tabBounds!.height).toBeGreaterThanOrEqual(44);
       await expect(tabs.getByRole("tab", { name: /별점 매트릭스/ })).toHaveCount(0);
       await calendar.click();
+      await expect(page.locator("#cal-review")).toHaveAttribute("aria-selected","true"); await page.locator("#tab-matrix").click();
       await expect(page.getByRole("tab",{name:"달력"})).toHaveAttribute("aria-selected", "true");
       await expect(page.getByRole("heading", { name: "돌아보기", exact:true })).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

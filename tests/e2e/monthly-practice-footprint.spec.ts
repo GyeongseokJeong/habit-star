@@ -38,6 +38,7 @@ for (const width of [320, 390, 430]) {
       await seedMonth(page);
       await expect(page.locator(".byeolharu")).toHaveClass(new RegExp(`(?:^| )${theme}(?: |$)`));
       await page.locator("#home-review").click();
+  await page.locator("#tab-matrix").click();
       await openRecap(page);
       const matrix = page.locator(".matrix-panel.expanded");
       const footprint = page.getByRole("region", { name: "11월의 발자취" });
@@ -81,6 +82,7 @@ test("selected month updates inline, preserves archived history, and does not sh
   await page.setViewportSize({ width: 390, height: 844 });
   await seedMonth(page);
   await page.locator("#home-review").click();
+  await page.locator("#tab-matrix").click();
   await openRecap(page);
   await expect(page.getByRole("region", { name: "11월의 발자취" })).toContainText("총 8회 실천");
   await page.getByRole("button", { name: "이전 달" }).click();
@@ -111,6 +113,7 @@ test("long title and enlarged text do not overlap counts or overflow the calenda
   await page.setViewportSize({ width: 320, height: 844 });
   await seedMonth(page);
   await page.locator("#home-review").click();
+  await page.locator("#tab-matrix").click();
   await openRecap(page);
   const footprint = page.getByRole("region", { name: "11월의 발자취" });
   await expect(footprint).toBeVisible();

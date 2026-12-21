@@ -37,6 +37,7 @@ async function seed(page: Page, theme = "light") {
   await expect(page.getByRole("button", { name: "새 습관 추가", exact: true })).toBeEnabled();
   await expect(page.locator(".byeolharu")).toHaveClass(new RegExp(`(?:^| )${theme}(?: |$)`));
   await page.locator("#home-review").click();
+  await page.locator("#tab-matrix").click();
   await openRecap(page);
 }
 
@@ -140,6 +141,7 @@ test("untouched demo has no timeline entry", async ({ page }) => {
   await openHome(page);
   await expect(page.getByRole("button", { name: "새 습관 추가", exact: true })).toBeEnabled();
   await page.locator("#home-review").click();
+  await page.locator("#tab-matrix").click();
   await openRecap(page);
   await expect(page.locator(".monthly-footprint")).toContainText("총 0회 실천");
   await expect(page.locator(".monthly-footprint").getByRole("button")).toHaveCount(0);
