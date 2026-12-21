@@ -121,3 +121,180 @@
   color: inherit;
   justify-content: space-between;
 }
+
+.rec-vault {
+  isolation: isolate;
+  position: relative;
+}
+.vault-cover {
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 0 auto;
+  width: 65%;
+  background-size: cover;
+  background-position: 94% center;
+  mask-image: linear-gradient(90deg, transparent 0%, #000 85%);
+  opacity: 0.18;
+}
+.dark .vault-cover {
+  opacity: 0.46;
+}
+.rec-page.rec-archive {
+  gap: 9px;
+}
+.vault-list {
+  --medal: 36px;
+  --gap: 9px;
+  font-variant-numeric: tabular-nums;
+  container-type: inline-size;
+}
+.vault-list.yearly {
+  --medal: 54px;
+}
+.vault-columns,
+.rec-archive .vault-record {
+  display: grid;
+  grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr) minmax(0, 1.12fr) 16px;
+  gap: 4px;
+  align-items: center;
+  text-align: right;
+  font-size: 14px;
+}
+.yearly .vault-columns {
+  grid-template-columns: minmax(0, 2.2fr) minmax(0, 0.95fr) minmax(
+      0,
+      1.12fr
+    ) 16px;
+}
+.vault-labels {
+  font-size: 12px;
+  min-height: 36px;
+  color: var(--muted);
+  border-bottom: 1px solid var(--line);
+}
+.vault-labels span:first-child {
+  text-align: left;
+  padding-left: calc(var(--medal) + var(--gap));
+}
+.vault-list .vault-record {
+  position: relative;
+  border: 0;
+  padding: 0;
+  font-weight: 520;
+}
+.vault-list .vault-record::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: calc(var(--medal) + var(--gap));
+  height: 1px;
+  background: var(--line);
+}
+.vault-record > svg {
+  color: var(--muted);
+}
+.yearly .vault-record {
+  min-height: 89px;
+}
+.vault-period,
+.vault-track {
+  display: flex;
+  align-self: stretch;
+  align-items: center;
+  gap: var(--gap);
+  text-align: left;
+}
+.vault-track {
+  flex: none;
+  width: var(--medal);
+  position: relative;
+  justify-content: center;
+}
+.vault-track:before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--line);
+}
+.vault-record:first-child .vault-track:before {
+  top: 50%;
+}
+.vault-record:last-child .vault-track:before {
+  bottom: 50%;
+}
+.vault-track i {
+  position: relative;
+  width: 6px;
+  height: 6px;
+  background: var(--muted);
+  border-radius: 50%;
+  box-shadow: 0 0 0 4px var(--bg);
+}
+.vault-track .unread {
+  background: var(--accent);
+}
+.vault-track .vault-medal {
+  width: var(--medal);
+  height: var(--medal);
+  background-color: #0d1026;
+  background-size: cover;
+  background-position: 92% center;
+  border: 1px solid #82709f;
+}
+.vault-copy {
+  min-width: 0;
+  padding: 8px 0;
+}
+.vault-copy > span {
+  display: flex;
+  gap: 3px 6px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.vault-copy b {
+  font-size: 15px;
+  white-space: nowrap;
+  font-weight: 660;
+}
+.vault-copy small {
+  display: block;
+  color: var(--body);
+  font-size: 12px;
+  font-weight: 500;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.vault-copy .unread {
+  color: var(--accent);
+  font-weight: 650;
+  font-size: 11px;
+}
+.vault-copy .vault-stage {
+  color: #714790;
+}
+.dark .vault-copy .vault-stage {
+  color: #d5bbfa;
+}
+@container (max-width:310px) {
+  .vault-columns,
+  .rec-archive .vault-record {
+    font-size: 13px;
+    gap: 2px;
+  }
+  .vault-columns.vault-labels {
+    font-size: 11.5px;
+  }
+  .yearly .vault-columns {
+    --medal: 44px;
+    --gap: 5px;
+  }
+  .vault-copy b {
+    font-size: 14px;
+  }
+  .vault-copy > span {
+    column-gap: 4px;
+  }
+}

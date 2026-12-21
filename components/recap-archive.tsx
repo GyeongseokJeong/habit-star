@@ -1,3 +1,8 @@
+import {
+  calendarGrowth,
+  archiveArt,
+} from "@/lib/constellation/calendar-growth";
+import { annualSummary } from "@/lib/habits/recap";
 import { useState, useEffect, useMemo } from "react";
 import {
   ArrowLeft,
@@ -25,6 +30,7 @@ type Inputs = {
 export const title = (p: string) =>
   p.length === 4 ? p + "년 연간" : Number(p.slice(-2)) + "월";
 export function ArchiveEntrance({
+  source,
   today,
   month,
   scope,
@@ -35,6 +41,7 @@ export function ArchiveEntrance({
   today: string;
   month: string;
   scope: string;
+  source: RecapSource;
   entries: string[];
   browse: Browse;
   onOpen: (p: string) => void;
@@ -43,12 +50,28 @@ export function ArchiveEntrance({
   const current = month === today.slice(0, 7);
   const open = entries.length > 0 && !folded;
   const fresh = entries.filter((p) => !seen(seenKey(scope, p)));
+  const coverPeriod = open && current ? entries[0] : undefined;
+  const cover = useMemo(
+    () =>
+      coverPeriod
+        ? calendarGrowth(source.state, source.growth, coverPeriod, today)
+            .items[0]?.art.homeSrc
+        : undefined,
+    [source.state, source.growth, coverPeriod, today],
+  );
   const label = fresh.length ? "새 결산 있음" : "월간 결산 · 연간 결산";
   return (
     <section
       className={"rec-vault" + (open ? " expanded" : "")}
       aria-label="결산"
     >
+      {cover && (
+        <div
+          aria-hidden="true"
+          className="vault-cover"
+          style={{ backgroundImage: 'url("' + cover + '")' }}
+        />
+      )}
       <div className="vault-top">
         <button
           id="rec-browse"
@@ -138,11 +161,17 @@ export function RecapArchive({
     [history, book, source.growth, today],
   );
   const years = [...new Set(months.map((m) => m.slice(0, 4)))];
-  const annual = years.filter((y) => closedPeriod(y, today));
+
   const { year } = view;
-  const visible = view.annual
-    ? annual
-    : months.filter((m) => m.startsWith(year));
+  const visible = useMemo(
+    () =>
+      view.annual
+        ? [...new Set(months.map((m) => m.slice(0, 4)))].filter((y) =>
+            closedPeriod(y, today),
+          )
+        : months.filter((m) => m.startsWith(year)),
+    [months, year, view.annual],
+  );
   const older = years.find((y) => y < year),
     newer = years.filter((y) => y > year).at(-1);
   useEffect(() => {
@@ -197,19 +226,108 @@ export function RecapArchive({
             : "이 해의 월간 결산이 없어요."}
         </p>
       )}
-      <div>
-        {visible.map((p) => (
-          <button
-            className="vault-record"
-            key={p}
-            id={"rec-" + p}
-            onClick={() => onOpen(p)}
-          >
-            {title(p)} 결산 보기
-            <ChevronRight size={16} />
-          </button>
-        ))}
-      </div>
+      <ArchiveRows
+        periods={visible}
+        annual={view.annual}
+        source={source}
+        history={history}
+        book={book}
+        today={today}
+        scope={scope}
+        onOpen={onOpen}
+      />
     </article>
+  );
+}
+
+function ArchiveRows({
+  periods,
+  annual,
+  source,
+  history,
+  book,
+  today,
+  scope,
+  onOpen,
+}: Inputs & { periods: string[]; annual: boolean }) {
+  const { state, growth } = source;
+  const records = useMemo(
+    () =>
+      periods.map((period) => {
+        const { items, points } = calendarGrowth(state, growth, period, today);
+        const days = annual
+          ? annualSummary(history, book, period, today)?.days
+          : calendarSummary(history, book, period, today).days;
+        return { period, days, points, art: archiveArt(items, annual) };
+      }),
+    [periods, state, growth, today, history, book, annual],
+  );
+  if (!records.length) return null;
+  return (
+    <div className={"vault-list" + (annual ? " yearly" : "")}>
+      <div className="vault-columns vault-labels" aria-hidden="true">
+        <span>{annual ? "연도" : "월"}</span>
+        <span>실천한 날</span>
+        <span>모은 별빛</span>
+      </div>
+      <div>
+        {records.map(({ period, days, points, art }) => {
+          const isNew =
+            (period === previousMonth(today) ||
+              period === String(Number(today.slice(0, 4)) - 1)) &&
+            !seen(seenKey(scope, period));
+          const label = annual ? period + "년" : title(period);
+          return (
+            <button
+              className="vault-columns vault-record"
+              id={"rec-" + period}
+              key={period}
+              onClick={() => onOpen(period)}
+              aria-label={[
+                label + " 결산 보기",
+                isNew ? "새 결산" : "",
+                art
+                  ? art.label +
+                    (annual ? "" : " " + art.art.stage + "단계 성장")
+                  : "",
+                days + "일 실천",
+                "별빛 " + points + "점",
+              ]
+                .filter(Boolean)
+                .join(", ")}
+            >
+              <span className="vault-period">
+                <span className="vault-track" aria-hidden="true">
+                  {art ? (
+                    <i
+                      className="vault-medal"
+                      style={{
+                        backgroundImage: 'url("' + art.art.homeSrc + '")',
+                      }}
+                    />
+                  ) : (
+                    <i className={isNew ? "unread" : ""} />
+                  )}
+                </span>
+                <span className="vault-copy">
+                  <span>
+                    <b>{label}</b>
+                    {isNew ? (
+                      <small className="unread">새 결산</small>
+                    ) : !annual && art ? (
+                      <small className="vault-stage">{art.art.stage}단계</small>
+                    ) : null}
+                  </span>
+                  {annual && art && <small>{art.label}</small>}
+                </span>
+              </span>
+              <span>{days}일</span>
+              <span>{points.toLocaleString("ko-KR")}점</span>
+              <ChevronRight size={15} aria-hidden="true" />
+            </button>
+          );
+        })}
+      </div>
+    </div>
   );
 }

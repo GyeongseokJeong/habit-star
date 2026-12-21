@@ -53,3 +53,11 @@ export function calendarGrowth(
     });
   return { points: sum(earned), items };
 }
+
+/** Items already have the same points ordering as the recap detail. */
+export function archiveArt(
+  items: ReturnType<typeof calendarGrowth>["items"],
+  annual: boolean,
+) {
+  return annual ? items[0] : items.find((item) => item.art.stage > item.before);
+}

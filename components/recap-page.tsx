@@ -77,6 +77,7 @@ export function RecapEntries({
   );
   return (
     <ArchiveEntrance
+      source={source}
       key={scope + month}
       scope={scope}
       today={today}
