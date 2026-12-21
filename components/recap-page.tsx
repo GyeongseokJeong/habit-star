@@ -1,177 +1,25 @@
-import { ArchiveEntrance, type Browse } from "./recap-archive";
-import {
-  seen,
-  seenKey,
-  rememberOpen,
-  lastYear,
-  type CalendarReturn,
-} from "./recap-preferences";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { seen, seenKey, rememberOpen } from "./recap-preferences";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
   Check,
   ChevronRight,
   ImageIcon,
   Sparkles,
+  Info,
 } from "lucide-react";
-import {
-  calendarGrowth,
-  archiveArt,
-} from "@/lib/constellation/calendar-growth";
-import {
-  calendarSummary,
-  type CalendarSummary,
-} from "@/lib/habits/calendar-summary";
-import {
-  annualSummary,
-  closedPeriod,
-  monthHighlight,
-  previousMonth,
-} from "@/lib/habits/recap";
-import type { History } from "@/lib/habits/domain";
-import type { WeeklyBook } from "@/lib/habits/weekly";
-import { CalendarFootprint, type RecapSource } from "./calendar-recap";
+import { closesOn, type Archive, type Report } from "@/lib/habits/sealed-recap";
+import type { CalendarExport } from "./calendar-share";
 import type { RecapCache } from "./use-recap-card";
 import { CalendarShare } from "./calendar-share";
-
-type Common = {
-  scope: string;
-  source: RecapSource;
-  today: string;
-  history: History;
-  book: WeeklyBook;
-  onOpen: (period: string) => void;
-};
-type Art = ReturnType<typeof calendarGrowth>["items"][number];
-type Year = NonNullable<ReturnType<typeof annualSummary>>;
+type Art = Report["items"][number];
 const monthName = (s: string) => Number(s.slice(-2)) + "월";
-function hasPoints(source: RecapSource, period: string) {
-  return source.growth.days.some(
-    (d) => d.points > 0 && d.day.startsWith(period + "-"),
-  );
-}
-
-export function RecapEntries({
-  returned,
-  scope,
-  browse,
-  month,
-  today,
-  source,
-  stats,
-  history,
-  book,
-  onOpen,
-}: Common & {
-  returned: CalendarReturn | null;
-  browse: Browse;
-  month: string;
-  stats: CalendarSummary;
-}) {
-  const current = today.slice(0, 7) === month;
-  const target = current ? previousMonth(month) : month;
-  const year = current ? lastYear(today) : target.slice(0, 4);
-  const showMonth =
-    closedPeriod(target, today) && (!current || !seen(seenKey(scope, target)));
-  const showYear =
-    closedPeriod(year, today) && (!current || !seen(seenKey(scope, year)));
-  const eligible = useMemo(
-    () =>
-      showMonth &&
-      (hasPoints(source, target) ||
-        (current ? calendarSummary(history, book, target, today) : stats)
-          .total > 0),
-    [showMonth, current, stats, source.growth, history, book, target, today],
-  );
-  const annual = useMemo(
-    () =>
-      showYear &&
-      (hasPoints(source, year) ||
-        ([...Object.keys(history), ...book.days].some((d) =>
-          d.startsWith(year + "-"),
-        ) &&
-          !!annualSummary(history, book, year, today)?.total)),
-    [showYear, source.growth, year, history, book, today],
-  );
-  return (
-    <ArchiveEntrance
-      returned={
-        returned?.scope === scope && returned.recordMonth === month
-          ? returned
-          : null
-      }
-      source={source}
-      key={scope + month}
-      scope={scope}
-      today={today}
-      month={month}
-      browse={browse}
-      onOpen={onOpen}
-      entries={[...(annual ? [year] : []), ...(eligible ? [target] : [])]}
-    />
-  );
-}
-
 function Growth({ item }: { item: Art }) {
   return (
     <span>
       {item.before !== item.art.stage && item.before + "단계 → "}
       <b>{item.art.stage}단계</b>
     </span>
-  );
-}
-function PeriodCards({
-  items,
-  selected,
-  annual,
-  choose,
-}: {
-  items: Art[];
-  selected: string;
-  annual: boolean;
-  choose: (id: string) => void;
-}) {
-  const format = (d: string) =>
-    annual ? d.slice(5).replace("-", ".") : String(Number(d.slice(-2))) + "일";
-  return (
-    <section className="rec-box rec-breakdown">
-      <h3>{annual ? "한 해" : "이달"}의 성장 카드</h3>
-      <details>
-        <summary>카드별 적립 내역</summary>
-        <p>
-          {annual
-            ? "별빛이 많은 순서로 보여줘요. 동점이면 성장 단계가 더 많이 오른 카드, 최근 적립한 카드 순이에요."
-            : "단계가 오른 카드를 먼저 보여줘요. 그 안에서는 별빛이 많은 순서로, 동점이면 최근 적립한 순서로 보여줘요."}{" "}
-          날짜는 해당 카드로 별빛을 모은 첫날과 마지막 날이에요. 원화를 바꿔
-          봐도 기록과 현재 성장 카드는 그대로예요.
-        </p>
-      </details>
-      <div className="rec-collections">
-        {items.map((item) => (
-          <button
-            type="button"
-            key={item.id}
-            aria-pressed={item.id === selected}
-            onClick={() => choose(item.id)}
-          >
-            <b>
-              {item.label}
-              <small>
-                {item.ranges
-                  .map(({ from, to }) =>
-                    from === to
-                      ? format(from)
-                      : format(from) + "–" + format(to),
-                  )
-                  .join(" · ")}
-              </small>
-            </b>
-            <Growth item={item} />
-            <strong>+{item.points}점</strong>
-          </button>
-        ))}
-      </div>
-    </section>
   );
 }
 function Hero({
@@ -236,56 +84,6 @@ function Hero({
     </section>
   );
 }
-function Comparison({
-  stats,
-  prior,
-  period,
-}: {
-  stats: CalendarSummary;
-  prior: CalendarSummary;
-  period: string;
-}) {
-  const diff = stats.days - prior.days;
-  const habit = monthHighlight(stats);
-  if (!stats.days) return <h3>실천 기록으로 별빛을 모았어요</h3>;
-  return (
-    <>
-      <h3>
-        {prior.days && diff > 0 ? (
-          <>
-            {monthName(previousMonth(period))}보다 <b>{diff}일 더</b> 실천했어요
-          </>
-        ) : (
-          <>
-            한 달 동안 <b>{stats.days}일</b> 실천했어요
-          </>
-        )}
-      </h3>
-      {prior.days > 0 &&
-        [prior.days, stats.days].map((n, i) => (
-          <div className="rec-bar" key={i}>
-            <span>{monthName(i ? period : previousMonth(period))}</span>
-            <div>
-              <i
-                style={{
-                  width: (100 * n) / Math.max(stats.days, prior.days) + "%",
-                }}
-              />
-            </div>
-            <strong>{n}일</strong>
-          </div>
-        ))}
-      {habit && (
-        <Highlight
-          icon={habit.icon}
-          title={habit.title}
-          caption="가장 꾸준히 실천한 습관"
-          value={habit.days.size + "일"}
-        />
-      )}
-    </>
-  );
-}
 function Highlight({
   icon,
   title,
@@ -310,25 +108,25 @@ function Highlight({
 }
 
 function YearChart({
-  year,
-  source,
+  months,
   onOpen,
   first,
 }: {
-  year: Year;
-  source: RecapSource;
-  onOpen: Common["onOpen"];
+  months: NonNullable<Report["months"]>;
+  onOpen: (p: string) => void;
   first: boolean;
 }) {
-  const best = year.months.filter((m) => m.stats.days === year.peak);
+  const peak = Math.max(...months.map((m) => m.days));
+  const best = months.filter((m) => m.days === peak);
   return (
     <section className="rec-box rec-year">
       <h3>
         월별 실천 일수 <small>막대를 눌러 결산 보기</small>
       </h3>
       <div className={"rec-chart" + (first ? " reveal" : "")}>
-        {year.months.map(({ month, stats }, i) => {
-          const enabled = !!stats.total || hasPoints(source, month);
+        {months.map((stats, i) => {
+          const month = stats.month;
+          const enabled = !!stats.total || !!stats.points;
           return (
             <button
               key={month}
@@ -341,7 +139,7 @@ function YearChart({
                 (enabled ? ", 월간 결산 보기" : "")
               }
               onClick={() => onOpen(month)}
-              className={stats.days && stats.days === year.peak ? "peak" : ""}
+              className={stats.days && stats.days === peak ? "peak" : ""}
             >
               <i
                 style={{
@@ -354,7 +152,7 @@ function YearChart({
           );
         })}
       </div>
-      {year.peak > 0 && (
+      {peak > 0 && (
         <p>
           ✧{" "}
           <b>
@@ -363,42 +161,33 @@ function YearChart({
               : best.map((m) => monthName(m.month)).join(" · ")}
           </b>
           에 {best.length > 1 ? "각각 " : ""}
-          {year.peak}일 실천했어요.
+          {peak}일 실천했어요.
         </p>
-      )}
-      {year.longest && year.longest.length > 1 && (
-        <Highlight
-          icon={year.longest.icon}
-          title={year.longest.title}
-          caption="가장 오래 이어간 습관"
-          value={"연속 " + year.longest.length + "일"}
-        />
       )}
     </section>
   );
 }
-
-type Props = Common &
-  Omit<React.ComponentProps<typeof CalendarFootprint>, "month" | "stats"> & {
-    period: string;
-    onBack: () => void;
-    cache: RecapCache;
-    restoreDetails: boolean;
-  };
+type Props = {
+  period: string;
+  scope: string;
+  reports: Archive["reports"];
+  source: CalendarExport;
+  onBack: () => void;
+  onOpen: (period: string) => void;
+  cache: RecapCache;
+};
 export function RecapPage({
   cache,
   period,
   scope,
   source,
-  history,
-  today,
-  book,
+  reports,
   onOpen,
   onBack,
-  restoreDetails,
-  ...details
 }: Props) {
-  const [expanded, setExpanded] = useState(restoreDetails);
+  const [info, toggle] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const [query, search] = useState("");
   const [preview, setPreview] = useState(false);
   const [chosen, choose] = useState("");
   const options = useRef<HTMLDivElement>(null);
@@ -426,37 +215,20 @@ export function RecapPage({
   }, [chosen]);
   const key = seenKey(scope, period);
   const [first, setFirst] = useState(() => !seen(key));
-  const year = useMemo(
-    () => annualSummary(history, book, period, today),
-    [history, book, period, today],
+  const report = reports[period];
+  const { days, total, items, points, months, rows } = report;
+  const year = !!months;
+  const habit = rows.find((r) => r.kind !== "limit" && r.days);
+  const matches = rows.filter((r) =>
+    r.title.toLowerCase().includes(query.trim().toLowerCase()),
   );
-  const stats = useMemo(
-    () => (year ? null : calendarSummary(history, book, period, today)),
-    [year, history, book, period, today],
-  );
-  const prior = useMemo(
-    () =>
-      year
-        ? null
-        : calendarSummary(history, book, previousMonth(period), today),
-    [year, history, book, period, today],
-  );
-  const { points, items } = useMemo(
-    () => calendarGrowth(source.state, source.growth, period, today),
-    [source.state, source.growth, period, today],
-  );
-  const { days, total } = year ?? stats!;
   const ordered = year
     ? items
     : [...items].sort(
         (a, b) =>
           Number(b.art.stage > b.before) - Number(a.art.stage > a.before),
       );
-  const [display, setDisplay] = useState("");
-  const hero =
-    ordered.find((i) => i.id === display) ??
-    archiveArt(items, !!year) ??
-    items[0];
+  const hero = ordered[0];
   const art = items.find((item) => item.id === chosen) ?? hero;
   const card = art && {
     period,
@@ -466,9 +238,13 @@ export function RecapPage({
     art: art.art.homeSrc,
     collection: art.id,
     stage: art.art.stage,
-    monthlyDays: year?.months.map((m) => m.stats.days),
+    monthlyDays: months?.map((m) => m.days),
   };
   const back = () => {
+    if (info) {
+      toggle(false);
+      return;
+    }
     if (preview) {
       setPreview(false);
       setFirst(false);
@@ -496,7 +272,39 @@ export function RecapPage({
         <h1>
           {year ? "연간" : "월간"} 결산{preview ? " 카드" : ""}
         </h1>
+        {!preview && (
+          <button
+            className="rec-info"
+            aria-label="결산 확정 기준"
+            aria-expanded={info}
+            onClick={() => toggle(!info)}
+          >
+            <Info size={19} />
+          </button>
+        )}
       </header>
+      {info && (
+        <section className="rec-box rec-basis">
+          <h3>
+            {report.baseline
+              ? "기존 기록을 옮긴 결산"
+              : closesOn(period).replaceAll("-", ".") + " 확정"}
+          </h3>
+          <p>
+            {report.baseline
+              ? "처음 보관할 때 남아 있던 기록을 기준으로 만들었어요."
+              : "월간은 다음 달 2일, 연간은 다음 해 1월 2일 오전 5시에 확정돼요."}
+          </p>
+          <p>
+            확정 당시의 통계와 성장 원화, 습관을 보관해요. 뒤늦게 동기화된
+            기록은 달력에서 확인할 수 있어요.
+          </p>
+          <small>
+            {scope === "guest" ? "이 기기에 보관" : "계정에 보관"} ·{" "}
+            {report.zone}
+          </small>
+        </section>
+      )}
       {!total && !points ? (
         <p>이 기간에는 실천 기록이 없어요.</p>
       ) : preview && card ? (
@@ -542,47 +350,63 @@ export function RecapPage({
             points={points}
             first={first}
           />
-          {hero && (
-            <PeriodCards
-              items={ordered}
-              selected={hero.id}
-              annual={!!year}
-              choose={(id) => {
-                setDisplay(id);
-                choose(id);
-                setFirst(false);
-              }}
-            />
+          {months && (
+            <YearChart months={months} onOpen={onOpen} first={first} />
           )}
-          {year ? (
-            <YearChart
-              year={year}
-              source={source}
-              onOpen={onOpen}
-              first={first}
-            />
-          ) : (
-            stats &&
-            prior && (
-              <section className="rec-box cal-recap">
-                <Comparison stats={stats} prior={prior} period={period} />
-                <details
-                  open={expanded}
-                  onToggle={(e) => setExpanded(e.currentTarget.open)}
-                >
-                  <summary>
-                    습관별 상세 기록 <ChevronRight size={16} />
-                  </summary>
-                  <CalendarFootprint
-                    month={period}
-                    stats={stats}
-                    book={book}
-                    today={today}
-                    {...details}
-                  />
-                </details>
-              </section>
-            )
+          {!!rows.length && (
+            <section className="rec-box cal-recap">
+              {habit && (
+                <Highlight
+                  icon={habit.icon}
+                  title={habit.title}
+                  caption={
+                    (year ? "한 해" : "이달") + " 가장 꾸준히 실천한 습관"
+                  }
+                  value={habit.days + "일"}
+                />
+              )}
+              <details
+                open={expanded}
+                onToggle={(e) => setExpanded(e.currentTarget.open)}
+              >
+                <summary>
+                  습관별 상세 기록 <ChevronRight size={16} />
+                </summary>
+                {expanded && (
+                  <>
+                    <small>확정 당시 · 실천일 순</small>
+                    {rows.length > 8 && (
+                      <input
+                        type="search"
+                        aria-label="결산 습관 검색"
+                        placeholder="습관 검색"
+                        value={query}
+                        onChange={(e) => search(e.target.value)}
+                      />
+                    )}
+                    {matches.map((r) => (
+                      <div className="rec-highlight" key={r.kind + ":" + r.id}>
+                        <span>{r.icon}</span>
+                        <div>
+                          {r.title}
+                          <small>
+                            {r.kind === "limit"
+                              ? "제한 기록"
+                              : r.kind === "daily"
+                                ? "일일 습관"
+                                : "주간 목표"}
+                          </small>
+                        </div>
+                        <strong>
+                          {r.days}일 · {r.count}회
+                        </strong>
+                      </div>
+                    ))}
+                    {!matches.length && <p>검색 결과가 없어요.</p>}
+                  </>
+                )}
+              </details>
+            </section>
           )}
           {card && (
             <button
@@ -598,7 +422,7 @@ export function RecapPage({
               결산 카드 만들기
             </button>
           )}
-          {!year && closedPeriod(yearKey, today) && (
+          {!year && reports[yearKey] && (
             <button className="rec-annual" onClick={() => onOpen(yearKey)}>
               <Sparkles size={16} />
               {yearKey}년 연간 결산 보기

@@ -33,6 +33,8 @@ export async function seedConstellationPoints(page: Page, points: number, owner?
           version: 1, deleted: false,
         };
       }
+      // This fixture represents pre-upgrade data, before the first seal.
+      Reflect.deleteProperty(state,"recapV1");
       store.put(state, "guest");
       await new Promise<void>((resolve, reject) => {
         tx.oncomplete = () => resolve();

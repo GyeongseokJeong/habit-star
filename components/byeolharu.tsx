@@ -67,12 +67,12 @@ import {
   isScheduled,
   stats,
 } from "@/lib/habits/domain";
-import {calendarReturn,type CalendarReturn} from "./recap-preferences";
+import {boundaryFor} from "@/lib/habits/sealed-recap";
 import { RecapArchive, type ArchiveView, type Browse } from "./recap-archive";
 import { RecapCache } from "./use-recap-card";
-import { RecapEntries, RecapPage } from "./recap-page";
+import { RecapPage } from "./recap-page";
 import { closedPeriod } from "@/lib/habits/recap";
-import { CalendarFootprint, type RecapSource } from "./calendar-recap";
+import { CalendarFootprint } from "./calendar-recap";
 import { CalendarDay } from "./calendar-day";
 import { CalendarWeeks } from "./calendar-weeks";
 import { CalendarFilter } from "./calendar-filter";
@@ -1006,10 +1006,8 @@ function useHomeFold(scope:string, section:string) {
 }
 
 function MonthlyMatrix({
-  scope, onRecap, browse, returned,
   month,
   book,
-  source,
   expanded,
   onExpand,
   filter,
@@ -1022,8 +1020,7 @@ function MonthlyMatrix({
   onHabitTimeline,
   onTimelinePicker,
 }: {
-  scope:string; returned:CalendarReturn|null; browse:Browse; onRecap:(period:string)=>void;
-  source: RecapSource | null;
+
   filter: CalendarChoice | null;
   onFilter: (value: CalendarChoice | null) => void;
   expanded: boolean;
@@ -1282,10 +1279,6 @@ function MonthlyMatrix({
           <small>{timelineIds.has(filter.id) ? "날짜별 보기 ›" : "기록 없음"}</small>
         </button>
       )}
-      {!filter && source && today && keyMonth <= today.slice(0,7) && (
-        <RecapEntries returned={returned} browse={browse} scope={scope} source={source} stats={stats} history={history}
-          book={book} today={today} month={keyMonth} onOpen={onRecap}/>
-      )}
       {!filter && expanded && (
         <details
           className="panel cal-recap"
@@ -1426,9 +1419,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
     setConstellationPage(null);
   }, [ready, nativeReminderNavigation, openDailyHome]);
   const [calendarSelection,setCalendarSelection]=useState<{owner:string;choice:CalendarChoice}|null>(null);
-  const [returned,setReturned]=useState<CalendarReturn|null>(null);
   const [reportOpen,setReportOpen]=useState(false);
-  const [archiveSearch,setArchiveSearch]=useState({owner:"",period:"",query:""});
   const [calendarHelp,setCalendarHelp]=useState(false);
   const [month, setMonth] = useState(new Date(2026, 10, 1));
   const [initialTemplate, setInitialTemplate] = useState<HabitTemplate>();
@@ -1836,7 +1827,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
     setFoldWeek(false);
     tabChosenManually.current=true;
     setActiveTab("all");
-    requestAnimationFrame(()=>document.getElementById("weekly-habits")?.scrollIntoView({block:"center"}));
+    requestAnimationFrame(()=>document.getElementById("weekly-habits")?.scrollIntoView({block:"start"}));
   };
   const recordTimezone = app.user ? app.snapshot?.state.timezone : undefined;
   const closingDay = Boolean(now && today && recordDayKey(now, recordTimezone) === today &&
@@ -1939,20 +1930,22 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
   const timelineIds = useMemo(() => new Set(timelineHabits.map(habit => habit.id)), [timelineHabits]);
   const period=recapNav?.owner===scope && activeTab==="matrix" && routineReady
     ? recapNav.periods.at(-1) : undefined;
-  const recap=period && closedPeriod(period,today)?period:null;
-  useEffect(()=>{if(activeTab!=="matrix")setRecapNav(null);setReturned(null)},[scope,activeTab]);
+  const archive=app.snapshot?.state.recapV1;
+  const saved=archive?.owner===scope?archive:undefined;
+  const reports=saved?.reports??{};
+  const awaitingReport=!!today&&scope!=="guest"&&(!saved||saved.boundary<boundaryFor(today));
+  const recap=period && reports[period] && closedPeriod(period,today)?period:null;
+  useEffect(()=>{if(activeTab!=="matrix")setRecapNav(null)},[scope,activeTab]);
   const vault=recapNav?.owner===scope && activeTab==="matrix" && routineReady ? recapNav.vault : undefined;
   const browse:Browse=(view)=>{
     setRecapNav({owner:scope,periods:[],scroll:recapNav?.scroll??window.scrollY,vault:view});
     if(!vault){
-      // Reaching the archive completes the one-time prompt. Preserve the fold on return.
-      setReturned(previous => previous?.hintUntil ? {...previous,hintUntil:0} : previous);
       window.scrollTo(0,0);
       requestAnimationFrame(()=>document.getElementById("rec-back")?.focus());
     }
   };
   const openRecap=(next:string)=>{
-    if(!closedPeriod(next,today))return;
+    if(!reports[next]||!closedPeriod(next,today))return;
     const stack=recapNav?.owner===scope?recapNav.periods:[];
     const prior=next.length===4?stack.indexOf(next):-1;
     setRecapNav({owner:scope,vault:vault&&!stack.length?{...vault,scroll:window.scrollY}:vault,periods:prior<0?[...stack,next]:stack.slice(0,prior+1),
@@ -1964,14 +1957,11 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
     if(!recapNav)return;
     const periods=recapNav.periods.slice(0,-1);
     const toList=!!(recap&&vault&&!periods.length);
-    const direct=!periods.length&&!vault&&dateKey(month).slice(0,7)===today.slice(0,7);
-    if(direct)setReturned(calendarReturn(scope,today));
     setRecapNav(periods.length||toList?{...recapNav,periods}:null);
     requestAnimationFrame(()=>{
       const target=document.getElementById(periods.length?"rec-back":"rec-"+recap);
-      (target??document.getElementById(toList?"rec-back":"rec-browse"))?.focus({preventScroll:true});
+      (target??document.getElementById(toList?"rec-back":"review-vault"))?.focus({preventScroll:true});
       window.scrollTo(0,periods.length?0:toList?vault!.scroll:recapNav.scroll);
-      if(direct)document.getElementById("rec-browse")?.scrollIntoView({block:"nearest"});
     });
   };
   const timeline = timelineNav?.scope === scope && activeTab === "matrix" && routineReady ? timelineNav : null;
@@ -2054,7 +2044,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
     backLabel={active==="보관함"&&lastReview.current?.tab!=="보관함"?"달력으로 돌아가기":
       active==="습관"&&(reviewOrigin==="overview"||reviewOrigin==="daily")&&weeks.length?"이번 주 현황으로 돌아가기":undefined}
     help={()=>active==="달력"?setCalendarHelp(true):setReviewHelp(true)}
-    fresh={!!today && [previousMonth(today),lastYear(today)].some(p=>closedPeriod(p,today)&&!seen(seenKey(scope,p))&&growth.days.some(d=>d.day.startsWith(p)&&d.points>0))}/>;
+    fresh={!!today && [previousMonth(today),lastYear(today)].some(p=>closedPeriod(p,today)&&!seen(seenKey(scope,p))&&!!reports[p])}/>;
   const firstCollectionPending = useMemo(() => !!app.snapshot && needsFirstCollectionChoice(app.snapshot, !!app.user), [app.snapshot, app.user]);
   const firstCollectionOpen = routineReady && firstCollectionPending && !accountOpen && !constellationOpen &&
     !editing && !detailId && !reflectionOpen && !pastDate && !sampleCleanupOpen;
@@ -2432,21 +2422,14 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
           />
         ) : recap && app.snapshot ? (
           <RecapPage cache={recapCache} key={scope+":"+recap} period={recap} scope={scope}
-            today={today} history={allHistory} book={book}
-            source={{state:app.snapshot.state,growth,nativeSave,nativeShare,online:app.online}}
-            searchState={{query:archiveSearch.owner===scope&&archiveSearch.period===recap?archiveSearch.query:"",
-              set:query=>setArchiveSearch({owner:scope,period:recap,query})}}
-            restoreDetails={!!timelineReturn.current}
-            onBack={backRecap} onOpen={openRecap} timelineIds={timelineIds}
-            onHabitTimeline={openTimeline} onTimelinePicker={()=>openTimeline()}
-            onFilter={choice=>{
-              const [y,m]=recap.split("-").map(Number);
-              setRecapNav(null);setReportOpen(false);setCalendarFilter(choice);
-              setMonth(new Date(y,m-1,1));window.scrollTo(0,0);
-            }}/>
+            reports={reports} source={{nativeSave,nativeShare,online:app.online}} onBack={backRecap} onOpen={openRecap}/>
         ) : vault && app.snapshot ? (
-          <RecapArchive navigation={reviewNav("보관함")} view={vault} change={browse} back={lastReview.current?.tab==="보관함"?exitReview:backRecap} onOpen={openRecap}
-            scope={scope} today={today} history={allHistory} book={book} source={{state:app.snapshot.state,growth}}/>
+          <RecapArchive navigation={reviewNav("보관함")} view={vault} change={browse} back={exitReview} onOpen={openRecap}
+            scope={scope} today={today} reports={reports} notice={awaitingReport?<div className="rec-box rec-basis" role="status">
+            {app.archivePhase==="loading"?"확정본을 불러오고 있어요.":<>
+              <p>{saved?"새 확정본을 아직 받지 못했어요.":"이 기기에 저장된 확정본이 없어요."} 온라인에서 다시 확인해 주세요.</p>
+              {app.online&&<button onClick={app.reloadArchive}>다시 시도</button>}</>}
+            </div>:null}/>
         ) : reflectionOpen && app.snapshot && today ? (
           <HabitReview comparison={reviewOrigin==="overview"||reviewOrigin==="notice"} key={scope+today} nav={reviewNav("습관")} book={book} history={allHistory}
             habits={visibleHabits} initial={inspection} pins={pins} pin={pin}
@@ -2584,8 +2567,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
             >
               {activeTab === "matrix" ? (
                 <>
-                  <MonthlyMatrix returned={returned} browse={browse} scope={scope} onRecap={openRecap}
-                    source={app.snapshot?{state:app.snapshot.state,growth,nativeSave,nativeShare}:null}
+                  <MonthlyMatrix
                     key={scope} filter={calendarFilter} onFilter={c=>{setCalendarFilter(c);setReportOpen(false);}}
                     month={month} book={book} expanded={reportOpen} onExpand={setReportOpen}
                     onMonthChange={(next) => {
@@ -2671,7 +2653,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
                       )}
                     </div>
                   ))}
-                  {<WeeklySection folded={foldWeek} fold={setFoldWeek} pins={pins} inspect={id=>openDetail(id,true)} returnFocus={returnWeeklyFocus} notify={showToast} key={scope+today} {...weeklyActions} group={activeTab} compact={compactView}/>}
+                  {<WeeklySection folded={foldWeek} fold={setFoldWeek} pins={pins} inspect={id=>openDetail(id,true)} returnFocus={returnWeeklyFocus} notify={showToast} key={scope+today} {...weeklyActions} group={weeklyOnly?activeTab:"all"} compact={compactView}/>}
                   {filtered.length+weeks.length>=10 && <button className="home-top" onClick={()=>window.scrollTo(0,0)}>맨 위로 ↑</button>}
                   {!weeklyOnly && !foldDaily && !compactView && filteredRestingHabits.length > 0 && (
                     <section

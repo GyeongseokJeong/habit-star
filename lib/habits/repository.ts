@@ -1,3 +1,4 @@
+import {sealGuest,type Archive} from "./sealed-recap";
 import { dailyCorrection } from "./record-window";
 import type { DailyRecordPatch } from "./domain";
 import { WeeklyBook, WEEKLY, weeklyChanges, type WeeklyCommand } from "./weekly";
@@ -39,6 +40,7 @@ function guestPeakInputs(s: State) {
 }
 
 export type State = {
+  recapV1?: Archive;
   entities: Record<string, Entity>;
   outbox: Operation[];
   conflicts: Conflict[];
@@ -178,6 +180,7 @@ export class LocalRepository implements HabitRepository {
     try {
       const state = (await tx.store.get(this.scope)) as State | undefined;
       if (!state) throw Error("storage_unavailable");
+      if(!this.member)sealGuest(state,recordDayKey(new Date()));
       fn(state);
       await tx.store.put(state, this.scope);
       await tx.done;
