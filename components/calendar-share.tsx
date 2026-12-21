@@ -47,13 +47,14 @@ export function CalendarShare({
     blob && typeof File === "function"
       ? new File([blob], filename, { type: "image/png" })
       : null;
+  // Reserve the disabled action while encoding, then check the actual PNG.
   const shareable =
-    nativeShare ||
-    !!(
-      file &&
+    !!nativeShare ||
+    (typeof navigator !== "undefined" &&
+      typeof File === "function" &&
       typeof navigator.share === "function" &&
-      navigator.canShare?.({ files: [file] })
-    );
+      typeof navigator.canShare === "function" &&
+      (!blob || (file && navigator.canShare({ files: [file] }))));
   async function send(share: boolean) {
     if (!blob || lock.current) return;
     lock.current = true;

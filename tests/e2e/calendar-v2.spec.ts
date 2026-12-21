@@ -435,6 +435,19 @@ test("slow PNG retries independently and a completed card is reused", async ({
   await seed(page, 360, "2027-01-01T05:00:00+09:00");
   await page.getByRole("button", { name: "12월 결산 보기" }).click();
   await page.evaluate(() => {
+    Object.defineProperties(navigator, {
+      canShare: {
+        value: ({ files }: ShareData) => files?.[0]?.type === "image/png",
+      },
+      share: {
+        value: () =>
+          new Promise<void>((resolve) =>
+            window.addEventListener("finish-share", () => resolve(), {
+              once: true,
+            }),
+          ),
+      },
+    });
     const paint = HTMLCanvasElement.prototype.toBlob;
     HTMLCanvasElement.prototype.toBlob = function (cb, ...args) {
       if (this.width !== 1080 || this.height !== 1350)
@@ -457,8 +470,17 @@ test("slow PNG retries independently and a completed card is reused", async ({
     "카드를 완성하고 있어요",
     { timeout: 6500 },
   );
+  const share = page.getByRole("button", { name: "공유", exact: true });
   await expect(save).toBeDisabled();
+  await expect(share).toBeDisabled();
+  const width = await save.evaluate((button) => button.clientWidth);
   await page.locator(".rec-recovery button").click({ timeout: 12000 });
+  await expect(save).toBeEnabled();
+  expect(await save.evaluate((button) => button.clientWidth)).toBe(width);
+  await share.click();
+  await expect(share).toBeDisabled();
+  await expect(save).toBeDisabled();
+  await page.evaluate(() => window.dispatchEvent(new Event("finish-share")));
   await expect(save).toBeEnabled();
   await page.evaluate(() => document.dispatchEvent(new Event("release-old")));
   await expect(page.locator(".rec-recovery")).toHaveCount(0);
