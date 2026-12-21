@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   CalendarDays,
   ChevronRight,
@@ -25,14 +25,19 @@ export function WeeklyReview({
   beforeBonus,
   week,
   onCalendar,
+  onVisit,
 }: {
   today: string;
   book: WeeklyBook;
   open: (p: WeeklyPage) => void;
   beforeBonus?: number;
   week?: string;
+  onVisit: () => void;
   onCalendar?: (c: CalendarChoice) => void;
 }) {
+  useEffect(() => {
+    onVisit();
+  }, [onVisit]);
   const periods = recentWeeks(book, today);
   const [selection, select] = useState("");
   const active = periods.find((p) => p.start === selection) ?? periods[3];

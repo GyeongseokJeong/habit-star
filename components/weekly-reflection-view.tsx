@@ -18,7 +18,7 @@ function nextDateLabel(day: string) {
 }
 
 export function WeeklyReflectionView({
-  reflection, history, book, weeklyView,fromWeek,
+  reflection, history, book, weeklyView,origin,
   onBack,
   onToday,
   onRecord,
@@ -27,22 +27,23 @@ export function WeeklyReflectionView({
   reflection: WeeklyReflection | null;
   history: History;
   book: WeeklyBook;
-  weeklyView: ReactNode;fromWeek:boolean;
+  weeklyView: ReactNode;origin:"overview"|"notice"|"daily"|"calendar";
   onBack: () => void;
   onToday: () => void;
   onRecord: (habitId: string) => void;
   onEdit: (habitId: string) => void;
 }) {
-  const [weekly,setWeekly]=useState(fromWeek);
+  const [weekly,setWeekly]=useState(origin==="overview"||origin==="notice");
+  const back=origin==="calendar"?"달력":origin==="notice"?"홈":"이번 주 현황";
   const recovery = reflection?.status === "restart"
     ? summarizeTodayRecovery(reflection.recommendations)
     : null;
   return (
     <section className="weekly-reflection" aria-label={weekly?"주간 돌아보기":"최근 7일 돌아보기"}>
       <div className="weekly-reflection-header">
-        <button type="button" id="weekly-reflection-back" className="weekly-reflection-back" aria-label={fromWeek?"이번 주 현황으로 돌아가기":"달력으로 돌아가기"} onClick={onBack}>
+        <button type="button" id="weekly-reflection-back" className="weekly-reflection-back" aria-label={back+"으로 돌아가기"} onClick={onBack}>
           <ArrowLeft size={19} aria-hidden="true" />
-          <span>{fromWeek?"이번 주 현황":"달력으로"}</span>
+          <span>{back}으로</span>
         </button>
         <h1>{weekly?"주간 돌아보기":"최근 7일 돌아보기"}</h1>
         <p>{weekly?"최근 종료된 4주 · 월요일 시작":reflection ? `${shortDate(reflection.startDay)} – ${shortDate(reflection.endDay)}` : "기록을 살펴보고 있어요"}</p>

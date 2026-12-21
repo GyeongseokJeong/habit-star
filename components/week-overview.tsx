@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import type { Week } from "@/lib/habits/weekly";
 import { ruleUnit } from "@/lib/habits/weekly-labels";
+import { WeekWelcome } from "./week-welcome";
 import { WeekWin } from "./week-win";
 
 function Progress({ week: w }: { week: Week }) {
@@ -78,11 +79,15 @@ export function WeekOverview({
   art,
   scope,
   onReview,
+  first,
+  hasDaily,
 }: {
   weeks: Week[];
   art: string;
   scope: string;
   onReview: () => void;
+  first: boolean;
+  hasDaily: boolean;
 }) {
   const [expanded, setExpanded] = useState(false);
   const goals = weeks.filter((w) => w.rule.mode === "goal");
@@ -96,7 +101,10 @@ export function WeekOverview({
         {!!done.length && !todo.length && (
           <WeekWin week={done[0].start} art={art} scope={scope} />
         )}
-        {!!todo.length && (
+        {first && !!todo.length && (
+          <WeekWelcome start={todo[0].start} art={art} />
+        )}
+        {!first && !!todo.length && (
           <div className="wk-hero">
             <div
               className="wk-ring"
@@ -149,11 +157,13 @@ export function WeekOverview({
           </>
         )}
       </div>
-      <button className="wk-primary" onClick={onReview}>
-        <ChartColumn size={20} />
-        최근 4주 돌아보기
-        <ChevronRight size={18} />
-      </button>
+      {(!first || hasDaily) && (
+        <button className="wk-primary" onClick={onReview}>
+          <ChartColumn size={20} />
+          {first ? "일일 습관 돌아보기" : "최근 4주 돌아보기"}
+          <ChevronRight size={18} />
+        </button>
+      )}
     </div>
   );
 }

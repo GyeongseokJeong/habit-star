@@ -5,7 +5,7 @@ import { ruleLabel, ruleUnit, limitActivity } from "@/lib/habits/weekly-labels";
 import type { Notify } from "./home-notice";
 import { CompletedGroup } from "./completed-group";
 import { CheckSparkles, playCheckSparkles } from "./check-sparkles";
-import { ChartColumn, Check, ChevronRight, CircleAlert, Pencil, Plus } from "lucide-react";
+import { ChartColumn, Check, CircleAlert, Pencil, Plus } from "lucide-react";
 import { addCalendarDays as shift } from "@/lib/habits/record-day";
 import {
   weekStart,
@@ -80,10 +80,6 @@ export function WeeklySection({
     .weeks(start, today)
     .filter((w) => visibleInRoutine(w.settings, group))
     .sort((a,b) => Number(!!a.settings.anytime) - Number(!!b.settings.anytime));
-  const previous = book.weeks(shift(start, -7), today);
-  const pending = previous.filter(
-    (w) => w.status === "pending" && !book.definition(w.habit, today)?.archived,
-  );
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const guard = useRef(new Map<string, number>());
@@ -280,7 +276,7 @@ export function WeeklySection({
       </article>
     );
   }
-  if (!weeks.length && (!pending.length || group !== "all")) return null;
+  if (!weeks.length) return null;
   return (
     <section
       ref={section}
@@ -296,7 +292,7 @@ export function WeeklySection({
           </small>
         </h2>
         <button type="button" className="home-icon-action" aria-label="이번 주 현황" title="이번 주 현황"
-          onClick={() => open({ type: weeks.length ? "overview" : "review" })}>
+          onClick={() => open({ type: "overview" })}>
           <ChartColumn size={20} aria-hidden="true" />
         </button>
       </div>
@@ -308,11 +304,6 @@ export function WeeklySection({
       {achievedRows.length > 0 && (
         <CompletedGroup key={`achieved-${group}-${compact}`} kind="achieved" compact={compact}
           items={achievedRows} renderItem={renderRow} />
-      )}
-      {group === "all" && pending.length > 0 && (
-        <button className="wh-call" onClick={() => open({ type: "confirm" })}>
-          ✧　지난주 기록 {pending.length}개 확인하기 <ChevronRight size={16} />
-        </button>
       )}
       {error && <p role="alert">{error}</p>}
     </section>
