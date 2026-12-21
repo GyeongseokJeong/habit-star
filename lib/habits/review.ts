@@ -75,6 +75,18 @@ export function weeklyPreview<T extends { id: string }>(
     })
     .slice(0, 2);
 }
+// Archiving after a week ends keeps its history, but closes confirmation.
+export function reviewStatus(
+  book: WeeklyBook,
+  week: Week,
+  today: string,
+): Week["status"] {
+  return week.status === "pending" &&
+    book.definition(week.habit, today)?.archived
+    ? "unconfirmed"
+    : week.status;
+}
+
 export function reviewRows(
   habits: Habit[],
   book: WeeklyBook,
@@ -86,7 +98,9 @@ export function reviewRows(
   const weekly = book.weeks(start, today);
 
   const pending = new Set(
-    past[3].rows.filter((w) => w.status === "pending").map((w) => w.habit),
+    past[3].rows
+      .filter((w) => reviewStatus(book, w, today) === "pending")
+      .map((w) => w.habit),
   );
   const series = new Map<string, (Week | undefined)[]>();
   for (const w of weekly)
