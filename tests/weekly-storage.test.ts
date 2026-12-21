@@ -673,3 +673,53 @@ it("leaves a missed confirmation unconfirmed at Tuesday 05:00, including zero", 
  expect((await read()).week(habit,start,tue)?.status).toBe("unconfirmed");
  await expect(repo.weekly({type:"confirm",week:start,selected:[{habit,proof:w.proof}]},tue)).rejects.toThrow("weekly_incomplete");
 });
+
+it("keeps an offline correction and its dated owner together across the cutoff and a delayed receipt", async () => {
+  const { acknowledge } = await import("@/lib/habits/sync");
+  const scope = "member:" + crypto.randomUUID();
+  const open = () => new LocalRepository(scope, () => [], { getItem: () => null });
+  let member = open();
+  try {
+    await member.initialize();
+    await member.mutate(s => {
+      s.hydrated = true;
+      s.timezone = "Asia/Seoul";
+    });
+    vi.setSystemTime(new Date("2026-12-07T12:00:00+09:00"));
+    await member.ensureDay();
+    const id = crypto.randomUUID();
+    await member.changeHabits(() => [{ ...settings(id), completed: false, rating: 0, memo: "" }]);
+    await member.chooseCollection("whale");
+    vi.setSystemTime(new Date("2026-12-09T04:59:59+09:00"));
+    await member.ensureDay();
+    await member.chooseCollection("deer");
+    const key = entityKey("habit_entries", id, start);
+    const snapshot = await member.state();
+    const patch = { completed: true, rating: 0, memo: "확인" };
+    await member.correctDaily(snapshot.entities[key], patch, "2026-12-08");
+    const queued = await member.state();
+    expect(queued.outbox).toHaveLength(snapshot.outbox.length + 1);
+    const op = queued.outbox.at(-1)!;
+    expect(op.changes.map(c=>c.key)).toEqual(expect.arrayContaining([key, entityKey("days", start, start)]));
+    member.close();
+    vi.setSystemTime(new Date("2026-12-09T05:00:00+09:00"));
+    member = open();
+    await member.initialize();
+    await member.ensureDay();
+    await expect(member.correctDaily(queued.entities[key], patch, "2026-12-09")).rejects.toThrow("record_locked");
+    expect((await member.state()).outbox.find(o=>o.id===op.id)).toEqual(op);
+    // Replay the original operations in order, including the correction saved before 05:00.
+    for (const [i, request] of queued.outbox.entries()) {
+      const revision = i + 1;
+      const entities = request.changes.map(({key,kind,id,day,data,deleted}) =>
+        ({key,kind,id,day,data,deleted,version:revision}));
+      await member.mutate(s => acknowledge(s, request, {status:"applied",entities,revision}));
+    }
+    const synced = await member.state();
+    expect(synced.outbox.some(o=>o.id===op.id)).toBe(false);
+    expect(synced.entities[key].data).toMatchObject(patch);
+    expect(lockedCollectionId(synced, start)).toBe("whale");
+  } finally {
+    member.close();
+  }
+});

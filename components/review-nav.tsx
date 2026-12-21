@@ -11,12 +11,14 @@ export function ReviewNav({
   active,
   select,
   back,
+  backLabel = "홈으로 돌아가기",
   help,
   fresh,
 }: {
   active: ReviewTab;
   select: (tab: ReviewTab) => void;
   back: () => void;
+  backLabel?: string;
   help: () => void;
   fresh: boolean;
 }) {
@@ -26,7 +28,7 @@ export function ReviewNav({
         <button
           type="button"
           id={active === "보관함" ? "rec-back" : "weekly-reflection-back"}
-          aria-label="홈으로 돌아가기"
+          aria-label={backLabel}
           onClick={back}
         >
           <ArrowLeft size={21} />

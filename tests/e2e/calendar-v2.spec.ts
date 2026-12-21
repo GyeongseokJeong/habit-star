@@ -362,10 +362,16 @@ test("closed month, year chart, yearly export, return and archived access", asyn
   await page.locator(".rec-chart .peak").click();
   await page.getByText("습관별 상세 기록").click();
   await expect(page.locator(".monthly-footprint")).toBeVisible();
-  const habit = page.locator("button.monthly-footprint-row").first();
+  const query = page.getByLabel("월간 습관 검색");
+  await query.fill("없는 습관");
+  await expect(page.getByText("검색 결과가 없어요.")).toBeVisible();
+  await query.fill("물 마시기");
+  const habit = page.locator("button.monthly-footprint-row");
+  await expect(habit).toHaveCount(1);
   await habit.click();
   await page.getByRole("button", { name: "결산으로 돌아가기" }).click();
   await expect(habit).toBeFocused();
+  await expect(query).toHaveValue("물 마시기");
   await back.click();
   await expect(page.locator(".rec-chart")).toBeVisible();
   await back.click();

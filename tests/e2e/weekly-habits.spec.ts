@@ -190,7 +190,7 @@ test("first week and Tuesday return share a single notice and preserve prior wee
  await expect(dialog).toContainText("첫 주는 기록만");
  await dialog.getByRole("button",{name:"최근 4주 돌아보기"}).click();
  await expect(page.locator(".rv-dates .rv-cells small")).toHaveCount(4);
- await page.getByRole("button",{name:"홈으로 돌아가기"}).click();
+ await page.getByRole("button",{name:"이번 주 현황으로 돌아가기"}).click();
  await expect(dialog).toBeVisible();
 });
 
