@@ -1,3 +1,8 @@
+import {
+  syncReports,
+  type ReportArgs,
+  type ReportPage,
+} from "../lib/habits/sealed-recap";
 import { restoreGuestArchive } from "../lib/habits/sealed-recap";
 import { it, expect } from "vitest";
 import {
@@ -126,4 +131,68 @@ it("does not publish a year from an incomplete set of frozen months", async () =
       batch: page.batch.slice(0, 1),
     })),
   ).rejects.toThrow("recap_manifest");
+});
+it("reinstalls read stored final results without fetching the underlying input stream", async () => {
+  const server: ReportPage = {
+    owner: "a",
+    boundary: page.boundary,
+    batch: page.batch.map(({ period }) => ({ period, report: null })),
+  };
+  const rpc = async ({ p_write }: ReportArgs) => {
+    for (const row of server.batch)
+      if (p_write) row.report ??= p_write[row.period];
+    return structuredClone(server);
+  };
+  const first = await syncReports("a", rpc, async () => page);
+  expect(first.canonical).toBe(true);
+  const second = await syncReports("a", rpc, async () => {
+    throw Error("unexpected recomputation");
+  });
+  expect(second).toEqual(first);
+  expect(second.reports["2026"].total).toBe(1);
+  await expect(syncReports("b", rpc, async () => page)).rejects.toThrow(
+    "recap_scope",
+  );
+});
+it("accepts the stored winner after a race and rejects an external artwork URL", async () => {
+  const a = await readMemberArchive("a", async () => page);
+  const rpc = async ({ p_write }: { p_write?: unknown }) => ({
+    owner: "a",
+    boundary: page.boundary,
+    batch: page.batch.map(({ period }) => ({
+      period,
+      report: p_write ? a.reports[period] : null,
+    })),
+  });
+  a.reports["2026-12"].rows[0].title = "first winner";
+  const result = await syncReports("a", rpc, async () => page);
+  expect(result.reports["2026-12"].rows[0].title).toBe("first winner");
+  a.reports["2026"].items[0].art.homeSrc = "https://example.org/foreign";
+  await expect(syncReports("a", rpc, async () => page)).rejects.toThrow();
+});
+it("aggregates the stored monthly winner before proposing a missing annual report", async () => {
+  const a = await readMemberArchive("a", async () => page);
+  const month = structuredClone(a.reports["2026-12"]);
+  month.total = 9;
+  month.rows[0].count = 9;
+  const server: ReportPage = {
+    owner: "a",
+    boundary: page.boundary,
+    batch: [
+      { period: "2026", report: null },
+      { period: "2026-12", report: month },
+    ],
+  };
+  const result = await syncReports(
+    "a",
+    async ({ p_write }) => {
+      if (p_write) server.batch[0].report = p_write["2026"];
+      return structuredClone(server);
+    },
+    async () => page,
+    a,
+  );
+  expect(result.reports["2026"].total).toBe(9);
+  expect(result.reports["2026"].months?.[11].total).toBe(9);
+  expect(result.reports["2026"].rows[0].count).toBe(9);
 });

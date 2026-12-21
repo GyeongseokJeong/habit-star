@@ -28,6 +28,7 @@ export type Report = {
 };
 export type Archive = {
   owner: string;
+  canonical?: boolean;
   boundary: string;
   reports: Record<string, Report>;
 };
@@ -310,12 +311,15 @@ export async function readMemberArchive(
 // Only guest backups may carry a local archive. Never take an arbitrary URL
 // or an account entitlement from a user-selected file.
 export function restoreGuestArchive(archive: Archive): Archive {
+  return verifiedArchive(archive, "guest");
+}
+function verifiedArchive(archive: Archive, owner: string): Archive {
   const invalid = () => {
     throw Error("결산 보관 정보가 올바르지 않아요.");
   };
   const count = (n: number) => Number.isSafeInteger(n) && n >= 0;
   if (
-    archive?.owner !== "guest" ||
+    archive?.owner !== owner ||
     !validDay(archive.boundary) ||
     !archive.boundary.endsWith("-01") ||
     !archive.reports ||
@@ -334,11 +338,24 @@ export function restoreGuestArchive(archive: Archive): Archive {
       closesOn(period) > addCalendarDays(archive.boundary, 1)
     )
       return invalid();
-    if (period.length === 4) continue;
+    const year = period.length === 4;
     if (
-      r.months !== undefined ||
+      year &&
+      (!Array.isArray(r.months) ||
+        r.months.length !== 12 ||
+        r.months.some(
+          (m, i) =>
+            !m ||
+            m.month !== period + "-" + String(i + 1).padStart(2, "0") ||
+            ![m.days, m.total, m.points].every(count),
+        ))
+    )
+      return invalid();
+
+    if (
+      (!year && r.months !== undefined) ||
       ![r.days, r.total, r.points].every(count) ||
-      r.days > 31 ||
+      r.days > (year ? 366 : 31) ||
       !Array.isArray(r.rows) ||
       !Array.isArray(r.items)
     )
@@ -377,7 +394,128 @@ export function restoreGuestArchive(archive: Archive): Archive {
     }
     reports[period] = r;
   }
-  for (const [p, r] of Object.entries(archive.reports))
-    if (p.length === 4) reports[p] = yearReport(p, reports, r.zone, r.baseline);
-  return { owner: "guest", boundary: archive.boundary, reports };
+  return { owner, boundary: archive.boundary, reports };
+}
+
+type Stored = Report | { empty: true };
+export type ReportPage = {
+  owner: string;
+  boundary: string;
+  batch: { period: string; report: Stored | null }[];
+};
+export type ReportArgs = {
+  p_after: string;
+  p_boundary?: string;
+  p_write?: Record<string, Stored>;
+};
+
+// Reinstalls read final totals and artwork directly. Only missing documents
+// require the immutable input stream. Retry partial writes safely and use
+// the server winner (never a competing device's local proposal).
+export async function syncReports(
+  owner: string,
+  read: (args: ReportArgs) => Promise<ReportPage>,
+  inputs: (after: string) => Promise<SealBatch>,
+  prior?: Archive,
+): Promise<Archive> {
+  let after = "",
+    boundary = "",
+    built: Archive | undefined;
+  const reports: Archive["reports"] = {};
+  const years = new Map<string, Seal>();
+  const pending: { cursor: string; page: ReportPage; periods: string[] }[] = [];
+  async function save(
+    cursor: string,
+    page: ReportPage,
+    p_write: Record<string, Stored>,
+  ) {
+    const saved = await read({
+      p_after: cursor,
+      p_boundary: boundary,
+      p_write,
+    });
+    if (
+      saved.owner !== owner ||
+      saved.boundary !== boundary ||
+      saved.batch.length !== page.batch.length ||
+      saved.batch.some((s, i) => s.period !== page.batch[i].period)
+    )
+      throw Error("recap_stale");
+    return saved;
+  }
+  function accept(period: string, report: Stored | null) {
+    if (!report) throw Error("recap_missing");
+    if ("empty" in report) {
+      if (report.empty !== true || Object.keys(report).length !== 1)
+        throw Error("recap_invalid");
+    } else reports[period] = report;
+  }
+  for (;;) {
+    const cursor = after;
+    let page = await read({ p_after: cursor });
+    if (
+      page.owner !== owner ||
+      !validDay(page.boundary) ||
+      (boundary && boundary !== page.boundary)
+    )
+      throw Error("recap_scope");
+    boundary = page.boundary;
+    for (const { period } of page.batch) {
+      if (period <= after || !/^\d{4}(-\d{2})?$/.test(period))
+        throw Error("recap_order");
+      after = period;
+    }
+    const missing = page.batch.filter((r) => r.report === null);
+    if (missing.length) {
+      built ??= await readMemberArchive(
+        owner,
+        async (key) => {
+          const data = await inputs(key);
+          for (const s of data.batch)
+            if (s.period.length === 4) years.set(s.period, s);
+          return data;
+        },
+        prior,
+      );
+      if (built.boundary !== boundary) throw Error("recap_boundary");
+      const months = missing.filter((s) => s.period.length === 7);
+      if (months.length)
+        page = await save(
+          cursor,
+          page,
+          Object.fromEntries(
+            months.map(({ period }) => [
+              period,
+              built!.reports[period] ?? { empty: true },
+            ]),
+          ),
+        );
+    }
+    const periods: string[] = [];
+    for (const { period, report } of page.batch) {
+      if (!report && period.length === 4) periods.push(period);
+      else accept(period, report);
+    }
+    if (periods.length) pending.push({ cursor, page, periods });
+    if (page.batch.length < 6) break;
+  }
+  // Lexical pagination puts the year before its months. Sum only winners
+  // returned by the server, including months on later pages and empty seals.
+  verifiedArchive({ owner, boundary, reports }, owner);
+  for (const { cursor, page, periods } of pending) {
+    const write: Record<string, Stored> = {};
+    for (const period of periods) {
+      const meta = years.get(period);
+      if (!meta) throw Error("recap_manifest");
+      const year = yearReport(period, reports, meta.zone, meta.baseline);
+      write[period] = year.total || year.points ? year : { empty: true };
+    }
+    const saved = await save(cursor, page, write);
+    for (const { period, report } of saved.batch)
+      if (period in write) accept(period, report);
+  }
+  return {
+    ...verifiedArchive({ owner, boundary, reports }, owner),
+    canonical: true,
+  };
 }
