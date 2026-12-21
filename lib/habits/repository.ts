@@ -1,3 +1,5 @@
+import { dailyCorrection } from "./record-window";
+import type { DailyRecordPatch } from "./domain";
 import { WeeklyBook, WEEKLY, weeklyChanges, type WeeklyCommand } from "./weekly";
 import { recordDayKey } from "./record-day.js";
 import type { SyncMetadata } from "./sync-status";
@@ -367,6 +369,15 @@ export class LocalRepository implements HabitRepository {
         });
       }
       this.apply(s, changes);
+    });
+  }
+  async correctDaily(expected: Entity, patch: DailyRecordPatch, expectedDay: string, allowed = () => true) {
+    await this.mutate(s => {
+      if (!allowed()) throw Error("account_changed");
+      if (this.member && !s.hydrated) throw Error("storage_unavailable");
+      const today = recordDayKey(new Date(), this.member ? s.timezone : undefined);
+      if (today !== expectedDay) throw Error("day_changed");
+      this.apply(s, dailyCorrection(s, today, expected, patch));
     });
   }
   async weekly(cmd: WeeklyCommand, expectedDay: string, allowed = () => true) {

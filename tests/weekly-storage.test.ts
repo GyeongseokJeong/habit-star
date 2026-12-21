@@ -106,9 +106,9 @@ it("caps confirmations on the original Sunday, invalidates edits, respects the d
   await confirm();
   expect(await score()).toBe(3);
   expect(lockedCollectionId(await repo.state(), "2026-12-13")).toBe("whale");
-  await repo.weekly(add(habits[0]), next);
+  await repo.weekly(add(habits[0], "2026-12-13"), next);
   expect(await score()).toBe(3);
-  await repo.weekly(add(habits[1]), next);
+  await repo.weekly(add(habits[1], "2026-12-13"), next);
   expect(await score()).toBe(2);
   await confirm();
   expect(await score()).toBe(3);
@@ -315,11 +315,13 @@ it("schedules goal days only, restores remaining future reminders on correction,
   expect(JSON.stringify(native)).not.toMatch(/private|오늘의 작은 실천/);
 });
 
-it("binds an unchanged zero count to explicit evidence and invalidates an equal total with different dates", async () => {
+it("binds an unchanged zero count to explicit evidence and rejects moving a confirmed Sunday into a locked date", async () => {
   const habit = crypto.randomUUID();
   await make(habit, limit);
-  const cmd = add(habit);
-  await repo.weekly(cmd, start);
+  const day = "2026-12-13";
+  setDay(day);
+  const cmd = add(habit,day);
+  await repo.weekly(cmd, day);
   setDay(next);
   await repo.ensureDay();
   const w = (await read()).week(habit, start, next)!;
@@ -328,21 +330,21 @@ it("binds an unchanged zero count to explicit evidence and invalidates an equal 
     {
       type: "edit",
       habit,
-      day: start,
+      day,
       count: 1,
       rating: 0,
       memo: "note",
-      revision: w.days[0]!.revision,
+      revision: w.days[6]!.revision,
     },
     next,
   );
   expect((await read()).week(habit, start, next)?.eligible).toBe(1);
-  await repo.weekly({ type: "undo", habit, day: start, target: cmd.id }, next);
-  await repo.weekly(add(habit, "2026-12-10"), next);
+  await repo.weekly({ type: "undo", habit, day, target: cmd.id }, next);
+  await expect(repo.weekly(add(habit, "2026-12-10"), next)).rejects.toThrow("weekly_read_only");
   expect((await read()).week(habit, start, next)).toMatchObject({
     eligible: 0,
     status: "pending",
-    count: 1,
+    count: 0,
   });
   await expect(
     repo.weekly({ type: "confirm", week: start, selected: [{ habit, proof: w.proof }] }, next),
@@ -592,7 +594,7 @@ it("keeps widget, reminders and weekly totals consistent across remote add, repl
   expect(dates()).toEqual(remaining);
 });
 
-it("moves a confirmed limit between dates atomically and invalidates the old proof", async()=>{
+it("rejects a locked move atomically and invalidates proof on Sunday edits", async()=>{
  const habit=crypto.randomUUID();
  await make(habit,limit);
  await repo.weekly(add(habit),start);
@@ -600,8 +602,9 @@ it("moves a confirmed limit between dates atomically and invalidates the old pro
  const week=()=>read().then(book=>book.week(habit,start,next)!);
  const {proof}=await week();
  await repo.weekly({type:"confirm",week:start,selected:[{habit,proof}]},next);
- const shiftDay={type:"correctLimit",week:start,habit,proof,confirmed:true,counts:[0,0,0,0,0,0,1]} as const;
- await expect(repo.weekly({...shiftDay,counts:[0,0,0,0,0,0,2]},next)).rejects.toThrow("invalid_weekly");
+ const shiftDay={type:"correctLimit",week:start,habit,proof,confirmed:true,counts:[1,0,0,0,0,0,1]} as const;
+ await expect(repo.weekly({...shiftDay,counts:[1,0,0,0,0,0,2]},next)).rejects.toThrow("invalid_weekly");
+ await expect(repo.weekly({...shiftDay,counts:[0,0,0,0,0,0,1]},next)).rejects.toThrow("weekly_read_only");
  expect((await week()).eligible).toBe(1);
  await repo.weekly({...shiftDay,counts:[...shiftDay.counts]},next);
  const moved=await week();
@@ -618,11 +621,11 @@ it("edits repeated daily counts without overwriting memos and enforces expiry",a
  await repo.weekly({type:"edit",day:start,habit,count:2,memo:"저녁",rating:0,revision:rev},start);
  setDay(next);
  const get=async()=> (await read()).week(habit,start,next)!;
- const cmd={type:"correctLimit" as const,week:start,habit,proof:(await get()).proof,confirmed:false,counts:[1,2,0,0,0,0,0]};
+ const cmd={type:"correctLimit" as const,week:start,habit,proof:(await get()).proof,confirmed:false,counts:[2,0,0,0,0,0,2]};
  await repo.weekly(cmd,next);
  expect((await get()).status).toBe("over");
  expect((await get()).days[0]?.memo).toBe("저녁");
- const expired=addCalendarDays(next,7);
+ const expired=addCalendarDays(next,1);
  setDay(expired);
  await expect(repo.weekly({...cmd,proof:(await get()).proof},expired)).rejects.toThrow("weekly_read_only");
 });
@@ -637,4 +640,36 @@ it("allows the first check only once even for repeatable goals across concurrent
  await repo.weekly(command,start);
  await expect(repo.weekly({...add(habit),firstProof},start)).rejects.toThrow("weekly_stale");
  expect((await read()).week(habit,start,start)?.count).toBe(1);
+});
+
+it("checks the record boundary, account and version at commit and credits yesterday's card",async()=>{
+ const id=crypto.randomUUID();
+ const patch={completed:true,rating:3,memo:"어제"};
+ await repo.changeHabits(()=>[{...settings(id),completed:false,rating:0,memo:""}]);
+ await repo.chooseCollection("whale");
+ const key=entityKey("habit_entries",id,start);
+ const base=(await repo.state()).entities[key];
+ const tomorrow=addCalendarDays(start,1);
+ setDay(tomorrow);await repo.ensureDay();await repo.chooseCollection("deer");
+ await expect(repo.correctDaily(base,patch,tomorrow,()=>false)).rejects.toThrow("account_changed");
+ await repo.correctDaily(base,patch,tomorrow);
+ await expect(repo.correctDaily(base,patch,tomorrow)).rejects.toThrow("record_stale");
+ expect(lockedCollectionId(await repo.state(),start)).toBe("whale");
+ const saved=await repo.state();
+ expect(saved.entities[key].data).toMatchObject(patch);
+ vi.setSystemTime(new Date("2026-12-09T05:00:00"));
+ await expect(repo.correctDaily(saved.entities[key],patch,tomorrow)).rejects.toThrow("day_changed");
+ await expect(repo.correctDaily(saved.entities[key],patch,"2026-12-09")).rejects.toThrow("record_locked");
+ expect((await repo.state()).outbox).toEqual(saved.outbox);
+});
+
+it("leaves a missed confirmation unconfirmed at Tuesday 05:00, including zero", async()=>{
+ const habit=crypto.randomUUID();
+ await make(habit,limit);
+ const tue=addCalendarDays(next,1);
+ const w=(await read()).week(habit,start,next)!;
+ expect(w.status).toBe("pending");
+ setDay(tue);
+ expect((await read()).week(habit,start,tue)?.status).toBe("unconfirmed");
+ await expect(repo.weekly({type:"confirm",week:start,selected:[{habit,proof:w.proof}]},tue)).rejects.toThrow("weekly_incomplete");
 });

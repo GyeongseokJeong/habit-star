@@ -284,7 +284,7 @@ export function RecapArchive({
           <p>
             {view.annual ? "올해" : currentMonth + "월"}의 실천 기록은
             <br />
-            {opens}월 1일 오전 5시부터 볼 수 있어요.
+            {opens}월 2일 오전 5시부터 볼 수 있어요.
           </p>
         </div>
       )}

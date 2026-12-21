@@ -340,7 +340,7 @@ export function WeeklyDetail({
     return () => guard(false);
   }, [guard, dirty]);
   if (!week) return <p>이 주에는 기록할 습관이 없어요.</p>;
-  const locked = start < shift(current, -7) || latest?.archived || date > today || !row;
+  const locked = date < shift(today, -1) || latest?.archived || date > today || !row;
   const activity = week.rule.mode === "limit" ? limitActivity(week.settings.title) : "";
   const total = week.count + count - (row?.count ?? 0);
   const increase = count - (row?.count ?? 0);

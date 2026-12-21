@@ -7,7 +7,7 @@ import { addCalendarDays } from "./record-day";
 export function closedPeriod(period: string, today: string) {
   return (
     /^\d{4}(-(0[1-9]|1[0-2]))?$/.test(period) &&
-    period < today.slice(0, period.length)
+    period < addCalendarDays(today, -1).slice(0, period.length)
   );
 }
 export function previousMonth(month: string) {

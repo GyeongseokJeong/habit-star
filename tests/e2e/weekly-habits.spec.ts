@@ -73,7 +73,8 @@ test("explicit zero, correction and reconfirmation change the original week's bo
   await expect(confirm).toContainText("별빛 +1점");
   await confirm.getByRole("button",{name:/날짜별 기록 수정/}).click();
   await expect(confirm.locator(".wh-stars")).toHaveCount(0);
-  await confirm.locator(".wc-days button").first().click();
+  await expect(confirm.locator(".wc-days button").first()).toBeDisabled();
+  await confirm.locator(".wc-days button").last().click();
   await expect(confirm).toContainText("지난주 별빛 −1점");
   await confirm.getByRole("button",{name:"변경 내용 저장"}).click();
   await expect(confirm).toContainText("다시 확인");
@@ -146,7 +147,7 @@ test("partial confirmation leaves the other habit pending after reopening",async
  await openHome(page);
  await add(page,"음주 줄이기","주간 제한");
  await add(page,"야식 줄이기","주간 제한");
- await page.clock.setFixedTime(new Date("2026-12-22T12:00:00+09:00"));
+ await page.clock.setFixedTime(new Date("2026-12-22T04:00:00+09:00"));
  await page.reload();
  await page.getByRole("tab",{name:"전체",exact:true}).click();
  await page.getByRole("button",{name:/지난주 기록 2개/}).click();
