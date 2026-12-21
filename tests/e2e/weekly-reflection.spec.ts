@@ -49,3 +49,13 @@ test("desktop main navigation exits the weekly reflection and shows the selected
   await page.locator("#tab-matrix").click();
   await expect(page.locator(".matrix-panel")).toBeVisible();
 });
+
+test("switches directly from archive to habits without an intermediate calendar visit",async({page})=>{
+  await openHome(page);
+  await page.locator("#home-review").click();
+  await page.getByRole("tab",{name:/보관함/}).click();
+  await expect(page.locator(".vault-tabs")).toBeVisible();
+  await page.getByRole("tab",{name:"습관",exact:true}).click();
+  await expect(page.locator(".weekly-reflection")).toBeVisible();
+  await expect(page.locator(".vault-tabs")).toHaveCount(0);
+});
