@@ -1737,7 +1737,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
   const lastReview=useRef<{owner:string;tab:ReviewTab} | null>(null);
   function selectReview(tab:ReviewTab) {
     lastReview.current={owner:scope,tab};
-    if(tab==="습관"){showReflection("calendar");return;}
+    if(tab==="습관"){setRecapNav(null);showReflection("calendar");return;}
     setReflectionOpen(false);
     setReviewOrigin("calendar");
     setRecapNav(tab==="보관함"?{owner:scope,periods:[],scroll:0,vault:{
