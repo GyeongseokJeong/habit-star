@@ -81,7 +81,7 @@ describe("collection visual projection, independent of growth", () => {
   it("selects the same collection on the hero and unlocked card preview", () => {
     const selected = resolveCollection("fixture", registry);
     const hero = renderToStaticMarkup(createElement(StarlitHero, {
-      points: 50, collection: selected, onViewConstellation() {},
+      points: 50, streak: 0, collection: selected, onViewConstellation() {},
     }));
     expect(hero).toContain("/assets/fixture/home-4.webp");
     expect(hero).not.toContain("/assets/home-constellation/");

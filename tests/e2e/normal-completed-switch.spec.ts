@@ -91,7 +91,7 @@ test("normal-view keyboard check keeps focus when the completed card moves", asy
 
 test("completed reflection restores focus to the stable tab when its card moves", async ({ page }) => {
   await previousInstall(page);
-  await page.getByRole("tab", { name: "밤", exact: true }).click();
+  await page.getByRole("tab", { name: "저녁", exact: true }).click();
   const opener = page.locator(".normal-pending-list .habit-card .card-content").first();
   await expect(opener).toBeVisible();
   await opener.focus();
@@ -101,7 +101,7 @@ test("completed reflection restores focus to the stable tab when its card moves"
   await dialog.getByRole("button", { name: "실천 완료" }).click();
   await expect(dialog).toHaveCount(0);
   await expect(page.getByRole("button", { name: "완료한 습관 1개", exact: true })).toHaveAttribute("aria-expanded", "false");
-  await expect(page.getByRole("tab", { name: "밤", exact: true })).toBeFocused();
+  await expect(page.getByRole("tab", { name: "저녁", exact: true })).toBeFocused();
 });
 
 test("keyboard completing the last current-period habit keeps focus on the stable tab", async ({ page }) => {

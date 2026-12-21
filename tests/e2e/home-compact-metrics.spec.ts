@@ -14,7 +14,7 @@ for (const width of [320, 390, 430]) {
 
       const metrics = page.getByRole("region", { name: "오늘의 통계" });
       await expect(metrics).toBeVisible();
-      await expect(metrics.getByText("오늘 실천",{exact:false})).toBeVisible();
+      await expect(metrics.getByText("오늘 전체",{exact:false})).toBeVisible();
       await expect(metrics.getByText("평균 별점")).toHaveCount(0);
       await expect(metrics.getByText("연속 실천")).toBeVisible();
       await expect(metrics.locator(".metric-star")).toHaveCount(0);
@@ -31,8 +31,10 @@ for (const width of [320, 390, 430]) {
         Math.min(...metricBoxes.map((item) => item.height))).toBeLessThanOrEqual(1);
       const metricsBounds = await metrics.boundingBox();
       expect(metricsBounds).not.toBeNull();
-      expect(metricsBounds!.height).toBeLessThanOrEqual(90);
-      expect(metricsBounds!.height).toBeGreaterThanOrEqual(68);
+      expect(metricsBounds!.width).toBe(144);
+      expect(metricsBounds!.height).toBe(64);
+      await expect(page.locator(".starlit-hero .metrics")).toBeVisible();
+      await expect(page.locator("button button")).toHaveCount(0);
 
       const add = page.getByRole("button", { name: "새 습관 추가", exact: true });
       const addBounds = await add.boundingBox();

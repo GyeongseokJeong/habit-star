@@ -73,6 +73,7 @@ async function loadHabits(page: Page, daily: number, weekly: number) {
 }
 for (const [daily, weekly] of [
   [2, 1],
+  [8, 2],
   [10, 2],
   [20, 10],
   [40, 20],
@@ -89,18 +90,13 @@ for (const [daily, weekly] of [
           ),
         ).toBe(true);
       await expect(page.locator(".wh-card")).toHaveCount(weekly);
-      await page.locator("#daily-habits").click();
-      await page.locator("#weekly-habits .home-fold").click();
+      await expect(page.locator(".home-fold")).toHaveCount(0);
+      await expect(page.locator(".routine-heading small")).toHaveText(daily + "개 남음");
       await page.locator(".metrics button").last().click();
-      await expect(page.locator("#weekly-habits .home-fold")).toHaveAttribute(
-        "aria-expanded",
-        "true",
-      );
-      await expect(page.locator("#daily-habits")).toHaveAttribute(
-        "aria-expanded",
-        "false",
-      );
+      await expect(page.locator(".wh-heading")).toBeInViewport();
+      await expect(page.locator("#daily-habits .habit-card")).toHaveCount(daily);
       await page.locator(".metrics button").first().click();
+      await expect(page.locator("#daily-habits .habit-card").first()).toBeInViewport();
       await fits();
       await page.locator("#home-review").click();
       await expect(page.locator(".rv-period")).toContainText("12.21");
@@ -230,4 +226,60 @@ test("40 daily + 20 weekly: switch, search, pin, return, correct and reopen", as
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   ).toBe(true);
+});
+
+test("C-3 keeps the main art at full size, filters pinned and checks in place", async ({ page }) => {
+  await loadHabits(page, 60, 4);
+  const home = page.locator(".byeolharu");
+  const header = page.locator(".site-header");
+  const bar = page.locator(".home-routine-bar");
+  const hero = page.locator(".starlit-hero");
+  const original = (await hero.boundingBox())!;
+  const scroll = (y: number) => page.evaluate(top => window.scrollTo(0, top), y);
+  await scroll(85);
+  await expect(home).toHaveAttribute("data-header-away", "");
+  const moved = (await hero.boundingBox())!;
+  expect(moved.height).toBe(original.height);
+  expect(moved.width).toBe(original.width);
+  expect(moved.y).toBeCloseTo(original.y - 85);
+  await expect.poll(() => page.locator(".home-intro").evaluate(el => Number(getComputedStyle(el).opacity))).toBeLessThan(1);
+  await scroll(1400);
+  await expect.poll(async () => (await bar.boundingBox())!.y).toBeCloseTo(0);
+  await scroll(1397);
+  await expect(home).toHaveAttribute("data-header-away", "");
+  await scroll(1380);
+  const height = (await header.boundingBox())!.height;
+  await expect.poll(async () => (await bar.boundingBox())!.y).toBeCloseTo(height);
+
+  const item = page.locator(".normal-pending-list .daily-check").nth(20);
+  await item.press("Space");
+  await expect(page.locator(".routine-heading small")).toHaveText("59개 남음");
+  await expect(page.locator(".normal-pending-list .daily-check")).toHaveCount(59);
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(1100);
+  await expect(page.locator(".normal-pending-list .daily-check").nth(20)).toBeFocused();
+
+  await page.locator("#tab-morning").click();
+  await expect(page.locator(".routine-heading h2")).toHaveText("나의 아침 습관");
+  const first = page.locator(".normal-pending-list .habit-card").first();
+  await expect(first).toBeInViewport({ratio:1});
+  await expect.poll(async () => {
+    const pin = (await bar.boundingBox())!;
+    return (await first.boundingBox())!.y - pin.y - pin.height;
+  }).toBeGreaterThanOrEqual(0);
+  await page.locator(".brand").click();
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+  await expect(page.locator("#tab-morning")).toHaveAttribute("aria-selected", "true");
+});
+
+test("C-3 with reduced motion has no fade and reaches the weekly list below both bars", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await loadHabits(page, 10, 10);
+  await page.evaluate(() => window.scrollTo(0, 80));
+  await expect(page.locator(".home-intro")).toHaveCSS("opacity", "1");
+  await expect(page.locator(".site-header")).toHaveCSS("transition-duration", "0s");
+  await page.locator(".metrics button").last().click();
+  const heading = page.locator(".wh-heading");
+  await expect(heading).toBeInViewport({ratio:1});
+  const bar = (await page.locator(".home-routine-bar").boundingBox())!;
+  expect((await heading.boundingBox())!.y).toBeGreaterThanOrEqual(bar.y + bar.height);
 });

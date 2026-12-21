@@ -21,9 +21,9 @@ for (const compact of [false, true]) {
     await all.click();
     const art = page.locator("img.starlit-art");
     await expect(art).toHaveCSS("object-fit", "contain");
-    const size = (await page.locator(".starlit-card").boundingBox())!;
+    const size = (await page.locator(compact ? ".starlit-card" : ".starlit-hero").boundingBox())!;
     expect(
-      Math.abs(size.height - size.width * (compact ? 4 / 13 : 17 / 39)),
+      Math.abs(size.height - (compact ? size.width * 4 / 13 : 150)),
     ).toBeLessThan(1);
     await expect(page.locator(".routine-heading h2 > span")).toHaveCount(0);
     await expect(page.locator(".add-button")).toHaveAccessibleName("새 습관 추가");

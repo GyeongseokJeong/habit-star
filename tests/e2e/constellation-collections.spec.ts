@@ -388,3 +388,20 @@ test("earned but unreleased collections stay hidden while shared next-choice pro
   await expect(gallery.getByText("앞으로 만날 컬렉션")).toHaveCount(0);
   await expect(gallery.getByRole("group", { name: "별빛 컬렉션 선택" }).getByRole("button")).toHaveCount(BASE_COLLECTIONS.length);
 });
+
+for (const collection of BASE_COLLECTIONS.filter(c => c.id !== DEFAULT_COLLECTION.id)) {
+  test(`HOME V5 keeps all six ${collection.id} stages legible on a narrow screen`, async ({page}) => {
+    await page.clock.setFixedTime(new Date("2026-11-19T20:00:00+09:00"));
+    await page.setViewportSize({ width: 320, height: 740 });
+    await openHome(page, collection.label);
+    for (const art of collection.stages) {
+      if (art.min) await seedConstellationPoints(page, art.min, collection.id);
+      await page.addStyleTag({ content: "html{font-size:130%!important}" });
+      const hero = page.locator(".starlit-hero");
+      await expect(hero.locator("img")).toHaveAttribute("src", art.homeSrc);
+      await expect(hero.locator(".starlit-title")).toContainText(art.title);
+      await expect(hero.locator(".metrics")).toHaveCSS("width", "144px");
+      expect(await hero.evaluate(el => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight)).toBe(true);
+    }
+  });
+}

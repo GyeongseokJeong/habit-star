@@ -19,19 +19,19 @@ test("all time tabs and calendar keep each view’s approved content gap", async
 
   for (const mode of ["normal", "compact"]) {
     if (mode === "compact") await setCompact(page);
-    for (const label of ["전체", "아침", "낮", "밤"]) {
+    for (const label of ["전체", "아침", "낮", "저녁"]) {
       await page.getByRole("tab", { name: label, exact: true }).click();
       const distance = await page.evaluate(() => {
         const tabs = document.querySelector(".tabs")!.getBoundingClientRect();
         const panel = document.querySelector("#routine-panel")!.getBoundingClientRect();
         return panel.top - tabs.bottom;
       });
-      const expected = mode === "normal" ? 12 : 8;
+      const expected = 8;
       expect(distance, `${mode} / ${label} spacing`).toBeGreaterThanOrEqual(expected - 0.5);
       expect(distance, `${mode} / ${label} spacing`).toBeLessThanOrEqual(expected + 0.5);
     }
     await page.locator("#home-review").click();
-  await page.locator("#tab-matrix").click();
+    await page.locator("#tab-matrix").click();
     await expect(page.locator(".review-nav")).toBeVisible();
     expect(await page.evaluate(()=>document.querySelector(".review-nav")!.getBoundingClientRect().bottom<=document.querySelector("#routine-panel")!.getBoundingClientRect().top)).toBe(true);
     await page.getByLabel("홈으로 돌아가기").click();
@@ -54,7 +54,7 @@ test("the normal completion message and its folded list fit in the original empt
   expect(completedHeight).toBe(140);
   const total = await toggle.evaluate(button => button.getBoundingClientRect().bottom) -
     await completed.evaluate(card => card.getBoundingClientRect().top);
-  expect(total).toBe(140 + 10 + 48);
+  expect(total).toBe(140 + 8 + 48);
   expect(total).toBeLessThanOrEqual(emptyHeight);
 });
 
@@ -76,7 +76,7 @@ test("morning and day completion copy does not claim the whole day is finished",
   await page.getByRole("tab", { name: "전체", exact: true }).click();
   await expect(page.locator(".routine-completion-card")).toHaveCount(0);
 
-  await page.getByRole("tab", { name: "밤", exact: true }).click();
+  await page.getByRole("tab", { name: "저녁", exact: true }).click();
   const pending = page.locator(".normal-pending-list .habit-card");
   for (let remaining = await pending.count(); remaining > 0; remaining--) {
     const card = pending.first();

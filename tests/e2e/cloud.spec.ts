@@ -703,6 +703,7 @@ test("fresh member resolves startup tab only after cloud hydration, unless manua
   }).format(now));
   const currentPeriod = localHour >= 5 && localHour < 11
     ? "아침" : localHour >= 11 && localHour < 17 ? "낮" : "밤";
+  const homeTab = currentPeriod === "밤" ? "저녁" : currentPeriod;
   const oppositePeriod = currentPeriod === "밤" ? "morning" : "night";
   const title = "회원 첫 동기화 시간대 루틴";
   const owner = await browser.newContext({ timezoneId: "Asia/Seoul" });
@@ -795,13 +796,13 @@ test("fresh member resolves startup tab only after cloud hydration, unless manua
           timeout: 30000,
         });
         await expect(second.getByRole("tab", {
-          name: manuallyNavigate ? "달력" : currentPeriod,
+          name: manuallyNavigate ? "달력" : homeTab,
           exact: true,
         })).toHaveAttribute("aria-selected", "true");
         if (manuallyNavigate) {
           // The calendar has its own tab list. Return to the home routines before selecting a time.
           await second.getByRole("button", { name: "홈으로 돌아가기", exact: true }).click();
-          await second.getByRole("tab", { name: currentPeriod, exact: true }).click();
+          await second.getByRole("tab", { name: homeTab, exact: true }).click();
         }
         await expect(second.getByRole("heading", { name: title, exact: true }))
           .toBeVisible();

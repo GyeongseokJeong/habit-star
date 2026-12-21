@@ -30,7 +30,7 @@ test("anytime has a single completion, never blocks a period, and survives reloa
   await expect(button("물 마시기 실천하기")).toBeVisible();
   await tab("전체");
   await expect(page.locator(".routine-completion-label")).toHaveCount(0);
-  await tab("밤");
+  await tab("저녁");
   await button("물 마시기 실천하기").click();
   await expect(page.locator(".normal-done-toggle")).toHaveText("완료한 습관 1개");
   await expect(page.locator(".routine-completion-label")).toHaveCount(0);
@@ -59,7 +59,7 @@ test("one weekly goal stays in its own section across three periods",async ({pag
   await expect(form.locator(".template-categories")).toHaveCount(0);
   await pick("새 습관 추가하기");
   await page.locator(".wh-check").click();
-  for (const name of ["아침","낮","밤","전체"]) {
+  for (const name of ["아침","낮","저녁","전체"]) {
     await page.getByRole("tab",{name,exact:true}).click();
     await expect(page.locator(".wh-today-toggle")).toContainText("오늘 실천한 습관 1개");
     await expect(page.locator(".habit-card")).toHaveCount(0);
@@ -78,7 +78,7 @@ test("anytime has no separate tab and stays visible across routines", async ({pa
   await page.getByPlaceholder("예: 하루 10분 책 읽기").fill("아침 고정");
   await page.getByRole("button",{name:"새 습관 추가하기"}).click();
   await expect(page.getByRole("tab",{name:"언제든"})).toHaveCount(0);
-  for(const period of ["밤","낮","아침","전체"]){
+  for(const period of ["저녁","낮","아침","전체"]){
     await tab(period);
     await expect(page.getByRole("button",{name:"물 마시기 실천하기"})).toBeVisible();
   }

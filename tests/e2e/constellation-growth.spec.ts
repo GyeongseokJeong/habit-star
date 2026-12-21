@@ -282,7 +282,7 @@ for (const width of [320, 360, 390, 430]) {
         await expect(image).toHaveAttribute("src", `/assets/home-constellation/stage-${String(stage).padStart(2, "0")}.webp`);
         await expect.poll(() => image.evaluate((element) => (element as HTMLImageElement).naturalWidth)).toBe(1950);
         const geometry = await card.evaluate((element) => {
-          const rect = element.getBoundingClientRect();
+          const rect = element.closest(".starlit-hero")!.getBoundingClientRect();
           const art = element.querySelector("img")!.getBoundingClientRect();
           const title = element.querySelector(".starlit-title")!.getBoundingClientRect();
           const arrow = element.querySelector(".starlit-arrow")!.getBoundingClientRect();
@@ -291,10 +291,10 @@ for (const width of [320, 360, 390, 430]) {
             titleRight: title.right, arrowLeft: arrow.left, arrowTop: arrow.top, titleBottom: title.bottom,
           };
         });
-        expect(geometry.height / geometry.width).toBeCloseTo(17 / 39, 2);
+        expect(geometry.height).toBe(width === 320 ? 130 : 150);
         expect(geometry.artWidth).toBeCloseTo(geometry.width - 2, 0);
         expect(geometry.artHeight).toBeCloseTo(geometry.height - 2, 0);
-        expect(geometry.arrowTop).toBeGreaterThanOrEqual(geometry.titleBottom);
+        expect(geometry.arrowTop).toBeLessThan(geometry.titleBottom);
         expect(geometry.titleRight).toBeLessThan(geometry.width * 0.6 + (width - geometry.width) / 2);
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
         await expect(image).toHaveCSS("object-fit", "contain");

@@ -16,10 +16,10 @@ for (const width of [320, 390, 430]) {
       await expect(root).not.toHaveClass(/compact-view/);
       await expect(page.locator(".dashboard-layout")).toHaveCSS("margin-top", "12px");
       await expect(page.locator(".routine-heading")).toHaveCSS("margin-bottom", "6px");
-      await expect(page.locator(".tabs + #routine-panel")).toHaveCSS("margin-top", "12px");
-      await expect(page.locator(".normal-habit-list")).toHaveCSS("row-gap", "10px");
-      await expect(page.locator(".normal-pending-list")).toHaveCSS("row-gap", "10px");
-      await expect(page.locator(".normal-pending-list")).toHaveCSS("column-gap", "10px");
+      await expect(page.locator(".home-routine-bar + #routine-panel")).toHaveCSS("margin-top", "8px");
+      await expect(page.locator(".normal-habit-list")).toHaveCSS("row-gap", "8px");
+      await expect(page.locator(".normal-pending-list")).toHaveCSS("row-gap", "8px");
+      await expect(page.locator(".normal-pending-list")).toHaveCSS("column-gap", "8px");
 
       const star = page.locator(".normal-pending-list .habit-card .daily-check").first();
       await expect(star).toBeVisible();
@@ -47,7 +47,7 @@ test("V3.1 compact view spacing", async ({ page }) => {
   await expect(page.locator(".dashboard-layout")).toHaveCSS("margin-top", "6px");
   await expect(page.locator(".routine-heading")).toHaveCSS("margin-bottom", "3px");
   await expect(page.locator(".compact-habit-list")).toHaveCSS("row-gap", "6px");
-  await expect(page.locator(".tabs + #routine-panel")).toHaveCSS("margin-top", "8px");
+  await expect(page.locator(".home-routine-bar + #routine-panel")).toHaveCSS("margin-top", "8px");
   await expect(page.locator(".closing-footer")).toBeHidden();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
@@ -61,6 +61,6 @@ test("B4.4 changes no desktop spacing", async ({ page }) => {
   await expect(page.locator(".routine-completion-card")).toHaveCount(0);
   await expect(page.locator(".dashboard-layout")).toHaveCSS("margin-top", "28px");
   await expect(page.locator(".routine-heading")).toHaveCSS("margin-bottom", "16px");
-  await expect(page.locator(".tabs + #routine-panel")).toHaveCSS("margin-top", "16px");
+  await expect(page.locator(".home-routine-bar + #routine-panel")).toHaveCSS("margin-top", "16px");
   await expect(page.locator(".normal-habit-list")).toHaveCSS("row-gap", "12px");
 });

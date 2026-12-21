@@ -15,13 +15,13 @@ for (const compact of [false, true]) {
     await page.getByRole("tab", {name: "전체", exact: true}).click();
     const sky = page.locator(".practice-lights");
     await expect(sky.locator("g")).toHaveCount(6);
-    const alignment = await sky.evaluate((el, compact) => {
+    const alignment = await sky.evaluate(el => {
       const box = el.getBoundingClientRect();
       const scale = Math.min(box.width / 1950, box.height / 850);
       const x = el.querySelector("g")!.getScreenCTM()!.e;
-      const origin = compact ? box.right - 1950 * scale : box.left + (box.width - 1950 * scale) / 2;
+      const origin = box.right - 1950 * scale;
       return Math.abs(x - (origin + scale * 1488));
-    }, compact);
+    });
     expect(alignment).toBeLessThan(1);
     // Hold the real browser animation at its first frame, so the test has
     // no dependency on runner speed when checking the overlap guard.

@@ -5,7 +5,7 @@ import { ruleLabel, ruleUnit, limitActivity } from "@/lib/habits/weekly-labels";
 import type { Notify } from "./home-notice";
 import { CompletedGroup } from "./completed-group";
 import { CheckSparkles, playCheckSparkles } from "./check-sparkles";
-import { ChevronDown, ChartColumn, Check, CircleAlert, Pencil, Plus } from "lucide-react";
+import { ChartColumn, Check, CircleAlert, Pencil, Plus } from "lucide-react";
 import { addCalendarDays as shift } from "@/lib/habits/record-day";
 import {
   weekStart,
@@ -65,7 +65,7 @@ function homeWeekStatus(w: Week) {
 }
 
 export function WeeklySection({
-  pins, inspect, folded, fold,
+  pins, inspect,
   today,
   book,
   open,
@@ -74,7 +74,7 @@ export function WeeklySection({
   compact,
   notify,
   returnFocus,
-}: Actions & { folded:boolean;fold:(value:boolean)=>void; pins:string[];inspect:(id:string)=>void; group: string; compact: boolean; notify: Notify; returnFocus: Ref<(habit: string) => void> }) {
+}: Actions & { pins:string[];inspect:(id:string)=>void; group: string; compact: boolean; notify: Notify; returnFocus: Ref<(habit: string) => void> }) {
 
   const descriptionPrefix = useId();
   const start = weekStart(today);
@@ -88,6 +88,7 @@ export function WeeklySection({
   const guard = useRef(new Map<string, number>());
   const [held, setHeld] = useState<Set<string>>(() => new Set());
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+  const pointerAction = useRef(false);
   const focusAfterMove = useRef<HTMLButtonElement | null>(null);
   const section = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -131,8 +132,10 @@ export function WeeklySection({
     focusAfterMove.current = null;
     if (document.activeElement !== document.body) return;
     const detail = before.dataset.weeklyDetail;
-    if (detail) movedTarget(detail, "data-weekly-detail")?.focus();
-    else if (before.dataset.homeRecord) movedTarget(before.dataset.homeRecord, "data-home-record")?.focus();
+    // A touch on an early row must not scroll to a distant folded group.
+    const options = { preventScroll: pointerAction.current };
+    if (detail) movedTarget(detail, "data-weekly-detail")?.focus(options);
+    else if (before.dataset.homeRecord) movedTarget(before.dataset.homeRecord, "data-home-record")?.focus(options);
   });
   const latest = useRef(book);
   latest.current = book;
@@ -229,6 +232,8 @@ export function WeeklySection({
     return (
       <article key={habit} className={"wh-card wh-row" + (goal && checked ? " is-completed" : "")} data-mode={rule.mode}
         data-status={rule.n === 0 && !w.count ? "within" : w.status}
+        onPointerDownCapture={() => { pointerAction.current = true; }}
+        onKeyDownCapture={() => { pointerAction.current = false; }}
         onFocus={event => {
           // Shift+Tab can move to the detail button during the feedback delay.
           if (event.target instanceof HTMLButtonElement) focusAfterMove.current = event.target;
@@ -288,18 +293,18 @@ export function WeeklySection({
       className={"wh-section" + (compact ? " compact" : "")}
     >
       <div className="wh-row wh-heading">
-        <h2><button className="home-fold" aria-expanded={!folded} onClick={()=>fold(!folded)}>
+        <h2>
           이번 주{" "}
           <small>
             {dateLabel(start)} – {dateLabel(shift(start, 6))}
           </small>
-          <ChevronDown size={16}/></button></h2>
+        </h2>
         <button type="button" className="home-icon-action" aria-label="이번 주 현황" title="이번 주 현황"
           onClick={() => open({ type: "overview" })}>
           <ChartColumn size={20} aria-hidden="true" />
         </button>
       </div>
-      {!folded && <>{activeRows.map(renderRow)}
+      {activeRows.map(renderRow)}
       {completedRows.length > 0 && (
         <CompletedGroup key={`today-${group}-${compact}`} kind="today" compact={compact}
           items={completedRows} renderItem={renderRow} />
@@ -308,7 +313,6 @@ export function WeeklySection({
         <CompletedGroup key={`achieved-${group}-${compact}`} kind="achieved" compact={compact}
           items={achievedRows} renderItem={renderRow} />
       )}
-      </>}
       {error && <p role="alert">{error}</p>}
     </section>
   );

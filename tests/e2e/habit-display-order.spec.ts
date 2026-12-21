@@ -40,7 +40,7 @@ for (const theme of ["light", "dark"] as const) {
       const toggle = page.getByRole("button", { name: "다크 모드로 전환" });
       if (await toggle.isVisible()) await toggle.click();
     }
-    await page.getByRole("tab", { name: "밤", exact: true }).click();
+    await page.getByRole("tab", { name: "저녁", exact: true }).click();
     const pending = page.locator(".normal-pending-list .habit-card h3");
     await expect(pending).toHaveText([
       "밤 21시", "밤 같은 21시", "밤 23시 30분", "밤 자유롭게",
