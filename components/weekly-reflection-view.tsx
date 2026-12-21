@@ -646,9 +646,12 @@ function Inspection({
   pin,
   confirm,
   settings,
+  habits,
   back,
 }: HomeHistory &
-  Partial<Pick<Props, "back" | "settings" | "confirm" | "calendar">> & {
+  Partial<
+    Pick<Props, "back" | "settings" | "confirm" | "calendar" | "habits">
+  > & {
     inline?: ReactNode;
     item: Item;
     startDay: string;
@@ -665,12 +668,12 @@ function Inspection({
   const start = weekStart(day);
   const week = weekly ? book.week(id, start, today) : undefined;
   const status = week && reviewStatus(book, week, today);
-  const archived = weekly && book.definition(id, today)?.archived;
+  const definition = weekly ? book.definition(id, today) : undefined;
   const days = dates(start);
   const daily = weekly ? undefined : history[day]?.find((h) => h.id === id);
   const row = weekly ? book.daily(id, day) : undefined;
   const active = weekly
-    ? !!week && !!row && !archived
+    ? !!week && !!row && !definition?.archived
     : !!daily && isScheduled(daily, day);
   const allowed = editable(day, today) && active;
   const pinned = pins.includes(id);
@@ -746,7 +749,11 @@ function Inspection({
     setEnd(next);
     jump(next);
   }
-  const schedule = history[today]?.find((h) => h.id === id);
+  // A historical entry can outlive the habit the settings editor needs.
+  const schedule = weekly ? undefined : habits?.find((h) => h.id === id);
+  const canConfigure = weekly
+    ? !!definition && !definition.archived
+    : !!schedule;
   return (
     <>
       {back && <Heading title="습관 상세" back={back} />}
@@ -757,9 +764,7 @@ function Inspection({
               <span>{item.icon}</span>
               <div>
                 <h2>
-                  {(weekly
-                    ? book.definition(id, today)?.settings.title
-                    : schedule?.title) ?? item.title}
+                  {definition?.settings.title ?? schedule?.title ?? item.title}
                 </h2>
                 <small>
                   {weekly
@@ -776,8 +781,8 @@ function Inspection({
               >
                 <Pin size={17} fill={pinned ? "currentColor" : "none"} />
               </button>
-              {!archived && (
-                <button aria-label="습관 설정" onClick={() => settings?.(item)}>
+              {canConfigure && settings && (
+                <button aria-label="습관 설정" onClick={() => settings(item)}>
                   <Pencil size={17} />
                 </button>
               )}
