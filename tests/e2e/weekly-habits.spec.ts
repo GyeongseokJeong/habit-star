@@ -218,3 +218,33 @@ test("first check in overview commits once, undoes and survives reload",async({p
  await expect(dialog.locator(".wk-row")).toContainText("1 / 3회");
  await expect(dialog.locator(".wk-hero")).toHaveCSS("background-image",/whale/);
 });
+
+test("explicit Today navigation unfolds the daily list after reviewing a busy week", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 850 });
+  await page.clock.setFixedTime(new Date("2026-12-15T12:00:00+09:00"));
+  await page.addInitScript(() => {
+    localStorage.setItem("byeolharu_v1_day", "2026-12-15");
+    localStorage.setItem("byeolharu_v1_habits", JSON.stringify(Array.from({ length: 10 }, (_, i) => ({
+      id: "routine-" + i, title: "일일 습관 " + i, icon: "🌱", timeGroup: "morning",
+      alarmEnabled: false, completed: false, rating: 0, memo: "",
+    }))));
+  });
+  await openHome(page);
+  await add(page, "운동하기", "주간 목표");
+  const periods = page.locator(".home-periods button");
+  await periods.first().click();
+  const daily = page.locator(".home-fold");
+  await daily.click();
+  await expect(daily).toHaveAttribute("aria-expanded", "false");
+  await periods.last().click();
+  await expect(page.locator(".wh-card")).toHaveCount(1);
+  await page.locator("#home-review").click();
+  await page.locator("#cal-review").click();
+  await expect(page.locator(".weekly-reflection")).toBeVisible();
+  await page.getByRole("button", { name: "오늘의 습관 보기", exact: true }).click();
+  await expect(periods.first()).toHaveAttribute("aria-pressed", "true");
+  await expect(daily).toHaveAttribute("aria-expanded", "true");
+  await expect(page.locator("#tab-all")).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator(".normal-pending-list .habit-card")).toHaveCount(10);
+  await expect(page.locator(".wh-card")).toHaveCount(0);
+});

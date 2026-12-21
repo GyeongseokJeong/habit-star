@@ -1367,22 +1367,30 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
   // Resolve once per loaded identity, unless the user has navigated manually.
   const startupTabResolved = useRef<string | null>(null);
   const tabChosenManually = useRef(false);
+  const [recapNav,setRecapNav]=useState<{owner:string;periods:string[];scroll:number;vault?:ArchiveView}|null>(null);
+  const [weeklyPane,selectWeekly] = useState(false);
+  const [foldDaily, setFoldDaily] = useState(false);
+  // Explicit daily destinations must reveal the list. Back keeps the previous pane and fold.
+  const openDailyHome = useCallback((tab: "all" | TimeGroup = "all") => {
+    tabChosenManually.current = true;
+    setReflectionOpen(false);
+    setTimelineNav(null);
+    setRecapNav(null);
+    selectWeekly(false);
+    setFoldDaily(false);
+    setActiveTab(tab);
+  }, []);
   const handledReminderNavigation = useRef(0);
   useEffect(() => {
     if (!ready || !nativeReminderNavigation ||
         nativeReminderNavigation.serial <= handledReminderNavigation.current) return;
     handledReminderNavigation.current = nativeReminderNavigation.serial;
-    tabChosenManually.current = true;
-    setActiveTab(nativeReminderNavigation.tab);
+    openDailyHome(nativeReminderNavigation.tab);
     setAccountOpen(false);
     setConstellationPage(null);
-    setReflectionOpen(false);
-    setTimelineNav(null);
-    setRecapNav(null);
-  }, [ready, nativeReminderNavigation]);
+  }, [ready, nativeReminderNavigation, openDailyHome]);
   const [calendarSelection,setCalendarSelection]=useState<{owner:string;choice:CalendarChoice}|null>(null);
   const [returned,setReturned]=useState<CalendarReturn|null>(null);
-  const [recapNav,setRecapNav]=useState<{owner:string;periods:string[];scroll:number;vault?:ArchiveView}|null>(null);
   const [reportOpen,setReportOpen]=useState(false);
   const [calendarHelp,setCalendarHelp]=useState(false);
   const [month, setMonth] = useState(new Date(2026, 10, 1));
@@ -1721,8 +1729,6 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
   const weeks = today ? book.weeks(weekStart(today),today) : [];
   const welcome=useWeekWelcome(book,today,scope);
   const weeklyOnly = !habits.length && weeks.length>0;
-  const [weeklyPane,selectWeekly] = useState(false);
-  const [foldDaily, setFoldDaily] = useState(false);
   const [visited, setVisited] = useState(false);
   const homeOrigin = useRef<{tab:Tab; scroll:number}>({tab:"all",scroll:0});
   useEffect(()=>{
@@ -2060,14 +2066,10 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
       }
       return;
     }
-    tabChosenManually.current = true;
-    setReflectionOpen(false);
-    setTimelineNav(null);
-    setRecapNav(null);
-    selectWeekly(false);setFoldDaily(false);setActiveTab(result.habit.anytime ? "all" : result.habit.timeGroup);
+    openDailyHome(result.habit.anytime ? "all" : result.habit.timeGroup);
     setNativeDetailOrigin({ scope, day: today });
     setDetailId(result.habit.id);
-  }, [nativeHabitNavigation, app.snapshot, app.user, visibleHabits, editing,
+  }, [nativeHabitNavigation, openDailyHome, app.snapshot, app.user, visibleHabits, editing,
     detailId, accountOpen, constellationOpen, pastDate, sampleCleanupOpen,
     app.busy, scope, today]);
 
@@ -2324,7 +2326,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
           <nav className="desktop-nav" aria-label="주 메뉴">
             <button
               className={activeTab !== "matrix" ? "active" : ""}
-              onClick={() => { tabChosenManually.current = true; setReflectionOpen(false); setTimelineNav(null); setRecapNav(null); setActiveTab("all"); }}
+              onClick={() => openDailyHome()}
             >
               <Sun size={16} />
               오늘의 습관
@@ -2420,11 +2422,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
                 window.scrollTo(0,reflectionScroll.current);
               });
             }}
-            onToday={() => {
-              tabChosenManually.current = true;
-              setReflectionOpen(false);
-              setActiveTab("all");
-            }}
+            onToday={() => openDailyHome()}
             onRecord={(habitId) => {
               const habit = visibleHabits.find((item) => item.id === habitId);
               if (habit && today && isScheduled(habit, today) && !habit.completed)
