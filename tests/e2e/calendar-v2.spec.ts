@@ -126,17 +126,20 @@ test("announce card preparation and completion outside the busy preview", async 
   await expect(page.locator(".rec-stage")).toHaveAttribute("aria-busy", "false");
 });
 
-test("Android Back dismisses only the enlarged recap and restores the preview", async ({
-  page,
-}) => {
+async function backDispatcher() {
   // Run the actual WebView dispatcher against the rendered dialog.
   const java = await readFile("mobile/native/MainActivity.java.template", "utf8");
   const constant = java.match(/HANDLE_IN_APP_BACK_JS\s*=\s*([\s\S]*?);\s*\n/);
   if (!constant) throw Error("Missing Android back dispatcher");
-  const dispatch = constant[1]
+  return constant[1]
     .split(/\s*\+\s*\n/)
     .map((part) => JSON.parse(part.trim()))
     .join("");
+}
+test("Android Back dismisses only the enlarged recap and restores the preview", async ({
+  page,
+}) => {
+  const dispatch = await backDispatcher();
   await seed(page, 320, "2027-01-02T05:01:00+09:00");
   await vault(page); await page.locator("#rec-2026-12").click();
   const make = page.getByRole("button", { name: "결산 카드 만들기" });
@@ -361,10 +364,14 @@ test("closed month, year chart, yearly export, return and archived access", asyn
   expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1080, 1350]);
   await back.click();
   await page.locator(".rec-chart .peak").click();
-  await page.getByText("습관별 상세 기록").click();
-  await expect(page.locator(".rec-page details")).toContainText("확정 당시");
-  await expect(page.locator(".rec-page details")).toContainText("물 마시기");
-  await expect(page.locator(".rec-page details button")).toHaveCount(0);
+  const records = page.getByRole("button", { name: /습관별 기록/ });
+  await records.click();
+  const list = page.getByRole("dialog", { name: "습관별 기록" });
+  await expect(list).toContainText("실천 기록");
+  await expect(list).toContainText("물 마시기");
+  await expect(list.getByRole("listitem").getByRole("button")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(records).toBeFocused();
   await back.click();
   await expect(page.locator(".rec-chart")).toBeVisible();
   await back.click();
@@ -604,9 +611,20 @@ for(const annual of [true,false]){
   for(const year of [annual,!annual]){
    await page.locator(".vault-tabs button").nth(Number(year)).click();
    await page.locator(year?"#rec-2026":"#rec-2026-12").click();
-   await page.getByLabel("결산 확정 기준").click();
-   await expect(page.locator(".rec-basis")).toContainText("확정 당시");
-   await page.getByLabel("결산 확정 기준").click();
+   const help = page.getByRole("button", { name: "결산 도움말" });
+   const hero = page.locator(".rec-hero");
+   const before = await hero.boundingBox();
+   await help.click();
+   const sheet = page.getByRole("dialog", {name: year ? "연간 결산 안내" : "월간 결산 안내"});
+   await expect(sheet).toContainText("처음 보관한 기록을 기준으로 만든 결산이에요.");
+   await expect(sheet).toContainText("이후 변경된 기록은 달력에서 확인할 수 있어요.");
+   await expect(sheet).not.toContainText("Asia/Seoul");
+   expect(await hero.boundingBox()).toEqual(before);
+   await expect(sheet.getByRole("button", {name:"닫기"})).toBeFocused();
+   if (year) await page.keyboard.press("Escape");
+   else await sheet.locator(".modal-top button:last-child").click();
+   await expect(sheet).toHaveCount(0);
+   await expect(help).toBeFocused();
    await page.locator("#rec-back").click();
    await expect(page.locator(".vault-tabs i")).toHaveCount(year===annual?1:0);
   }
@@ -701,4 +719,191 @@ test("Dec and the year remain locked while yesterday can still change",async({pa
  await page.reload();
  await calendar(page);
  await vault(page);await expect(page.locator("#rec-2026-12")).toBeVisible();await vault(page,true);await expect(page.locator("#rec-2026")).toBeVisible();
+});
+// Keep the guest's real sealed art and navigation. Vary only the saved report
+// in this isolated browser context, independently of live habit definitions.
+async function openSavedReport(page: Page, size: number, annual: boolean) {
+  await page.evaluate(async (size) => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const req = indexedDB.open("byeolharu-v2");
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    try {
+      const tx = db.transaction("scopes", "readwrite");
+      const store = tx.objectStore("scopes");
+      const req = store.get("guest");
+      req.onsuccess = () => {
+        const state = req.result;
+        const rows = Array.from({ length: size }, (_, i) => {
+          const limit = i === 0 || (size === 60 && i > 57);
+          const days = i === 0 ? 17 : i === 1 ? 14 : i === 2 ? 7 : 1;
+          return {
+            id: "saved-" + i,
+            title: limit
+              ? "줄이기 " + i
+              : i === 1
+                ? "매일 아침 물 마시기와 아주 긴 이름의 습관"
+                : "걷기 " + i,
+            kind: limit ? "limit" : i === 2 ? "goal" : "daily",
+            icon: limit ? "☕" : "🌱",
+            days,
+            count: days + Number(i === 0 || i === 2),
+          };
+        });
+        for (const period of ["2026-12", "2026"]) {
+          const report = state.recapV1.reports[period];
+          Object.assign(report, {
+            baseline: false,
+            days: 16,
+            rows,
+            total: rows.reduce(
+              (sum, row) => sum + (row.kind === "limit" ? 0 : row.count),
+              0,
+            ),
+          });
+          if (!size) Object.assign(report, { days: 0, points: 0, items: [] });
+          if (report.months) report.months[11].total = report.total;
+        }
+        store.put(state, "guest");
+      };
+      await new Promise<void>((resolve, reject) => {
+        tx.oncomplete = () => resolve();
+        tx.onabort = () => reject(tx.error);
+      });
+    } finally {
+      db.close();
+    }
+  }, size);
+  await page.reload();
+  await calendar(page);
+  await vault(page, annual);
+  await page.locator(annual ? "#rec-2026" : "#rec-2026-12").click();
+}
+
+for (const size of [3, 8, 9, 10, 30, 60]) {
+  test("M1.1 sealed recap · " + size + " habits", async ({ page }, info) => {
+    const annual = size === 8 || size === 30;
+    const width = size === 9 ? 320 : size === 30 ? 430 : 390;
+    await seed(
+      page,
+      width,
+      "2027-01-02T05:01:00+09:00",
+      size === 9 || size === 30 ? "light" : "dark",
+    );
+    await openSavedReport(page, size, annual);
+    if (size === 9)
+      await page.addStyleTag({ content: "html {font-size:22px!important}" });
+    const more = page.getByRole("button", { name: /습관별 기록/ });
+    const help = page.getByRole("button", { name: "결산 도움말" });
+    const dialog = page.getByRole("dialog");
+    const close = dialog.getByRole("button", { name: "닫기" });
+    const search = dialog.getByRole("searchbox");
+    const status = dialog.getByRole("status");
+    const androidBack = await backDispatcher();
+    await expect(page.locator(".rec-highlights")).toContainText(
+      "가장 꾸준했던 습관",
+    );
+    await expect(page.locator(".rec-highlights")).toContainText("매일 아침");
+    await expect(page.locator(".rec-metrics")).toContainText(
+      (size === 60 ? 77 : 22 + size - 3) + "회",
+    );
+    await help.click();
+    await expect(dialog).toContainText(
+      annual
+        ? "매년 1월 2일 오전 5시에 지난해 결산이 완성돼요."
+        : "매월 2일 오전 5시에 지난달 결산이 완성돼요.",
+    );
+    await page.screenshot({ path: info.outputPath("help.png") });
+    expect(await page.evaluate(androidBack)).toBe("handled");
+    await expect(help).toBeFocused();
+    await more.click();
+    await expect(close).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+    await expect(dialog.getByRole("region")).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(close).toBeFocused();
+    await expect(status).toHaveText(size + "개");
+    await expect(dialog.getByRole("listitem")).toHaveCount(size);
+    await expect(dialog).toContainText("7일 · 8회");
+    await expect(dialog).toContainText("총 실천에서 제외");
+    await expect(dialog).toContainText("17일 발생 · 18회");
+    await expect(search).toHaveCount(Number(size >= 9));
+    expect(
+      await dialog.evaluate(
+        (d) =>
+          d.matches(":modal") &&
+          d.scrollWidth <= d.clientWidth &&
+          d.getBoundingClientRect().height <= innerHeight * 0.88 + 1,
+      ),
+    ).toBe(true);
+    expect(
+      await page.evaluate(
+        () => getComputedStyle(document.documentElement).overflow,
+      ),
+    ).toBe("hidden");
+    await page.screenshot({ path: info.outputPath("records.png") });
+    if (size === 3) {
+      expect((await dialog.boundingBox())!.height).toBeLessThan(550);
+      const grip = await dialog.locator(".rec-grip").boundingBox();
+      await page.mouse.move(width / 2, grip!.y + 9);
+      await page.mouse.down();
+      await page.mouse.move(width / 2, grip!.y + 90);
+      await page.mouse.up();
+    } else if (size === 8) {
+      await page.mouse.click(12, 16);
+    } else {
+      await page.keyboard.press("Tab");
+      await expect(search).toBeFocused();
+      const list = dialog.getByRole("region");
+      await list.evaluate((el) => {
+        el.scrollTop = el.scrollHeight;
+      });
+      if (size === 60) {
+        await page.setViewportSize({ width, height: 410 });
+        await expect
+          .poll(async () => (await dialog.boundingBox())!.height)
+          .toBeLessThan(362);
+        await page.setViewportSize({ width, height: 840 });
+        await expect
+          .poll(async () => (await dialog.boundingBox())!.height)
+          .toBeGreaterThan(700);
+      }
+      await search.fill("  줄이기 ");
+      const count = size === 60 ? 3 : 1;
+      await expect(status).toHaveText(count + "/" + size + "개");
+      await expect(dialog.getByRole("listitem")).toHaveCount(count);
+      await expect(
+        dialog.getByRole("heading", { name: /실천 기록/ }),
+      ).toHaveCount(0);
+      await expect(list).toHaveJSProperty("scrollTop", 0);
+      await page.screenshot({ path: info.outputPath("limits.png") });
+      await search.fill("없는 습관");
+      await expect(status).toHaveText("0/" + size + "개");
+      await dialog.getByRole("button", { name: "전체 보기" }).click();
+      await expect(search).toBeFocused();
+      await expect(search).toHaveValue("");
+      await expect(status).toHaveText(size + "개");
+      await search.fill("아침");
+      expect(await page.evaluate(androidBack)).toBe("handled");
+    }
+    await expect(dialog).toHaveCount(0);
+    await expect(more).toBeFocused();
+    await more.click();
+    await expect(status).toHaveText(size + "개");
+    await close.click();
+    await expect(more).toBeFocused();
+  });
+}
+
+test("M1.1 empty saved report leads back to the archive", async ({ page }) => {
+  await seed(page, 360, "2027-01-02T05:01:00+09:00");
+  await openSavedReport(page, 0, false);
+  await expect(page.getByText("12월에는 실천 기록이 없어요.")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "결산 카드 만들기" }),
+  ).toHaveCount(0);
+  await page.getByRole("button", { name: "보관함 보기" }).click();
+  await expect(page.locator("#rec-2026-12")).toBeVisible();
+  await expect(page.locator("#rec-back")).toBeFocused();
 });
