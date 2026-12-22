@@ -14,7 +14,22 @@ import type { Archive, Report } from "@/lib/habits/sealed-recap";
 import type { CalendarExport } from "./calendar-share";
 import type { RecapCache } from "./use-recap-card";
 import { CalendarShare } from "./calendar-share";
-type Art = Report["items"][number];
+type Art = Pick<Report["items"][number], "id" | "art" | "before" | "label" | "remaining">;
+export function recapCardData(
+  { period, days, total, points, months }: Pick<Report, "period" | "days" | "total" | "points" | "months">,
+  art: Art,
+) {
+  return {
+    period,
+    days,
+    total,
+    points,
+    art: art.art.homeSrc,
+    collection: art.id,
+    stage: art.art.stage,
+    monthlyDays: months?.map((m) => m.days),
+  };
+}
 const monthName = (s: string) => Number(s.slice(-2)) + "월";
 function Growth({ item }: { item: Art }) {
   return (
@@ -24,7 +39,7 @@ function Growth({ item }: { item: Art }) {
     </span>
   );
 }
-function Hero({
+export function RecapHero({
   period,
   hero,
   days,
@@ -109,7 +124,7 @@ function Highlight({
   );
 }
 
-function YearChart({
+export function YearChart({
   months,
   onOpen,
   first,
@@ -229,16 +244,7 @@ export function RecapPage({
       );
   const hero = ordered[0];
   const art = items.find((item) => item.id === chosen) ?? hero;
-  const card = art && {
-    period,
-    days,
-    total,
-    points,
-    art: art.art.homeSrc,
-    collection: art.id,
-    stage: art.art.stage,
-    monthlyDays: months?.map((m) => m.days),
-  };
+  const card = art && recapCardData(report, art);
   const back = () => {
     if (sheet) {
       setSheet(null);
@@ -337,7 +343,7 @@ export function RecapPage({
         </CalendarShare>
       ) : (
         <>
-          <Hero
+          <RecapHero
             period={period}
             hero={hero}
             days={days}

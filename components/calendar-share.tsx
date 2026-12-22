@@ -24,10 +24,12 @@ export function CalendarShare({
   nativeSave,
   nativeShare,
   children,
+  previewOnly = false,
 }: CalendarExport & {
   cache: RecapCache;
   data: RecapCard;
   children?: React.ReactNode;
+  previewOnly?: boolean;
 }) {
   const [zoom, setZoom] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -44,17 +46,18 @@ export function CalendarShare({
   const filename =
     "byeolharu-" + (season ? "month-" : "year-") + period + ".png";
   const file =
-    blob && typeof File === "function"
+    !previewOnly && blob && typeof File === "function"
       ? new File([blob], filename, { type: "image/png" })
       : null;
   // Reserve the disabled action while encoding, then check the actual PNG.
   const shareable =
-    !!nativeShare ||
-    (typeof navigator !== "undefined" &&
-      typeof File === "function" &&
-      typeof navigator.share === "function" &&
-      typeof navigator.canShare === "function" &&
-      (!blob || (file && navigator.canShare({ files: [file] }))));
+    !previewOnly &&
+    (!!nativeShare ||
+      (typeof navigator !== "undefined" &&
+        typeof File === "function" &&
+        typeof navigator.share === "function" &&
+        typeof navigator.canShare === "function" &&
+        (!blob || (file && navigator.canShare({ files: [file] })))));
   async function send(share: boolean) {
     if (!blob || lock.current) return;
     lock.current = true;
@@ -165,26 +168,32 @@ export function CalendarShare({
                 ? "카드를 완성하고 있어요"
                 : "결산 카드를 준비하고 있어요"}
       </RecapStatus>
-      {children && <div inert={busy}>{children}</div>}
-      <p>습관 이름과 메모는 카드에 담기지 않아요.</p>
-      <div className="rec-actions">
-        <button disabled={busy || !blob} onClick={() => send(false)}>
-          <Download size={16} />
-          이미지 저장
-        </button>
-        {shareable && (
-          <button disabled={busy || !blob} onClick={() => send(true)}>
-            <Share2 size={16} />
-            공유
-          </button>
-        )}
-      </div>
-      <p role="status">
-        {message ||
-          (online === false && blob
-            ? "오프라인에서도 이미지를 저장할 수 있어요."
-            : "")}
-      </p>
+      {previewOnly ? (
+        <p>예시 카드예요. 실제 기록에는 영향을 주지 않아요.</p>
+      ) : (
+        <>
+          {children && <div inert={busy}>{children}</div>}
+          <p>습관 이름과 메모는 카드에 담기지 않아요.</p>
+          <div className="rec-actions">
+            <button disabled={busy || !blob} onClick={() => send(false)}>
+              <Download size={16} />
+              이미지 저장
+            </button>
+            {shareable && (
+              <button disabled={busy || !blob} onClick={() => send(true)}>
+                <Share2 size={16} />
+                공유
+              </button>
+            )}
+          </div>
+          <p role="status">
+            {message ||
+              (online === false && blob
+                ? "오프라인에서도 이미지를 저장할 수 있어요."
+                : "")}
+          </p>
+        </>
+      )}
     </section>
   );
 }

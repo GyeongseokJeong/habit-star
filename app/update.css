@@ -16,7 +16,7 @@
 .up-sheet ul{overflow:auto;margin:0;padding:0 0 10px;overscroll-behavior:contain}
 .up-sheet li{padding:12px 0;gap:13px}
 .up-sheet li strong,.up-tour .up-box strong,.up-tour>header strong{font-size:15px;font-weight:650}
-.up-sheet li p,.up-tour :is(.up-box,.up-card) small,.up-tour>section>small{font-size:13px;color:var(--body);display:block;margin:3px 0 0}
+.up-sheet li p,.up-tour .up-box .up-row small,.up-tour>section>small{font-size:13px;color:var(--body);display:block;margin:3px 0 0}
 .up-symbol{display:grid;place-items:center;flex:none;width:44px;height:44px;background:var(--goal-bg);color:var(--home-link);border-radius:14px}
 .up-sheet li:nth-child(2) span{background:var(--sage-soft);color:var(--sage)}
 .up-sheet li:last-child span{background:var(--gold-soft);color:var(--accent)}
@@ -50,14 +50,7 @@
 .up-choices button{flex:1;border-radius:11px;font-weight:600;color:var(--body)}
 .up-choices button[aria-pressed=true]{background:var(--selection-bg);color:var(--selection-fg)}
 .up-tour>section>small{margin-top:6px}
-.up-tour .up-card{border-radius:18px;border:1px solid #41405d;background:#0d1026;color:white;overflow:hidden}
-.up-tour .rec-art{background-image:linear-gradient(90deg,#0d102690,transparent 78%),url(/assets/home-constellation/stage-03.webp);min-height:138px}
-.up-tour .rec-art h3{font-size:20px;font-weight:700;margin-bottom:10px}
-.up-tour .rec-art small,.up-poster .up-row{color:#ffda8e}
-.up-tour .rec-metrics small{color:#dfddef;font-size:12px}
-.up-poster .up-row{justify-content:center;padding:20px 0}
-.up-tour button.up-row{margin-top:5px;font-weight:600}
-.up-tour button.up-row svg{color:var(--home-link)}
+.up-tour .rec-page{margin:0;padding:0}
 .up-dots{justify-content:center;gap:0}
 .up-dots button{display:grid;place-items:center}
 .up-dots span{width:7px;height:7px;background:var(--muted);border-radius:6px}
@@ -67,18 +60,9 @@
   .up-tour>section{padding-block:6px}
   .up-tour>section>h2{margin:5px 0;font-size:21px}
   .up-tour>section>p{font-size:15px;line-height:1.48;margin-bottom:10px}
-  .up-tour .up-card:not(.up-poster) .rec-art{min-height:105px;padding:9px 13px}
-  .up-tour .rec-metrics{padding:8px 0}
-  .up-tour .rec-art h3{margin-bottom:3px}
   .up-box{padding:12px}
   .up-choices{margin-bottom:9px}
   .up-sheet li{padding-block:9px}
 }
 /* Dialog announcements start at the non-interactive title. Buttons retain their keyboard focus ring. */
 :is(.up-sheet,.up-tour) h2[tabindex="-1"]:focus{outline:none}
-.up-tour .up-poster{width:100%;max-width:333px;align-self:center;text-align:center;background:radial-gradient(ellipse at 50% 18%,#323061,transparent 58%),#0d1026}
-.up-poster>h3{font-size:25px;font-weight:700}
-.up-tour .up-poster>small{color:#dfddef}
-.up-poster .up-growth{margin-bottom:18px;color:#ffda8e}
-.up-poster .rec-art{min-height:165px;background-position:90% center;mask-image:linear-gradient(transparent,#000 22%,#000 82%,transparent)}
-.up-poster .rec-metrics{margin-inline:15px;border-top:1px solid #ffffff26}

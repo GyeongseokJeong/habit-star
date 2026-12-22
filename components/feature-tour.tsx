@@ -1,11 +1,12 @@
 "use client";
 
 import { useLayoutEffect, useRef, useState } from "react";
-import { ChevronLeft, Coffee, Dumbbell, Image as ImageIcon, Sparkles } from "lucide-react";
+import { ChevronLeft, Coffee, Dumbbell, Sparkles } from "lucide-react";
 
 import { ruleLabel } from "@/lib/habits/weekly-labels";
 import { validRule, type Rule } from "@/lib/habits/weekly-policy";
 import { RepeatFields, WEEKDAYS } from "./repeat-fields";
+import { RecapExample } from "./tour-recap";
 import { HistoryExample } from "./tour-history";
 
 const slides = [
@@ -18,7 +19,7 @@ const slides = [
   [
     "월간·연간 결산",
     "기록을 별빛으로 남겨요",
-    "한 달, 한 해 동안 실천한 날과 모은 별빛을 나만의 카드로 간직할 수 있어요.",
+    "한 달과 한 해의 기록을 별빛 카드로 간직해 보세요. 예시로 미리 볼 수 있어요.",
   ],
 ];
 function Choice({
@@ -80,52 +81,13 @@ function WeeklyExample() {
     </>
   );
 }
-function RecapExample({ annual, poster = false }: { annual: boolean; poster?: boolean }) {
-  return (
-    <div className={"up-card" + (poster ? " up-poster" : "")}>
-      {poster && (
-        <div className="up-row">
-          <Sparkles size={18} />
-          별하루
-        </div>
-      )}
-      {poster ? (
-        <>
-          <small>{annual ? "2025년" : "2026년 11월"}</small>
-          <h3>{annual ? "한 해" : "한 달"}의 별빛</h3>
-          <div className="rec-art" />
-          <div className="up-growth">별빛 사슴　1단계 → 3단계</div>
-        </>
-      ) : (
-        <div className="rec-art">
-          <small>{annual ? "2025년" : "2026년"}</small>
-          <h3>{annual ? "한 해" : "11월"}의 별빛</h3>
-          <div>
-            별빛 사슴
-            <br />
-            1단계 → <b>3단계</b>
-          </div>
-        </div>
-      )}
-      <div className="rec-metrics">
-        {(annual ? [199, 700, 482] : [17, 61, 42]).map((n, i) => (
-          <div key={i}>
-            <strong>{n}</strong>
-            {["일", "회", "점"][i]}
-            <small>{["실천한 날", "총 실천", "모은 별빛"][i]}</small>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 // Examples have only component-local state. Never read or edit a habit or a sealed report.
 export function FeatureTour({ replay = false, onClose }: { replay?: boolean; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const [step, setStep] = useState(replay ? 0 : -1);
-  const [period, setPeriod] = useState(0);
+  const [annual, setAnnual] = useState(false);
+  const [month, setMonth] = useState("2025-01");
   const [preview, setPreview] = useState(false);
   const start = useRef<{ x: number; y: number } | null>(null);
   const back = () => {
@@ -227,8 +189,7 @@ export function FeatureTour({ replay = false, onClose }: { replay?: boolean; onC
                 <h2 id="up-title" className="sr-only" ref={title} tabIndex={-1}>
                   결산 카드 예시
                 </h2>
-                <RecapExample annual={!!period} poster />
-                <small>예시 카드예요. 실제 기록에는 영향을 주지 않아요.</small>
+                <RecapExample period={annual ? "2025" : month} preview />
               </>
             ) : (
               <>
@@ -243,12 +204,17 @@ export function FeatureTour({ replay = false, onClose }: { replay?: boolean; onC
                   <HistoryExample />
                 ) : (
                   <>
-                    <Choice labels={["월간 결산", "연간 결산"]} selected={period} change={setPeriod} />
-                    <RecapExample annual={!!period} />
-                    <button type="button" className="up-row" onClick={() => setPreview(true)}>
-                      <ImageIcon size={18} />
-                      결산 카드 미리보기
-                    </button>
+                    <Choice labels={["월간 결산", "연간 결산"]} selected={Number(annual)} change={i => setAnnual(i === 1)} />
+                    <RecapExample
+                      period={annual ? "2025" : month}
+                      onOpen={period => {
+                        setMonth(period);
+                        setAnnual(false);
+                        title.current?.focus({ preventScroll: true });
+                        title.current?.closest("section")?.scrollTo(0, 0);
+                      }}
+                      onPreview={() => setPreview(true)}
+                    />
                   </>
                 )}
               </>
