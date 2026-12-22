@@ -3,26 +3,21 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { ChevronLeft, Coffee, Dumbbell, Image as ImageIcon, Minus, Plus, Sparkles } from "lucide-react";
 
+import { HistoryExample } from "./tour-history";
+
 const slides = [
   [
     "주간 습관",
     "매일이 아니어도 괜찮아요",
     "운동은 주 3회, 커피는 주 1회 이하처럼 내 생활에 맞는 습관을 만들 수 있어요.",
   ],
-  ["습관별 기록", "꾸준함이 한눈에 보여요", "최근 4주 동안 얼마나 실천했는지 주별로 비교할 수 있어요."],
+  ["습관별 기록", "꾸준함이 한눈에 보여요", "습관 상세에서 ‘최근 4주’를 눌러 예시 기록을 주별로 비교해 보세요."],
   [
     "월간·연간 결산",
     "기록을 별빛으로 남겨요",
     "한 달, 한 해 동안 실천한 날과 모은 별빛을 나만의 카드로 간직할 수 있어요.",
   ],
 ];
-const weeks = [
-  ["11.30 – 12.06", 2],
-  ["12.07 – 12.13", 3],
-  ["12.14 – 12.20", 2],
-  ["12.21 – 12.27", 1],
-] as const;
-
 function Choice({
   labels,
   selected,
@@ -92,45 +87,6 @@ function WeeklyExample() {
     </>
   );
 }
-function HistoryExample() {
-  const [week, setWeek] = useState(3);
-  const [date, n] = weeks[week];
-  return (
-    <>
-      <div className="up-box">
-        <div className="up-between">
-          <strong>근력 운동</strong>
-          <small>주 3회 목표</small>
-        </div>
-        <div className="up-chart">
-          {weeks.map(([range, count], i) => (
-            <button
-              key={range}
-              type="button"
-              aria-label={range + ", " + count + "회"}
-              aria-pressed={week === i}
-              onClick={() => setWeek(i)}
-            >
-              <b>{count}회</b>
-              <span>
-                <i style={{ height: (count * 100) / 3 + "%" }} />
-              </span>
-              {range.slice(0, 5)}
-            </button>
-          ))}
-        </div>
-        <div className="up-between" aria-live="polite">
-          <div>
-            <strong>{date}</strong>
-            <small>{n}회 실천 · 주 3회 목표</small>
-          </div>
-          <span className="up-tag">{week === 3 ? "진행 중" : n >= 3 ? "목표 달성" : "1회 부족"}</span>
-        </div>
-      </div>
-      <small>예시에서 원하는 주를 눌러 기록을 비교해 보세요.</small>
-    </>
-  );
-}
 function RecapExample({ annual, poster = false }: { annual: boolean; poster?: boolean }) {
   return (
     <div className={"up-card" + (poster ? " up-poster" : "")}>
@@ -180,6 +136,12 @@ export function FeatureTour({ replay = false, onClose }: { replay?: boolean; onC
   const [preview, setPreview] = useState(false);
   const start = useRef<{ x: number; y: number } | null>(null);
   const back = () => {
+    // Android routes its Back button to the tour even when a nested sheet is open.
+    const sheet = ref.current?.querySelector<HTMLDialogElement>("dialog[open]");
+    if (sheet) {
+      sheet.dispatchEvent(new Event("cancel", { cancelable: true }));
+      return;
+    }
     if (preview) setPreview(false);
     else if (step > (replay ? 0 : -1)) setStep(step - 1);
     else onClose();
@@ -251,9 +213,12 @@ export function FeatureTour({ replay = false, onClose }: { replay?: boolean; onC
           </header>
           <section
             onTouchStart={(e) => {
+              start.current = null;
+              if (e.touches.length !== 1 || (e.target as Element).closest(".hd-swipe,dialog[open] dialog")) return;
               const t = e.touches[0];
               start.current = { x: t.clientX, y: t.clientY };
             }}
+            onTouchCancel={() => { start.current = null; }}
             onTouchEnd={(e) => {
               const from = start.current;
               start.current = null;

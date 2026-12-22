@@ -257,19 +257,32 @@ type Props = {
   day: string;
   select: (day: string) => void;
   inline?: ReactNode;
-  pinned: boolean;
-  pin: () => void;
   title: string;
   description?: string;
+} & ({
+  readOnly?: false;
+  pinned: boolean;
+  pin: () => void;
   settings?: () => void;
   calendar?: () => void;
   memo?: string;
   active: boolean;
   allowed: boolean;
   edit: () => void;
-};
+} | {
+  readOnly: true;
+  pinned?: never;
+  pin?: never;
+  settings?: never;
+  calendar?: never;
+  memo?: never;
+  active?: never;
+  allowed?: never;
+  edit?: never;
+});
 
 export function HabitDetail({
+  readOnly,
   source,
   day,
   select,
@@ -318,8 +331,8 @@ export function HabitDetail({
   }, [expanded, title, clipped]);
   const jump = (next: string) =>
     select(next === current ? today : shift(next, 6));
-  const prev = start > shift(current, -728);
-  const pinButton = (
+  const prev = start > (readOnly ? first : shift(current, -728));
+  const pinButton = !readOnly && (
     <button
       aria-label={pinned ? "상단 고정 해제" : "상단에 고정"}
       aria-pressed={pinned}
@@ -448,7 +461,7 @@ export function HabitDetail({
             })}
           </div>
         </div>
-        {!(inline && day === today) && (
+        {!readOnly && !(inline && day === today) && (
           <>
             {memo && <p className="hd-memo">{memo}</p>}
             {allowed ? (
