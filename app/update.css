@@ -1,0 +1,86 @@
+/* Native Play surfaces use the same theme and safe viewport as the app. */
+.byeolharu :is(.up-sheet,.up-tour){
+  position:fixed;inset:0;margin:auto auto 0;width:min(100%,500px);max-width:100%;
+  padding:0 20px 16px;max-height:92dvh;border:0;border-radius:24px 24px 0 0;
+  color:var(--ink);background:var(--surface);font:inherit;line-height:1.55;
+  word-break:keep-all;overflow-wrap:anywhere;box-shadow:0 -1px var(--line);overscroll-behavior:contain
+}
+.byeolharu :is(.up-sheet,.up-tour)[open]{display:flex;flex-direction:column}
+.byeolharu :is(.up-sheet,.up-tour)::backdrop{background:#030716a3}
+.up-sheet::before{content:"";width:40px;height:4px;border-radius:9px;background:var(--muted);opacity:.56;margin:11px auto;flex:none}
+.up-sheet header,.up-sheet li,.up-row,.up-count,.up-between,.up-choices,.up-dots{display:flex;align-items:center;gap:10px}
+.up-sheet header{touch-action:pan-x}
+.up-sheet header>svg{color:var(--accent);flex:none}
+.up-sheet header h2{font-size:18px;flex:1;letter-spacing:-.04em;font-weight:700}
+.up-sheet .icon-button{margin-right:-10px}
+.up-sheet ul{overflow:auto;margin:0;padding:0 0 10px;overscroll-behavior:contain}
+.up-sheet li{padding:12px 0;gap:13px}
+.up-sheet li strong,.up-tour strong{font-size:15px;font-weight:650}
+.up-sheet li p,.up-tour small{font-size:13px;color:var(--body);display:block;margin:3px 0 0}
+.up-symbol{display:grid;place-items:center;flex:none;width:44px;height:44px;background:var(--goal-bg);color:var(--home-link);border-radius:14px}
+.up-sheet li:nth-child(2) span{background:var(--sage-soft);color:var(--sage)}
+.up-sheet li:last-child span{background:var(--gold-soft);color:var(--accent)}
+.up-sheet footer{display:grid;grid-template-columns:2fr 3fr;gap:8px}
+.byeolharu :is(.up-sheet,.up-tour) footer button{width:100%;font-weight:650;font-size:15px;min-height:48px;border-radius:14px;padding:9px 6px}
+.byeolharu :is(.up-sheet,.up-tour,.app-update-actions) .primary{background:var(--home-link);color:var(--bg);border:none}
+.byeolharu :is(.up-sheet,.up-tour) footer button:not(.primary){color:var(--body)}
+.app-update-notice progress{width:100%;height:6px;accent-color:var(--home-link);border-radius:8px;overflow:hidden}
+.byeolharu .app-update-notice{gap:6px;padding:8px 12px}
+.byeolharu .app-update-actions .primary{padding:8px 11px}
+.byeolharu .up-tour{height:100dvh;max-height:100dvh;border-radius:0;background:var(--bg);margin:auto;padding-top:6px}
+.up-tour header,.up-tour footer{flex:none}
+.up-tour header{margin:0 -8px;display:grid;grid-template-columns:1fr auto 1fr}
+.up-tour header button:last-child{justify-self:end}
+.up-tour button,.up-sheet button{min-height:44px;min-width:44px}
+.up-tour header button:not(.icon-button){font-size:14px;color:var(--body);padding:0 6px}
+.up-tour section{display:flex;flex:1;min-height:0;flex-direction:column;justify-content:safe center;overflow:auto;padding:12px 5px;margin-inline:-5px;touch-action:pan-y}
+.up-tour section>*{flex-shrink:0}
+.up-tour section>b,.up-count strong{color:var(--home-link)}
+.up-tour h2{margin:8px 0 10px;letter-spacing:-.04em;font-size:clamp(21px,6vw,25px);font-weight:700;line-height:1.4}
+.up-tour p{margin:0 0 22px;font-size:16px;line-height:1.65;color:var(--body)}
+.up-tour .up-welcome{text-align:center;align-items:center}
+.up-tour .up-welcome h2{font-size:26px;margin:13px 0}
+.up-tour .up-logo{width:84px;height:84px;border-radius:26px;display:grid;place-items:center;margin:40px auto;background:var(--goal-bg);color:var(--accent);box-shadow:0 0 60px color-mix(in srgb,var(--home-link) 27%,transparent)}
+.up-between,.up-count{justify-content:space-between}
+.up-box{border-radius:19px;padding:16px;background:var(--surface);border:1px solid var(--line);margin-bottom:10px}
+.up-choices{border-radius:14px;padding:4px;gap:4px;background:var(--control-bg);margin-bottom:14px}
+.up-box .up-choices{margin-top:20px}
+.up-choices button{flex:1;border-radius:11px;font-weight:600;color:var(--body)}
+.up-choices button[aria-pressed=true]{background:var(--selection-bg);color:var(--selection-fg)}
+.up-count button{border-radius:50%;display:grid;place-items:center;background:var(--control-bg)}
+.up-count strong{font-size:18px}
+.up-chart{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:14px 0;border-bottom:1px solid var(--line);margin-bottom:12px}
+.up-chart button{display:grid;justify-items:center;gap:8px;font-size:13px;padding:10px 0;border:1px solid transparent;border-radius:13px}
+.up-chart button[aria-pressed=true]{background:var(--goal-bg);border-color:var(--home-link);font-weight:650}
+.up-chart span{height:65px;width:12px;background:var(--control-bg);border-radius:10px;display:flex;align-items:end}
+.up-chart i{width:100%;border-radius:10px;background:var(--accent)}
+.up-chart button[aria-pressed=true] i{background:var(--home-link)}
+.up-tag{padding:5px 8px;color:var(--sage);background:var(--sage-soft);border-radius:9px;font-size:12px;font-weight:650}
+.up-tour section>small{margin-top:6px}
+.up-tour .up-card{border-radius:18px;border:1px solid #41405d;background:#0d1026;color:white;overflow:hidden}
+.up-tour .rec-art{background-image:linear-gradient(90deg,#0d102690,transparent 78%),url(/assets/home-constellation/stage-03.webp);min-height:138px}
+.up-tour .rec-art h3{font-size:20px;font-weight:700;margin-bottom:10px}
+.up-tour .rec-art small,.up-poster .up-row{color:#ffda8e}
+.up-tour .rec-metrics small{color:#dfddef;font-size:12px}
+.up-poster .up-row{justify-content:center;padding:20px 0}
+.up-poster .rec-art{min-height:205px;background-position:82% center}
+.up-tour button.up-row{margin-top:5px;font-weight:600}
+.up-tour button.up-row svg{color:var(--home-link)}
+.up-dots{justify-content:center;gap:0}
+.up-dots button{display:grid;place-items:center}
+.up-dots span{width:7px;height:7px;background:var(--muted);border-radius:6px}
+.up-dots button[aria-pressed=true] span{width:23px;background:var(--home-link)}
+@media(max-height:705px),(max-width:360px){
+  .byeolharu :is(.up-sheet,.up-tour){padding-inline:15px;padding-bottom:12px}
+  .up-tour section{padding-block:6px}
+  .up-tour h2{margin:5px 0;font-size:21px}
+  .up-tour p{font-size:15px;line-height:1.48;margin-bottom:10px}
+  .up-tour .up-card:not(.up-poster) .rec-art{min-height:105px;padding:9px 13px}
+  .up-tour .rec-metrics{padding:8px 0}
+  .up-tour .rec-art h3{margin-bottom:3px}
+  .up-box{padding:12px}
+  .up-choices{margin-bottom:9px}
+  .up-chart span{height:50px}
+  .up-chart button{gap:4px;padding-block:5px}
+  .up-sheet li{padding-block:9px}
+}

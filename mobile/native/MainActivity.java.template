@@ -58,6 +58,8 @@ public class MainActivity extends BridgeActivity {
         "var cancel=confirmDialog.querySelector('[data-confirm-cancel]');" +
         "if(cancel){cancel.click();}return 'handled';" +
         "}" +
+        "var updateBack=document.querySelector('dialog[open] [data-update-back]');" +
+        "if(updateBack){updateBack.click();return 'handled';}" +
         "var dialog=document.querySelector('dialog[open]');" +
         "if(dialog){" +
         "var back=dialog.querySelector('button.modal-back');" +

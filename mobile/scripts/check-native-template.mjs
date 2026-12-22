@@ -125,13 +125,14 @@ assert.ok(backScript.indexOf("dialog[open]") < backScript.indexOf(".byeolharu.re
   "A modal over the reflection must close before navigating to the calendar");
 const themeScript = javaStringConstant("READ_THEME_JS");
 
-function runBack({ dialog = null, confirmDialog = null, reflection = null, timeline = null, recap = null, archiveBack = null, selected = null, interacted = false } = {}) {
+function runBack({ updateBack = null, dialog = null, confirmDialog = null, reflection = null, timeline = null, recap = null, archiveBack = null, selected = null, interacted = false } = {}) {
   const clicks = [];
   const all = { click: () => clicks.push("all") };
   const guard = { __byeolharuBackInteraction: interacted };
   const document = {
     querySelector: selector => {
       if (selector === ".byeolharu-confirm-dialog[open]") return confirmDialog;
+      if (selector === "dialog[open] [data-update-back]") return updateBack;
       if (selector === "dialog[open]") return dialog;
       if (selector === ".byeolharu.reflection-layout") return reflection;
       if (selector === ".byeolharu.timeline-layout") return timeline;
@@ -148,6 +149,9 @@ function runBack({ dialog = null, confirmDialog = null, reflection = null, timel
   const result = runInNewContext(backScript, { document, window: guard });
   return { result, clicks, interacted: guard.__byeolharuBackInteraction };
 }
+const updateClicks=[];
+assert.equal(runBack({updateBack:{click:()=>updateClicks.push("tour")},dialog:{}}).result,"handled");
+assert.deepEqual(updateClicks,["tour"],"Back closes the tour before the underlying settings dialog");
 assert.equal(runBack().result, "root", "No intermediate screen means the native root-exit guard");
 assert.equal(runBack({ interacted: true }).result, "root-changed",
   "Interactions must invalidate the previous exit confirmation");
