@@ -5841,11 +5841,18 @@ html[data-byeolharu-theme="dark"] .byeolharu.light .closing-copy p { color: #e1d
 .byeolharu .compact-metrics .metric {display:flex;gap:8px;align-items:center}
 .byeolharu .compact-metrics .metric-value,.byeolharu .compact-metrics .metric-label {font-size:13px;margin:0}
 
+/* Keep the heading and tabs in one frame across calendar, reflection and archive. */
+.byeolharu .main-container:has(.review-nav) { margin-block: 0; padding-top: 24px; }
+@media (max-width: 620px) {
+  .byeolharu .main-container:has(.review-nav) { padding-top: 12px; }
+}
+.byeolharu .main-container > .review-nav + .dashboard-layout { margin-top: 0; }
+.review-nav { display: flow-root; flex: none; line-height: 1.5; padding-bottom: 14px; }
 .review-nav>div,.review-nav button{display:flex;align-items:center;justify-content:center;gap:6px}
 .review-nav>div:first-child{justify-content:space-between;margin-bottom:12px}
 .review-nav h1{font-size:19px;letter-spacing:-.04em;font-weight:750}
 .review-nav button{min-height:44px;min-width:44px;color:var(--body)}
-.review-nav [role=tablist]{border-radius:14px;padding:4px;background:var(--control-bg);margin-bottom:20px}
+.review-nav [role=tablist]{border-radius:14px;padding:4px;background:var(--control-bg)}
 .review-nav [role=tab]{flex:1;font-size:14px;border-radius:11px;white-space:nowrap}
 .review-nav [aria-selected=true]{background:var(--selection-bg);color:var(--selection-fg);font-weight:700}
 .review-nav i{background:var(--gold);width:5px;height:5px;border-radius:50%}

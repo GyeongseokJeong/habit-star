@@ -2411,7 +2411,9 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
           <RecapPage cache={recapCache} key={scope+":"+recap} period={recap} scope={scope}
             reports={reports} source={{nativeSave,nativeShare,online:app.online}} onBack={backRecap} onOpen={openRecap}/>
         ) : vault && app.snapshot ? (
-          <RecapArchive navigation={reviewNav("보관함")} view={vault} change={browse} back={exitReview} onOpen={openRecap}
+          <>
+          {reviewNav("보관함")}
+          <RecapArchive view={vault} change={browse} back={exitReview} onOpen={openRecap}
             scope={scope} today={today} reports={reports} notice={awaitingReport?<div className="rec-box rec-basis" role="status">
             {!app.online ? (
               <p>오프라인이에요. 인터넷에 연결되면 새 결산을 확인할게요.</p>
@@ -2424,6 +2426,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
               <p>{app.archivePhase === "loading" ? "결산을 불러오고 있어요." : "기록 동기화를 기다리고 있어요."}</p>
             )}
             </div>:null}/>
+          </>
         ) : reflectionOpen && app.snapshot && today ? (
           <HabitReview comparison={reviewOrigin==="overview"||reviewOrigin==="notice"} key={scope+today} nav={reviewNav("습관")} book={book} history={allHistory}
             habits={visibleHabits} initial={inspection} pins={pins} pin={pin}
@@ -2473,6 +2476,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
         {lockedTodayOwner && lockedTodayOwner!==collection.id &&
           <p className="growth-delay">{collection.label} · {closingDay?"오늘":"내일"} 오전 5시부터 적립</p>}
         </>}
+        {activeTab === "matrix" && reviewNav("달력")}
         <div className="dashboard-layout">
           <section className="routine-section" aria-label="습관 목록">
             {activeTab!=="matrix" && sampleHabits.length > 0 && (
@@ -2483,7 +2487,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
                 </button>
               </div>
             )}
-            {activeTab === "matrix" ? reviewNav("달력") : (
+            {activeTab !== "matrix" && (
               <HomeRoutineBar
                 active={activeTab}
                 remaining={routineReady && filtered.length ? filtered.filter(h => !h.completed).length : null}
