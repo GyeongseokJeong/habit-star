@@ -15,6 +15,7 @@ function UpdateSheet({ update }: { update: NativeUpdateControls }) {
     const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     dialog.showModal();
+    dialog.querySelector("h2")?.focus({ preventScroll: true });
     return () => {
       dialog.close();
       document.body.style.overflow = previous;
@@ -46,7 +47,9 @@ function UpdateSheet({ update }: { update: NativeUpdateControls }) {
         }}
       >
         <Sparkles aria-hidden size={21} />
-        <h2 id="up-offer">별하루가 새로워졌어요</h2>
+        <h2 id="up-offer" tabIndex={-1}>
+          별하루가 새로워졌어요
+        </h2>
         <button
           type="button"
           className="icon-button"

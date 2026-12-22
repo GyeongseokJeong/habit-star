@@ -63,7 +63,6 @@
 .up-tour .rec-art small,.up-poster .up-row{color:#ffda8e}
 .up-tour .rec-metrics small{color:#dfddef;font-size:12px}
 .up-poster .up-row{justify-content:center;padding:20px 0}
-.up-poster .rec-art{min-height:205px;background-position:82% center}
 .up-tour button.up-row{margin-top:5px;font-weight:600}
 .up-tour button.up-row svg{color:var(--home-link)}
 .up-dots{justify-content:center;gap:0}
@@ -84,3 +83,11 @@
   .up-chart button{gap:4px;padding-block:5px}
   .up-sheet li{padding-block:9px}
 }
+/* Dialog announcements start at the non-interactive title. Buttons retain their keyboard focus ring. */
+:is(.up-sheet,.up-tour) h2[tabindex="-1"]:focus{outline:none}
+.up-tour .up-poster{width:100%;max-width:333px;align-self:center;text-align:center;background:radial-gradient(ellipse at 50% 18%,#323061,transparent 58%),#0d1026}
+.up-poster>h3{font-size:25px;font-weight:700}
+.up-tour .up-poster>small{color:#dfddef}
+.up-poster .up-growth{margin-bottom:18px;color:#ffda8e}
+.up-poster .rec-art{min-height:165px;background-position:90% center;mask-image:linear-gradient(transparent,#000 22%,#000 82%,transparent)}
+.up-poster .rec-metrics{margin-inline:15px;border-top:1px solid #ffffff26}

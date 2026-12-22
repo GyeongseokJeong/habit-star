@@ -140,15 +140,24 @@ function RecapExample({ annual, poster = false }: { annual: boolean; poster?: bo
           별하루
         </div>
       )}
-      <div className="rec-art">
-        <small>{annual ? "2025년" : "2026년"}</small>
-        <h3>{annual ? "한 해" : "11월"}의 별빛</h3>
-        <div>
-          별빛 사슴
-          <br />
-          1단계 → <b>3단계</b>
+      {poster ? (
+        <>
+          <small>{annual ? "2025년" : "2026년 11월"}</small>
+          <h3>{annual ? "한 해" : "한 달"}의 별빛</h3>
+          <div className="rec-art" />
+          <div className="up-growth">별빛 사슴　1단계 → 3단계</div>
+        </>
+      ) : (
+        <div className="rec-art">
+          <small>{annual ? "2025년" : "2026년"}</small>
+          <h3>{annual ? "한 해" : "11월"}의 별빛</h3>
+          <div>
+            별빛 사슴
+            <br />
+            1단계 → <b>3단계</b>
+          </div>
         </div>
-      </div>
+      )}
       <div className="rec-metrics">
         {(annual ? [199, 700, 482] : [17, 61, 42]).map((n, i) => (
           <div key={i}>
