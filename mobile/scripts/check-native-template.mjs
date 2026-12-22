@@ -125,7 +125,7 @@ assert.ok(backScript.indexOf("dialog[open]") < backScript.indexOf(".byeolharu.re
   "A modal over the reflection must close before navigating to the calendar");
 const themeScript = javaStringConstant("READ_THEME_JS");
 
-function runBack({ dialog = null, confirmDialog = null, reflection = null, timeline = null, recap = null, selected = null, interacted = false } = {}) {
+function runBack({ dialog = null, confirmDialog = null, reflection = null, timeline = null, recap = null, archiveBack = null, selected = null, interacted = false } = {}) {
   const clicks = [];
   const all = { click: () => clicks.push("all") };
   const guard = { __byeolharuBackInteraction: interacted };
@@ -139,7 +139,10 @@ function runBack({ dialog = null, confirmDialog = null, reflection = null, timel
       if (selector === "[role=tab][aria-selected=true]") return selected;
       return null;
     },
-    getElementById: id => id === "tab-all" ? all : null,
+    getElementById: id => {
+      if (id === "rec-back") return archiveBack ?? recap?.querySelector("#rec-back");
+      return id === "tab-all" ? all : null;
+    },
     addEventListener: () => {},
   };
   const result = runInNewContext(backScript, { document, window: guard });
@@ -178,6 +181,17 @@ for (const selected of [null, { id: "tab-matrix" }]) {
   assert.deepEqual(result.clicks, [], "A recap must not switch to all habits");
 }
 assert.deepEqual(recapClicks, ["back", "back"], "Dispatch exactly one React back action per press");
+// ReviewNav is a sibling of the archive article, not its descendant.
+let archiveClicks = 0;
+const archiveBack = { click: () => { archiveClicks++; } };
+const archive = runBack({
+  recap: { querySelector: () => null },
+  archiveBack,
+  selected: { id: "review-vault" },
+});
+assert.equal(archive.result, "handled");
+assert.equal(archiveClicks, 1, "Archive Back must activate the shared header exactly once");
+assert.deepEqual(archive.clicks, [], "Archive Back must preserve the original home tab");
 const pendingRecap = runBack({ recap: { querySelector: () => null }, selected: { id: "tab-matrix" } });
 assert.equal(pendingRecap.result, "handled");
 assert.deepEqual(pendingRecap.clicks, [], "Never leave a recap while its controls are mounting");
