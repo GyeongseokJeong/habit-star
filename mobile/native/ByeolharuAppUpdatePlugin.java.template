@@ -22,14 +22,22 @@ import com.google.android.play.core.install.model.UpdateAvailability;
 public class ByeolharuAppUpdatePlugin extends Plugin {
     private AppUpdateManager manager;
     private long installedVersion;
+    private boolean upgraded;
+    private int lastPercent = -1;
     private boolean actionInProgress;
     private int lastInstallStatus = -1;
     private final AppUpdateOptions options = AppUpdateOptions.newBuilder(AppUpdateType.FLEXIBLE).build();
     private final InstallStateUpdatedListener listener = state -> {
         int status = state.installStatus();
-        if (status != lastInstallStatus) {
+        int percent = status == InstallStatus.DOWNLOADING
+            ? progress(state.bytesDownloaded(), state.totalBytesToDownload()) : -1;
+        if (status != lastInstallStatus || percent != lastPercent) {
+            boolean progressOnly = status == lastInstallStatus && percent >= 0;
+            lastPercent = percent;
             lastInstallStatus = status;
-            notifyListeners("updateChanged", new JSObject());
+            JSObject event = new JSObject();
+            if (progressOnly) event.put("percent", percent);
+            notifyListeners("updateChanged", event);
         }
     };
 
@@ -45,6 +53,7 @@ public class ByeolharuAppUpdatePlugin extends Plugin {
             if (!"com.android.vending".equals(installer)) return;
             PackageInfo info = pm.getPackageInfo(pkg, 0);
             installedVersion = Build.VERSION.SDK_INT >= 28 ? info.getLongVersionCode() : info.versionCode;
+            upgraded = info.firstInstallTime > 0 && info.lastUpdateTime > info.firstInstallTime;
             manager = AppUpdateManagerFactory.create(getContext());
             manager.registerListener(listener);
         } catch (Exception ignored) {
@@ -59,13 +68,32 @@ public class ByeolharuAppUpdatePlugin extends Plugin {
         return value;
     }
 
+    // Works offline even if the Play availability lookup fails.
+    @PluginMethod public void installation(PluginCall call) {
+        JSObject value = new JSObject();
+        value.put("versionCode", installedVersion);
+        value.put("upgraded", upgraded);
+        call.resolve(value);
+    }
+
+    private int progress(long downloaded, long total) {
+        return total > 0 && downloaded >= 0 ? (int) Math.min(100, 100.0 * downloaded / total) : -1;
+    }
+
     private JSObject describe(AppUpdateInfo info) {
         long version = info.availableVersionCode();
         if (version > installedVersion) {
             int status = info.installStatus();
             if (status == InstallStatus.DOWNLOADED) return result("downloaded", version);
             if (status == InstallStatus.DOWNLOADING || status == InstallStatus.PENDING ||
-                status == InstallStatus.INSTALLING) return result("downloading", version);
+                status == InstallStatus.INSTALLING) {
+                JSObject value = result("downloading", version);
+                if (status == InstallStatus.DOWNLOADING) {
+                    int percent = progress(info.bytesDownloaded(), info.totalBytesToDownload());
+                    if (percent >= 0) value.put("percent", percent);
+                }
+                return value;
+            }
             if (info.updateAvailability() == UpdateAvailability.UPDATE_AVAILABLE &&
                 info.isUpdateTypeAllowed(options)) return result("available", version);
         }
@@ -90,7 +118,8 @@ public class ByeolharuAppUpdatePlugin extends Plugin {
             if (actionInProgress) { call.reject("Update already in progress"); return; }
             actionInProgress = true;
             manager.getAppUpdateInfo().addOnSuccessListener(info -> {
-                if (!"available".equals(describe(info).getString("status"))) {
+                if (info.availableVersionCode() != call.getInt("versionCode", -1) ||
+                    !"available".equals(describe(info).getString("status"))) {
                     actionInProgress = false;
                     call.reject("Update no longer available");
                     return;

@@ -151,3 +151,11 @@ test("production fonts are self-hosted and the cached shell preserves offline ed
   ).toHaveAttribute("aria-pressed", "true");
   expect(errors).toEqual([]);
 });
+
+test("the Android announcement is readable as public copy from the packaged app origin", async ({ request }) => {
+  const response = await request.get("/android-update.json", { headers: { Origin: "https://localhost" } });
+  expect(response.ok()).toBe(true);
+  expect(response.headers()["access-control-allow-origin"]).toBe("https://localhost");
+  expect(response.headers()["access-control-allow-credentials"]).toBeUndefined();
+  expect((await response.json()).features).toHaveLength(3);
+});

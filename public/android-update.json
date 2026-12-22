@@ -1,0 +1,8 @@
+{
+  "versionCode": 10,
+  "features": [
+    { "title": "주간 습관", "description": "요일을 정하지 않고 주간 목표를 세워요." },
+    { "title": "습관별 기록", "description": "최근 4주간의 변화를 한눈에 비교해요." },
+    { "title": "월간·연간 결산", "description": "한 달과 한 해의 성장을 카드로 간직해요." }
+  ]
+}
