@@ -2,6 +2,7 @@ import { seen, seenKey, rememberOpen } from "./recap-preferences";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
+  CalendarDays,
   Check,
   ChevronRight,
   ImageIcon,
@@ -174,6 +175,7 @@ type Props = {
   reports: Archive["reports"];
   source: CalendarExport;
   onBack: () => void;
+  onArchive: () => void;
   onOpen: (period: string) => void;
   cache: RecapCache;
 };
@@ -185,6 +187,7 @@ export function RecapPage({
   reports,
   onOpen,
   onBack,
+  onArchive,
 }: Props) {
   const [sheet, setSheet] = useState<RecapPopup | null>(null);
   const [preview, setPreview] = useState(false);
@@ -289,7 +292,16 @@ export function RecapPage({
         />
       )}
       {!total && !points ? (
-        <p>이 기간에는 실천 기록이 없어요.</p>
+        <section className="rec-box rec-empty">
+          <CalendarDays size={26} aria-hidden="true" />
+          <h2>
+            {year ? yearKey + "년" : monthName(period)}에는 실천 기록이 없어요.
+          </h2>
+          <p>기록이 있는 {year ? "해" : "달"}의 결산을 확인해 보세요.</p>
+          <button type="button" onClick={onArchive}>
+            보관함 보기 <ChevronRight size={16} aria-hidden="true" />
+          </button>
+        </section>
       ) : preview && card ? (
         <CalendarShare
           cache={cache}

@@ -2409,7 +2409,14 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
           />
         ) : recap && app.snapshot ? (
           <RecapPage cache={recapCache} key={scope+":"+recap} period={recap} scope={scope}
-            reports={reports} source={{nativeSave,nativeShare,online:app.online}} onBack={backRecap} onOpen={openRecap}/>
+            reports={reports} source={{nativeSave,nativeShare,online:app.online}} onBack={backRecap} onOpen={openRecap}
+            onArchive={()=>{
+              browse(vault ?? { annual: recap.length===4,year:recap.slice(0,4),scroll:0 });
+              requestAnimationFrame(()=>{
+                document.getElementById("rec-back")?.focus({preventScroll:true});
+                window.scrollTo(0,vault?.scroll??0);
+              });
+            }}/>
         ) : vault && app.snapshot ? (
           <>
           {reviewNav("보관함")}

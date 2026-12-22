@@ -142,12 +142,50 @@ export function RecapSheet({
     };
   }, [trigger]);
 
+  // A mobile keyboard may resize only the visual viewport. Keep the
+  // search field and the last result reachable without panning the page.
+  useLayoutEffect(() => {
+    const viewport = window.visualViewport;
+    if (!searchable || !viewport) return;
+    const el = dialog.current!;
+    const fit = () => {
+      if (viewport.scale !== 1) return;
+      const inset = Math.max(
+        0,
+        window.innerHeight - viewport.height - viewport.offsetTop,
+      );
+      el.style.bottom = inset + "px";
+      el.style.setProperty("--rec-height", viewport.height * 0.88 + "px");
+    };
+    fit();
+    viewport.addEventListener("resize", fit);
+    viewport.addEventListener("scroll", fit);
+    return () => {
+      viewport.removeEventListener("resize", fit);
+      viewport.removeEventListener("scroll", fit);
+      el.style.removeProperty("--rec-height");
+      el.style.removeProperty("bottom");
+    };
+  }, [searchable]);
+
   return (
     <dialog
       ref={dialog}
       className="rec-sheet"
       aria-labelledby="rec-sheet-title"
       aria-describedby={records ? undefined : "rec-sheet-help"}
+      onKeyDown={(event) => {
+        if (event.key !== "Tab") return;
+        const stops = event.currentTarget.querySelectorAll<HTMLElement>(
+          'button, input, [tabindex="0"]',
+        );
+        const first = stops[0],
+          last = stops[stops.length - 1];
+        if (event.target === (event.shiftKey ? first : last)) {
+          event.preventDefault();
+          (event.shiftKey ? last : first).focus();
+        }
+      }}
       onCancel={(e) => {
         e.preventDefault();
         close();
@@ -186,7 +224,11 @@ export function RecapSheet({
         {/* Android Back targets the last button in .modal-top. */}
         <div className="modal-top">
           {records ? (
-            <ListChecks size={18} aria-hidden="true" />
+            <ListChecks
+              className="rec-list-icon"
+              size={18}
+              aria-hidden="true"
+            />
           ) : (
             <Sparkles size={18} aria-hidden="true" />
           )}
@@ -215,7 +257,7 @@ export function RecapSheet({
             search={search}
           />
         ) : (
-          <div className="rec-help" id="rec-sheet-help">
+          <div className="rec-help" id="rec-sheet-help" tabIndex={0}>
             <p>
               {report.baseline
                 ? "처음 보관한 기록을 기준으로 만든 결산이에요."
