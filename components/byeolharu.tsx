@@ -1923,7 +1923,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
   const archive=app.snapshot?.state.recapV1;
   const saved=archive?.owner===scope?archive:undefined;
   const reports=saved?.reports??{};
-  const awaitingReport=!!today&&scope!=="guest"&&(!saved||saved.boundary<boundaryFor(today));
+  const awaitingReport=!!today&&scope!=="guest"&&(!saved?.canonical||saved.boundary<boundaryFor(today));
   const recap=period && reports[period] && closedPeriod(period,today)?period:null;
   useEffect(()=>{if(activeTab!=="matrix")setRecapNav(null)},[scope,activeTab]);
   const vault=recapNav?.owner===scope && activeTab==="matrix" && routineReady ? recapNav.vault : undefined;
@@ -2413,9 +2413,16 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
         ) : vault && app.snapshot ? (
           <RecapArchive navigation={reviewNav("보관함")} view={vault} change={browse} back={exitReview} onOpen={openRecap}
             scope={scope} today={today} reports={reports} notice={awaitingReport?<div className="rec-box rec-basis" role="status">
-            {app.archivePhase==="loading"?"확정본을 불러오고 있어요.":<>
-              <p>{saved?"새 확정본을 아직 받지 못했어요.":"이 기기에 저장된 확정본이 없어요."} 온라인에서 다시 확인해 주세요.</p>
-              {app.online&&<button onClick={app.reloadArchive}>다시 시도</button>}</>}
+            {!app.online ? (
+              <p>오프라인이에요. 인터넷에 연결되면 새 결산을 확인할게요.</p>
+            ) : app.archivePhase === "failed" ? (
+              <>
+                <p>결산을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.</p>
+                <button type="button" onClick={app.reloadArchive}>다시 시도</button>
+              </>
+            ) : (
+              <p>{app.archivePhase === "loading" ? "결산을 불러오고 있어요." : "기록 동기화를 기다리고 있어요."}</p>
+            )}
             </div>:null}/>
         ) : reflectionOpen && app.snapshot && today ? (
           <HabitReview comparison={reviewOrigin==="overview"||reviewOrigin==="notice"} key={scope+today} nav={reviewNav("습관")} book={book} history={allHistory}

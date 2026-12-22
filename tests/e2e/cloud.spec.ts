@@ -1430,3 +1430,26 @@ test("self-service withdrawal removes only the confirmed account and rejects sta
     }
   }
 });
+
+test("archive distinguishes an unavailable RPC from a confirmed empty month and year", async ({page, request}) => {
+  const endpoint = "**/rest/v1/rpc/recap_reports_v1";
+  await page.route(endpoint, route => route.fulfill({
+    status: 404,
+    json: {code: "PGRST202", message: "Missing recap_reports_v1"},
+  }));
+  await register(page, request);
+  await page.locator("#home-review").click();
+  await page.locator("#review-vault").click();
+  const vault = page.locator(".rec-archive");
+  await expect(vault).toContainText("결산을 불러오지 못했어요");
+  await expect(vault.locator(".vault-empty")).toHaveCount(0);
+  await page.unroute(endpoint);
+  const response = page.waitForResponse(r =>
+    r.url().includes("/rpc/recap_reports_v1") && r.request().method() === "POST");
+  await vault.getByRole("button", {name:"다시 시도"}).click();
+  expect((await response).ok()).toBe(true);
+  await expect(vault.locator(".vault-empty")).toContainText("첫 별빛");
+  await vault.getByRole("button", {name:"연간 결산"}).click();
+  await expect(vault.locator(".vault-empty")).toContainText("첫 별빛");
+  await expect(vault.getByRole("button", {name:"다시 시도"})).toHaveCount(0);
+});

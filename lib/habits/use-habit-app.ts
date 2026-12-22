@@ -1025,6 +1025,8 @@ export function useHabitApp(samples: () => Habit[], nativeBackupExport?: (conten
       return transport.rpc<SealBatch>("recap_seals_v1",{p_after:after});
     },sealed).then(async archive=>{
       if(!active())return;
+      // A stale server boundary must stay retryable; never replace newer local results.
+      if (archive.boundary < boundary) throw Error("recap_stale");
       await r.mutate(s=>{
         if(!active())throw Error("account_changed");
         if(!s.recapV1?.canonical||s.recapV1.owner!==account||s.recapV1.boundary<archive.boundary)s.recapV1=archive;
