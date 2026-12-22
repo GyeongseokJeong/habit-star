@@ -68,6 +68,7 @@ export function RecapZoom({
       aria-label="결산 카드 확대"
       onCancel={(e) => {
         e.preventDefault();
+        e.stopPropagation();
         close();
       }}
     >
