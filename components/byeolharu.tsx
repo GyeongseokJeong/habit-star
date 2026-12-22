@@ -101,7 +101,7 @@ import { useHomeScroll } from "@/components/use-home-scroll";
 import { HomeRoutineBar } from "@/components/home-routine-bar";
 import { StarlitHero } from "@/components/starlit-hero";
 import { calendarDayKey, recordDayKey, zonedParts } from "@/lib/habits/record-day.js";
-import { countEarlierPendingHabits, countOtherPendingHabits, initialRoutineTab, startupDataReady, visibleInRoutine, type RoutinePeriod } from "@/lib/habits/time-tab";
+import { TIME_GROUP_LABELS, countEarlierPendingHabits, countOtherPendingHabits, initialRoutineTab, startupDataReady, visibleInRoutine, type RoutinePeriod } from "@/lib/habits/time-tab";
 import { getFirstUseState, canCelebrateFirstPractice } from "@/lib/habits/onboarding";
 import { sortHabitsForDisplay } from "@/lib/habits/display-order";
 import { ConstellationGrowthView } from "@/components/constellation-growth-view";
@@ -125,21 +125,21 @@ type InstallEvent = Event & {
 };
 const GROUPS = {
   morning: {
-    name: "아침",
+    name: TIME_GROUP_LABELS.morning,
     icon: Sunrise,
     greeting: "지금은 상쾌한 아침 루틴 시간이에요",
     range: "05:00 – 11:00",
   },
   day: {
-    name: "낮",
+    name: TIME_GROUP_LABELS.day,
     icon: Sun,
     greeting: "지금은 활기찬 낮 루틴 시간이에요",
     range: "11:00 – 17:00",
   },
   night: {
-    name: "밤",
+    name: TIME_GROUP_LABELS.night,
     icon: Moon,
-    greeting: "지금은 차분한 밤 루틴 시간이에요",
+    greeting: "지금은 차분한 저녁 루틴 시간이에요",
     range: "17:00 – 05:00",
   },
 };
@@ -1769,7 +1769,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
     tabChosenManually.current=true;
     homeOrigin.current={tab:activeTab,scroll:window.scrollY};
     setActiveTab("matrix");
-    selectReview("습관");
+    selectReview("달력");
   }
   function exitReview() {
     setInspection(undefined);setReflectionOpen(false);setTimelineNav(null);setRecapNav(null);
@@ -1923,7 +1923,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
   const archive=app.snapshot?.state.recapV1;
   const saved=archive?.owner===scope?archive:undefined;
   const reports=saved?.reports??{};
-  const awaitingReport=!!today&&scope!=="guest"&&(!saved||saved.boundary<boundaryFor(today));
+  const awaitingReport=!!today&&scope!=="guest"&&(!saved?.canonical||saved.boundary<boundaryFor(today));
   const recap=period && reports[period] && closedPeriod(period,today)?period:null;
   useEffect(()=>{if(activeTab!=="matrix")setRecapNav(null)},[scope,activeTab]);
   const vault=recapNav?.owner===scope && activeTab==="matrix" && routineReady ? recapNav.vault : undefined;
@@ -2411,12 +2411,22 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
           <RecapPage cache={recapCache} key={scope+":"+recap} period={recap} scope={scope}
             reports={reports} source={{nativeSave,nativeShare,online:app.online}} onBack={backRecap} onOpen={openRecap}/>
         ) : vault && app.snapshot ? (
-          <RecapArchive navigation={reviewNav("보관함")} view={vault} change={browse} back={exitReview} onOpen={openRecap}
+          <>
+          {reviewNav("보관함")}
+          <RecapArchive view={vault} change={browse} back={exitReview} onOpen={openRecap}
             scope={scope} today={today} reports={reports} notice={awaitingReport?<div className="rec-box rec-basis" role="status">
-            {app.archivePhase==="loading"?"확정본을 불러오고 있어요.":<>
-              <p>{saved?"새 확정본을 아직 받지 못했어요.":"이 기기에 저장된 확정본이 없어요."} 온라인에서 다시 확인해 주세요.</p>
-              {app.online&&<button onClick={app.reloadArchive}>다시 시도</button>}</>}
+            {!app.online ? (
+              <p>오프라인이에요. 인터넷에 연결되면 새 결산을 확인할게요.</p>
+            ) : app.archivePhase === "failed" ? (
+              <>
+                <p>결산을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.</p>
+                <button type="button" onClick={app.reloadArchive}>다시 시도</button>
+              </>
+            ) : (
+              <p>{app.archivePhase === "loading" ? "결산을 불러오고 있어요." : "기록 동기화를 기다리고 있어요."}</p>
+            )}
             </div>:null}/>
+          </>
         ) : reflectionOpen && app.snapshot && today ? (
           <HabitReview comparison={reviewOrigin==="overview"||reviewOrigin==="notice"} key={scope+today} nav={reviewNav("습관")} book={book} history={allHistory}
             habits={visibleHabits} initial={inspection} pins={pins} pin={pin}
@@ -2466,6 +2476,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
         {lockedTodayOwner && lockedTodayOwner!==collection.id &&
           <p className="growth-delay">{collection.label} · {closingDay?"오늘":"내일"} 오전 5시부터 적립</p>}
         </>}
+        {activeTab === "matrix" && reviewNav("달력")}
         <div className="dashboard-layout">
           <section className="routine-section" aria-label="습관 목록">
             {activeTab!=="matrix" && sampleHabits.length > 0 && (
@@ -2476,7 +2487,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
                 </button>
               </div>
             )}
-            {activeTab === "matrix" ? reviewNav("달력") : (
+            {activeTab !== "matrix" && (
               <HomeRoutineBar
                 active={activeTab}
                 remaining={routineReady && filtered.length ? filtered.filter(h => !h.completed).length : null}

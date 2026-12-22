@@ -109,3 +109,19 @@ from private.sync_controls where singleton;
 ### 서버 외부 백업 인수
 
 [격리 복구 절차와 확인표](BACKUP_REHEARSAL.md)에 따라 합성 PostgreSQL 리허설과 운영 백업 인수를 구분한다. #147은 실제 외부 보관 및 격리 복구 확인 후 판정한다.
+
+### 결산 보관함 점검
+
+결산을 사용하는 빌드를 배포하기 전에 운영 프로젝트가 앱 설정과 같은지 대조한다. 아래 읽기 전용 결과 두 행의 모든 검사값이 참이어야 한다. 실패하면 [운영 이력](MIGRATION_HISTORY.md)과 누락 버전부터 확인한다. 실제 사용자 기록이나 세션 토큰을 로그에 남기지 않는다.
+
+```sql
+with expected(version, fn) as (values
+  ('20261221090000', 'public.recap_seals_v1(text)'),
+  ('20261221091000', 'public.recap_reports_v1(text,date,jsonb)')
+)
+select fn, exists(select from supabase_migrations.schema_migrations m where m.version=e.version) as migrated,
+       to_regprocedure(fn) is not null as installed,
+       has_function_privilege('authenticated', to_regprocedure(fn), 'execute') as member_allowed,
+       not has_function_privilege('anon', to_regprocedure(fn), 'execute') as anon_blocked
+from expected e;
+```

@@ -1,3 +1,4 @@
+import { TIME_GROUP_LABELS } from "./time-tab";
 import { isScheduled, validDay, type Habit } from "./domain";
 import { isUnconfirmedDemoCompletion } from "../constellation/growth";
 import type { Snapshot } from "./repository";
@@ -28,11 +29,10 @@ export function formatReflectionSchedule(habit: Pick<Habit, "repeatDays" | "time
       : days.join() === "6,0" ? "주말"
         : days.map(day => names[day]).join("·");
   if (habit.anytime) return `${repeat} · 언제든`;
-  const groups = { morning: "아침", day: "낮", night: "밤" };
-  if (!habit.scheduledTime) return `${repeat} · ${groups[habit.timeGroup]} 루틴`;
+  if (!habit.scheduledTime) return `${repeat} · ${TIME_GROUP_LABELS[habit.timeGroup]} 루틴`;
   const [hour, minute] = habit.scheduledTime.split(":");
   const hours = Number(hour);
-  const period = hours < 5 ? "새벽" : hours < 11 ? "아침" : hours < 17 ? "낮" : "밤";
+  const period = hours < 5 ? "새벽" : TIME_GROUP_LABELS[hours < 11 ? "morning" : hours < 17 ? "day" : "night"];
   return `${repeat} · ${period} ${hours % 12 || 12}:${minute}`;
 }
 

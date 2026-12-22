@@ -1,3 +1,4 @@
+import { entities } from "./fixtures/guest-entities";
 import { test, expect, type Page } from "@playwright/test";
 import { openHome } from "./fixtures/open-home";
 test.use({ timezoneId: "Asia/Seoul" });
@@ -99,6 +100,7 @@ for (const [daily, weekly] of [
       await expect(page.locator("#daily-habits .habit-card").first()).toBeInViewport();
       await fits();
       await page.locator("#home-review").click();
+      await page.locator("#cal-review").click();
       await expect(page.locator(".rv-period")).toContainText("12.21");
       await expect(page.locator(".rv-graph button:disabled")).toHaveCount(6);
       await expect(page.locator(".rv-graph")).toContainText(
@@ -217,7 +219,7 @@ test("40 daily + 20 weekly: switch, search, pin, return, correct and reopen", as
   await page.getByLabel("홈으로 돌아가기").click();
   await expect(page.locator(".wh-card")).toHaveCount(20);
   await page.locator("#home-review").click();
-  await expect(page.locator("#cal-review")).toHaveAttribute(
+  await expect(page.locator("#tab-matrix")).toHaveAttribute(
     "aria-selected",
     "true",
   );
@@ -282,4 +284,40 @@ test("C-3 with reduced motion has no fade and reaches the weekly list below both
   await expect(heading).toBeInViewport({ratio:1});
   const bar = (await page.locator(".home-routine-bar").boundingBox())!;
   expect((await heading.boundingBox())!.y).toBeGreaterThanOrEqual(bar.y + bar.height);
+});
+
+test("60 habits retain records, filter, focus and scroll on repeated review trips", async ({ page }) => {
+  await loadHabits(page, 40, 20);
+  const morning = page.locator("#tab-morning");
+  const review = page.locator("#home-review");
+  const calendar = page.locator("#tab-matrix");
+  await morning.click();
+  await expect(page.locator(".routine-heading small")).toHaveText("40개 남음");
+  const before = await entities(page);
+  await page.evaluate(() => window.scrollTo(0, 1000));
+  await expect(page.locator(".byeolharu")).toHaveAttribute("data-header-away", "");
+  await expect.poll(async () => (await review.boundingBox())!.y).toBeCloseTo(0);
+  for (const destination of ["#cal-review", "#review-vault"]) {
+    await expect(review).toBeInViewport({ ratio: 1 });
+    // Locator.click scrolls by the sticky button's scroll-margin before dispatch.
+    // Hit the visible control directly to preserve the user's actual scroll position.
+    await review.evaluate(async el => {
+      await Promise.all(el.closest(".home-routine-bar")!.getAnimations().map(a => a.finished));
+    });
+    const box = (await review.boundingBox())!;
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(calendar).toHaveAttribute("aria-selected", "true");
+    await calendar.press(destination === "#cal-review" ? "ArrowRight" : "ArrowLeft");
+    const tab = page.locator(destination);
+    await expect(tab).toHaveAttribute("aria-selected", "true");
+    await expect(tab).toBeFocused();
+    await page.getByLabel("홈으로 돌아가기", { exact: true }).click();
+    await expect(morning).toHaveAttribute("aria-selected", "true");
+    await expect(review).toBeFocused();
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(1000);
+    await expect(page.locator(".routine-heading small")).toHaveText("40개 남음");
+    expect(await entities(page)).toEqual(before);
+  }
+  await review.click();
+  await expect(calendar).toHaveAttribute("aria-selected", "true");
 });

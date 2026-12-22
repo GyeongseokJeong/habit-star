@@ -127,7 +127,7 @@ test("creation and editing share readable labels while scheduled time remains op
   await openHome(page);
   await page.getByRole("button", { name: "새 습관 추가", exact: true }).click();
   const create = page.getByRole("dialog", { name: "나를 위한 새로운 습관" });
-  await create.getByRole("button",{name:"밤",exact:true}).click();
+  await create.getByRole("button",{name:"저녁",exact:true}).click();
   const labels = create.locator(".habit-editor-name, .habit-editor-time-field, .habit-editor-time-group legend, .habit-editor-repeat legend");
   const styles = await labels.evaluateAll(elements => elements.map(element => ({
     size: getComputedStyle(element).fontSize,

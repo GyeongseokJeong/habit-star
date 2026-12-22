@@ -61,6 +61,7 @@ export function ReviewNav({
             key={name}
             role="tab"
             aria-selected={name === active}
+            tabIndex={name === active ? 0 : -1}
             onClick={() => select(name)}
             onKeyDown={(event) => {
               if (event.key === "ArrowLeft" || event.key === "ArrowRight") {

@@ -93,6 +93,17 @@ for (const width of [320, 390, 430]) {
       const row = page.locator("button.rv-row").first();
       await expect(row).toContainText("0%");
       await expect(page.locator(".rv-graph .rv-track")).toHaveCount(7);
+      const centers = (selector: string) => page.locator(selector).evaluateAll(nodes =>
+        nodes.map(node => {
+          const box = node.getBoundingClientRect();
+          return box.x + box.width / 2;
+        }),
+      );
+      const days = await centers(".rv-graph .rv-track");
+      const marks = await centers("button.rv-row .rv-dot");
+      expect(marks).toHaveLength(7);
+      days.forEach((x, i) => expect(Math.abs(x - marks[i])).toBeLessThan(1));
+      await expect(page.locator(".rv-key")).toHaveCSS("font-size", "13px");
       expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(44);
       await page.locator(".rv-graph button").nth(1).click();
       await row.click();
@@ -287,7 +298,7 @@ test("reflection edits current schedule in place and preserves every past entry"
   await dialog.getByRole("button", { name: "수정 완료" }).click();
   await expect(dialog).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "습관 상세" })).toBeVisible();
-  await expect(card).toContainText("주말 · 밤 10:30");
+  await expect(card).toContainText("주말 · 저녁 10:30");
   await expect(page.locator(".rv-days [aria-pressed=true]")).toContainText("19");
   await expect(page.locator(".rv-days")).toContainText("미완료");
   await expect(card.getByRole("button", { name: "오늘 기록하기" })).toHaveCount(0);
@@ -299,7 +310,7 @@ test("reflection edits current schedule in place and preserves every past entry"
   await page.locator("#home-review").click();
   await page.locator("#cal-review").click();
   await page.locator("button.rv-row").click();
-  await expect(card).toContainText("주말 · 밤 10:30");
+  await expect(card).toContainText("주말 · 저녁 10:30");
   await expect(page.locator(".rv-days")).toContainText("미완료");
   await edit.click();
   await expect(dialog.getByRole("button", { name: "주말", exact: true })).toHaveAttribute("aria-pressed", "true");
@@ -314,6 +325,7 @@ test("deleted daily habits retain historical details without a dead settings but
   await seedMissedHabit(page);
   const openLastWeek = async () => {
     await page.locator("#home-review").click();
+    await page.locator("#cal-review").click();
     await page.getByLabel("이전 주", { exact: true }).click();
     await page.locator("button.rv-row").filter({ hasText: "V4.1 물 마시기" }).click();
     await expect(page.getByRole("heading", { name: "V4.1 물 마시기" })).toBeVisible();

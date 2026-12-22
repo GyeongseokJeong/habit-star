@@ -702,9 +702,8 @@ test("fresh member resolves startup tab only after cloud hydration, unless manua
     hourCycle: "h23",
   }).format(now));
   const currentPeriod = localHour >= 5 && localHour < 11
-    ? "아침" : localHour >= 11 && localHour < 17 ? "낮" : "밤";
-  const homeTab = currentPeriod === "밤" ? "저녁" : currentPeriod;
-  const oppositePeriod = currentPeriod === "밤" ? "morning" : "night";
+    ? "아침" : localHour >= 11 && localHour < 17 ? "낮" : "저녁";
+  const oppositePeriod = currentPeriod === "저녁" ? "morning" : "night";
   const title = "회원 첫 동기화 시간대 루틴";
   const owner = await browser.newContext({ timezoneId: "Asia/Seoul" });
   try {
@@ -796,13 +795,13 @@ test("fresh member resolves startup tab only after cloud hydration, unless manua
           timeout: 30000,
         });
         await expect(second.getByRole("tab", {
-          name: manuallyNavigate ? "달력" : homeTab,
+          name: manuallyNavigate ? "달력" : currentPeriod,
           exact: true,
         })).toHaveAttribute("aria-selected", "true");
         if (manuallyNavigate) {
           // The calendar has its own tab list. Return to the home routines before selecting a time.
           await second.getByRole("button", { name: "홈으로 돌아가기", exact: true }).click();
-          await second.getByRole("tab", { name: homeTab, exact: true }).click();
+          await second.getByRole("tab", { name: currentPeriod, exact: true }).click();
         }
         await expect(second.getByRole("heading", { name: title, exact: true }))
           .toBeVisible();
@@ -1429,4 +1428,27 @@ test("self-service withdrawal removes only the confirmed account and rejects sta
       if (result.error) throw Error("synthetic account cleanup failed");
     }
   }
+});
+
+test("archive distinguishes an unavailable RPC from a confirmed empty month and year", async ({page, request}) => {
+  const endpoint = "**/rest/v1/rpc/recap_reports_v1";
+  await page.route(endpoint, route => route.fulfill({
+    status: 404,
+    json: {code: "PGRST202", message: "Missing recap_reports_v1"},
+  }));
+  await register(page, request);
+  await page.locator("#home-review").click();
+  await page.locator("#review-vault").click();
+  const vault = page.locator(".rec-archive");
+  await expect(vault).toContainText("결산을 불러오지 못했어요");
+  await expect(vault.locator(".vault-empty")).toHaveCount(0);
+  await page.unroute(endpoint);
+  const response = page.waitForResponse(r =>
+    r.url().includes("/rpc/recap_reports_v1") && r.request().method() === "POST");
+  await vault.getByRole("button", {name:"다시 시도"}).click();
+  expect((await response).ok()).toBe(true);
+  await expect(vault.locator(".vault-empty")).toContainText("첫 별빛");
+  await vault.getByRole("button", {name:"연간 결산"}).click();
+  await expect(vault.locator(".vault-empty")).toContainText("첫 별빛");
+  await expect(vault.getByRole("button", {name:"다시 시도"})).toHaveCount(0);
 });

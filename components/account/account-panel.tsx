@@ -1,5 +1,7 @@
 "use client";
 
+import { TIME_GROUP_LABELS } from "@/lib/habits/time-tab";
+
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
   ArrowDownToLine, ChevronRight, CheckCircle2, CloudOff,
@@ -27,9 +29,9 @@ import type { ThemePreference } from "@/lib/theme-preference";
 import { PrivacyContent } from "@/components/legal/privacy-content";
 
 const wrapupPeriods: { group: WrapupGroup; name: string; range: string; times: string[] }[] = [
-  { group: "morning", name: "아침", range: "05:00~10:59", times: ["09:30","10:00","10:30"] },
-  { group: "day", name: "낮", range: "11:00~16:59", times: ["15:30","16:00","16:30"] },
-  { group: "night", name: "밤", range: "17:00~다음 날 04:59", times: ["21:00","21:30","22:00","22:30"] },
+  { group: "morning", name: TIME_GROUP_LABELS.morning, range: "05:00~10:59", times: ["09:30","10:00","10:30"] },
+  { group: "day", name: TIME_GROUP_LABELS.day, range: "11:00~16:59", times: ["15:30","16:00","16:30"] },
+  { group: "night", name: TIME_GROUP_LABELS.night, range: "17:00~다음 날 04:59", times: ["21:00","21:30","22:00","22:30"] },
 ];
 type App = ReturnType<typeof useHabitApp>;
 export type AccountPage = "home" | "records" | "import" | "settings" | "help" | "security" | "privacy" | "withdraw" | AuthMode;

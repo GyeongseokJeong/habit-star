@@ -164,7 +164,7 @@ test("partial confirmation leaves the other habit pending after reopening",async
 test("first week and Tuesday return share a single notice and preserve prior weeks",async({page})=>{
  await page.clock.setFixedTime(new Date("2026-12-16T12:00:00+09:00"));
  await openHome(page);
- await add(page,"조깅","주간 목표","밤");
+ await add(page,"조깅","주간 목표","저녁");
  await page.getByRole("button",{name:"조깅 1회 추가"}).click();
  const chart=page.getByRole("button",{name:"이번 주 현황",exact:true});
  await chart.click();
@@ -267,6 +267,7 @@ test("Monday removal keeps last week's limit readable without an impossible conf
   await page.getByRole("button", { name: "이 습관 삭제하기" }).click();
   await page.getByRole("button", { name: "삭제하기", exact: true }).click();
   await page.locator("#home-review").click();
+  await page.locator("#cal-review").click();
   await expect(page.locator(".rv-chip")).toContainText("1개");
   await page.locator(".rv-chip").click();
   await expect(page.locator(".rv-name")).toHaveCount(1);

@@ -15,7 +15,6 @@ type Inputs = {
 export const title = (p: string) =>
   p.length === 4 ? p + "년 연간" : Number(p.slice(-2)) + "월";
 export function RecapArchive({
-  navigation,
   notice,
   view,
   change,
@@ -25,7 +24,6 @@ export function RecapArchive({
   today,
   onOpen,
 }: Inputs & {
-  navigation: React.ReactNode;
   notice?: React.ReactNode;
   view: ArchiveView;
   change: Browse;
@@ -79,7 +77,6 @@ export function RecapArchive({
   }, [back]);
   return (
     <article className="rec-page rec-archive">
-      {navigation}
       <h2 className="sr-only">별빛 보관함</h2>
       <div className="vault-tabs">
         {[false, true].map((annual, index) => (

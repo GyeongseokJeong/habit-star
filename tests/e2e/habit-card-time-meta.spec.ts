@@ -15,7 +15,7 @@ for (const theme of ["light", "dark"] as const) {
     await page.getByRole("button", { name: "새 습관 추가", exact: true }).click();
     const editor = page.getByRole("dialog", { name: "나를 위한 새로운 습관" });
     await editor.getByPlaceholder("예: 하루 10분 책 읽기").fill("시간 자유 습관");
-    await editor.getByRole("button", { name: "밤", exact: true }).click();
+    await editor.getByRole("button", { name: "저녁", exact: true }).click();
     await expect(editor.getByLabel("예정 시간")).toHaveValue("");
     await editor.getByRole("button", { name: "새 습관 추가하기" }).click();
 
@@ -24,7 +24,7 @@ for (const theme of ["light", "dark"] as const) {
       has: page.getByRole("heading", { name: "시간 자유 습관" }),
     });
     await expect(freeCard).toBeVisible();
-    await expect(freeCard.locator(".time-badge")).toHaveText("자유롭게밤 루틴");
+    await expect(freeCard.locator(".time-badge")).toHaveText("자유롭게저녁 루틴");
     await expect(freeCard.locator(".time-badge svg")).toHaveCount(0);
     await expect(freeCard.locator(".status-pill")).toHaveCount(0);
     await expect(freeCard.locator(".daily-check")).toHaveCount(1);
@@ -42,7 +42,7 @@ for (const theme of ["light", "dark"] as const) {
 
     // A time-group label reappears only where it adds context.
     await page.getByRole("tab", { name: "전체", exact: true }).click();
-    await expect(scheduled.locator(".time-badge")).toHaveText("21:30밤 루틴");
+    await expect(scheduled.locator(".time-badge")).toHaveText("21:30저녁 루틴");
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   });
 }

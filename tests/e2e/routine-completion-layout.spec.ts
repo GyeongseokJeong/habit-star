@@ -84,7 +84,7 @@ test("morning and day completion copy does not claim the whole day is finished",
     await card.getByRole("button", { name: title + " 실천하기" }).click();
     await expect(pending).toHaveCount(remaining - 1, { timeout: 5000 });
   }
-  await expect(page.locator(".routine-completion-card")).toContainText("밤 루틴을 모두 마쳤어요");
+  await expect(page.locator(".routine-completion-card")).toContainText("저녁 루틴을 모두 마쳤어요");
   await page.getByRole("tab", { name: "전체", exact: true }).click();
   await expect(page.locator(".routine-completion-card")).toContainText("오늘의 실천을 모두 마쳤어요 ✨");
   await expect(page.locator(".routine-completion-card")).toHaveCSS("min-height", "140px");

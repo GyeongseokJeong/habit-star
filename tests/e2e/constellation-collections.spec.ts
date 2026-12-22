@@ -1,3 +1,4 @@
+import { entities } from "./fixtures/guest-entities";
 import { openHome } from "./fixtures/open-home";
 import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
@@ -5,20 +6,6 @@ import { COLLECTION_PREFERENCE_KEY, CONSTELLATION_COLLECTIONS, BASE_COLLECTIONS,
 import { seedConstellationPoints } from "./fixtures/constellation-points";
 
 test.use({ timezoneId: "Asia/Seoul", acceptDownloads: true });
-
-async function entities(page: Page) {
-  return page.evaluate(async () => {
-    const db = await new Promise<IDBDatabase>((resolve, reject) => {
-      const req = indexedDB.open("byeolharu-v2"); req.onsuccess = () => resolve(req.result); req.onerror = () => reject(req.error);
-    });
-    try {
-      return await new Promise(resolve => {
-        const req = db.transaction("scopes").objectStore("scopes").get("guest");
-        req.onsuccess = () => resolve(req.result.entities);
-      });
-    } finally { db.close(); }
-  });
-}
 
 function practiceEntities(value: unknown) {
   return Object.fromEntries(Object.entries(value as Record<string, { kind: string }>).filter(([, row]) => row.kind !== "days"));

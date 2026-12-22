@@ -54,7 +54,7 @@ for (const width of [320, 390, 430]) {
       expect(tabBounds!.height).toBeGreaterThanOrEqual(44);
       await expect(tabs.getByRole("tab", { name: /별점 매트릭스/ })).toHaveCount(0);
       await calendar.click();
-      await expect(page.locator("#cal-review")).toHaveAttribute("aria-selected","true"); await page.locator("#tab-matrix").click();
+      await expect(page.locator("#cal-review")).toHaveAttribute("aria-selected", "false");
       await expect(page.getByRole("tab",{name:"달력"})).toHaveAttribute("aria-selected", "true");
       await expect(page.getByRole("heading", { name: "돌아보기", exact:true })).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
