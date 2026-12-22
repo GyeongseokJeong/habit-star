@@ -99,6 +99,7 @@ for (const [daily, weekly] of [
       await expect(page.locator("#daily-habits .habit-card").first()).toBeInViewport();
       await fits();
       await page.locator("#home-review").click();
+      await page.locator("#cal-review").click();
       await expect(page.locator(".rv-period")).toContainText("12.21");
       await expect(page.locator(".rv-graph button:disabled")).toHaveCount(6);
       await expect(page.locator(".rv-graph")).toContainText(
@@ -217,7 +218,7 @@ test("40 daily + 20 weekly: switch, search, pin, return, correct and reopen", as
   await page.getByLabel("홈으로 돌아가기").click();
   await expect(page.locator(".wh-card")).toHaveCount(20);
   await page.locator("#home-review").click();
-  await expect(page.locator("#cal-review")).toHaveAttribute(
+  await expect(page.locator("#tab-matrix")).toHaveAttribute(
     "aria-selected",
     "true",
   );

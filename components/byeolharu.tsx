@@ -1769,7 +1769,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
     tabChosenManually.current=true;
     homeOrigin.current={tab:activeTab,scroll:window.scrollY};
     setActiveTab("matrix");
-    selectReview("습관");
+    selectReview("달력");
   }
   function exitReview() {
     setInspection(undefined);setReflectionOpen(false);setTimelineNav(null);setRecapNav(null);

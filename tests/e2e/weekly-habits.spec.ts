@@ -267,6 +267,7 @@ test("Monday removal keeps last week's limit readable without an impossible conf
   await page.getByRole("button", { name: "이 습관 삭제하기" }).click();
   await page.getByRole("button", { name: "삭제하기", exact: true }).click();
   await page.locator("#home-review").click();
+  await page.locator("#cal-review").click();
   await expect(page.locator(".rv-chip")).toContainText("1개");
   await page.locator(".rv-chip").click();
   await expect(page.locator(".rv-name")).toHaveCount(1);

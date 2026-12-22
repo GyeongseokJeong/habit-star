@@ -314,6 +314,7 @@ test("deleted daily habits retain historical details without a dead settings but
   await seedMissedHabit(page);
   const openLastWeek = async () => {
     await page.locator("#home-review").click();
+    await page.locator("#cal-review").click();
     await page.getByLabel("이전 주", { exact: true }).click();
     await page.locator("button.rv-row").filter({ hasText: "V4.1 물 마시기" }).click();
     await expect(page.getByRole("heading", { name: "V4.1 물 마시기" })).toBeVisible();
