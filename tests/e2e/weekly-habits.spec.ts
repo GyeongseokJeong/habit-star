@@ -274,7 +274,7 @@ test("Monday removal keeps last week's limit readable without an impossible conf
   await expect(page.locator(".rv-name")).toContainText("야식 줄이기");
   await page.locator(".rv-filters").getByText("전체", { exact: true }).click();
   await page.getByRole("button", { name: "간식 줄이기 상세" }).click();
-  await expect(page.locator(".rv-label").filter({ hasText: "지난주" })).toContainText("미확인");
+  await expect(page.locator(".hd-sky").filter({ hasText: "지난주" })).toContainText("미확인");
   await expect(page.getByText(/지난주 제한 기록 확인하기/)).toHaveCount(0);
   await expect(page.getByLabel("습관 설정")).toHaveCount(0);
   await page.getByLabel("뒤로 가기").click();
