@@ -1,3 +1,4 @@
+import { describeWeek } from "@/lib/habits/detail-week";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { reviewRows } from "@/lib/habits/review";
 import { LocalRepository } from "@/lib/habits/repository";
@@ -767,4 +768,15 @@ it("keeps an explicit limit zero separate from missing input, memo, credit and w
   await repo.weekly(inc, start);
   await repo.weekly({type:"undo",habit, day:start,target:inc.id},start);
   expect((await current()).days[0]?.explicitZero).toBe(false);
+});
+
+it("distinguishes unconfirmed, confirmed zero and observed limits in the same detail model", async () => {
+  const id = crypto.randomUUID();
+  await make(id, limit);
+  const source = { book: await read(), today: next, item:{...settings(id),weekly:true},history:{} };
+  expect(describeWeek(source,start)).toMatchObject({count:null,status:"확인 전"});
+  expect(describeWeek({...source,today:"2026-12-15"},start)).toMatchObject({count:null,status:"미확인",cells:Array(7).fill("unknown")});
+  setDay(next);
+  await repo.weekly({ type:"confirm",week:start,selected:[{habit:id,proof:source.book.week(id,start,next)!.proof}] },next);
+  expect(describeWeek({...source,book:await read()},start)).toMatchObject({count:0,status:"준수",cells:Array(7).fill(0)});
 });
