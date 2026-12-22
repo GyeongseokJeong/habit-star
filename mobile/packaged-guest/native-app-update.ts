@@ -1,43 +1,128 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { App } from "@capacitor/app";
 import { registerPlugin, type PluginListenerHandle } from "@capacitor/core";
-import { updateNoticeKey, updateOfferKey, shouldShowUpdateNotice, rememberUpdateOffer, type UpdateInfo, type NativeUpdateControls } from "../../lib/habits/native-app-update";
+import {
+  offerMode,
+  readSnooze,
+  shouldWelcome,
+  snoozeKey,
+  tourKey,
+  updateFeatures,
+  type Installation,
+  type Snooze,
+  type UpdateFeature,
+  updateNoticeKey,
+  updateOfferKey,
+  shouldShowUpdateNotice,
+  rememberUpdateOffer,
+  type UpdateInfo,
+  type NativeUpdateControls,
+} from "../../lib/habits/native-app-update";
 
 interface PlayUpdatePlugin {
+  installation(): Promise<Installation>;
   check(): Promise<UpdateInfo>;
-  start(): Promise<{ status: "started" | "canceled"; versionCode: number }>;
+  start(options: { versionCode: number }): Promise<{ status: "started" | "canceled"; versionCode: number }>;
   complete(): Promise<void>;
-  addListener(event: "updateChanged", listener: () => void): Promise<PluginListenerHandle>;
+  addListener(
+    event: "updateChanged",
+    listener: (change: { percent?: number }) => void,
+  ): Promise<PluginListenerHandle>;
+}
+
+function read(key: string): unknown {
+  try {
+    return JSON.parse(localStorage.getItem(key) ?? "null");
+  } catch {
+    return null;
+  }
+}
+function save(key: string, value: unknown) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    /* Retain session state. */
+  }
 }
 
 function readDismissed(): string[] {
-  try {
-    const saved = JSON.parse(localStorage.getItem(updateNoticeKey) ?? "[]");
-    return Array.isArray(saved) ? saved.filter((key): key is string => typeof key === "string") : [];
-  } catch { return []; }
+  const saved = read(updateNoticeKey);
+  return Array.isArray(saved) ? saved.filter((key): key is string => typeof key === "string") : [];
 }
 
 export function usePlayAppUpdate(android: boolean): NativeUpdateControls | undefined {
   const plugin = useRef<PlayUpdatePlugin | null>(null);
   const [info, setInfo] = useState<UpdateInfo>({ status: "checking" });
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(false);
+  const [failedOffer, setFailedOffer] = useState<string | null>(null);
   const [dismissed, setDismissed] = useState(readDismissed);
+  const [welcome, setWelcome] = useState(false);
+  const [snooze, setSnooze] = useState(() => readSnooze(read(snoozeKey)));
+  const [hidden, setHidden] = useState<number>();
+  const [online, setOnline] = useState(() => navigator.onLine !== false);
+  const [copy, setCopy] = useState<{ code: number; features?: UpdateFeature[] }>();
+  const code = info.status === "available" && updateOfferKey(info) ? info.versionCode : undefined;
+  const finishWelcome = () => {
+    save(tourKey, true);
+    setWelcome(false);
+  };
   const working = useRef(false);
   const pending = useRef(false);
   const active = useRef(false);
   const dismiss = useCallback((offer: string | null) => {
     if (!offer) return;
-    setDismissed(previous => {
+    setDismissed((previous) => {
       const next = rememberUpdateOffer(previous, offer);
-      try { localStorage.setItem(updateNoticeKey, JSON.stringify(next)); } catch { /* session dismissal still works */ }
+      save(updateNoticeKey, next);
       return next;
     });
   }, []);
 
+  const defer = useCallback(
+    (versionCode: number) => {
+      const next: Snooze = { versionCode, count: snooze?.versionCode === versionCode ? 2 : 1, at: Date.now() };
+      setSnooze(next);
+      save(snoozeKey, next);
+      setHidden(versionCode);
+    },
+    [snooze],
+  );
+
+  // Only a Play offer can trigger this optional, anonymous request. A missing
+  // or mismatched announcement retains the standard small update banner.
+  useEffect(() => {
+    if (!android || !online || !code) return;
+    let disposed = false;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 3500);
+    const url = process.env.NEXT_PUBLIC_SITE_URL + "/android-update.json";
+    void fetch(url, {
+      credentials: "omit",
+      cache: "no-store",
+      redirect: "error",
+      referrerPolicy: "no-referrer",
+      signal: controller.signal,
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((value) => updateFeatures(value, code))
+      .catch(() => undefined)
+      .then((features) => {
+        clearTimeout(timeout);
+        if (!disposed) setCopy({ code, features });
+      });
+    return () => {
+      disposed = true;
+      clearTimeout(timeout);
+      controller.abort();
+    };
+  }, [android, code, online]);
+
   const refresh = useCallback(async () => {
     if (!active.current || !plugin.current) return;
-    if (working.current) { pending.current = true; return; }
+    if (working.current) {
+      pending.current = true;
+      return;
+    }
     working.current = true;
     setBusy(true);
     try {
@@ -46,7 +131,10 @@ export function usePlayAppUpdate(android: boolean): NativeUpdateControls | undef
         const next = await plugin.current.check().catch((): UpdateInfo => ({ status: "unknown" }));
         if (active.current) setInfo(next);
       } while (active.current && pending.current);
-    } finally { working.current = false; if (active.current) setBusy(false); }
+    } finally {
+      working.current = false;
+      if (active.current) setBusy(false);
+    }
   }, []);
 
   useEffect(() => {
@@ -54,46 +142,99 @@ export function usePlayAppUpdate(android: boolean): NativeUpdateControls | undef
     active.current = true;
     const bridge = registerPlugin<PlayUpdatePlugin>("ByeolharuAppUpdate");
     plugin.current = bridge;
-    const updateListener = bridge.addListener("updateChanged", () => void refresh()).catch(() => null);
+    let disposed = false;
+    void bridge
+      .installation()
+      .then((installation) => {
+        if (disposed || !(installation.versionCode > 0)) return;
+        if (installation.upgraded === false) save(tourKey, true);
+        setWelcome(shouldWelcome(installation, read(tourKey) === true));
+      })
+      .catch(() => {});
+    const onUpdate = ({ percent }: { percent?: number } = {}) => {
+      if (disposed) return;
+      if (percent === undefined) void refresh();
+      else setInfo((current) => (current.status === "downloading" ? { ...current, percent } : current));
+    };
+    const updateListener = bridge.addListener("updateChanged", onUpdate).catch(() => null);
+    const resume = () => {
+      setOnline(navigator.onLine !== false);
+      setHidden(undefined);
+      void refresh();
+    };
+    const offline = () => setOnline(false);
+    window.addEventListener("online", resume);
+    window.addEventListener("offline", offline);
     const appListener = App.addListener("appStateChange", ({ isActive }) => {
-      if (isActive) void refresh();
+      if (isActive) resume();
     }).catch(() => null);
     void refresh();
     return () => {
+      disposed = true;
+      window.removeEventListener("online", resume);
+      window.removeEventListener("offline", offline);
       active.current = false;
-      void updateListener.then(handle => handle?.remove()).catch(() => {});
-      void appListener.then(handle => handle?.remove()).catch(() => {});
+      void updateListener.then((handle) => handle?.remove()).catch(() => {});
+      void appListener.then((handle) => handle?.remove()).catch(() => {});
     };
   }, [android, refresh]);
 
   const offer = updateOfferKey(info);
+  const major = code !== undefined && copy?.code === code ? copy.features : undefined;
+  const error = offer !== null && failedOffer === offer;
+  const mode = code ? offerMode(code, snooze, Date.now(), hidden === code) : null;
   const act = useCallback(async () => {
     if (!plugin.current || working.current) return;
-    setError(false);
+    setFailedOffer(null);
     if (info.status !== "available" && info.status !== "downloaded") {
       setBusy(true);
-      try { await refresh(); } finally { setBusy(false); }
+      try {
+        await refresh();
+      } finally {
+        setBusy(false);
+      }
       return;
     }
     working.current = true;
     setBusy(true);
     try {
       if (info.status === "available") {
-        const result = await plugin.current.start();
-        dismiss(updateOfferKey({ status: "available", versionCode: result.versionCode }) ?? offer);
+        if (!code || navigator.onLine === false) throw Error("No online offer");
+        const result = await plugin.current.start({ versionCode: code });
+        if (major && result.versionCode === code) {
+          if (result.status === "canceled") defer(result.versionCode);
+          else setHidden(result.versionCode);
+        } else dismiss(updateOfferKey({ status: "available", versionCode: result.versionCode }) ?? offer);
       } else {
         await plugin.current.complete();
       }
     } catch {
-      setError(true);
-      dismiss(offer);
+      setFailedOffer(offer);
     } finally {
       working.current = false;
       await refresh();
       setBusy(false);
     }
-  }, [info.status, offer, dismiss, refresh]);
+  }, [info.status, offer, dismiss, refresh, major, code, defer]);
 
-  if (!android || info.status === "unavailable" || info.status === "checking") return undefined;
-  return { info, busy, error, notice: shouldShowUpdateNotice(info, dismissed), dismiss: () => dismiss(offer), act: () => void act() };
+  if (!android) return undefined;
+  const available =
+    !!code &&
+    copy?.code === code &&
+    online &&
+    mode !== "hidden" &&
+    hidden !== code &&
+    shouldShowUpdateNotice(info, dismissed);
+  const ready = info.status === "downloaded" && shouldShowUpdateNotice(info, dismissed);
+  return {
+    info,
+    busy,
+    error,
+    welcome,
+    finishWelcome,
+    notice: welcome || available || ready || info.status === "downloading",
+    features: mode === "sheet" && !error ? major : undefined,
+    dismiss: () => (major && code ? defer(code) : dismiss(offer)),
+    act: () => void act(),
+  };
 }

@@ -1,0 +1,198 @@
+import { expect, test, type Page } from "@playwright/test";
+import { openHome } from "../e2e/fixtures/open-home";
+import announcement from "../../public/android-update.json";
+
+async function setup(page: Page, mode = "offer", width = 390) {
+  await page.setViewportSize({ width, height: width === 320 ? 640 : 825 });
+  await page.clock.setFixedTime(new Date("2026-12-22T12:00:00+09:00"));
+  await page.route("**/android-update.json", (route) =>
+    route.fulfill({
+      json: mode === "mismatch" ? { ...announcement, versionCode: announcement.versionCode + 1 } : announcement,
+      headers: { "Access-Control-Allow-Origin": "*" },
+    }),
+  );
+  await page.addInitScript(
+    ({ mode, width, code }) => {
+      localStorage.setItem("byeolharu_v3_theme_mode", width === 320 ? "light" : "dark");
+      localStorage.setItem("byeolharu_v1_day", "2026-12-22");
+      localStorage.setItem(
+        "byeolharu_v1_habits",
+        JSON.stringify([
+          {
+            id: "demo",
+            title: "물 마시기",
+            timeGroup: "morning",
+            icon: "🌱",
+            completed: false,
+            alarmEnabled: false,
+            rating: 0,
+            memo: "",
+          },
+        ]),
+      );
+      if (mode === "upgrade" || mode === "offline")
+        Object.defineProperty(navigator, "onLine", { get: () => false });
+      let status =
+        mode === "qa" ? "unavailable" : mode === "upgrade" ? "unknown" : mode === "fresh" ? "latest" : "available";
+      const events: Record<string, (data: unknown) => void> = {};
+      const plugin = "ByeolharuAppUpdate";
+      const header = (name: string, methods: string[]) => ({
+        name,
+        methods: [
+          ...methods.map((name) => ({ name, rtype: "promise" })),
+          { name: "addListener", rtype: "callback" },
+        ],
+      });
+      Object.assign(window, {
+        androidBridge: {},
+        Capacitor: {
+          PluginHeaders: [
+            header(plugin, ["installation", "check", "start", "complete"]),
+            header("App", ["getLaunchUrl", "getState"]),
+          ],
+          nativeCallback: (
+            _: string,
+            method: string,
+            opts: { eventName: string },
+            cb: (data: unknown) => void,
+          ) => {
+            if (method === "addListener") events[opts.eventName] = cb;
+            return opts.eventName;
+          },
+          nativePromise: async (name: string, method: string, options: { versionCode: number }) => {
+            if (name !== plugin) return {};
+            if (sessionStorage.getItem("restart") && method === "installation")
+              return { versionCode: code, upgraded: true };
+            if (sessionStorage.getItem("restart") && method === "check") return { status: "latest" };
+            if (method === "installation")
+              return { versionCode: mode === "offer" ? 9 : 10, upgraded: mode === "upgrade" || mode === "offer" };
+            if (method === "check") return { status, versionCode: code };
+            if (method === "start" && options.versionCode === code) {
+              if (mode === "cancel") return { status: "canceled", versionCode: code };
+              if (mode === "failure") throw Error("Play unavailable");
+              status = "downloading";
+              return { status: "started", versionCode: code };
+            }
+            if (method === "complete" && status === "downloaded") {
+              sessionStorage.setItem("restart", "requested");
+              return;
+            }
+            throw Error("Unexpected update request");
+          },
+        },
+      });
+      window.addEventListener("test-progress", () => events.updateChanged({ percent: 47 }));
+      window.addEventListener("test-ready", () => {
+        status = "downloaded";
+        events.updateChanged({});
+      });
+    },
+    { mode, width, code: announcement.versionCode },
+  );
+  await openHome(page);
+}
+const tap = (page: Page, name: string) => page.getByRole("button", { name, exact: true }).click({ timeout: 4000 });
+test("Flexible download permits recording and requires explicit restart", async ({ page }) => {
+  await setup(page);
+  await expect(page.getByRole("dialog", { name: "별하루가 새로워졌어요" })).toBeVisible();
+  await tap(page, "업데이트하기");
+  await expect(page.getByRole("progressbar", { name: "업데이트 다운로드" })).toBeVisible();
+  await page.evaluate(() => window.dispatchEvent(new Event("test-progress")));
+  await expect(page.getByText("47%", { exact: true })).toBeVisible();
+  await tap(page, "물 마시기 실천하기");
+  await expect(page.locator(".normal-done-toggle")).toBeVisible();
+  await page.evaluate(() => window.dispatchEvent(new Event("test-ready")));
+  await expect(page.getByText("업데이트 준비가 끝났어요.")).toBeVisible();
+  expect(await page.evaluate(() => sessionStorage.getItem("restart"))).toBeNull();
+  await tap(page, "다시 시작");
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem("restart"))).toBe("requested");
+  await page.reload();
+  await tap(page, "바로 시작하기");
+  await page.locator(".normal-done-toggle").click();
+  await expect(page.getByRole("button", { name: "물 마시기 실천 취소" })).toHaveAttribute("aria-pressed", "true");
+});
+test("snooze then ask once after three days and switch to banner", async ({ page }) => {
+  await setup(page, "offer", 320);
+  await expect(page.locator(".up-sheet")).toBeVisible();
+  await page.screenshot({ animations: "disabled", path: test.info().outputPath("offer.png") });
+  await tap(page, "나중에");
+  await page.reload();
+  await expect(page.locator("button.starlit-card")).toBeVisible();
+  await expect(page.locator(".up-sheet")).toHaveCount(0);
+  await page.clock.setFixedTime(new Date("2026-12-25T12:00:01+09:00"));
+  await page.reload();
+  await page.locator(".up-sheet").waitFor({ timeout: 4500 });
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".up-sheet")).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole("button", { name: "업데이트", exact: true })).toBeVisible();
+});
+for (const width of [320, 390]) {
+  test("offline upgrade, interactive examples, once and settings replay " + width, async ({ page }) => {
+    await setup(page, "upgrade", width);
+    await page.getByText("새로워진 별하루").waitFor({ timeout: 4000 });
+    await page.screenshot({ animations: "disabled", path: test.info().outputPath("welcome.png") });
+    await tap(page, "새로운 기능 살펴보기");
+    await page.screenshot({ animations: "disabled", path: test.info().outputPath("weekly.png") });
+    await tap(page, "주간 제한");
+    await tap(page, "횟수 늘리기");
+    await expect(page.getByText("주 2회 이하").first()).toBeVisible();
+    await tap(page, "다음");
+    await tap(page, "12.07 – 12.13, 3회");
+    await expect(page.getByText("목표 달성", { exact: true })).toBeVisible();
+    await tap(page, "다음");
+    await tap(page, "연간 결산");
+    await expect(page.getByRole("button", { name: "홈으로 가기" })).toBeInViewport({ ratio: 1 });
+    await page.screenshot({ animations: "disabled", path: test.info().outputPath("tour.png") });
+    await tap(page, "결산 카드 미리보기");
+    await expect(page.locator(".up-poster")).toContainText("한 해의 별빛");
+    await page.screenshot({ animations: "disabled", path: test.info().outputPath("poster.png") });
+    await page.keyboard.press("Escape");
+    await tap(page, "홈으로 가기");
+    await page.reload();
+    await tap(page, "계정 및 데이터 관리");
+    await tap(page, "앱 설정");
+    await tap(page, "새로운 기능 다시 보기");
+    await expect(page.getByRole("dialog", { name: "매일이 아니어도 괜찮아요" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("button", { name: "새로운 기능 다시 보기" })).toBeFocused();
+  });
+}
+test("fresh Play installation has no welcome interruption", async ({ page }) => {
+  await setup(page, "fresh");
+  await tap(page, "계정 및 데이터 관리");
+  await tap(page, "앱 설정");
+  await expect(page.getByText("최신 버전이에요.")).toBeVisible();
+  await expect(page.locator(".up-tour")).toHaveCount(0);
+});
+test("missing matching copy keeps the regular banner", async ({ page }) => {
+  await setup(page, "mismatch");
+  await expect(page.getByText("새 버전이 있어요.")).toBeVisible();
+  await expect(page.locator(".up-sheet")).toHaveCount(0);
+});
+test("canceling Play does not immediately repeat the sheet", async ({ page }) => {
+  await setup(page, "cancel");
+  await tap(page, "업데이트하기");
+  await expect(page.locator(".up-sheet")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "물 마시기 실천하기" })).toBeEnabled();
+});
+test("Play failure leaves an actionable retry without a blocking sheet", async ({ page }) => {
+  await setup(page, "failure");
+  await tap(page, "업데이트하기");
+  await expect(page.getByText("업데이트를 다시 확인해 주세요.")).toBeVisible();
+  await expect(page.locator(".up-sheet")).toHaveCount(0);
+});
+test("QA may replay examples without a Play offer or install action", async ({ page }) => {
+  await setup(page, "qa");
+  await tap(page, "계정 및 데이터 관리");
+  await tap(page, "앱 설정");
+  await expect(page.locator(".app-update-settings")).toHaveCount(0);
+  await tap(page, "새로운 기능 다시 보기");
+  await expect(page.getByText("매일이 아니어도 괜찮아요")).toBeVisible();
+});
+test("offline offer cannot interrupt a local check", async ({ page }) => {
+  await setup(page, "offline");
+  await tap(page, "물 마시기 실천하기");
+  await expect(page.locator(".normal-done-toggle")).toBeVisible();
+  await expect(page.locator(".up-sheet")).toHaveCount(0);
+});

@@ -2118,10 +2118,11 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
   // Keep the app update notice off account/login screens,
   // an editor, an active record action, or a pending native navigation tap.
   const homeIdle = Boolean(
+    onHome && !weeklyPage && !reportOpen && !reviewHelp && !calendarHelp &&
     app.snapshot && startupDataReady(!!app.user, app.snapshot) &&
     !editing && !detailId && !accountOpen && !constellationOpen && !firstCollectionOpen && !reflectionOpen &&
     !pastDate && !sampleCleanupOpen && !celebration && !feedback &&
-    !completionOverrides.size && activeTab !== "matrix" &&
+    !completionOverrides.size &&
     (!nativeAuthReturn || nativeAuthReturn <= handledAuthReturn.current) &&
     (!nativeHabitNavigation || nativeHabitNavigation.serial <= handledHabitNavigation.current) &&
     (!nativeReminderNavigation || nativeReminderNavigation.serial <= handledReminderNavigation.current));
@@ -2396,7 +2397,8 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
         {app.online && app.syncPhase && !reflectionOpen && activeTab !== "matrix" && !storageWarning && app.errorSource !== "storage" && (
           <StarlightSyncProgress phase={app.syncPhase} />
         )}
-        {nativeUpdates?.notice && homeIdle && !app.busy && !storageWarning && (
+        {nativeUpdates?.notice && homeIdle && !app.busy && !storageWarning &&
+          (nativeUpdates.welcome || nativeUpdates.info.status !== "available" || app.online) && (
           <AppUpdateNotice update={nativeUpdates} />
         )}
         {timelineOpen && timeline ? (
