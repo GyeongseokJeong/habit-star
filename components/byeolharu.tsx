@@ -9,7 +9,8 @@ import { CompletedGroup } from "./completed-group";
 import { CheckSparkles, playCheckSparkles } from "./check-sparkles";
 import { useHomeNotice } from "./home-notice";
 import { HABIT_ICONS, QUICK_HABIT_ICONS, QUICK_TEMPLATES, TEMPLATE_GROUPS, type HabitTemplate } from "@/lib/habits/habit-templates";
-import { ruleLabel, ruleUnit, limitActivity } from "@/lib/habits/weekly-labels";
+import { RepeatFields, WEEKDAYS } from "./repeat-fields";
+import { ruleLabel } from "@/lib/habits/weekly-labels";
 import {useWeekWelcome,WeekNotice} from "./week-welcome";
 import { WeekOverview } from "./week-overview";
 import { WeeklyReview } from "./week-review";
@@ -143,12 +144,6 @@ const GROUPS = {
     range: "17:00 – 05:00",
   },
 };
-const WEEKDAYS = [1, 2, 3, 4, 5, 6, 0];
-const REPEAT_PRESETS = [
-  { label: "매일", days: WEEKDAYS },
-  { label: "평일", days: WEEKDAYS.slice(0, 5) },
-  { label: "주말", days: WEEKDAYS.slice(5) },
-];
 const uid = () => crypto.randomUUID();
 // Do not seed new installations. Legacy examples keep their original IDs and
 // remain removable through the existing explicit cleanup flow.
@@ -362,10 +357,7 @@ function HabitEditor({
   const updateRule = (patch: Partial<Rule>) => {
     if(mode!=="daily") setTargets(prev=>({...prev,[mode]:{...prev[mode],...patch}}));
   };
-  const activity = mode === "limit" ? limitActivity(draft.title) : "";
   const ruleChanged = !same(rule, initialWeekly?.rule ?? null);
-  const max = rule?.once ? mode==="goal" ? 7 : 6 : 99;
-  const min = mode==="goal" ? 1 : 0;
   const [discardPrompt, setDiscardPrompt] = useState(false);
   const requestClose = () => {
     if (alarmCheckingRef.current) return;
@@ -379,11 +371,6 @@ function HabitEditor({
   const baseIcons = moreIcons ? HABIT_ICONS : QUICK_HABIT_ICONS;
   const visibleIcons = baseIcons.includes(draft.icon) ? baseIcons : [...baseIcons, draft.icon];
   const featuredTemplates = moreTemplates ? TEMPLATE_GROUPS[templateGroup] : QUICK_TEMPLATES;
-  const selectedDays = draft.repeatDays ?? WEEKDAYS;
-  const matchesPreset = (days: number[]) =>
-    WEEKDAYS.filter((day) => selectedDays.includes(day)).join() === days.join();
-
-  const [customDays, setCustomDays] = useState(() => !REPEAT_PRESETS.some(({days}) => matchesPreset(days)));
   const templateToggle = useRef<HTMLButtonElement>(null);
   const iconToggle = useRef<HTMLButtonElement>(null);
   const restorePickerFocus = (toggle: HTMLButtonElement | null) => {
@@ -657,76 +644,29 @@ function HabitEditor({
             </fieldset>
             {habit && !draft.anytime && scheduledTimeField}
           </div>
-          <fieldset className="wh-mode">
-            <legend>반복 방식</legend>
-            <div className="segmented">{(["daily","goal","limit"] as const).map((key,i)=>
-              <button key={key} type="button" aria-pressed={mode===key} className={mode===key?"selected":""}
-                onClick={()=>{
-                  setMode(key);
-                  if (!habit && !periodChosen && !timeEdited && key !== "daily")
-                    setDraft(prev=>({...prev, anytime:true, scheduledTime:prev.alarmEnabled ? prev.scheduledTime : undefined}));
-                }}>{["요일 지정","주간 목표","주간 제한"][i]}</button>)}</div>
-            {rule && <>
-              <div className="wh-step">
-                <button type="button" aria-label="횟수 줄이기" disabled={rule.n<=min} onClick={()=>updateRule({n:rule.n-1})}>−</button>
-                <label>주 <input aria-label="주간 횟수" type="number" min={min} max={max} value={Number.isFinite(rule.n)?rule.n:""}
-                  onChange={e=>updateRule({n:e.target.valueAsNumber})}/>{ruleUnit(rule)} {mode==="goal"?"목표":rule.n===0?"":"이하"}</label>
-                <button type="button" aria-label="횟수 늘리기" disabled={rule.n>=max} onClick={()=>updateRule({n:rule.n+1})}>+</button>
-              </div>
-              <label><input type="checkbox" checked={rule.once} onChange={e=>updateRule({once:e.target.checked})}/>하루 한 번만 인정</label>
-              <small>{!validRule(rule) ? min+"~"+max+ruleUnit(rule)+" 범위로 설정해 주세요." : mode==="goal" ? "요일에 관계없이 목표를 채우면 이번 주는 완료예요." :
-                activity ? activity + (rule.once ? "한 날만 기록해요." : "할 때마다 기록해요.") :
-                "실제 횟수를 기록하고 다음 주에 직접 확인해요."}</small>
-              {mode==="limit" && <>
-                {weekStart(today)!==today && !habit && <small>첫 주에는 기록만 하고 다음 주부터 평가해요.</small>}
-                <label><input type="checkbox" checked={widget} onChange={e=>setWidget(e.target.checked)}/>홈 위젯에 이 제한 습관 표시</label>
-              </>}
-            </>}
+          <RepeatFields
+            title={draft.title}
+            rule={rule}
+            onMode={(key) => {
+              setMode(key);
+              if (!habit && !periodChosen && !timeEdited && key !== "daily")
+                setDraft(prev=>({...prev, anytime:true, scheduledTime:prev.alarmEnabled ? prev.scheduledTime : undefined}));
+            }}
+            updateRule={updateRule}
+            alarmDays={nativeAlarmEditor && draft.alarmEnabled}
+            selectedDays={draft.repeatDays ?? WEEKDAYS}
+            onDays={(repeatDays) => setDraft(prev => ({ ...prev, repeatDays }))}
+            widget={widget}
+            onWidget={setWidget}
+            partialWeek={weekStart(today)!==today && !habit}
+          >
             {habit && ruleChanged && <small>{dateLabel(shift(weekStart(today),7))} 월요일 오전 5시부터 {ruleLabel(rule)} 적용</small>}
             {initialWeekly?.next && ruleChanged && <button type="button" className="text-button" onClick={()=>{
               const current=initialWeekly.rule;
               setMode(current?.mode??"daily");
               if(current) setTargets(prev=>({...prev,[current.mode]:current}));
             }}>변경 예약 취소</button>}
-          </fieldset>
-          {(!rule || (rule.mode==="goal" && nativeAlarmEditor && draft.alarmEnabled)) && <fieldset className="habit-editor-repeat">
-            <legend>{rule?"알림 요일":"반복 요일"}</legend>
-            <div className="segmented repeat-presets">
-              {REPEAT_PRESETS.map(({ label, days }) => (
-                <button
-                  type="button"
-                  key={label}
-                  className={!customDays && matchesPreset(days) ? "selected" : ""}
-                  aria-pressed={!customDays && matchesPreset(days)}
-                  onClick={() => { setCustomDays(false); setDraft((prev) => ({ ...prev, repeatDays: [...days] })); }}
-                >
-                  {label}
-                </button>
-              ))}
-              <button type="button" className={customDays ? "selected" : ""} aria-pressed={customDays}
-                aria-expanded={customDays} onClick={()=>setCustomDays(true)}>직접 선택</button>
-            </div>
-            {customDays && <div className="repeat-weekdays" role="group" aria-label="반복할 요일">
-              {WEEKDAYS.map((day, index) => (
-                <button
-                  type="button"
-                  key={day}
-                  className={selectedDays.includes(day) ? "selected" : ""}
-                  aria-label={["월요일", "화요일", "수요일", "목요일", "금요일", "토요일", "일요일"][index]}
-                  aria-pressed={selectedDays.includes(day)}
-                  onClick={() => setDraft((prev) => {
-                    const selected = prev.repeatDays ?? WEEKDAYS;
-                    const next = selected.includes(day)
-                      ? selected.filter((value) => value !== day)
-                      : WEEKDAYS.filter((value) => selected.includes(value) || value === day);
-                    return next.length ? { ...prev, repeatDays: next } : prev;
-                  })}
-                >
-                  {["월", "화", "수", "목", "금", "토", "일"][index]}
-                </button>
-              ))}
-            </div>}
-          </fieldset>}
+          </RepeatFields>
           {!habit && !draft.anytime && <div className="habit-editor-optional-time">{scheduledTimeField}</div>}
           {nativeAlarmEditor && (
             <div className="habit-editor-alarm-row">

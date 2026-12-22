@@ -1,8 +1,11 @@
 "use client";
 
 import { useLayoutEffect, useRef, useState } from "react";
-import { ChevronLeft, Coffee, Dumbbell, Image as ImageIcon, Minus, Plus, Sparkles } from "lucide-react";
+import { ChevronLeft, Coffee, Dumbbell, Image as ImageIcon, Sparkles } from "lucide-react";
 
+import { ruleLabel } from "@/lib/habits/weekly-labels";
+import { validRule, type Rule } from "@/lib/habits/weekly-policy";
+import { RepeatFields, WEEKDAYS } from "./repeat-fields";
 import { HistoryExample } from "./tour-history";
 
 const slides = [
@@ -39,51 +42,41 @@ function Choice({
 }
 
 function WeeklyExample() {
-  const [mode, setMode] = useState(0);
-  const [count, setCount] = useState(3);
-  const Icon = mode ? Coffee : Dumbbell;
+  const [mode, setMode] = useState<"daily" | Rule["mode"]>("goal");
+  const [targets, setTargets] = useState<Record<Rule["mode"], Rule>>({
+    goal: { mode: "goal", n: 3, once: true },
+    limit: { mode: "limit", n: 1, once: false },
+  });
+  const [widget, setWidget] = useState(false);
+  const [days, setDays] = useState(WEEKDAYS);
+  const rule = mode === "daily" ? null : targets[mode];
+  const Icon = mode === "limit" ? Coffee : Dumbbell;
+  const title = mode === "limit" ? "커피 줄이기" : "근력 운동";
   return (
     <>
-      <div className="up-box">
+      <div className="up-box habit-editor-form habit-editor-creation-b2">
         <div className="up-row">
-          <span className="up-symbol">
-            <Icon size={21} />
-          </span>
+          <span className="up-symbol"><Icon size={21} /></span>
           <div>
-            <strong>{mode ? "커피 줄이기" : "근력 운동"}</strong>
-            <small>
-              주 {count}회 {mode ? (count ? "이하" : "") : "목표"}
-            </small>
+            <strong>{title}</strong>
+            <small aria-live="polite">{rule && !validRule(rule) ? "횟수를 확인해 주세요" : ruleLabel(rule, title)}</small>
           </div>
         </div>
-        <Choice
-          labels={["주간 목표", "주간 제한"]}
-          selected={mode}
-          change={(i) => {
-            if (mode !== i) {
-              setMode(i);
-              setCount(i ? 1 : 3);
-            }
+        <RepeatFields
+          title={title}
+          rule={rule}
+          onMode={setMode}
+          updateRule={(patch) => {
+            if (mode !== "daily") setTargets(prev => ({ ...prev, [mode]: { ...prev[mode], ...patch } }));
           }}
+          selectedDays={days}
+          onDays={setDays}
+          widget={widget}
+          onWidget={setWidget}
+          partialWeek
         />
-        <div className="up-count">
-          <button
-            type="button"
-            aria-label="횟수 줄이기"
-            disabled={count <= (mode ? 0 : 1)}
-            onClick={() => setCount(count - 1)}
-          >
-            <Minus size={17} />
-          </button>
-          <strong aria-live="polite">
-            주 {count}회{mode && count ? " 이하" : ""}
-          </strong>
-          <button type="button" aria-label="횟수 늘리기" disabled={count >= 7} onClick={() => setCount(count + 1)}>
-            <Plus size={17} />
-          </button>
-        </div>
       </div>
-      <small>예시에서 목표나 제한을 고르고 횟수를 바꿔 보세요.</small>
+      <small>예시 설정은 저장되지 않아요.</small>
     </>
   );
 }
