@@ -7,6 +7,8 @@ import {
   shouldWelcome,
   snoozeKey,
   tourKey,
+  tourDuration,
+  tourWindow,
   updateFeatures,
   type Installation,
   type Snooze,
@@ -32,9 +34,11 @@ interface PlayUpdatePlugin {
 
 function read(key: string): unknown {
   try {
-    return JSON.parse(localStorage.getItem(key) ?? "null");
+    const raw = localStorage.getItem(key);
+    // Only a missing key can begin a new tour. Don't reset on corrupt JSON.
+    return raw === null ? null : (JSON.parse(raw) ?? undefined);
   } catch {
-    return null;
+    return undefined;
   }
 }
 function save(key: string, value: unknown) {
@@ -57,15 +61,20 @@ export function usePlayAppUpdate(android: boolean): NativeUpdateControls | undef
   const [failedOffer, setFailedOffer] = useState<string | null>(null);
   const [dismissed, setDismissed] = useState(readDismissed);
   const [welcome, setWelcome] = useState(false);
+  const [replayUntil, setReplayUntil] = useState(0);
+  const welcomeShown = useRef(false);
   const [snooze, setSnooze] = useState(() => readSnooze(read(snoozeKey)));
   const [hidden, setHidden] = useState<number>();
   const [online, setOnline] = useState(() => navigator.onLine !== false);
   const [copy, setCopy] = useState<{ code: number; features?: UpdateFeature[] }>();
   const code = info.status === "available" && updateOfferKey(info) ? info.versionCode : undefined;
-  const finishWelcome = () => {
-    save(tourKey, true);
-    setWelcome(false);
-  };
+  // Record the first actual presentation, even if Android kills the app
+  // mid-tour. A deep link may have deferred the welcome until home is idle.
+  const markWelcomeShown = useCallback(() => {
+    welcomeShown.current = true;
+    if (replayUntil) save(tourKey, { startedAt: replayUntil - tourDuration, seen: true });
+  }, [replayUntil]);
+  const finishWelcome = () => setWelcome(false);
   const working = useRef(false);
   const pending = useRef(false);
   const active = useRef(false);
@@ -143,12 +152,42 @@ export function usePlayAppUpdate(android: boolean): NativeUpdateControls | undef
     const bridge = registerPlugin<PlayUpdatePlugin>("ByeolharuAppUpdate");
     plugin.current = bridge;
     let disposed = false;
+    let expiryTimer: ReturnType<typeof setTimeout> | undefined;
+    let until = 0;
+    const checkExpiry = () => {
+      if (!until || disposed) return;
+      clearTimeout(expiryTimer);
+      const remaining = until - Date.now();
+      if (remaining > 0 && remaining <= tourDuration) {
+        expiryTimer = setTimeout(checkExpiry, remaining);
+        return;
+      }
+      until = 0;
+      save(tourKey, true);
+      setReplayUntil(0);
+      if (!welcomeShown.current) setWelcome(false);
+    };
     void bridge
       .installation()
       .then((installation) => {
-        if (disposed || !(installation.versionCode > 0)) return;
-        if (installation.upgraded === false) save(tourKey, true);
-        setWelcome(shouldWelcome(installation, read(tourKey) === true));
+        if (disposed) return;
+        const saved = read(tourKey);
+        const windowState = tourWindow(
+          installation,
+          saved,
+          Date.now(),
+          process.env.NEXT_PUBLIC_ANDROID_TEST_BUILD === "true",
+        );
+        if (windowState === null) return;
+        if (windowState === true) {
+          if (saved !== true) save(tourKey, true);
+          return;
+        }
+        if (saved === null) save(tourKey, windowState);
+        until = windowState.startedAt + tourDuration;
+        setReplayUntil(until);
+        setWelcome(shouldWelcome(installation, windowState.seen));
+        checkExpiry();
       })
       .catch(() => {});
     const onUpdate = ({ percent }: { percent?: number } = {}) => {
@@ -158,11 +197,13 @@ export function usePlayAppUpdate(android: boolean): NativeUpdateControls | undef
     };
     const updateListener = bridge.addListener("updateChanged", onUpdate).catch(() => null);
     const resume = () => {
+      checkExpiry();
       setOnline(navigator.onLine !== false);
       setHidden(undefined);
       void refresh();
     };
     const offline = () => setOnline(false);
+    document.addEventListener("visibilitychange", checkExpiry);
     window.addEventListener("online", resume);
     window.addEventListener("offline", offline);
     const appListener = App.addListener("appStateChange", ({ isActive }) => {
@@ -171,6 +212,8 @@ export function usePlayAppUpdate(android: boolean): NativeUpdateControls | undef
     void refresh();
     return () => {
       disposed = true;
+      clearTimeout(expiryTimer);
+      document.removeEventListener("visibilitychange", checkExpiry);
       window.removeEventListener("online", resume);
       window.removeEventListener("offline", offline);
       active.current = false;
@@ -231,7 +274,9 @@ export function usePlayAppUpdate(android: boolean): NativeUpdateControls | undef
     busy,
     error,
     welcome,
+    markWelcomeShown,
     finishWelcome,
+    replayUntil,
     notice: welcome || available || ready || info.status === "downloading",
     features: mode === "sheet" && !error ? major : undefined,
     dismiss: () => (major && code ? defer(code) : dismiss(offer)),
