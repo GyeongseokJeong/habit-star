@@ -361,10 +361,14 @@ test("closed month, year chart, yearly export, return and archived access", asyn
   expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1080, 1350]);
   await back.click();
   await page.locator(".rec-chart .peak").click();
-  await page.getByText("습관별 상세 기록").click();
-  await expect(page.locator(".rec-page details")).toContainText("확정 당시");
-  await expect(page.locator(".rec-page details")).toContainText("물 마시기");
-  await expect(page.locator(".rec-page details button")).toHaveCount(0);
+  const records = page.getByRole("button", { name: /습관별 기록/ });
+  await records.click();
+  const list = page.getByRole("dialog", { name: "습관별 기록" });
+  await expect(list).toContainText("실천 기록");
+  await expect(list).toContainText("물 마시기");
+  await expect(list.getByRole("listitem").getByRole("button")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(records).toBeFocused();
   await back.click();
   await expect(page.locator(".rec-chart")).toBeVisible();
   await back.click();

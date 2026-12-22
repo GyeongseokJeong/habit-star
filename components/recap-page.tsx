@@ -8,7 +8,7 @@ import {
   Sparkles,
   Info,
 } from "lucide-react";
-import { RecapSheet } from "./recap-sheet";
+import { RecapSheet, type RecapPopup } from "./recap-sheet";
 import type { Archive, Report } from "@/lib/habits/sealed-recap";
 import type { CalendarExport } from "./calendar-share";
 import type { RecapCache } from "./use-recap-card";
@@ -122,7 +122,7 @@ function YearChart({
   return (
     <section className="rec-box rec-year">
       <h3>
-        월별 실천 일수 <small>막대를 눌러 결산 보기</small>
+        월별 실천 일수 <small>월을 눌러 결산 보기</small>
       </h3>
       <div className={"rec-chart" + (first ? " reveal" : "")}>
         {months.map((stats, i) => {
@@ -186,9 +186,7 @@ export function RecapPage({
   onOpen,
   onBack,
 }: Props) {
-  const [info, setInfo] = useState<HTMLButtonElement | null>(null);
-  const [expanded, setExpanded] = useState(false);
-  const [query, search] = useState("");
+  const [sheet, setSheet] = useState<RecapPopup | null>(null);
   const [preview, setPreview] = useState(false);
   const [chosen, choose] = useState("");
   const options = useRef<HTMLDivElement>(null);
@@ -220,9 +218,6 @@ export function RecapPage({
   const { days, total, items, points, months, rows } = report;
   const year = !!months;
   const habit = rows.find((r) => r.kind !== "limit" && r.days);
-  const matches = rows.filter((r) =>
-    r.title.toLowerCase().includes(query.trim().toLowerCase()),
-  );
   const ordered = year
     ? items
     : [...items].sort(
@@ -242,8 +237,8 @@ export function RecapPage({
     monthlyDays: months?.map((m) => m.days),
   };
   const back = () => {
-    if (info) {
-      setInfo(null);
+    if (sheet) {
+      setSheet(null);
       return;
     }
     if (preview) {
@@ -278,17 +273,19 @@ export function RecapPage({
             className="rec-info"
             aria-label="결산 도움말"
             aria-haspopup="dialog"
-            onClick={(e) => setInfo(e.currentTarget)}
+            onClick={(e) =>
+              setSheet({ kind: "help", trigger: e.currentTarget })
+            }
           >
             <Info size={19} />
           </button>
         )}
       </header>
-      {info && (
+      {sheet && (
         <RecapSheet
           report={report}
-          trigger={info}
-          close={() => setInfo(null)}
+          popup={sheet}
+          close={() => setSheet(null)}
         />
       )}
       {!total && !points ? (
@@ -340,58 +337,26 @@ export function RecapPage({
             <YearChart months={months} onOpen={onOpen} first={first} />
           )}
           {!!rows.length && (
-            <section className="rec-box cal-recap">
+            <section className="rec-box rec-highlights">
               {habit && (
                 <Highlight
                   icon={habit.icon}
                   title={habit.title}
-                  caption={
-                    (year ? "한 해" : "이달") + " 가장 꾸준히 실천한 습관"
-                  }
+                  caption="가장 꾸준했던 습관"
                   value={habit.days + "일"}
                 />
               )}
-              <details
-                open={expanded}
-                onToggle={(e) => setExpanded(e.currentTarget.open)}
+              <button
+                type="button"
+                className="rec-records"
+                aria-haspopup="dialog"
+                onClick={(e) =>
+                  setSheet({ kind: "records", trigger: e.currentTarget })
+                }
               >
-                <summary>
-                  습관별 상세 기록 <ChevronRight size={16} />
-                </summary>
-                {expanded && (
-                  <>
-                    <small>확정 당시 · 실천일 순</small>
-                    {rows.length > 8 && (
-                      <input
-                        type="search"
-                        aria-label="결산 습관 검색"
-                        placeholder="습관 검색"
-                        value={query}
-                        onChange={(e) => search(e.target.value)}
-                      />
-                    )}
-                    {matches.map((r) => (
-                      <div className="rec-highlight" key={r.kind + ":" + r.id}>
-                        <span>{r.icon}</span>
-                        <div>
-                          {r.title}
-                          <small>
-                            {r.kind === "limit"
-                              ? "제한 기록"
-                              : r.kind === "daily"
-                                ? "일일 습관"
-                                : "주간 목표"}
-                          </small>
-                        </div>
-                        <strong>
-                          {r.days}일 · {r.count}회
-                        </strong>
-                      </div>
-                    ))}
-                    {!matches.length && <p>검색 결과가 없어요.</p>}
-                  </>
-                )}
-              </details>
+                습관별 기록 <span>{rows.length}개</span>
+                <ChevronRight size={16} aria-hidden="true" />
+              </button>
             </section>
           )}
           {card && (
