@@ -378,3 +378,40 @@ test("V4-C.1 pages older weeks without moving the detail until a row is chosen",
   await page.getByLabel("이번 주로 돌아가기").click();
   await expect(page.locator(".hd .rv-days [aria-current=date]")).toHaveAttribute("aria-pressed","true");
 });
+
+test("V4-C.1 keeps Sunday at zero when correcting a confirmed week on Monday", async ({page}) => {
+  await page.clock.setFixedTime(new Date("2026-12-14T12:00:00+09:00"));
+  await openHome(page);
+  await add(page, "음주 줄이기", "주간 제한");
+  await page.clock.setFixedTime(new Date("2026-12-20T12:00:00+09:00"));
+  await page.reload();
+  await page.getByRole("button", { name: "음주 줄이기, 음주한 날 기록" }).click();
+  await expect(page.locator(".wh-card b")).toHaveText("1");
+  await page.clock.setFixedTime(new Date("2026-12-21T06:00:00+09:00"));
+  await page.reload();
+  await page.getByRole("button", { name: /지난주 기록 1개/ }).click();
+  const confirm = page.getByRole("dialog", { name: "지난주 기록 확인" });
+  await confirm.getByLabel("1일이 맞아요").check();
+  await confirm.getByRole("button", { name: /선택한 1개 확인하기/ }).click();
+  await expect(confirm).toContainText("확인 완료");
+  await confirm.getByLabel("닫기").click();
+  async function previousWeek() {
+    await page.locator("button.wh-name").filter({ hasText: "음주 줄이기" }).click();
+    await page.getByRole("button", { name: "이전 주", exact: true }).click();
+  }
+  await previousWeek();
+  const sunday = page.locator(".rv-days button").last();
+  await expect(sunday).toContainText("1회");
+  await sunday.click();
+  await page.locator(".hd-edit").click();
+  const sheet = page.getByRole("dialog", { name: "기록 수정" });
+  await sheet.getByLabel("기록 줄이기").click();
+  await sheet.getByRole("button", { name: "저장", exact: true }).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(sunday).toContainText("0회");
+  await page.reload();
+  await previousWeek();
+  await expect(sunday).toContainText("0회");
+  await expect(page.locator(".hd-message")).toContainText("기록 확인이 필요해요");
+  await expect(page.locator(".hd-metric")).toHaveText("—");
+});

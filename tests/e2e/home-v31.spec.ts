@@ -97,7 +97,7 @@ for (const compact of [false, true]) {
     await expect(goalRow.locator("em")).toHaveText("2회 남음");
     await expect(limitRow.locator("em")).toHaveText("최대 2일");
     await limitRow.locator(".wh-name").click();
-    await expect(page.locator(".weekly-reflection")).toContainText("12.21(월) 오전 5시부터 평가해요");
+    await expect(page.locator(".weekly-reflection")).toContainText("주간 평가는 12.21(월) 오전 5시부터 시작해요.");
     await page.getByLabel("뒤로 가기").click();
     await section.locator(".wh-today-toggle").click();
     await goalRow.locator(".wh-name").click();

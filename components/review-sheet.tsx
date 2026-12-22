@@ -77,9 +77,10 @@ export function ReviewSheet({
   const canMarkZero =
     limit &&
     !count &&
+    initial.count === 0 &&
     !initial.row?.explicitZero &&
     week?.status !== "confirmed";
-  const explicitZero = canMarkZero && (zero || initial.count > 0);
+  const explicitZero = canMarkZero && zero;
   const changed =
     explicitZero || count !== initial.count || memo !== initial.memo;
   function cancel() {
@@ -199,7 +200,7 @@ export function ReviewSheet({
           <Plus size={18} />
         </button>
       </div>
-      {canMarkZero && initial.count === 0 && (
+      {canMarkZero && (
         <button
           type="button"
           className="rv-zero"

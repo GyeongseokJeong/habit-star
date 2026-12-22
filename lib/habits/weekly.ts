@@ -355,6 +355,8 @@ export function weeklyChanges(
       if (!editable(row.day,today)) throw Error("weekly_read_only");
       if (count < row.count)
         append(cmd.habit, row.day, { type: "practice", add: false, remove: row.active.slice(count) });
+      if (count === 0)
+        append(cmd.habit, row.day, { type: "practice", add: false, remove: [], explicitZero: true });
       for (let n = row.count; n < count; n++)
         append(cmd.habit, row.day, { type: "practice", add: true, remove: [] });
     }
@@ -447,7 +449,9 @@ export function weeklyChanges(
           ...(row.memo !== cmd.memo && { memo: cmd.memo }),
         });
       // Append after any removals. This fact alone does not affect the quantity proof.
-      if (cmd.explicitZero && !row.explicitZero)
+      // A saved reduction is an observation even if the old confirmation just expired.
+      const reducedToZero = rule.mode === "limit" && row.count > 0 && cmd.count === 0;
+      if ((cmd.explicitZero || reducedToZero) && !row.explicitZero)
         append(habit, day, { type: "practice", add: false, remove: [], explicitZero: true });
     }
   }

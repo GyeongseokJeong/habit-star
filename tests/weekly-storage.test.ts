@@ -617,6 +617,11 @@ it("rejects a locked move atomically and invalidates proof on Sunday edits", asy
  expect(moved.proof).not.toBe(proof);
  await expect(repo.weekly({...shiftDay,counts:[1,0,0,0,0,0,0]},next)).rejects.toThrow("weekly_stale");
  expect((await week()).proof).toBe(moved.proof);
+ await repo.weekly({...shiftDay,proof:moved.proof,confirmed:false,counts:[1,0,0,0,0,0,0]},next);
+ const corrected=await week();
+ expect(corrected.days[6]).toMatchObject({count:0,explicitZero:true});
+ expect(corrected.days[5]?.explicitZero).toBe(false);
+ expect(corrected.status).toBe("pending");
 });
 it("edits repeated daily counts without overwriting memos and enforces expiry",async()=>{
  const habit=crypto.randomUUID();
