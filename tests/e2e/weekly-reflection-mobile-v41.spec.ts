@@ -298,7 +298,7 @@ test("reflection edits current schedule in place and preserves every past entry"
   await dialog.getByRole("button", { name: "수정 완료" }).click();
   await expect(dialog).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "습관 상세" })).toBeVisible();
-  await expect(card).toContainText("주말 · 밤 10:30");
+  await expect(card).toContainText("주말 · 저녁 10:30");
   await expect(page.locator(".rv-days [aria-pressed=true]")).toContainText("19");
   await expect(page.locator(".rv-days")).toContainText("미완료");
   await expect(card.getByRole("button", { name: "오늘 기록하기" })).toHaveCount(0);
@@ -310,7 +310,7 @@ test("reflection edits current schedule in place and preserves every past entry"
   await page.locator("#home-review").click();
   await page.locator("#cal-review").click();
   await page.locator("button.rv-row").click();
-  await expect(card).toContainText("주말 · 밤 10:30");
+  await expect(card).toContainText("주말 · 저녁 10:30");
   await expect(page.locator(".rv-days")).toContainText("미완료");
   await edit.click();
   await expect(dialog.getByRole("button", { name: "주말", exact: true })).toHaveAttribute("aria-pressed", "true");

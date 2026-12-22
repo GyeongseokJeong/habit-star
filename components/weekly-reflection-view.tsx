@@ -1,3 +1,4 @@
+import { TIME_GROUP_LABELS } from "@/lib/habits/time-tab";
 import { useState, useEffect, useMemo, useRef, type ReactNode } from "react";
 import {
   ArrowLeft,
@@ -365,8 +366,7 @@ export function HabitReview(props: Props) {
               ? h.rule.mode === "goal"
               : filter === "제한" && h.rule.mode === "limit"
             : h.anytime ||
-              filter ===
-                { morning: "아침", day: "낮", night: "밤" }[h.timeGroup])),
+              filter === TIME_GROUP_LABELS[h.timeGroup])),
     );
     const range = dailyRange(
       history,
@@ -404,7 +404,7 @@ export function HabitReview(props: Props) {
 
                 ...(wk
                   ? ["목표", "제한", ...(showPending ? ["확인할 기록"] : [])]
-                  : ["아침", "낮", "밤"]),
+                  : Object.values(TIME_GROUP_LABELS)),
               ].map((f) => (
                 <button
                   aria-pressed={filter === f}

@@ -1,5 +1,7 @@
 import type { TimeGroup } from "./domain";
 
+export const TIME_GROUP_LABELS = { morning: "아침", day: "낮", night: "저녁" } as const satisfies Record<TimeGroup, string>;
+
 type Routine = { timeGroup: TimeGroup; anytime?: boolean };
 export type RoutinePeriod = TimeGroup | "anytime";
 export function routinePeriod(habit: Routine): RoutinePeriod {

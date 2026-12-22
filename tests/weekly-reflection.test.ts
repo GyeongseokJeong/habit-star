@@ -55,16 +55,16 @@ describe("weekly reflection V1", () => {
     expect(result.recommendations[0].observedDays).toBe(3);
     expect(result.recommendations[0].todayScheduled).toBe(false);
     expect(result.recommendations[0].nextScheduledDay).toBe("2026-11-21");
-    expect(result.recommendations[0].currentScheduleLabel).toBe("토 · 밤 10:30");
+    expect(result.recommendations[0].currentScheduleLabel).toBe("토 · 저녁 10:30");
   });
 
   it("formats current daily, preset and custom schedules without inventing a time", () => {
-    expect(formatReflectionSchedule({ ...habit("daily"), scheduledTime: "22:30" })).toBe("매일 · 밤 10:30");
+    expect(formatReflectionSchedule({ ...habit("daily"), scheduledTime: "22:30" })).toBe("매일 · 저녁 10:30");
     expect(formatReflectionSchedule({ ...habit("custom", false, [5, 1, 3]), timeGroup: "day", scheduledTime: "12:30" })).toBe("월·수·금 · 낮 12:30");
     expect(formatReflectionSchedule({ ...habit("weekdays", false, [5, 4, 3, 2, 1]), timeGroup: "morning" })).toBe("평일 · 아침 루틴");
     expect(formatReflectionSchedule({ ...habit("weekend", false, [0, 6]), scheduledTime: "00:05" })).toBe("주말 · 새벽 12:05");
     expect(formatReflectionSchedule({ ...habit("morning"), scheduledTime: "05:00" })).toBe("매일 · 아침 5:00");
-    expect(formatReflectionSchedule({ ...habit("evening"), scheduledTime: "17:00" })).toBe("매일 · 밤 5:00");
+    expect(formatReflectionSchedule({ ...habit("evening"), scheduledTime: "17:00" })).toBe("매일 · 저녁 5:00");
   });
 
   it("prioritizes missed days, handles check-only completion, and limits recommendations to two", () => {
@@ -175,7 +175,7 @@ describe("weekly reflection V1", () => {
   });
 
   it("places available action first, future scheduled habit second, recovered habit last", () => {
-    const a = { ...habit("a"), currentScheduleLabel: "매일 · 밤 루틴", observedDays: 5, completedDays: 1, missedDays: 4,
+    const a = { ...habit("a"), currentScheduleLabel: "매일 · 저녁 루틴", observedDays: 5, completedDays: 1, missedDays: 4,
       lastCompletedDay: null, todayScheduled: false, todayCompleted: false, nextScheduledDay: "2026-11-23" };
     const b = { ...a, id: "b", todayScheduled: true };
     const c = { ...a, id: "c", todayScheduled: true, todayCompleted: true };

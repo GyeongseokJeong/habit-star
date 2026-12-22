@@ -17,7 +17,7 @@ export const WRAPUP_DEFAULTS = Object.freeze({
   day: Object.freeze({ enabled: false, time: "16:30" }),
   night: Object.freeze({ enabled: false, time: "22:00" }),
 });
-const LABELS = { morning: "아침", day: "낮", night: "밤" };
+const LABELS = { morning: "아침", day: "낮", night: "저녁" };
 const ALL_DAYS = [0,1,2,3,4,5,6];
 
 export function normalizeWrapupSettings(raw) {

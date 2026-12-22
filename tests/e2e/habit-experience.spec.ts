@@ -8,7 +8,7 @@ const templates = [
   { title: "10분 산책", icon: "🚶", group: "언제든" },
   { title: "집중 25분", icon: "💻", group: "언제든" },
   { title: "독서 20분", icon: "📚", group: "언제든" },
-  { title: "하루 기록하기", icon: "✍️", group: "밤" },
+  { title: "하루 기록하기", icon: "✍️", group: "저녁" },
 ];
 
 for (const width of [320, 361, 390, 430]) {
@@ -70,7 +70,7 @@ for (const width of [320, 361, 390, 430]) {
     await expect(
       dialog.getByRole("button", { name: "하루 기록하기 템플릿" }),
     ).toHaveAttribute("aria-pressed", "false");
-    await dialog.getByRole("button", { name: "밤", exact: true }).click();
+    await dialog.getByRole("button", { name: "저녁", exact: true }).click();
     await expect(
       dialog.getByRole("button", { name: "하루 기록하기 템플릿" }),
     ).toHaveAttribute("aria-pressed", "false");
@@ -459,16 +459,16 @@ test("the scheduled time stays aligned with the selected routine period", async 
   const time=editor.getByLabel("예정 시간");
   // Optional time only appears for a named period.
   await expect(time).toHaveCount(0);
-  await editor.getByRole("button", { name: "밤", exact: true }).click();
+  await editor.getByRole("button", { name: "저녁", exact: true }).click();
   await expect(time).toHaveValue("");
 
   // Choosing a clock time switches to its true period, including the night wrap.
   await time.fill("16:48");
   await expect(editor.getByRole("button", { name: "낮", exact: true })).toHaveAttribute("aria-pressed","true");
-  await editor.getByRole("button", { name: "밤", exact: true }).click();
+  await editor.getByRole("button", { name: "저녁", exact: true }).click();
   await expect(time).toHaveValue("21:00");
   await time.fill("02:30");
-  await expect(editor.getByRole("button", { name: "밤", exact: true })).toHaveAttribute("aria-pressed","true");
+  await expect(editor.getByRole("button", { name: "저녁", exact: true })).toHaveAttribute("aria-pressed","true");
 
   // Focus remains visible but contained inside the picker border.
   await time.focus();
@@ -554,7 +554,7 @@ test("manually selected time clears a template selection indicator", async ({ pa
   const template = create.getByRole("button", { name: "독서 20분 템플릿" });
   await template.click();
   await expect(template).toHaveAttribute("aria-pressed", "true");
-  await create.getByRole("button",{name:"밤",exact:true}).click();
+  await create.getByRole("button",{name:"저녁",exact:true}).click();
   await create.getByLabel("예정 시간").fill("22:10");
   await expect(template).toHaveAttribute("aria-pressed", "false");
   await expect(create.getByPlaceholder("예: 하루 10분 책 읽기")).toHaveValue("독서 20분");

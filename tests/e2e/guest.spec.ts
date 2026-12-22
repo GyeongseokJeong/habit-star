@@ -244,7 +244,7 @@ test("editing, star cancellation, plain completion, deferred reminders, theme an
   await page.getByRole("button", { name: /^기능 회귀 습관, .*기록 상세 열기$/ }).click();
   await page.getByRole("dialog").getByRole("button", { name: "습관 수정", exact: true }).click();
   await page.getByPlaceholder("예: 하루 10분 책 읽기").fill("수정된 습관");
-  await page.getByRole("button",{name:"밤",exact:true}).click();
+  await page.getByRole("button",{name:"저녁",exact:true}).click();
   await page.getByLabel("예정 시간", { exact: true }).fill("23:59");
   await expect(page.getByRole("switch", { name: "루틴 알림" })).toHaveCount(0);
   await page.getByRole("button", { name: "수정 완료", exact: true }).click();

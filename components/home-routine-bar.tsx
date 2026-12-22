@@ -1,11 +1,11 @@
 import { CalendarDays, LayoutGrid, Moon, Plus, Sun, Sunrise } from "lucide-react";
-import type { RoutinePeriod } from "@/lib/habits/time-tab";
+import { TIME_GROUP_LABELS, type RoutinePeriod } from "@/lib/habits/time-tab";
 
 const tabs = [
   { id: "all", label: "전체", Icon: LayoutGrid },
-  { id: "morning", label: "아침", Icon: Sunrise },
-  { id: "day", label: "낮", Icon: Sun },
-  { id: "night", label: "저녁", Icon: Moon },
+  { id: "morning", label: TIME_GROUP_LABELS.morning, Icon: Sunrise },
+  { id: "day", label: TIME_GROUP_LABELS.day, Icon: Sun },
+  { id: "night", label: TIME_GROUP_LABELS.night, Icon: Moon },
 ] as const;
 
 type HomeTab = (typeof tabs)[number]["id"];

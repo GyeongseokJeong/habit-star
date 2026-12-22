@@ -101,7 +101,7 @@ import { useHomeScroll } from "@/components/use-home-scroll";
 import { HomeRoutineBar } from "@/components/home-routine-bar";
 import { StarlitHero } from "@/components/starlit-hero";
 import { calendarDayKey, recordDayKey, zonedParts } from "@/lib/habits/record-day.js";
-import { countEarlierPendingHabits, countOtherPendingHabits, initialRoutineTab, startupDataReady, visibleInRoutine, type RoutinePeriod } from "@/lib/habits/time-tab";
+import { TIME_GROUP_LABELS, countEarlierPendingHabits, countOtherPendingHabits, initialRoutineTab, startupDataReady, visibleInRoutine, type RoutinePeriod } from "@/lib/habits/time-tab";
 import { getFirstUseState, canCelebrateFirstPractice } from "@/lib/habits/onboarding";
 import { sortHabitsForDisplay } from "@/lib/habits/display-order";
 import { ConstellationGrowthView } from "@/components/constellation-growth-view";
@@ -125,21 +125,21 @@ type InstallEvent = Event & {
 };
 const GROUPS = {
   morning: {
-    name: "아침",
+    name: TIME_GROUP_LABELS.morning,
     icon: Sunrise,
     greeting: "지금은 상쾌한 아침 루틴 시간이에요",
     range: "05:00 – 11:00",
   },
   day: {
-    name: "낮",
+    name: TIME_GROUP_LABELS.day,
     icon: Sun,
     greeting: "지금은 활기찬 낮 루틴 시간이에요",
     range: "11:00 – 17:00",
   },
   night: {
-    name: "밤",
+    name: TIME_GROUP_LABELS.night,
     icon: Moon,
-    greeting: "지금은 차분한 밤 루틴 시간이에요",
+    greeting: "지금은 차분한 저녁 루틴 시간이에요",
     range: "17:00 – 05:00",
   },
 };

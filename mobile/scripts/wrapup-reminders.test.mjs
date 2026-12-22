@@ -99,6 +99,7 @@ test("morning, day, night have independent switches and times; night is before s
   const out = buildWrapupCandidates(snapshot(habits), { now, daysAhead: 1 }, settings);
   assert.equal(out.length, 2);
   assert.deepEqual(out.map(x=>x.timeGroup),["day","night"]);
+  assert.equal(out[1].title, "저녁 마무리");
   assert.deepEqual(out.map(x=>x.at.getHours()),[16,22]);
 });
 
