@@ -90,6 +90,9 @@ function UpdateSheet({ update }: { update: NativeUpdateControls }) {
 }
 
 export function AppUpdateNotice({ update }: { update: NativeUpdateControls }) {
+  useLayoutEffect(() => {
+    if (update.welcome) update.markWelcomeShown();
+  }, [update.welcome, update.markWelcomeShown]);
   if (update.welcome) return <FeatureTour onClose={update.finishWelcome} />;
   if (update.features) return <UpdateSheet update={update} />;
   const { status, percent } = update.info;
@@ -148,11 +151,20 @@ export function AppUpdateSettings({ update, blocked }: { update: NativeUpdateCon
           </button>
         </div>
       )}
-      <button type="button" className="account-action-row" disabled={blocked} onClick={() => setShow(true)}>
-        <Sparkles size={18} />
-        <span>새로운 기능 다시 보기</span>
-        <ChevronRight size={17} />
-      </button>
+      {update.replayUntil > Date.now() && (
+        <button
+          type="button"
+          className="account-action-row"
+          disabled={blocked}
+          onClick={() => {
+            if (Date.now() < update.replayUntil) setShow(true);
+          }}
+        >
+          <Sparkles size={18} />
+          <span>새로운 기능 다시 보기</span>
+          <ChevronRight size={17} />
+        </button>
+      )}
       {show && <FeatureTour replay onClose={() => setShow(false)} />}
     </>
   );

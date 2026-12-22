@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { QA_PACKAGE } from "./android-release-version.mjs";
 import { sourceBuildInfo } from "./build-info.mjs";
 import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { resolve, dirname } from "node:path";
@@ -16,6 +17,7 @@ const mobile = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const root = resolve(mobile, "..");
 const out = resolve(mobile, "www-packaged-guest");
 const provenance = sourceBuildInfo(root, true);
+const testBuild = provenance.variant === "debug" || provenance.applicationId === QA_PACKAGE;
 const widgetDirectPractice = ["debug", "release-enabled"].includes(provenance.widgetPractice);
 // Public API settings only. Never package secret/service-role credentials.
 const publicAuth = JSON.parse(readFileSync(resolve(mobile, "public-auth-config.json"), "utf8"));
@@ -52,6 +54,7 @@ await build({
     "process.env.NODE_ENV": '"production"',
     "process.env.NEXT_PUBLIC_APP_VERSION": JSON.stringify(provenance.version),
     "process.env.NEXT_PUBLIC_BUILD_SHA": JSON.stringify(provenance.sourceSha),
+    "process.env.NEXT_PUBLIC_ANDROID_TEST_BUILD": JSON.stringify(testBuild ? "true" : "false"),
     "process.env.NEXT_PUBLIC_ANDROID_RELEASE": JSON.stringify(provenance.variant === "release" ? "true" : "false"),
     "process.env.NEXT_PUBLIC_ANDROID_WIDGET_DIRECT_PRACTICE": JSON.stringify(widgetDirectPractice ? "true" : "false"),
     "process.env.NEXT_PUBLIC_ANDROID_PACKAGED_GUEST": '"true"',

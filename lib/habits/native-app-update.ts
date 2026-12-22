@@ -7,7 +7,9 @@ export type NativeUpdateControls = {
   notice: boolean;
   features?: UpdateFeature[];
   welcome: boolean;
+  markWelcomeShown: () => void;
   finishWelcome: () => void;
+  replayUntil: number;
   error: boolean;
   dismiss: () => void;
   act: () => void;
@@ -59,14 +61,48 @@ export const retryDelay = 3 * 24 * 60 * 60 * 1000;
 export const snoozeKey = "byeolharu_play_snooze_v1";
 // Stable across patches. Change only when shipping a different bundled tour.
 export const tourKey = "byeolharu_tour_weekly_recaps_v1";
+const tourFirstVersionCode = 10;
 
 export function shouldWelcome(installation: Installation, seen: boolean) {
   return (
     installation.upgraded === true &&
     Number.isSafeInteger(installation.versionCode) &&
-    installation.versionCode > 9 &&
+    installation.versionCode >= tourFirstVersionCode &&
     !seen
   );
+}
+
+export const tourDuration = 10 * 24 * 60 * 60 * 1000;
+export type TourWindow = { startedAt: number; seen: boolean };
+
+// null leaves the installation untouched. true is the existing permanent
+// "seen" marker, including fresh installs and dates we cannot reconstruct.
+export function tourWindow(
+  installation: Installation,
+  saved: unknown,
+  now: number,
+  testBuild: boolean,
+): TourWindow | true | null {
+  const { versionCode, upgraded } = installation;
+  const testPreview = testBuild && versionCode === 0 && upgraded === false;
+  if (!testPreview) {
+    if (!Number.isSafeInteger(versionCode) || versionCode < tourFirstVersionCode || typeof upgraded !== "boolean")
+      return null;
+    if (!upgraded) return true;
+  }
+  if (saved === null) return { startedAt: now, seen: testPreview };
+  if (typeof saved !== "object" || !("startedAt" in saved) || !("seen" in saved)) return true;
+  const { startedAt, seen } = saved;
+  if (
+    typeof startedAt !== "number" ||
+    !Number.isSafeInteger(startedAt) ||
+    startedAt <= 0 ||
+    typeof seen !== "boolean" ||
+    startedAt > now ||
+    now - startedAt >= tourDuration
+  )
+    return true;
+  return { startedAt, seen: seen || testPreview };
 }
 
 // Copy is strictly advisory. Only Play determines availability and installation.
