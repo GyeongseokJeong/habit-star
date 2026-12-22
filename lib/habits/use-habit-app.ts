@@ -1017,9 +1017,9 @@ export function useHabitApp(samples: () => Habit[], nativeBackupExport?: (conten
     let cancelled=false;
     const active=()=>!cancelled&&epoch.current===token&&repo.current===r&&cloud.current===transport;
     archiveStatus("loading");
-    void syncReports(account,args=>{
+    void syncReports(account,(args,writer)=>{
       if(!active())throw Error("account_changed");
-      return transport.rpc<ReportPage>("recap_reports_v1",args);
+      return transport.rpc<ReportPage>(writer ?? "recap_reports_v1",args);
     },after=>{
       if(!active())throw Error("account_changed");
       return transport.rpc<SealBatch>("recap_seals_v1",{p_after:after});

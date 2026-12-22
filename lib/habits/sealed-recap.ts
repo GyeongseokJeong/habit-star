@@ -1,5 +1,11 @@
 // v1 is a read model over immutable record-day inputs. Never join a saved
 // report to live habit definitions, card selection, or mutable calendar rows.
+import { getConstellationStage } from "../constellation/art";
+import {
+  collectionArt,
+  CONSTELLATION_COLLECTIONS,
+} from "../constellation/collections";
+import { allocateCollectionGrowth } from "../constellation/collection-attribution";
 import { calculateConstellationGrowth } from "../constellation/growth";
 import { calendarGrowth } from "../constellation/calendar-growth";
 import { calendarSummary, type CalendarChoice } from "./calendar-summary";
@@ -41,7 +47,14 @@ type Seal = {
   period: string;
   zone: string;
   baseline: boolean;
-  source: { owned?: string[]; days?: Day[]; months?: string[] };
+  source: {
+    owned?: string[];
+    days?: Day[];
+    months?: string[];
+    // Sparse replacements relative to the original month seals. A null
+    // tombstone removes a date only from this cutoff's growth history.
+    growthV2?: Record<string, Day | null>;
+  };
 };
 export type SealBatch = {
   owner: string;
@@ -60,11 +73,42 @@ function ordered(rows: SealedRow[]) {
     (a, b) => b.days - a.days || b.count - a.count || a.id.localeCompare(b.id),
   );
 }
+function freezeArt(item: Omit<Art, "assetHash">): Art {
+  const c = catalog.collections.find((c) => c.id === item.id);
+  const image = c?.stages.find((s) => s.stage === item.art.stage)?.home;
+  if (!c || !image) throw Error("recap_art");
+  return {
+    ...item,
+    label: c.label,
+    assetHash: image.sha256,
+    art: {
+      ...item.art,
+      homeSrc: "/" + image.path,
+      homeWidth: image.width,
+      homeHeight: image.height,
+    },
+  };
+}
+
+type ClosingPoints = Record<string, number>;
+function closingItem(item: Art, totals: ClosingPoints): Art {
+  const collection = CONSTELLATION_COLLECTIONS.find((c) => c.id === item.id);
+  if (!collection) throw Error("recap_art");
+  const points = totals[item.id] ?? 0;
+  const art = collectionArt(collection, getConstellationStage(points).stage);
+  return freezeArt({
+    ...item,
+    art,
+    remaining: art.max === null ? 0 : art.max + 1 - points,
+  });
+}
+
 function yearReport(
   period: string,
   reports: Archive["reports"],
   zone: string,
   baseline: boolean,
+  closing?: ClosingPoints,
 ): Report {
   const rows = new Map<string, SealedRow>(),
     items = new Map<string, Art>();
@@ -108,23 +152,20 @@ function yearReport(
     points,
     months,
     rows: ordered([...rows.values()]),
-    items: [...items.values()].sort(
-      (a, b) =>
-        b.points - a.points ||
-        b.art.stage - b.before - (a.art.stage - a.before) ||
-        b.ranges.at(-1)!.to.localeCompare(a.ranges.at(-1)!.to) ||
-        a.id.localeCompare(b.id),
-    ),
+    // Preserve the winners' activity, ranges and opening stage. A collection
+    // can have no December activity and still change before the year closes.
+    items: [...items.values()]
+      .map((item) => (closing ? closingItem(item, closing) : item))
+      .sort(
+        (a, b) =>
+          b.points - a.points ||
+          b.art.stage - b.before - (a.art.stage - a.before) ||
+          b.ranges.at(-1)!.to.localeCompare(a.ranges.at(-1)!.to) ||
+          a.id.localeCompare(b.id),
+      ),
   };
 }
-function project(
-  state: State,
-  owner: string,
-  boundary: string,
-  seals: Seal[],
-  prior?: Archive,
-): Archive {
-  const reports = { ...prior?.reports };
+function prepare(state: State, boundary: string) {
   const groups = new Map<string, Entity[]>();
   for (const e of Object.values(state.entities)) {
     if (e.deleted || !e.day || e.day >= boundary) continue;
@@ -142,8 +183,35 @@ function project(
     state,
     history,
   });
-  for (const { period, zone, baseline, source } of seals) {
+  return { state, actual, book, growth };
+}
+
+function project(
+  state: State,
+  owner: string,
+  boundary: string,
+  seals: Seal[],
+  prior?: Archive,
+  yearEnds = new Map<string, ClosingPoints>(),
+): Archive {
+  const reports = { ...prior?.reports };
+  const base = prepare(state, boundary);
+  function atCutoff({ source }: Seal) {
+    const changes = source.growthV2;
+    if (!changes || !Object.keys(changes).length) return base;
+    // Start afresh every time. A later correction (or undo of a correction)
+    // must never leak into another period on a delayed first read.
+    const entities: State["entities"] = {};
+    for (const e of Object.values(state.entities)) {
+      if (!Object.hasOwn(changes, e.day)) entities[e.key] = e;
+    }
+    for (const day of Object.values(changes)) if (day) addDay(entities, day);
+    return prepare({ ...state, entities }, boundary);
+  }
+  for (const seal of seals) {
+    const { period, zone, baseline, source } = seal;
     if (period.length !== 7 || reports[period]) continue;
+    const { state, actual, book, growth } = atCutoff(seal);
     const stats = calendarSummary(actual, book, period, boundary);
     const { points, items } = calendarGrowth(
       {
@@ -173,27 +241,35 @@ function project(
           days: days.size,
         })),
       ),
-      items: items.map((item) => {
-        const c = catalog.collections.find((c) => c.id === item.id);
-        const image = c?.stages.find((s) => s.stage === item.art.stage)?.home;
-        if (!c || !image) throw Error("recap_art");
-        return {
-          ...item,
-          label: c.label,
-          assetHash: image.sha256,
-          art: {
-            ...item.art,
-            homeSrc: "/" + image.path,
-            homeWidth: image.width,
-            homeHeight: image.height,
-          },
-        };
-      }),
+      items: items.map(freezeArt),
     };
   }
-  for (const { period, zone, baseline } of seals) {
+  for (const seal of seals) {
+    const { period, zone, baseline, source } = seal;
     if (period.length !== 4 || reports[period]) continue;
-    const year = yearReport(period, reports, zone, baseline);
+    if (owner === "guest" || source.growthV2) {
+      const { state, growth } = atCutoff(seal);
+      const day = period + "-12-31";
+      const days = growth.days.filter((d) => d.day <= day);
+      const closing = allocateCollectionGrowth(
+        {
+          state: {
+            ...state,
+            collectionOwnedIds: source.owned ?? state.collectionOwnedIds,
+          },
+          day,
+        },
+        { ...growth, days },
+      );
+      yearEnds.set(period, closing.pointsByCollection);
+    }
+    const year = yearReport(
+      period,
+      reports,
+      zone,
+      baseline,
+      yearEnds.get(period),
+    );
     if (year.total || year.points) reports[period] = year;
   }
   return { boundary, owner, reports };
@@ -213,6 +289,17 @@ export function sealGuest(state: State, day: string) {
     )
       periods.add(e.day.slice(0, 4));
   }
+  // The only practiced days may have since been deleted. Saved monthly
+  // activity still belongs in the year even if closing growth is zero.
+  for (const month of Object.keys(prior?.reports ?? {})) {
+    const year = month.slice(0, 4);
+    if (
+      month.length === 7 &&
+      year < boundary.slice(0, 4) &&
+      !prior?.reports[year]
+    )
+      periods.add(year);
+  }
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   state.recapV1 = periods.size
     ? project(
@@ -230,12 +317,31 @@ export function sealGuest(state: State, day: string) {
     : { owner: "guest", boundary, reports: prior?.reports ?? {} };
 }
 
+function addDay(entities: State["entities"], { date, data, entries }: Day) {
+  function add(kind: Entity["kind"], id: string, data: Entity["data"]) {
+    const key = entityKey(kind, id, date);
+    entities[key] = {
+      key,
+      id,
+      day: date,
+      data,
+      kind,
+      version: 1,
+      deleted: false,
+    };
+  }
+  add("days", date, data);
+  for (const [id, entry] of Object.entries(entries))
+    add("habit_entries", id, entry);
+}
+
 // A server page is never combined with offline edits. Publish the entire
 // authenticated prefix atomically, only after all pages have been verified.
 export async function readMemberArchive(
   owner: string,
   read: (after: string) => Promise<SealBatch>,
   prior?: Archive,
+  yearEnds?: Map<string, ClosingPoints>,
 ) {
   const seals: Seal[] = [];
   let after = "",
@@ -263,6 +369,25 @@ export async function readMemberArchive(
     if (page.batch.length < 6) break;
   }
   for (const seal of seals) {
+    const delta = seal.source.growthV2;
+    if (delta !== undefined) {
+      const limit =
+        seal.period.length === 4 ? seal.period + "-12-01" : seal.period + "-01";
+      if (
+        !delta ||
+        Array.isArray(delta) ||
+        typeof delta !== "object" ||
+        !Array.isArray(seal.source.owned) ||
+        !seal.source.owned.every((id) => typeof id === "string") ||
+        Object.entries(delta).some(
+          ([key, d]) =>
+            !validDay(key) ||
+            key >= limit ||
+            (d !== null && (d.date !== key || !d.entries || !d.data)),
+        )
+      )
+        throw Error("recap_growth");
+    }
     if (seal.period.length === 4) {
       const expected = seals
         .filter((s) => s.period.startsWith(seal.period + "-"))
@@ -282,21 +407,7 @@ export async function readMemberArchive(
     for (const { date, data, entries } of source.days ?? []) {
       if (!validDay(date) || !date.startsWith(period + "-"))
         throw Error("recap_date");
-      function add(kind: Entity["kind"], id: string, data: Entity["data"]) {
-        const key = entityKey(kind, id, date);
-        state.entities[key] = {
-          key,
-          id,
-          day: date,
-          data,
-          kind,
-          version: 1,
-          deleted: false,
-        };
-      }
-      add("days", date, data);
-      for (const [id, entry] of Object.entries(entries))
-        add("habit_entries", id, entry);
+      addDay(state.entities, { date, data, entries });
     }
   }
   return project(
@@ -304,7 +415,11 @@ export async function readMemberArchive(
     owner,
     boundary,
     seals,
-    prior?.owner === owner ? prior : undefined,
+    // Never let a local proposal stand in for a missing V2 server result.
+    prior?.owner === owner && !seals.some((s) => s.source.growthV2)
+      ? prior
+      : undefined,
+    yearEnds,
   );
 }
 
@@ -414,7 +529,7 @@ export type ReportArgs = {
 // the server winner (never a competing device's local proposal).
 export async function syncReports(
   owner: string,
-  read: (args: ReportArgs) => Promise<ReportPage>,
+  read: (args: ReportArgs, writer?: "recap_reports_v2") => Promise<ReportPage>,
   inputs: (after: string) => Promise<SealBatch>,
   prior?: Archive,
 ): Promise<Archive> {
@@ -422,18 +537,25 @@ export async function syncReports(
     boundary = "",
     built: Archive | undefined;
   const reports: Archive["reports"] = {};
+  const yearEnds = new Map<string, ClosingPoints>();
   const years = new Map<string, Seal>();
+  // Deploy safely in either order. A pre-migration server only knows V1.
+  // After seeing a V2 seal, never retry a failed write via the old RPC.
+  let writer: "recap_reports_v2" | undefined;
   const pending: { cursor: string; page: ReportPage; periods: string[] }[] = [];
   async function save(
     cursor: string,
     page: ReportPage,
     p_write: Record<string, Stored>,
   ) {
-    const saved = await read({
-      p_after: cursor,
-      p_boundary: boundary,
-      p_write,
-    });
+    const saved = await read(
+      {
+        p_after: cursor,
+        p_boundary: boundary,
+        p_write,
+      },
+      writer,
+    );
     if (
       saved.owner !== owner ||
       saved.boundary !== boundary ||
@@ -471,11 +593,14 @@ export async function syncReports(
         owner,
         async (key) => {
           const data = await inputs(key);
-          for (const s of data.batch)
+          for (const s of data.batch) {
+            if (s.source.growthV2 !== undefined) writer = "recap_reports_v2";
             if (s.period.length === 4) years.set(s.period, s);
+          }
           return data;
         },
         prior,
+        yearEnds,
       );
       if (built.boundary !== boundary) throw Error("recap_boundary");
       const months = missing.filter((s) => s.period.length === 7);
@@ -507,7 +632,13 @@ export async function syncReports(
     for (const period of periods) {
       const meta = years.get(period);
       if (!meta) throw Error("recap_manifest");
-      const year = yearReport(period, reports, meta.zone, meta.baseline);
+      const year = yearReport(
+        period,
+        reports,
+        meta.zone,
+        meta.baseline,
+        yearEnds.get(period),
+      );
       write[period] = year.total || year.points ? year : { empty: true };
     }
     const saved = await save(cursor, page, write);

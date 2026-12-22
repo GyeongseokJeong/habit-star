@@ -196,3 +196,205 @@ it("aggregates the stored monthly winner before proposing a missing annual repor
   expect(result.reports["2026"].months?.[11].total).toBe(9);
   expect(result.reports["2026"].rows[0].count).toBe(9);
 });
+
+const sealMeta = { zone: "Asia/Seoul", baseline: false };
+function practice(date: string, completed = true, constellationOwner = "deer") {
+  return {
+    date,
+    data: { constellationOwner },
+    entries: { h: { ...h, completed } },
+  };
+}
+function correctedMonth(initial: boolean, corrected: boolean): SealBatch {
+  const date = "2026-11-30";
+  const days = Array.from({ length: 6 }, (_, i) =>
+    practice("2026-11-" + (25 + i), i < 5 || initial),
+  );
+  const growth = { owned: [], growthV2: { [date]: practice(date, corrected) } };
+  return {
+    ...page,
+    batch: [
+      {
+        ...sealMeta,
+        period: "2026",
+        source: { ...growth, months: ["2026-11", "2026-12"] },
+      },
+      // Existing V1 month. This is deliberately NOT overwritten by V2.
+      { ...sealMeta, period: "2026-11", source: { owned: [], days } },
+      {
+        ...sealMeta,
+        period: "2026-12",
+        source: { ...growth, days: [practice("2026-12-01")] },
+      },
+    ],
+  };
+}
+it.each([
+  [true, false, 6, 1, 1],
+  [false, true, 5, 2, 13],
+] as const)(
+  "persists corrected growth %s → %s without revising November or its annual contribution",
+  async (initial, corrected, points, stage, remaining) => {
+    const input = correctedMonth(initial, corrected);
+    const legacy = structuredClone(input);
+    for (const seal of legacy.batch) delete seal.source.growthV2;
+    const stale = await readMemberArchive("a", async () => legacy);
+    const november = stale.reports["2026-11"];
+    const server: ReportPage = {
+      owner: "a",
+      boundary: input.boundary,
+      batch: input.batch.map(({ period }) => ({
+        period,
+        report: period === "2026-11" ? november : null,
+      })),
+    };
+    const read = async ({ p_write }: ReportArgs, writer?: string) => {
+      expect(writer).toBe(p_write ? "recap_reports_v2" : undefined);
+      for (const row of server.batch)
+        row.report ??= p_write?.[row.period] ?? null;
+      return structuredClone(server);
+    };
+    const result = await syncReports("a", read, async () => input, stale);
+    expect(result.reports["2026-11"]).toEqual(november);
+    expect(result.reports["2026-12"].points).toBe(1);
+    expect(result.reports["2026"].points).toBe(points + 1);
+    for (const period of ["2026-12", "2026"]) {
+      const item = result.reports[period].items[0];
+      expect(item).toMatchObject({
+        remaining,
+        art: {
+          stage,
+          homeSrc: "/assets/home-constellation/stage-0" + stage + ".webp",
+        },
+      });
+      expect(item.assetHash).not.toEqual(
+        stale.reports[period].items[0].assetHash,
+      );
+    }
+    expect(
+      await syncReports("a", read, async () => {
+        throw Error("unexpected input read");
+      }),
+    ).toEqual(result);
+  },
+);
+it("closes inactive collections at year end and isolates independent cutoffs on a delayed read", async () => {
+  const input = correctedMonth(true, false);
+  input.boundary = "2027-02-01";
+  input.batch[1].source.days!.push(practice("2026-11-24"));
+  input.batch[2].source.days = [practice("2026-12-01", true, "whale")];
+  input.batch.push({
+    ...sealMeta,
+    period: "2027-01",
+    source: { owned: [], growthV2: {}, days: [practice("2027-01-01")] },
+  });
+  const { reports } = await readMemberArchive("a", async () => input);
+  expect(reports["2026-11"].items[0].art.stage).toBe(2);
+  expect(reports["2026"].items).toMatchObject([
+    { id: "deer", points: 7, art: { stage: 1 }, remaining: 1 },
+    { id: "whale", points: 1, remaining: 6 },
+  ]);
+  expect(reports["2027-01"].items[0]).toMatchObject({
+    id: "deer",
+    points: 3,
+    remaining: 10,
+  });
+});
+it("preserves the annual activity when December is empty and a closed day is removed", async () => {
+  const input = correctedMonth(true, false);
+  input.batch.pop();
+  input.batch[0].source.months = ["2026-11"];
+  input.batch[0].source.growthV2 = { "2026-11-30": null };
+  const { reports } = await readMemberArchive("a", async () => input);
+  expect(reports["2026"]).toMatchObject({
+    total: 6,
+    points: 6,
+    items: [{ remaining: 2 }],
+  });
+  expect(reports["2026-11"].items[0].remaining).toBe(1);
+});
+it("includes weekly practices from a newly populated closed day only in later growth", async () => {
+  const input = correctedMonth(false, false);
+  const date = "2026-11-24";
+  const habit = crypto.randomUUID(),
+    def = crypto.randomUUID(),
+    add = crypto.randomUUID();
+  const fact = {
+    habit,
+    day: date,
+    zone: "Asia/Seoul",
+    at: date + "T08:00:00Z",
+  };
+  const weeklyV1 = {
+    [def]: {
+      ...fact,
+      id: def,
+      seq: 1,
+      type: "define",
+      rule: { mode: "goal", n: 3, once: true },
+      settings: {
+        id: habit,
+        title: "운동",
+        timeGroup: "day",
+        icon: "⭐",
+        alarmEnabled: false,
+      },
+    },
+    [add]: {
+      ...fact,
+      id: add,
+      seq: 2,
+      type: "practice",
+      add: true,
+      remove: [],
+    },
+  };
+  for (const i of [0, 2])
+    input.batch[i].source.growthV2 = {
+      [date]: { date, data: { weeklyV1 }, entries: {} },
+    };
+  const { reports } = await readMemberArchive("a", async () => input);
+  expect(reports["2026-11"].points).toBe(5);
+  expect(reports["2026-12"].items[0].art.stage).toBe(2);
+  expect(reports["2026"]).toMatchObject({
+    points: 6,
+    total: 6,
+    items: [{ art: { stage: 2 } }],
+  });
+});
+it("rejects a correction targeting the current or a future month", async () => {
+  const input = correctedMonth(true, false);
+  input.batch[2].source.growthV2 = { "2026-12-01": null };
+  await expect(readMemberArchive("a", async () => input)).rejects.toThrow(
+    "recap_growth",
+  );
+});
+it("preserves guest activity and closes growth even if no original days remain", () => {
+  const state = guest();
+  const oldDate = "2026-11-30";
+  const original = practice(oldDate);
+  const key = entityKey("days", oldDate, oldDate);
+  const entry = entityKey("habit_entries", "h", oldDate);
+  state.entities = {
+    [key]: {
+      ...state.entities[entityKey("days", d, d)],
+      key,
+      day: oldDate,
+      id: oldDate,
+      data: original.data,
+    },
+    [entry]: {
+      ...state.entities[entityKey("habit_entries", "h", d)],
+      key: entry,
+      day: oldDate,
+    },
+  };
+  sealGuest(state, "2026-12-02");
+  state.entities = {};
+  sealGuest(state, "2027-01-02");
+  expect(state.recapV1!.reports["2026-11"].items[0].remaining).toBe(6);
+  expect(state.recapV1!.reports["2026"]).toMatchObject({
+    total: 1,
+    items: [{ remaining: 7 }],
+  });
+});

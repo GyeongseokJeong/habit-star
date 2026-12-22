@@ -112,16 +112,49 @@ from private.sync_controls where singleton;
 
 ### 결산 보관함 점검
 
-결산을 사용하는 빌드를 배포하기 전에 운영 프로젝트가 앱 설정과 같은지 대조한다. 아래 읽기 전용 결과 두 행의 모든 검사값이 참이어야 한다. 실패하면 [운영 이력](MIGRATION_HISTORY.md)과 누락 버전부터 확인한다. 실제 사용자 기록이나 세션 토큰을 로그에 남기지 않는다.
+결산을 사용하는 빌드를 배포하기 전에 운영 프로젝트가 앱 설정과 같은지 대조한다. 아래 읽기 전용 결과 세 행의 모든 검사값이 참이어야 한다. 실패하면 [운영 이력](MIGRATION_HISTORY.md)과 누락 버전부터 확인한다. 실제 사용자 기록이나 세션 토큰을 로그에 남기지 않는다.
 
 ```sql
 with expected(version, fn) as (values
   ('20261221090000', 'public.recap_seals_v1(text)'),
-  ('20261221091000', 'public.recap_reports_v1(text,date,jsonb)')
+  ('20261221091000', 'public.recap_reports_v1(text,date,jsonb)'),
+  ('20261222061304', 'public.recap_reports_v2(text,date,jsonb)')
 )
 select fn, exists(select from supabase_migrations.schema_migrations m where m.version=e.version) as migrated,
        to_regprocedure(fn) is not null as installed,
        has_function_privilege('authenticated', to_regprocedure(fn), 'execute') as member_allowed,
        not has_function_privilege('anon', to_regprocedure(fn), 'execute') as anon_blocked
 from expected e;
+```
+
+#### 마감 후 수정이 다음 결산에 미치는 영향 (#351)
+
+- 과거 결산의 실천·점수·원화는 그대로 둔다. 다음 달 결산은 계정 시간대 다음 달 2일 05시 마감 직전까지 서버에 반영된 해당 월 말일까지의 자료로 성장 단계를 계산한다. 이후 동기화된 변경은 다음 마감부터 반영한다. 1월 1일 실천은 전년 결산에서 제외한다.
+- 서버는 첫 읽기 또는 변경 전 기존 잠금 안에서 과거 월 원본과 당시 자료를 대조한다. 새 월과 연도에만 `source.growthV2`를 추가한다. 키는 원본과 달라진 기록일이며 값은 메모를 제외한 날짜별 교체 자료다. 삭제는 JSON null로 표시한다. 빈 객체는 차이가 없다는 뜻이다. 누적 패치를 이어 붙이지 않으므로 취소를 되돌린 경우도 독립적으로 재현된다. 마감 전후 자료를 모두 현재 기록에서 추정하지 않는다.
+- 앱은 소장 목록·날짜별 귀속·주간 이벤트·기존 점수 계산기를 재사용한다. 연간 통계와 시작 단계는 서버가 채택한 월별 결산으로 구성하고, 최종 단계·원화·남은 점수는 12월 실천이 없는 컬렉션까지 연말 자료로 계산한다. 새 구조가 없는 과거 입력·저장 결과는 소급 변경하지 않는다.
+- 적용 전 백업과 복구 검증, 격리 DB 테스트, 대상 프로젝트·버전·승인을 확인한다. 마감 전 신규 파일 `20261222061304_recap_growth_cutoff.sql` 한 건만 순차 적용하고 위 세 RPC를 점검한다. 원본·기존 확정본 일괄 갱신은 없다. 이전 DB에는 계속 V1을 사용하므로 앱 병합만으로 마감 오류가 해결되지 않는다.
+- 구버전 앱은 확정본을 읽을 수 있다. 새 입력의 첫 저장은 V2 앱만 가능하다. 구버전이 먼저 시도하면 `recap_upgrade_required`로 거절되며 최신 앱에서 재동기화해야 한다. 실패 시 원본·보관함·Outbox를 유지하고, V1 재저장이나 기존 마이그레이션 재실행 없이 새 확정을 보류해 전진 수정한다.
+- 운영 점검은 계정 식별자·날짜별 내용·제목·메모를 출력하지 않는다. 아래 조회는 마감 경계를 이동하지 않는다. 결산 RPC는 읽을 때에도 입력이 확정될 수 있어 진단용으로 호출하지 않는다.
+
+```sql
+select s.period, s.baseline, s.source ? 'growthV2' as v2,
+       count(*) as sealed, count(r.period) as materialized
+from private.recap_seals s left join private.recap_reports r using(user_id,period)
+group by 1,2,3 order by 1 desc;
+```
+
+다음 조회는 마이그레이션 적용 후 이전 원본과 현재 기록 간 차이가 있는 계정과 날짜 수만 집계한다. 매월 첫 마감에 과거 자료 대조가 추가되므로 긴 이력에서 지연과 입력 크기를 확인한다. 차이에는 제목 등도 포함되며 결과만으로 기존 결산 오류라고 판단할 수 없다. 이미 확정한 기간을 조사할 때는 해당 마감 시점의 자료를 별도로 확인한다.
+
+```sql
+with original as (
+  select s.user_id, (item->>'date')::date as d, item as payload
+  from private.recap_seals s cross join lateral jsonb_array_elements(s.source->'days') item
+  where length(s.period)=7
+), current_days as (
+  select c.user_id,x.* from private.recap_clock c
+  cross join lateral private.recap_days(c.user_id,date '0001-01-01',c.boundary) x
+)
+select count(distinct user_id) as accounts_with_differences, count(*) as differing_days
+from original o full join current_days a using(user_id,d)
+where o.payload is distinct from a.payload;
 ```
