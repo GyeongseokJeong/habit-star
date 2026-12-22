@@ -5,6 +5,8 @@ import {
   offerMode,
   retryDelay,
   shouldWelcome,
+  tourWindow,
+  tourDuration,
   updateFeatures,
   updateActionLabel,
   updateOfferKey,
@@ -68,5 +70,40 @@ describe("major update notices", () => {
     expect(shouldWelcome({ versionCode: 10, upgraded: false }, false)).toBe(false);
     expect(shouldWelcome({ versionCode: 11, upgraded: true }, true)).toBe(false);
     expect(shouldWelcome({ versionCode: 0, upgraded: false }, false)).toBe(false);
+  });
+});
+
+describe("10-day feature replay", () => {
+  const start = Date.parse("2026-12-22T12:00:00+09:00");
+  const play = { versionCode: 10, upgraded: true };
+  const active = { startedAt: start, seen: true };
+
+  it("starts at the first eligible launch and expires at exactly 240 hours across a year boundary", () => {
+    expect(tourWindow(play, null, start, false)).toEqual({ startedAt: start, seen: false });
+    const end = Date.parse("2027-01-01T12:00:00+09:00");
+    expect(end - start).toBe(tourDuration);
+    expect(tourWindow({ ...play, versionCode: 11 }, active, end - 1, false)).toEqual(active);
+    expect(tourWindow(play, active, end, false)).toBe(true);
+    expect(tourWindow(play, { ...active, seen: false }, end + 1, false)).toBe(true);
+  });
+
+  it("keeps fresh and legacy installs quiet even after a patch", () => {
+    const saved = tourWindow({ ...play, upgraded: false }, null, start, false);
+    expect(saved).toBe(true);
+    expect(tourWindow({ ...play, versionCode: 11 }, saved, start + 1, false)).toBe(true);
+    expect(tourWindow({ versionCode: 9, upgraded: true }, null, start, false)).toBeNull();
+  });
+
+  it("limits non-Play previews to explicit test packages", () => {
+    const local = { versionCode: 0, upgraded: false };
+    expect(tourWindow(local, null, start, false)).toBeNull();
+    expect(tourWindow(local, null, start, true)).toEqual(active);
+    expect(tourWindow(local, active, start + tourDuration, true)).toBe(true);
+  });
+
+  it("does not grant a new window on clock rollback or malformed saved data", () => {
+    for (const saved of [true, false, [], {}, "invalid", { ...active, startedAt: NaN }, active]) {
+      expect(tourWindow(play, saved, start - 1, false)).toBe(true);
+    }
   });
 });

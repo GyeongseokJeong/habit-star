@@ -1,10 +1,13 @@
 import { expect, test, type Page } from "@playwright/test";
 import { openHome } from "../e2e/fixtures/open-home";
+import { tourKey, tourDuration } from "../../lib/habits/native-app-update";
 import announcement from "../../public/android-update.json";
 
 async function setup(page: Page, mode = "offer", width = 390) {
   await page.setViewportSize({ width, height: width === 320 ? 640 : 825 });
-  await page.clock.setFixedTime(new Date("2026-12-22T12:00:00+09:00"));
+  const time = new Date("2026-12-22T12:00:00+09:00");
+  if (mode === "expiry") await page.clock.install({ time });
+  else await page.clock.setFixedTime(time);
   await page.route("**/android-update.json", (route) =>
     route.fulfill({
       json: mode === "mismatch" ? { ...announcement, versionCode: announcement.versionCode + 1 } : announcement,
@@ -32,8 +35,9 @@ async function setup(page: Page, mode = "offer", width = 390) {
       );
       if (mode === "upgrade" || mode === "offline")
         Object.defineProperty(navigator, "onLine", { get: () => false });
+      const upgraded = mode === "upgrade" || mode === "expiry";
       let status =
-        mode === "qa" ? "unavailable" : mode === "upgrade" ? "unknown" : mode === "fresh" ? "latest" : "available";
+        mode === "qa" ? "unavailable" : upgraded ? "unknown" : mode === "fresh" ? "latest" : "available";
       const events: Record<string, (data: unknown) => void> = {};
       const plugin = "ByeolharuAppUpdate";
       const header = (name: string, methods: string[]) => ({
@@ -64,8 +68,11 @@ async function setup(page: Page, mode = "offer", width = 390) {
             if (sessionStorage.getItem("restart") && method === "installation")
               return { versionCode: code, upgraded: true };
             if (sessionStorage.getItem("restart") && method === "check") return { status: "latest" };
-            if (method === "installation")
-              return { versionCode: mode === "offer" ? 9 : 10, upgraded: mode === "upgrade" || mode === "offer" };
+            if (method === "installation") {
+              if (mode === "qa") return { versionCode: 0, upgraded: false };
+              if (sessionStorage.getItem("patch")) return { versionCode: code + 1, upgraded: true };
+              return { versionCode: mode === "offer" ? 9 : code, upgraded: upgraded || mode === "offer" };
+            }
             if (method === "check") return { status, versionCode: code };
             if (method === "start" && options.versionCode === code) {
               if (mode === "cancel") return { status: "canceled", versionCode: code };
@@ -214,7 +221,61 @@ test("fresh Play installation has no welcome interruption", async ({ page }) => 
   await tap(page, "앱 설정");
   await expect(page.getByText("최신 버전이에요.")).toBeVisible();
   await expect(page.locator(".up-tour")).toHaveCount(0);
+  await expect(page.getByText("새로운 기능 다시 보기")).toHaveCount(0);
+  await page.evaluate(() => sessionStorage.setItem("patch", "1"));
+  await page.reload();
+  await settings(page);
+  await expect(page.getByText("새로운 기능 다시 보기")).toHaveCount(0);
 });
+
+async function settings(page: Page) {
+  await tap(page, "계정 및 데이터 관리");
+  await tap(page, "앱 설정");
+}
+
+test("skipping, replaying and patching keep the original deadline, including an offline resume", async ({ page }) => {
+  await setup(page, "upgrade");
+  await tap(page, "바로 시작하기");
+  await page.evaluate(() => sessionStorage.setItem("patch", "1"));
+  await page.clock.setFixedTime(new Date("2027-01-01T11:59:59+09:00"));
+  await page.reload();
+  await settings(page);
+  await tap(page, "새로운 기능 다시 보기");
+  await page.clock.setFixedTime(new Date("2027-01-01T12:00:00+09:00"));
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await expect(page.getByText("매일이 아니어도 괜찮아요")).toBeVisible();
+  await page.locator(".up-tour").getByRole("button", { name: "닫기", exact: true }).click();
+  await expect(page.getByText("새로운 기능 다시 보기")).toHaveCount(0);
+  await expect(page.locator(".app-update-settings")).toBeVisible();
+  await page.reload();
+  await settings(page);
+  await expect(page.getByText("새로운 기능 다시 보기")).toHaveCount(0);
+});
+
+test("settings expires without navigation and no new welcome after process restart", async ({ page }) => {
+  await setup(page, "expiry");
+  await expect(page.getByText("새로워진 별하루")).toBeVisible();
+  await page.reload();
+  await settings(page);
+  await expect(page.getByText("새로운 기능 다시 보기")).toBeVisible();
+  await page.clock.fastForward(tourDuration);
+  await expect(page.getByText("새로운 기능 다시 보기")).toHaveCount(0);
+  expect(await page.evaluate(key => localStorage.getItem(key), tourKey)).toBe("true");
+});
+
+test("a legacy seen flag or damaged preference cannot start a new ten-day window", async ({ page }) => {
+  await page.addInitScript(key => {
+    localStorage.setItem(key, sessionStorage.getItem("corrupt") ? "{broken" : "true");
+  }, tourKey);
+  await setup(page, "upgrade");
+  await settings(page);
+  await expect(page.getByText("새로운 기능 다시 보기")).toHaveCount(0);
+  await page.evaluate(() => sessionStorage.setItem("corrupt", "1"));
+  await page.reload();
+  await settings(page);
+  await expect(page.getByText("새로운 기능 다시 보기")).toHaveCount(0);
+});
+
 test("missing matching copy keeps the regular banner", async ({ page }) => {
   await setup(page, "mismatch");
   await expect(page.getByText("새 버전이 있어요.")).toBeVisible();
@@ -232,13 +293,21 @@ test("Play failure leaves an actionable retry without a blocking sheet", async (
   await expect(page.getByText("업데이트를 다시 확인해 주세요.")).toBeVisible();
   await expect(page.locator(".up-sheet")).toHaveCount(0);
 });
-test("QA may replay examples without a Play offer or install action", async ({ page }) => {
+test("only test packages get non-Play preview for ten days without a Play offer", async ({ page }) => {
   await setup(page, "qa");
   await tap(page, "계정 및 데이터 관리");
   await tap(page, "앱 설정");
   await expect(page.locator(".app-update-settings")).toHaveCount(0);
-  await tap(page, "새로운 기능 다시 보기");
-  await expect(page.getByText("매일이 아니어도 괜찮아요")).toBeVisible();
+  const info = await (await page.request.get("/build-info.json")).json();
+  if (info.variant === "debug" || info.applicationId === "app.byeolharu.android.qa") {
+    await tap(page, "새로운 기능 다시 보기");
+    await expect(page.getByText("매일이 아니어도 괜찮아요")).toBeVisible();
+    await page.locator(".up-tour").getByRole("button", { name: "닫기", exact: true }).click();
+    await page.clock.setFixedTime(new Date("2027-01-01T12:00:00+09:00"));
+    await page.reload();
+    await settings(page);
+  }
+  await expect(page.getByText("새로운 기능 다시 보기")).toHaveCount(0);
 });
 test("offline offer cannot interrupt a local check", async ({ page }) => {
   await setup(page, "offline");
