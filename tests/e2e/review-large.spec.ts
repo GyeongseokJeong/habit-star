@@ -1,3 +1,4 @@
+import { entities } from "./fixtures/guest-entities";
 import { test, expect, type Page } from "@playwright/test";
 import { openHome } from "./fixtures/open-home";
 test.use({ timezoneId: "Asia/Seoul" });
@@ -283,4 +284,40 @@ test("C-3 with reduced motion has no fade and reaches the weekly list below both
   await expect(heading).toBeInViewport({ratio:1});
   const bar = (await page.locator(".home-routine-bar").boundingBox())!;
   expect((await heading.boundingBox())!.y).toBeGreaterThanOrEqual(bar.y + bar.height);
+});
+
+test("60 habits retain records, filter, focus and scroll on repeated review trips", async ({ page }) => {
+  await loadHabits(page, 40, 20);
+  const morning = page.locator("#tab-morning");
+  const review = page.locator("#home-review");
+  const calendar = page.locator("#tab-matrix");
+  await morning.click();
+  await expect(page.locator(".routine-heading small")).toHaveText("40개 남음");
+  const before = await entities(page);
+  await page.evaluate(() => window.scrollTo(0, 1000));
+  await expect(page.locator(".byeolharu")).toHaveAttribute("data-header-away", "");
+  await expect.poll(async () => (await review.boundingBox())!.y).toBeCloseTo(0);
+  for (const destination of ["#cal-review", "#review-vault"]) {
+    await expect(review).toBeInViewport({ ratio: 1 });
+    // Locator.click scrolls by the sticky button's scroll-margin before dispatch.
+    // Hit the visible control directly to preserve the user's actual scroll position.
+    await review.evaluate(async el => {
+      await Promise.all(el.closest(".home-routine-bar")!.getAnimations().map(a => a.finished));
+    });
+    const box = (await review.boundingBox())!;
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(calendar).toHaveAttribute("aria-selected", "true");
+    await calendar.press(destination === "#cal-review" ? "ArrowRight" : "ArrowLeft");
+    const tab = page.locator(destination);
+    await expect(tab).toHaveAttribute("aria-selected", "true");
+    await expect(tab).toBeFocused();
+    await page.getByLabel("홈으로 돌아가기", { exact: true }).click();
+    await expect(morning).toHaveAttribute("aria-selected", "true");
+    await expect(review).toBeFocused();
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(1000);
+    await expect(page.locator(".routine-heading small")).toHaveText("40개 남음");
+    expect(await entities(page)).toEqual(before);
+  }
+  await review.click();
+  await expect(calendar).toHaveAttribute("aria-selected", "true");
 });
