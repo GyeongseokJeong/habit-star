@@ -743,3 +743,28 @@ it("retains archived limits in last week's history without offering confirmation
   expect(history.weekly).toHaveLength(2);
   expect(history.pending.size).toBe(0);
 });
+
+it("keeps an explicit limit zero separate from missing input, memo, credit and weekly confirmation", async () => {
+  const habit = crypto.randomUUID();
+  await make(habit, limit);
+  const current = async () => (await read()).week(habit, start, start)!;
+  const initial = await current();
+  const cmd = {
+    type: "edit", habit, day: start, rating: 0, count: 0, memo: "기록",
+    revision: initial.days[0]!.revision,
+  } as const;
+  await repo.weekly(cmd, start);
+  const memo = await current();
+  expect(memo.days[0]?.explicitZero).toBe(false);
+  const mark = { ...cmd, explicitZero: true, revision: memo.days[0]!.revision } as const;
+  await repo.weekly(mark, start);
+  const week = await current();
+  expect(week.days[0]).toMatchObject({ count: 0, explicitZero: true, memo: "기록" });
+  expect(week.proof).toBe(initial.proof);
+  expect((await read()).week(habit, start, next)?.status).toBe("pending");
+  await expect(repo.weekly(mark, start)).rejects.toThrow("weekly_stale");
+  const inc = add(habit);
+  await repo.weekly(inc, start);
+  await repo.weekly({type:"undo",habit, day:start,target:inc.id},start);
+  expect((await current()).days[0]?.explicitZero).toBe(false);
+});

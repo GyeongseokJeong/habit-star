@@ -6098,3 +6098,6 @@ html[data-byeolharu-theme="dark"] .byeolharu.light .closing-copy p { color: #e1d
   .byeolharu[data-home] > .site-header, .home-routine-bar { position: static; transform: none; }
   .byeolharu[data-home] { --home-top: 0px !important; --home-bar: 0px !important; }
 }
+
+.rv-sheet .rv-zero {width:100%;margin-top:8px;border:1px solid var(--control-border);background:var(--control-bg);border-radius:12px}
+.rv-sheet .rv-zero[aria-pressed=true] {background:var(--selection-bg);color:var(--selection-fg);font-weight:700}

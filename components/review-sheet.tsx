@@ -72,7 +72,11 @@ export function ReviewSheet({
     el.showModal();
     return () => el.close();
   }, []);
-  const changed = count !== initial.count || memo !== initial.memo;
+  const [zero, markZero] = useState(false);
+  const limit = week?.rule.mode === "limit";
+  const canMarkZero = limit && !count && !initial.row?.explicitZero && week?.status !== "confirmed";
+  const explicitZero = canMarkZero && (zero || initial.count > 0);
+  const changed = explicitZero || count !== initial.count || memo !== initial.memo;
   function cancel() {
     if (
       !lock.current &&
@@ -88,6 +92,7 @@ export function ReviewSheet({
         day,
         habit: item.id,
         revision: initial.row.revision,
+        ...(explicitZero && { explicitZero: true }),
         count,
         rating,
         memo,
@@ -172,7 +177,7 @@ export function ReviewSheet({
         >
           <Minus size={18} />
         </button>
-        <strong>{week ? count + "회" : count ? "완료" : "미완료"}</strong>
+        <strong>{canMarkZero && !explicitZero ? "미입력" : week ? count + "회" : count ? "완료" : "미완료"}</strong>
         <button
           aria-label="기록 늘리기"
           disabled={saving || !canAdd}
@@ -181,6 +186,12 @@ export function ReviewSheet({
           <Plus size={18} />
         </button>
       </div>
+      {canMarkZero && initial.count === 0 && (
+        <button type="button" className="rv-zero" disabled={saving} aria-pressed={zero}
+          onClick={() => markZero(!zero)}>
+          {zero ? "✓ " : ""}이날 발생 없음 (0회)
+        </button>
+      )}
       {week?.rule.mode === "limit" && (
         <p>
           {limitActivity(item.title) || item.title} 기록 · {revised}
