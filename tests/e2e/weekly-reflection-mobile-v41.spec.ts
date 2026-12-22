@@ -93,6 +93,17 @@ for (const width of [320, 390, 430]) {
       const row = page.locator("button.rv-row").first();
       await expect(row).toContainText("0%");
       await expect(page.locator(".rv-graph .rv-track")).toHaveCount(7);
+      const centers = (selector: string) => page.locator(selector).evaluateAll(nodes =>
+        nodes.map(node => {
+          const box = node.getBoundingClientRect();
+          return box.x + box.width / 2;
+        }),
+      );
+      const days = await centers(".rv-graph .rv-track");
+      const marks = await centers("button.rv-row .rv-dot");
+      expect(marks).toHaveLength(7);
+      days.forEach((x, i) => expect(Math.abs(x - marks[i])).toBeLessThan(1));
+      await expect(page.locator(".rv-key")).toHaveCSS("font-size", "13px");
       expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(44);
       await page.locator(".rv-graph button").nth(1).click();
       await row.click();

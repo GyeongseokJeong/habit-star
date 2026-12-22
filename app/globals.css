@@ -5881,21 +5881,20 @@ html[data-byeolharu-theme="dark"] .byeolharu.light .closing-copy p { color: #e1d
 .rv-label>button:first-of-type,.rv-label>b,.rv-credit b{margin-left:auto}
 .rv-label button,.rv-link,.rv-week button small,.rv-chip{color:var(--home-link);font-size:13px;font-weight:650}
 .rv-link{justify-content:center;width:100%;margin:4px 0}
-.rv-row{display:grid;align-items:center;grid-template-columns:minmax(0,1fr) 46% 17%;width:100%;padding:7px 0;min-height:60px!important;gap:0;font-variant-numeric:tabular-nums}
+.rv-row{display:grid;align-items:center;grid-template-columns:minmax(0,1fr) 45% 21%;width:100%;padding:7px 0;min-height:60px!important;gap:0;font-variant-numeric:tabular-nums}
 .rv-row+.rv-row{border-top:1px solid var(--line)}
-.rv-row>:last-child{text-align:right;font-size:13px;white-space:nowrap}
-.rv-row.rv-week{grid-template-columns:minmax(0,1fr) 45% 21%}
+.rv-row>:last-child{text-align:right;font-size:14px;font-weight:700;white-space:nowrap}
 .rv-name{text-align:left;white-space:normal;gap:4px;overflow-wrap:anywhere;line-height:1.4;min-width:0}
-.rv-name b{font-size:13px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.rv-name b{font-size:14px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .rv-name>span{font-size:17px}
 .rv .rv-name small{color:var(--muted);font-weight:400}
-.rv-row small{display:block;font-size:11px;letter-spacing:-.04em}
+.rv-row small{display:block;font-size:12px;letter-spacing:-.025em}
 .rv-cells{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));align-items:center;justify-items:center}
 .rv-week .rv-cells{grid-template-columns:repeat(4,minmax(0,1fr))}
 .rv-cells button{width:100%;display:grid;place-items:center;gap:4px;padding:4px 0}
 .rv-graph{padding:10px 0}
 .rv-graph .rv-cells{touch-action:pan-y;user-select:none}
-.rv-graph strong{font-size:19px}
+.rv-graph .rv-cells small{font-size:clamp(12px, .8125rem, 14px);color:var(--body);line-height:1.4;font-variant-numeric:tabular-nums}
 .rv-track{height:48px;display:flex;width:11px;background:var(--control-bg);border-radius:8px;align-items:end}
 .rv-track i{width:100%;background:linear-gradient(#ffe0a0,#b87e35);border-radius:inherit}
 .rv-cells [aria-pressed=true],.rv-bars [aria-pressed=true],.rv-days [aria-pressed=true]{outline:1px solid var(--home-link);background:var(--control-bg);border-radius:10px}
@@ -5907,7 +5906,7 @@ html[data-byeolharu-theme="dark"] .byeolharu.light .closing-copy p { color: #e1d
 .rv-dot.empty{color:var(--muted);opacity:.5;border-style:solid}
 .rv-dot[data-selected=true]{outline:1px solid var(--home-link);outline-offset:3px}
 .rv-dates{min-height:34px!important}
-.rv-key{justify-content:center;gap:5px;flex-wrap:wrap;margin-bottom:18px}
+.rv-key{justify-content:center;gap:6px 12px;flex-wrap:wrap;margin-bottom:18px;color:var(--body);font-size:13px}
 .rv-filters{overflow:auto;margin-bottom:8px}
 .rv-filters button{white-space:nowrap;min-width:max-content;padding:0 10px;border-radius:12px}
 .rv-filters [aria-pressed=true],.rv-actions button:last-child{background:var(--selection-bg);color:var(--selection-fg)}
@@ -5927,34 +5926,35 @@ html[data-byeolharu-theme="dark"] .byeolharu.light .closing-copy p { color: #e1d
 .rv-credit b{color:var(--ink)}
 .rv-actions button{flex:1;font-weight:700;margin-top:20px;min-height:48px}
 @media(max-width:370px){
-.rv-panel{padding-inline:7px}.rv-label h2{font-size:15px}.rv-label button,.rv-label small,.rv-row>:last-child{font-size:11px}
-.rv-graph strong{font-size:16px!important}.rv-row small,.rv-week button small{font-size:10px}
-.rv-name b{font-size:12px}.rv-days{gap:2px}.rv-days small{font-size:9px}
+.rv-panel{padding-inline:7px}.rv-label h2{font-size:15px}.rv-label button,.rv-label small,.rv-row>:last-child{font-size:12px}
+.rv-row small,.rv-week button small{font-size:11px}
+.rv-name b{font-size:13px}.rv-days{gap:2px}.rv-days small{font-size:9px}
 .rv-name>span{font-size:14px}.rv-dot{width:9px;height:9px}.rv-track{width:9px}
 }
 
 .byeolharu.reflection-layout > .main-container { width:100%; min-width:0 }
 .home-top {display:block;margin:16px auto;min-height:44px;color:var(--home-link)}
 #weekly-habits,#daily-habits {scroll-margin-top:80px}
-.rv-period {display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;margin:12px 0}
+.rv-period {display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;margin:0 0 4px;min-height:44px}
 .rv-period button,.rv-filters button,.rv .rv-link {min-width:44px;min-height:44px;display:inline-grid;place-items:center;color:var(--home-link)}
-.rv-period small {color:var(--muted)}
+.rv-period small {color:var(--body);font-size:13px}
 .rv-row.rv-graph>strong:last-child{font-size:clamp(20px,6vw,26px)!important;letter-spacing:-.06em}
-.rv-row.rv-graph{grid-template-columns:minmax(0,1fr) 45% 21%}
-.rv-graph button:disabled{opacity:.45}
+.rv-graph button:disabled{opacity:1}
+.rv-graph button:disabled .rv-track{opacity:.45}
+.rv-graph button:disabled small{color:var(--muted)}
 .rv-dot.future {height:2px;width:8px;background:var(--muted);opacity:.5}
 .rv-panel.rv-full {overflow:visible}
 .rv-full .rv-graph .rv-cells small{display:none}
 .rv-sticky{position:sticky;top:0;background:var(--surface);z-index:2;min-height:44px!important;text-align:center}
 .rv-progress+.rv-progress {border-top:1px solid var(--line)}
 .rv-progress .rv-name{width:100%;display:flex;align-items:center;gap:8px;padding:12px 0;min-height:64px}
-.rv-progress strong {margin-left:auto;text-align:right;white-space:nowrap;font-size:14px;color:var(--accent)}
+.rv-progress strong {margin-left:auto;text-align:right;white-space:nowrap;font-size:15px;color:var(--accent)}
 .rv .rv-filters {display:flex;gap:4px;flex-wrap:wrap;margin:10px 0}
 .rv-filters button:last-child{margin-left:auto}
 .rv-graph b{font-size:13px;word-break:keep-all}
 .rv-progress .rv-name small{display:block;margin-top:3px;font-size:12px}
 .rv-key span{white-space:nowrap;display:inline-flex;align-items:center;gap:4px}
-.rv-key {column-gap:10px}
+.rv-progress .rv-name strong small{color:var(--body);font-size:13px;font-weight:500}
 .rec-difference{font-size:13px;line-height:1.6;color:var(--muted);margin:12px 0}
 
 /* HOME V5 · the artwork link stretches behind two independent actions. */
