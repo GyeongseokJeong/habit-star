@@ -5,6 +5,8 @@ insert into auth.users(id,email,email_confirmed_at) values
 insert into public.profiles values ('f1000000-0000-4000-8000-000000000091','UTC',1),
  ('f1000000-0000-4000-8000-000000000092','UTC',1);
 insert into private.recap_seals values('f1000000-0000-4000-8000-000000000091','2020-12','UTC',now(),false,'{}');
+-- Keep this fixture a legacy pair: the V1 writer is only for pre-upgrade seals.
+insert into private.recap_seals values('f1000000-0000-4000-8000-000000000091','2020','UTC',now(),false,'{"months":["2020-12"]}');
 set local role authenticated;
 select set_config('request.jwt.claim.sub','f1000000-0000-4000-8000-000000000091',true);
 do $$
