@@ -108,3 +108,19 @@ body:has(.rec-zoom[open]){overflow:hidden}
 .rec-page .rec-highlight:first-child{border:0;padding-top:0;margin-top:0}
 .rec-page .rec-highlight strong{white-space:nowrap;font-size:13px}
 .rec-page .cal-recap input{display:block;width:100%;margin:10px 0}
+
+/* M1.1 · the top-layer dialog owns scrolling while open. */
+html:has(.rec-sheet[open]),body:has(.rec-sheet[open]){overflow:hidden;overscroll-behavior:none}
+.rec-sheet{position:fixed;inset:auto 0 0;margin:0 auto;padding:0;width:min(100%,522px);max-width:100%;max-height:none;border:0;border-radius:22px 22px 0 0;background:var(--surface);color:var(--ink);overflow:hidden}
+.rec-sheet::backdrop{background:rgb(5 9 23 / 60%)}
+.rec-sheet-panel{display:flex;flex-direction:column;max-height:88vh;max-height:88dvh;padding:0 clamp(14px,5vw,22px) max(12px,env(safe-area-inset-bottom));box-shadow:inset 0 1px var(--line)}
+.rec-grip{flex:none;display:grid;place-items:center;touch-action:none;height:24px;margin-inline:-10px;cursor:grab}
+.rec-grip::before{content:"";width:38px;height:4px;border-radius:4px;background:var(--muted);opacity:.55}
+.rec-sheet .modal-top{gap:7px;flex:none;justify-content:flex-start}
+.rec-sheet .modal-top>svg{color:var(--gold,#deb875);flex:none}
+.rec-sheet .modal-top h2{font-size:1.0625rem;line-height:1.4;font-weight:700;overflow-wrap:anywhere}
+.rec-sheet .modal-top button{margin-left:auto;margin-right:-8px;display:grid;place-items:center;width:44px;height:44px;flex:none;color:inherit}
+.rec-sheet :focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-radius:10px}
+.rec-help{overflow:auto;overscroll-behavior:contain;font-size:.9375rem;line-height:1.65;padding:6px 0 12px;word-break:keep-all;overflow-wrap:anywhere}
+.rec-help p{margin:0}
+.rec-help p+p{margin-top:6px;color:var(--muted);font-size:.875rem}

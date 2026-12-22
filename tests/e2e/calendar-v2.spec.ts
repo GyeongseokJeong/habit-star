@@ -604,9 +604,20 @@ for(const annual of [true,false]){
   for(const year of [annual,!annual]){
    await page.locator(".vault-tabs button").nth(Number(year)).click();
    await page.locator(year?"#rec-2026":"#rec-2026-12").click();
-   await page.getByLabel("결산 확정 기준").click();
-   await expect(page.locator(".rec-basis")).toContainText("확정 당시");
-   await page.getByLabel("결산 확정 기준").click();
+   const help = page.getByRole("button", { name: "결산 도움말" });
+   const hero = page.locator(".rec-hero");
+   const before = await hero.boundingBox();
+   await help.click();
+   const sheet = page.getByRole("dialog", {name: year ? "연간 결산 안내" : "월간 결산 안내"});
+   await expect(sheet).toContainText("처음 보관한 기록을 기준으로 만든 결산이에요.");
+   await expect(sheet).toContainText("이후 변경된 기록은 달력에서 확인할 수 있어요.");
+   await expect(sheet).not.toContainText("Asia/Seoul");
+   expect(await hero.boundingBox()).toEqual(before);
+   await expect(sheet.getByRole("button", {name:"닫기"})).toBeFocused();
+   if (year) await page.keyboard.press("Escape");
+   else await sheet.locator(".modal-top button:last-child").click();
+   await expect(sheet).toHaveCount(0);
+   await expect(help).toBeFocused();
    await page.locator("#rec-back").click();
    await expect(page.locator(".vault-tabs i")).toHaveCount(year===annual?1:0);
   }

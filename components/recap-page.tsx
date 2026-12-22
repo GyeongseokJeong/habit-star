@@ -8,7 +8,8 @@ import {
   Sparkles,
   Info,
 } from "lucide-react";
-import { closesOn, type Archive, type Report } from "@/lib/habits/sealed-recap";
+import { RecapSheet } from "./recap-sheet";
+import type { Archive, Report } from "@/lib/habits/sealed-recap";
 import type { CalendarExport } from "./calendar-share";
 import type { RecapCache } from "./use-recap-card";
 import { CalendarShare } from "./calendar-share";
@@ -185,7 +186,7 @@ export function RecapPage({
   onOpen,
   onBack,
 }: Props) {
-  const [info, toggle] = useState(false);
+  const [info, setInfo] = useState<HTMLButtonElement | null>(null);
   const [expanded, setExpanded] = useState(false);
   const [query, search] = useState("");
   const [preview, setPreview] = useState(false);
@@ -242,7 +243,7 @@ export function RecapPage({
   };
   const back = () => {
     if (info) {
-      toggle(false);
+      setInfo(null);
       return;
     }
     if (preview) {
@@ -275,35 +276,20 @@ export function RecapPage({
         {!preview && (
           <button
             className="rec-info"
-            aria-label="결산 확정 기준"
-            aria-expanded={info}
-            onClick={() => toggle(!info)}
+            aria-label="결산 도움말"
+            aria-haspopup="dialog"
+            onClick={(e) => setInfo(e.currentTarget)}
           >
             <Info size={19} />
           </button>
         )}
       </header>
       {info && (
-        <section className="rec-box rec-basis">
-          <h3>
-            {report.baseline
-              ? "기존 기록을 옮긴 결산"
-              : closesOn(period).replaceAll("-", ".") + " 확정"}
-          </h3>
-          <p>
-            {report.baseline
-              ? "처음 보관할 때 남아 있던 기록을 기준으로 만들었어요."
-              : "월간은 다음 달 2일, 연간은 다음 해 1월 2일 오전 5시에 확정돼요."}
-          </p>
-          <p>
-            확정 당시의 통계와 성장 원화, 습관을 보관해요. 뒤늦게 동기화된
-            기록은 달력에서 확인할 수 있어요.
-          </p>
-          <small>
-            {scope === "guest" ? "이 기기에 보관" : "계정에 보관"} ·{" "}
-            {report.zone}
-          </small>
-        </section>
+        <RecapSheet
+          report={report}
+          trigger={info}
+          close={() => setInfo(null)}
+        />
       )}
       {!total && !points ? (
         <p>이 기간에는 실천 기록이 없어요.</p>
