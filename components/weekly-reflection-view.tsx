@@ -636,12 +636,13 @@ export function HomeInsight({
   item,
   children,
   ...data
-}: HomeHistory & { item: Item; children: ReactNode }) {
+}: HomeHistory & { item: Item & Habit; children: ReactNode }) {
   const [editing, edit] = useState(false);
   return (
     <Inspection
       {...data}
       item={item}
+      habits={[item]}
       startDay={data.context.today}
       editing={editing}
       edit={edit}

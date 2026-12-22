@@ -15,9 +15,11 @@ async function createHabit(page: import("@playwright/test").Page, title: string)
 
 test("C3 detail keeps its original layout and avoids duplicate memo keywords", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.clock.setFixedTime(new Date("2026-12-21T12:00:00+09:00"));
   await createHabit(page, "C3 메모 확인");
   await page.locator(".habit-card").filter({ hasText: "C3 메모 확인" }).locator(".card-content").click();
   const dialog = page.getByRole("dialog", { name: "오늘의 실천 기록" });
+  await expect(dialog.locator(".hd-metric")).toContainText("0 / 7일");
   const save = dialog.getByRole("button", { name: "실천 완료" });
   await expect(save).toBeEnabled();
   await expect(dialog.getByRole("button", { name: "오늘 실천 기록 취소" })).toHaveCount(0);
@@ -37,6 +39,7 @@ test("C3 detail keeps its original layout and avoids duplicate memo keywords", a
   await page.locator(".normal-done-toggle").click();
   await page.locator(".normal-completed-list .habit-card").filter({ hasText: "C3 메모 확인" }).locator(".card-content").click();
   const reopened = page.getByRole("dialog", { name: "오늘의 실천 기록" });
+  await expect(reopened.locator(".hd-metric")).toContainText("1 / 7일");
   await expect(reopened.getByRole("button", { name: "오늘 실천 기록 취소" })).toBeVisible();
   await expect(reopened.getByPlaceholder("오늘의 느낌을 가볍게 남겨보세요.")).toHaveValue("내가 쓴 뿌듯함의 기록");
   await reopened.getByRole("button", { name: "오늘 실천 기록 취소" }).click();
