@@ -127,7 +127,7 @@ test("announce card preparation and completion outside the busy preview", async 
 });
 
 async function backDispatcher() {
-  // Run the actual WebView dispatcher against the rendered dialog.
+  // Run the actual WebView dispatcher against the rendered app.
   const java = await readFile("mobile/native/MainActivity.java.template", "utf8");
   const constant = java.match(/HANDLE_IN_APP_BACK_JS\s*=\s*([\s\S]*?);\s*\n/);
   if (!constant) throw Error("Missing Android back dispatcher");
@@ -136,6 +136,29 @@ async function backDispatcher() {
     .map((part) => JSON.parse(part.trim()))
     .join("");
 }
+test("Android Back returns from recap to archive, then exits to the original home tab", async ({
+  page,
+}) => {
+  const dispatch = await backDispatcher();
+  await seed(page, 390, "2027-01-02T05:05:00+09:00");
+  await page.getByRole("button", { name: "홈으로 돌아가기" }).click();
+  const morning = page.locator("#tab-morning");
+  await morning.click();
+  const home = page.locator("#home-review");
+  for (const annual of [false, true]) {
+    await home.click();
+    await vault(page, annual);
+    const row = page.locator(annual ? "#rec-2026" : "#rec-2026-12");
+    await row.click();
+    await expect(page.locator(".rec-hero")).toBeVisible();
+    expect(await page.evaluate(dispatch)).toBe("handled");
+    await expect(row).toBeFocused();
+    expect(await page.evaluate(dispatch)).toBe("handled");
+    await expect(home).toBeFocused();
+    await expect(morning).toHaveAttribute("aria-selected", "true");
+  }
+});
+
 test("Android Back dismisses only the enlarged recap and restores the preview", async ({
   page,
 }) => {
@@ -662,6 +685,8 @@ test("empty archive explains the next record boundary without offering open peri
     "올해의 실천 기록은",
   );
   await expect(page.locator(".vault-record")).toHaveCount(0);
+  expect(await page.evaluate(await backDispatcher())).toBe("handled");
+  await expect(page.locator("#home-review")).toBeFocused();
 });
 
 test("small light preview saves offline and enlarged archive rows fit both tabs", async ({

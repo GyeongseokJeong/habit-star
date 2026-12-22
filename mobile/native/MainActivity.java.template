@@ -46,6 +46,7 @@ public class MainActivity extends BridgeActivity {
     // Return a typed result so native exit confirmation is never mistaken for
     // an in-app transition. Do not mutate history or clear local records.
     // Priority: modal > reflection/timeline > recap > active tab > WebView history > root.
+    // #rec-back is in the sibling review header for the archive, inside the page for details.
     private static final String HANDLE_IN_APP_BACK_JS =
         "(function(){" +
         "if(!window.__byeolharuBackClickGuard){" +
@@ -72,7 +73,7 @@ public class MainActivity extends BridgeActivity {
         "var timelineBack=timeline&&timeline.querySelector('#habit-timeline-back');" +
         "if(timeline){if(timelineBack){timelineBack.click();}return 'handled';}" +
         "var recap=document.querySelector('.byeolharu .rec-page');" +
-        "var recapBack=recap&&recap.querySelector('#rec-back');" +
+        "var recapBack=recap&&document.getElementById('rec-back');" +
         "if(recap){if(recapBack){recapBack.click();}return 'handled';}" +
         "var selected=document.querySelector('[role=tab][aria-selected=true]');" +
         "var all=document.getElementById('tab-all');" +
