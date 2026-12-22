@@ -481,7 +481,11 @@ export function HabitDetail({
           </button>
         )}
         {weeks > 1 && (
-          <button ref={opener} onClick={() => open(true)} aria-haspopup="dialog">
+          <button
+            ref={opener}
+            onClick={() => open(true)}
+            aria-haspopup="dialog"
+          >
             <History size={16} />
             최근 {weeks}주<ChevronUp size={14} />
           </button>
@@ -499,7 +503,12 @@ export function HabitDetail({
           current={current}
           selected={start}
           first={first}
-          close={() => {open(false); requestAnimationFrame(() => opener.current?.focus({preventScroll:true}));}}
+          close={() => {
+            open(false);
+            requestAnimationFrame(() =>
+              opener.current?.focus({ preventScroll: true }),
+            );
+          }}
           jump={jump}
         />
       )}

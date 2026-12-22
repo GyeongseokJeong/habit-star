@@ -87,3 +87,9 @@
  .hd-week>b{text-align:right}
  .hd-week>svg{grid-area:1/3/3/4}
 }
+.hd .hd-title,.hd .rv-item small{word-break:keep-all;overflow-wrap:anywhere}
+.hd .rv-item small{display:block;text-wrap:balance}
+.hd .hd-panel .hd-deadline{font-weight:500}
+.hd .rv-days button:disabled{opacity:1;color:var(--muted);background:var(--soft)}
+.hd .rv-days button:disabled small{color:inherit}
+.hd .hd-message strong{letter-spacing:-.035em}

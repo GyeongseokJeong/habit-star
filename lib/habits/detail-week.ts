@@ -49,7 +49,9 @@ export function describeWeek(
       : !current
         ? done === target
           ? "모두 실천했어요"
-          : done + "일 실천했어요"
+          : done
+            ? done + "일 실천했어요"
+            : "실천 기록이 없어요"
         : now == null
           ? "오늘은 쉬는 날이에요"
           : now
@@ -107,7 +109,9 @@ export function describeWeek(
             : exempt
               ? "첫 주는 기록만 남겨요"
               : !current
-                ? count + "회 실천했어요"
+                ? count
+                  ? count + "회 실천했어요"
+                  : "실천 기록이 없어요"
                 : !count
                   ? "첫 실천을 시작해요"
                   : -extra + "회 남았어요",
@@ -131,7 +135,14 @@ export function describeWeek(
         ? d.count
         : ("unknown" as const),
   );
-  const missing = !count && !cells.includes(0);
+  // One recorded zero is not proof of the other six days. Only a whole-week
+  // confirmation can resolve an expired/pending zero total.
+  const missing =
+    !count &&
+    (status === "pending" ||
+      status === "unconfirmed" ||
+      cells.includes("unknown") ||
+      !cells.includes(0));
   const state =
     status === "over"
       ? "초과"

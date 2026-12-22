@@ -1,7 +1,13 @@
 import { HabitDetail } from "./habit-detail";
 import { TIME_GROUP_LABELS } from "@/lib/habits/time-tab";
 import { useState, useEffect, useMemo, useRef, type ReactNode } from "react";
-import { ArrowLeft, ChevronLeft, ChevronRight, Pin, RotateCcw } from "lucide-react";
+import {
+  ArrowLeft,
+  ChevronLeft,
+  ChevronRight,
+  Pin,
+  RotateCcw,
+} from "lucide-react";
 import {
   dailyCells,
   dailyRange,
@@ -725,8 +731,7 @@ function Inspection({
       {day === today && inline}
       {week?.partial && week.phase === "open" && (
         <p>
-          첫 주는 기록만 남겨요. {shortDate(shift(start, 7))}(월) 오전 5시부터
-          평가해요.
+          주간 평가는 {shortDate(shift(start, 7))}(월) 오전 5시부터 시작해요.
         </p>
       )}
 

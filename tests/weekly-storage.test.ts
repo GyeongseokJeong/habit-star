@@ -490,6 +490,8 @@ it("keeps legacy over-target counts on memo edits and never caps limit events", 
     revision: (await read()).daily(habit, start)!.revision,
   }, start);
   await edit(4);
+  expect(describeWeek({book: await read(), item: {...settings(habit),weekly:true},history:{},today:start},start))
+    .toMatchObject({count:4,target:3,status:"초과 달성",message:"목표보다 1회 더 했어요"});
   expect((await read()).daily(habit, start)).toMatchObject({ count: 4, memo: "기존 기록" });
   await expect(edit(5)).rejects.toThrow("weekly_goal_reached");
   await edit(2);
@@ -762,6 +764,8 @@ it("keeps an explicit limit zero separate from missing input, memo, credit and w
   const week = await current();
   expect(week.days[0]).toMatchObject({ count: 0, explicitZero: true, memo: "기록" });
   expect(week.proof).toBe(initial.proof);
+  const restored = new WeeklyBook(parseRestorableState(await repo.exportBackup(),repo.scope));
+  expect(restored.daily(habit,start)).toMatchObject({count:0,explicitZero:true,memo:"기록"});
   expect((await read()).week(habit, start, next)?.status).toBe("pending");
   await expect(repo.weekly(mark, start)).rejects.toThrow("weekly_stale");
   const inc = add(habit);
