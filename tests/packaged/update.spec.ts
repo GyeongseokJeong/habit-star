@@ -142,7 +142,11 @@ for (const width of [320, 390]) {
     await tap(page, "요일 지정");
     await tap(page, "직접 선택");
     await tap(page, "수요일");
-    await expect(page.locator(".up-tour>section")).toHaveJSProperty("scrollLeft", 0);
+    const weekdays = page.locator(".up-tour .repeat-weekdays button");
+    await expect(weekdays).toHaveCount(7);
+    const sizes = await weekdays.evaluateAll(buttons => buttons.map(button => button.getBoundingClientRect().toJSON()));
+    expect(sizes.every(r => r.top === sizes[0].top && r.width >= 44 && r.height >= 44 && r.left >= 0 && r.right <= width)).toBe(true);
+    await page.screenshot({ animations: "disabled", path: test.info().outputPath("daily.png") });
     expect(await page.locator(".up-tour>section").evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
     await tap(page, "주간 제한");
     await tap(page, "횟수 늘리기");
@@ -241,4 +245,55 @@ test("offline offer cannot interrupt a local check", async ({ page }) => {
   await tap(page, "물 마시기 실천하기");
   await expect(page.locator(".normal-done-toggle")).toBeVisible();
   await expect(page.locator(".up-sheet")).toHaveCount(0);
+});
+
+test("tour gestures stay scoped and examples leave the guest store and recap flags unchanged", async ({ page }) => {
+  await setup(page, "upgrade", 320);
+  await tap(page, "새로운 기능 살펴보기");
+  const snapshot = () => page.evaluate(async () => {
+    const guest = await new Promise((resolve, reject) => {
+      const request = indexedDB.open("byeolharu-v2");
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => {
+        const db = request.result;
+        const read = db.transaction("scopes").objectStore("scopes").get("guest");
+        read.onsuccess = () => resolve(read.result);
+        read.onerror = () => reject(read.error);
+        db.close();
+      };
+    });
+    const flags = Object.keys(localStorage).filter(k => k.startsWith("byeolharu_recap_")).sort()
+      .map(k => [k, localStorage.getItem(k)]);
+    return { guest, flags };
+  });
+  const before = await snapshot();
+  expect(before.guest).toBeTruthy();
+  const tour = page.locator(".up-tour");
+  const fits = async () => expect(await tour.locator(":scope > section").evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await page.evaluate(() => document.documentElement.style.fontSize = "130%");
+  await tap(page, "주간 제한");
+  await tour.getByLabel("홈 위젯에 이 제한 습관 표시").check();
+  await fits();
+  await tap(page, "다음");
+  await fits();
+  await tour.locator(".hd-swipe").evaluate(el => {
+    const touch = (clientX: number) => new Touch({ identifier: 1, target: el, clientX, clientY: 120 });
+    el.dispatchEvent(new TouchEvent("touchstart", { bubbles: true, touches: [touch(80)] }));
+    el.dispatchEvent(new TouchEvent("touchend", { bubbles: true, changedTouches: [touch(200)] }));
+  });
+  await expect(tour.locator(".rv-period")).toContainText("지난주");
+  await tap(page, "최근 4주");
+  await page.keyboard.press("Escape");
+  await expect(tour.locator(".hd-actions button")).toBeFocused();
+  await tap(page, "다음");
+  await tap(page, "연간 결산");
+  await fits();
+  await tap(page, "결산 카드 만들기");
+  await tap(page, "결산 카드 확대 보기");
+  await page.evaluate(() => document.querySelector<HTMLButtonElement>("dialog[open] [data-update-back]")!.click());
+  await expect(tour.locator(".rec-zoom")).toHaveCount(0);
+  await tap(page, "확인");
+  await tap(page, "홈으로 가기");
+  await expect(tour).toHaveCount(0);
+  expect(await snapshot()).toEqual(before);
 });

@@ -45,7 +45,10 @@
 .up-box{border-radius:19px;padding:16px;background:var(--surface);border:1px solid var(--line);margin-bottom:10px}
 .up-choices{border-radius:14px;padding:4px;gap:4px;background:var(--control-bg);margin-bottom:14px}
 .up-box .up-row{margin-bottom:14px}
-.up-tour .up-box .repeat-weekdays{grid-template-columns:repeat(auto-fit,minmax(44px,1fr))}
+/* Give the real weekday picker the same width as the editor sheet,
+   including its seven 44px targets on a 320px display. */
+.up-tour>section:has(.habit-editor-repeat){margin-inline:-20px;padding-inline:20px}
+.up-tour .up-box:has(.habit-editor-repeat){margin-inline:calc((100% - min(100vw,390px))/2);padding-inline:16px}
 .up-box .wh-mode legend{font-weight:650;font-size:14px;margin-bottom:8px}
 .up-choices button{flex:1;border-radius:11px;font-weight:600;color:var(--body)}
 .up-choices button[aria-pressed=true]{background:var(--selection-bg);color:var(--selection-fg)}
@@ -58,6 +61,7 @@
 @media(max-height:705px),(max-width:360px){
   .byeolharu :is(.up-sheet,.up-tour){padding-inline:15px;padding-bottom:12px}
   .up-tour>section{padding-block:6px}
+  .up-tour>section:has(.habit-editor-repeat){margin-inline:-15px;padding-inline:15px}
   .up-tour>section>h2{margin:5px 0;font-size:21px}
   .up-tour>section>p{font-size:15px;line-height:1.48;margin-bottom:10px}
   .up-box{padding:12px}
