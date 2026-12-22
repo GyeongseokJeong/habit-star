@@ -24,7 +24,7 @@ type Definition = {
   next?: { from: string; rule: Rule | null };
   archived?: boolean;
 };
-type Practice = { type: "practice"; add: boolean; remove: string[]; rating?: number; memo?: string };
+type Practice = { type: "practice"; add: boolean; remove: string[]; explicitZero?: true; rating?: number; memo?: string };
 type Evidence = { type: "confirm"; proof: string };
 export type Fact = (Definition | Practice | Evidence) & {
   id: string;
@@ -45,6 +45,7 @@ export type WeeklyCommand =
       habit: string;
       day: string;
       count: number;
+      explicitZero?: true;
       rating: number;
       memo: string;
       revision: string;
@@ -110,6 +111,8 @@ export function validFacts(value: unknown, day: string): value is Record<string,
       typeof fact.add === "boolean" &&
       Array.isArray(fact.remove) &&
       fact.remove.every(uuid) &&
+      (fact.explicitZero === undefined ||
+        (fact.explicitZero === true && !fact.add && !fact.remove.length)) &&
       (fact.rating === undefined ||
         (Number.isInteger(fact.rating) && fact.rating >= 0 && fact.rating <= 5)) &&
       (fact.memo === undefined || (typeof fact.memo === "string" && fact.memo.length <= 500))
@@ -187,6 +190,10 @@ export class WeeklyBook {
     const removed = new Set(facts.flatMap((f) => f.remove));
     const active = facts.filter((f) => f.add && !removed.has(f.id)).map((f) => f.id);
     const count = def.rule.once ? Number(active.length > 0) : active.length;
+    // A zero is an observation only after an explicit choice. A memo or
+    // undo alone cannot attest to a day, nor can a day confirm a whole week.
+    const explicitZero = def.rule.mode === "limit" && !count &&
+      facts.filter((f) => f.explicitZero || f.add || f.remove.length).at(-1)?.explicitZero === true;
     const changes = facts.filter((f) => f.add || f.remove.length).map((f) => f.id);
     const rating =
       def.rule.mode === "goal" && count
@@ -196,6 +203,7 @@ export class WeeklyBook {
       day,
       count,
       active,
+      explicitZero,
       changes,
       rating,
       memo: facts.filter((f) => f.memo !== undefined).at(-1)?.memo ?? "",
@@ -347,6 +355,8 @@ export function weeklyChanges(
       if (!editable(row.day,today)) throw Error("weekly_read_only");
       if (count < row.count)
         append(cmd.habit, row.day, { type: "practice", add: false, remove: row.active.slice(count) });
+      if (count === 0)
+        append(cmd.habit, row.day, { type: "practice", add: false, remove: [], explicitZero: true });
       for (let n = row.count; n < count; n++)
         append(cmd.habit, row.day, { type: "practice", add: true, remove: [] });
     }
@@ -423,6 +433,8 @@ export function weeklyChanges(
         (rule.mode === "limit" && cmd.rating)
       )
         throw Error("invalid_weekly");
+      if (cmd.explicitZero && (rule.mode !== "limit" || cmd.count !== 0))
+        throw Error("invalid_weekly");
       checkIncrease(cmd.count - row.count);
       const rating = cmd.count ? cmd.rating : 0;
       const remove = cmd.count < row.count ? row.active.slice(cmd.count) : [];
@@ -436,6 +448,11 @@ export function weeklyChanges(
           ...(rating !== row.rating && { rating }),
           ...(row.memo !== cmd.memo && { memo: cmd.memo }),
         });
+      // Append after any removals. This fact alone does not affect the quantity proof.
+      // A saved reduction is an observation even if the old confirmation just expired.
+      const reducedToZero = rule.mode === "limit" && row.count > 0 && cmd.count === 0;
+      if ((cmd.explicitZero || reducedToZero) && !row.explicitZero)
+        append(habit, day, { type: "practice", add: false, remove: [], explicitZero: true });
     }
   }
   return [...changes.values()];

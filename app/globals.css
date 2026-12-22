@@ -7,6 +7,7 @@
 @import "../components/week.css";
 @import "../components/week-review.css";
 @import "../components/week-confirmation.css";
+@import "../components/habit-detail.css";
 
 /* The previous SVG-only color font loaded but painted blank in Chromium. Use local COLRv1 after native emoji fonts. */
 @font-face {
@@ -5868,7 +5869,7 @@ html[data-byeolharu-theme="dark"] .byeolharu.light .closing-copy p { color: #e1d
 .rv button:disabled,.rv-sheet button:disabled{opacity:.46}
 .rv b,.rv strong,.rv-label h2,.rv-label em{font-weight:700}
 .rv button,.rv input,.rv-sheet button{font-size:14px}
-.rv-heading,.rv-label,.rv-item,.rv-step,.rv-actions,.rv-credit,.rv-name,.rv-key,.rv-link,.rv-bars,.rv-days,.rv-filters{display:flex;align-items:center;gap:8px}
+.rv-heading,.rv-label,.rv-item,.rv-step,.rv-actions,.rv-credit,.rv-name,.rv-key,.rv-link,.rv-days,.rv-filters{display:flex;align-items:center;gap:8px}
 .rv-heading{justify-content:space-between;margin-bottom:12px}
 .rv-heading button,.rv-heading span,.rv-item button,.rv-sheet button,.rv-panel>.rv-label button{display:grid;place-items:center;min-width:44px}
 .rv-item{margin:8px 0 20px;gap:3px}
@@ -5897,7 +5898,7 @@ html[data-byeolharu-theme="dark"] .byeolharu.light .closing-copy p { color: #e1d
 .rv-graph .rv-cells small{font-size:clamp(12px, .8125rem, 14px);color:var(--body);line-height:1.4;font-variant-numeric:tabular-nums}
 .rv-track{height:48px;display:flex;width:11px;background:var(--control-bg);border-radius:8px;align-items:end}
 .rv-track i{width:100%;background:linear-gradient(#ffe0a0,#b87e35);border-radius:inherit}
-.rv-cells [aria-pressed=true],.rv-bars [aria-pressed=true],.rv-days [aria-pressed=true]{outline:1px solid var(--home-link);background:var(--control-bg);border-radius:10px}
+.rv-cells [aria-pressed=true],.rv-days [aria-pressed=true]{outline:1px solid var(--home-link);background:var(--control-bg);border-radius:10px}
 .rv [aria-pressed=true] .rv-track i{background:var(--home-link)}
 .rv-dot{width:11px;height:11px;display:inline-grid;place-items:center;border-radius:50%;background:var(--control-border);font-size:10px;font-weight:bold;line-height:1}
 .rv-dot.done{background:var(--gold)}
@@ -5911,8 +5912,7 @@ html[data-byeolharu-theme="dark"] .byeolharu.light .closing-copy p { color: #e1d
 .rv-filters button{white-space:nowrap;min-width:max-content;padding:0 10px;border-radius:12px}
 .rv-filters [aria-pressed=true],.rv-actions button:last-child{background:var(--selection-bg);color:var(--selection-fg)}
 .rv input,.rv-sheet textarea{background:var(--control-bg);border-radius:11px;width:100%;min-height:44px;font-size:16px;padding:10px 14px;border:1px solid var(--line);color:var(--ink)}
-.rv-bars button,.rv-days button{display:grid;gap:6px;justify-items:center;flex:1;min-width:0;padding:8px 0;margin-bottom:12px}
-.rv-bars .rv-track{height:78px;width:16px}
+.rv-days button{display:grid;gap:6px;justify-items:center;flex:1;min-width:0;padding:8px 0;margin-bottom:12px}
 .rv-days{gap:4px;margin-top:12px;border-bottom:1px solid var(--line)}
 .rv-days button{font-size:12px;background:var(--control-bg);border-radius:9px}
 .rv-days [data-done=true]{color:var(--accent);background:var(--gold-soft)}
@@ -6098,3 +6098,6 @@ html[data-byeolharu-theme="dark"] .byeolharu.light .closing-copy p { color: #e1d
   .byeolharu[data-home] > .site-header, .home-routine-bar { position: static; transform: none; }
   .byeolharu[data-home] { --home-top: 0px !important; --home-bar: 0px !important; }
 }
+
+.rv-sheet .rv-zero {width:100%;margin-top:8px;border:1px solid var(--control-border);background:var(--control-bg);border-radius:12px}
+.rv-sheet .rv-zero[aria-pressed=true] {background:var(--selection-bg);color:var(--selection-fg);font-weight:700}

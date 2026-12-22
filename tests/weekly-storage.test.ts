@@ -1,3 +1,4 @@
+import { describeWeek } from "@/lib/habits/detail-week";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { reviewRows } from "@/lib/habits/review";
 import { LocalRepository } from "@/lib/habits/repository";
@@ -489,6 +490,8 @@ it("keeps legacy over-target counts on memo edits and never caps limit events", 
     revision: (await read()).daily(habit, start)!.revision,
   }, start);
   await edit(4);
+  expect(describeWeek({book: await read(), item: {...settings(habit),weekly:true},history:{},today:start},start))
+    .toMatchObject({count:4,target:3,status:"초과 달성",message:"목표보다 1회 더 했어요"});
   expect((await read()).daily(habit, start)).toMatchObject({ count: 4, memo: "기존 기록" });
   await expect(edit(5)).rejects.toThrow("weekly_goal_reached");
   await edit(2);
@@ -614,6 +617,11 @@ it("rejects a locked move atomically and invalidates proof on Sunday edits", asy
  expect(moved.proof).not.toBe(proof);
  await expect(repo.weekly({...shiftDay,counts:[1,0,0,0,0,0,0]},next)).rejects.toThrow("weekly_stale");
  expect((await week()).proof).toBe(moved.proof);
+ await repo.weekly({...shiftDay,proof:moved.proof,confirmed:false,counts:[1,0,0,0,0,0,0]},next);
+ const corrected=await week();
+ expect(corrected.days[6]).toMatchObject({count:0,explicitZero:true});
+ expect(corrected.days[5]?.explicitZero).toBe(false);
+ expect(corrected.status).toBe("pending");
 });
 it("edits repeated daily counts without overwriting memos and enforces expiry",async()=>{
  const habit=crypto.randomUUID();
@@ -742,4 +750,42 @@ it("retains archived limits in last week's history without offering confirmation
   const history = reviewRows([], await read(), next, [], start);
   expect(history.weekly).toHaveLength(2);
   expect(history.pending.size).toBe(0);
+});
+
+it("keeps an explicit limit zero separate from missing input, memo, credit and weekly confirmation", async () => {
+  const habit = crypto.randomUUID();
+  await make(habit, limit);
+  const current = async () => (await read()).week(habit, start, start)!;
+  const initial = await current();
+  const cmd = {
+    type: "edit", habit, day: start, rating: 0, count: 0, memo: "기록",
+    revision: initial.days[0]!.revision,
+  } as const;
+  await repo.weekly(cmd, start);
+  const memo = await current();
+  expect(memo.days[0]?.explicitZero).toBe(false);
+  const mark = { ...cmd, explicitZero: true, revision: memo.days[0]!.revision } as const;
+  await repo.weekly(mark, start);
+  const week = await current();
+  expect(week.days[0]).toMatchObject({ count: 0, explicitZero: true, memo: "기록" });
+  expect(week.proof).toBe(initial.proof);
+  const restored = new WeeklyBook(parseRestorableState(await repo.exportBackup(),repo.scope));
+  expect(restored.daily(habit,start)).toMatchObject({count:0,explicitZero:true,memo:"기록"});
+  expect((await read()).week(habit, start, next)?.status).toBe("pending");
+  await expect(repo.weekly(mark, start)).rejects.toThrow("weekly_stale");
+  const inc = add(habit);
+  await repo.weekly(inc, start);
+  await repo.weekly({type:"undo",habit, day:start,target:inc.id},start);
+  expect((await current()).days[0]?.explicitZero).toBe(false);
+});
+
+it("distinguishes unconfirmed, confirmed zero and observed limits in the same detail model", async () => {
+  const id = crypto.randomUUID();
+  await make(id, limit);
+  const source = { book: await read(), today: next, item:{...settings(id),weekly:true},history:{} };
+  expect(describeWeek(source,start)).toMatchObject({count:null,status:"확인 전"});
+  expect(describeWeek({...source,today:"2026-12-15"},start)).toMatchObject({count:null,status:"미확인",cells:Array(7).fill("unknown")});
+  setDay(next);
+  await repo.weekly({ type:"confirm",week:start,selected:[{habit:id,proof:source.book.week(id,start,next)!.proof}] },next);
+  expect(describeWeek({...source,book:await read()},start)).toMatchObject({count:0,status:"준수",cells:Array(7).fill(0)});
 });

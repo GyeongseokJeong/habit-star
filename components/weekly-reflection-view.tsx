@@ -1,3 +1,4 @@
+import { HabitDetail } from "./habit-detail";
 import { TIME_GROUP_LABELS } from "@/lib/habits/time-tab";
 import { useState, useEffect, useMemo, useRef, type ReactNode } from "react";
 import {
@@ -5,8 +6,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Pin,
-  Pencil,
-  Lock,
+  RotateCcw,
 } from "lucide-react";
 import {
   dailyCells,
@@ -15,7 +15,6 @@ import {
   reviewRows,
   reviewStatus,
   tally,
-  pct,
   weeklyPreview,
   type Item,
 } from "@/lib/habits/review";
@@ -50,14 +49,33 @@ const success = (w?: Week) =>
   w?.status === "achieved" || w?.status === "confirmed";
 const pending = (w?: Week) =>
   w?.status === "pending" || w?.status === "unconfirmed";
-function Heading({ title, back }: { title: string; back: () => void }) {
+function Heading({
+  title,
+  back,
+  today,
+}: {
+  title: string;
+  back: () => void;
+  today?: () => void;
+}) {
   return (
     <div className="rv-heading">
       <button id="weekly-reflection-back" onClick={back} aria-label="뒤로 가기">
         <ArrowLeft size={20} />
       </button>
       <h1>{title}</h1>
-      <span />
+      {today ? (
+        <button
+          className="hd-return"
+          aria-label="이번 주로 돌아가기"
+          onClick={today}
+        >
+          <RotateCcw size={14} />
+          이번 주
+        </button>
+      ) : (
+        <span />
+      )}
     </div>
   );
 }
@@ -365,8 +383,7 @@ export function HabitReview(props: Props) {
             ? filter === "목표"
               ? h.rule.mode === "goal"
               : filter === "제한" && h.rule.mode === "limit"
-            : h.anytime ||
-              filter === TIME_GROUP_LABELS[h.timeGroup])),
+            : h.anytime || filter === TIME_GROUP_LABELS[h.timeGroup])),
     );
     const range = dailyRange(
       history,
@@ -619,12 +636,13 @@ export function HomeInsight({
   item,
   children,
   ...data
-}: HomeHistory & { item: Item; children: ReactNode }) {
+}: HomeHistory & { item: Item & Habit; children: ReactNode }) {
   const [editing, edit] = useState(false);
   return (
     <Inspection
       {...data}
       item={item}
+      habits={[item]}
       startDay={data.context.today}
       editing={editing}
       edit={edit}
@@ -662,14 +680,10 @@ function Inspection({
   const { id, weekly } = item;
   const current = weekStart(today);
   const [day, select] = useState(startDay);
-  // Older entries may advance through the current record week, never beyond.
-  const last = current;
-  const [end, setEnd] = useState(weekStart(startDay));
   const start = weekStart(day);
   const week = weekly ? book.week(id, start, today) : undefined;
   const status = week && reviewStatus(book, week, today);
   const definition = weekly ? book.definition(id, today) : undefined;
-  const days = dates(start);
   const daily = weekly ? undefined : history[day]?.find((h) => h.id === id);
   const row = weekly ? book.daily(id, day) : undefined;
   const active = weekly
@@ -677,78 +691,6 @@ function Inspection({
     : !!daily && isScheduled(daily, day);
   const allowed = editable(day, today) && active;
   const pinned = pins.includes(id);
-  const stats = tally(dailyCells(history, days, id, today));
-  const columns = [-3, -2, -1, 0].map((i) => {
-    const date = shift(end, i * 7);
-    const w = weekly ? book.week(id, date, today) : undefined;
-    const t = tally(
-      dailyCells(
-        history,
-        dates(date).filter((d) => d <= today),
-        id,
-      ),
-    );
-    const height = weekly
-      ? !w
-        ? 0
-        : w.rule.mode === "limit"
-          ? success(w)
-            ? 100
-            : 0
-          : Math.min(100, (w.count * 100) / w.rule.n)
-      : t.total
-        ? (t.done * 100) / t.total
-        : 0;
-    return {
-      date,
-      height,
-      week: w,
-      tally: t,
-      label: weekly
-        ? w
-          ? w.rule.mode === "limit"
-            ? resultLabel(w.rule, reviewStatus(book, w, today))
-            : w.count + "회"
-          : "—"
-        : t.total
-          ? t.done + "일"
-          : "—",
-    };
-  });
-  const finished = columns.flatMap((c) =>
-    c.week && c.date < current && c.week.status !== "exempt" ? [c.week] : [],
-  );
-  const unknown = finished.filter(pending).length;
-  const met = finished.filter(success).length;
-  const aggregate = weekly
-    ? [
-        finished.length > unknown
-          ? met +
-            "주 " +
-            (finished.every((w) => w.rule.mode === "limit")
-              ? "준수"
-              : finished.every((w) => w.rule.mode === "goal")
-                ? "달성"
-                : "달성·준수")
-          : "",
-        unknown ? unknown + "주 미확인" : "",
-        end === current ? "이번 주 진행 중" : "",
-      ]
-        .filter(Boolean)
-        .join(" · ") || "평가할 기록이 없어요"
-    : "4주 달성률 " +
-      pct(
-        columns.reduce((n, c) => n + c.tally.done, 0),
-        columns.reduce((n, c) => n + c.tally.total, 0),
-      );
-  function jump(date: string) {
-    select(date === current ? today : shift(date, 6));
-  }
-  function page(n: number) {
-    const next = shift(end, n * 7);
-    setEnd(next);
-    jump(next);
-  }
   // A historical entry can outlive the habit the settings editor needs.
   const schedule = weekly ? undefined : habits?.find((h) => h.id === id);
   const canConfigure = weekly
@@ -756,200 +698,47 @@ function Inspection({
     : !!schedule;
   return (
     <>
-      {back && <Heading title="습관 상세" back={back} />}
-      <div className="rv">
-        {!inline && (
-          <>
-            <div className="rv-item">
-              <span>{item.icon}</span>
-              <div>
-                <h2>
-                  {definition?.settings.title ?? schedule?.title ?? item.title}
-                </h2>
-                <small>
-                  {weekly
-                    ? week
-                      ? ruleLabel(week.rule)
-                      : "주간 습관"
-                    : schedule && formatReflectionSchedule(schedule)}
-                </small>
-              </div>
-              <button
-                aria-label={pinned ? "상단 고정 해제" : "상단에 고정"}
-                aria-pressed={pinned}
-                onClick={() => pin(id)}
-              >
-                <Pin size={17} fill={pinned ? "currentColor" : "none"} />
-              </button>
-              {canConfigure && settings && (
-                <button aria-label="습관 설정" onClick={() => settings(item)}>
-                  <Pencil size={17} />
-                </button>
-              )}
-            </div>
-          </>
-        )}
-        <Period
-          start={start}
-          current={current}
-          change={(next) => {
-            setEnd(next);
-            jump(next);
-          }}
-        />
-        <div className="rv-panel">
-          <div className="rv-label">
-            {inline && (
-              <button
-                aria-label={pinned ? "상단 고정 해제" : "상단에 고정"}
-                aria-pressed={pinned}
-                onClick={() => pin(id)}
-              >
-                <Pin size={16} fill={pinned ? "currentColor" : "none"} />
-              </button>
-            )}
-            <h2>
-              {end === current
-                ? "이번 주 포함 4주"
-                : end === shift(current, -7)
-                  ? "최근 4주"
-                  : "이전 4주"}
-            </h2>
-            <button
-              aria-label="이전 4주"
-              disabled={end <= "0001-03-01"}
-              onClick={() => page(-4)}
-            >
-              <ChevronLeft size={18} />
-            </button>
-            <button
-              aria-label="다음 4주"
-              disabled={end >= last}
-              onClick={() =>
-                page(
-                  Math.min(
-                    4,
-                    Math.round(
-                      (Date.parse(last) - Date.parse(end)) / 604800000,
-                    ),
-                  ),
-                )
-              }
-            >
-              <ChevronRight size={18} />
-            </button>
-          </div>
-          <small className="rv-aggregate">{aggregate}</small>
-          <div className="rv-bars">
-            {columns.map((c) => (
-              <button
-                key={c.date}
-                aria-pressed={start === c.date}
-                onClick={() => jump(c.date)}
-              >
-                <small>{c.label}</small>
-                <span className="rv-track">
-                  <i style={{ height: c.height + "%" }} />
-                </span>
-                <small>{shortDate(c.date)}</small>
-              </button>
-            ))}
-          </div>
+      {back && (
+        <div className="hd-header">
+          <Heading
+            title="습관 상세"
+            back={back}
+            today={start !== current ? () => select(today) : undefined}
+          />
         </div>
-        <div className="rv-label">
-          <h2>
-            {start === current
-              ? "이번 주"
-              : start === shift(current, -7)
-                ? "지난주"
-                : "선택한 주"}
-          </h2>
-          <small>
-            {shortDate(start)} – {shortDate(days[6])}
-          </small>
-          <b>
-            {weekly
-              ? week && status
-                ? week.count +
-                  ruleUnit(week.rule) +
-                  " · " +
-                  resultLabel(week.rule, status)
-                : "—"
-              : stats.done + " / " + stats.total + " " + stats.label}
-          </b>
-        </div>
-        <div className="rv-panel">
-          <div className="rv-days">
-            {days.map((d) => {
-              const n = weekly
-                ? book.daily(id, d)?.count
-                : dailyCells(history, [d], id)[0];
-              return (
-                <button
-                  key={d}
-                  disabled={d > today}
-                  data-done={!!n}
-                  aria-pressed={day === d}
-                  onClick={() => select(d)}
-                  aria-label={shortDate(d) + " 기록 보기"}
-                >
-                  {weekday(d)}
-                  <b>{+d.slice(-2)}</b>
-                  <small>
-                    {n == null || d > today
-                      ? "—"
-                      : weekly
-                        ? n + "회"
-                        : n
-                          ? "완료"
-                          : "미완료"}
-                  </small>
-                </button>
-              );
-            })}
-          </div>
-          {!(inline && day === today) && (
-            <>
-              {(row?.memo || daily?.memo) && <p>{row?.memo || daily?.memo}</p>}
-              {allowed ? (
-                <button className="rv-link" onClick={() => edit(true)}>
-                  <Pencil size={15} />
-                  {+day.slice(-2)}일 기록 수정
-                </button>
-              ) : (
-                <p>
-                  <Lock size={13} />{" "}
-                  {active
-                    ? "수정 기간이 지났어요"
-                    : "이날은 예정된 기록이 없어요"}
-                </p>
-              )}
-            </>
-          )}
-        </div>
-      </div>
-      {day === today && inline}
-      {allowed && !(inline && day === today) && (
-        <p>
-          {day === today ? "오늘" : "어제"} 기록 · {shortDate(shift(day, 2))}{" "}
-          오전 5시 마감
-        </p>
       )}
+      <HabitDetail
+        source={{ item, book, history, today, schedule }}
+        title={definition?.settings.title ?? schedule?.title ?? item.title}
+        description={
+          weekly
+            ? week
+              ? ruleLabel(week.rule)
+              : "주간 습관"
+            : schedule && formatReflectionSchedule(schedule)
+        }
+        day={day}
+        select={select}
+        inline={inline}
+        pinned={pinned}
+        pin={() => pin(id)}
+        settings={canConfigure && settings ? () => settings(item) : undefined}
+        calendar={calendar ? () => calendar(item, day) : undefined}
+        memo={row?.memo || daily?.memo}
+        active={active}
+        allowed={allowed}
+        edit={() => edit(true)}
+      />
+      {day === today && inline}
       {week?.partial && week.phase === "open" && (
         <p>
-          첫 주는 기록만 남겨요. {shortDate(shift(start, 7))}(월) 오전 5시부터
-          평가해요.
+          주간 평가는 {shortDate(shift(start, 7))}(월) 오전 5시부터 시작해요.
         </p>
       )}
-      {week?.status === "exempt" && <p>첫 주는 기록만 남겨요.</p>}
+
       {status === "pending" && confirm && (
         <button className="rv-link" onClick={confirm}>
           지난주 제한 기록 확인하기 · 화요일 오전 5시 마감
-        </button>
-      )}
-      {calendar && (
-        <button className="rv-link" onClick={() => calendar(item, day)}>
-          달력에서 보기
         </button>
       )}
       {editing && (

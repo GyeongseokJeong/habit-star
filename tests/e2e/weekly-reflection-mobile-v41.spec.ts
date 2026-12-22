@@ -108,7 +108,17 @@ for (const width of [320, 390, 430]) {
       await page.locator(".rv-graph button").nth(1).click();
       await row.click();
       await expect(page.locator(".rv-days [aria-pressed=true]")).toContainText("17");
-      await expect(page.locator(".rv-bars button")).toHaveCount(4);
+      await expect(page.locator(".hd-sky")).toContainText("7일");
+      await page.screenshot({path:test.info().outputPath("detail.png"), fullPage:true});
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+      await expect(page.locator(".rv-days [aria-current=date]")).toContainText("20");
+      await expect(page.locator(".rv-bars")).toHaveCount(0);
+      const recent = page.getByRole("button", {name:"최근 2주"});
+      await recent.click();
+      await expect(page.locator(".hd-week")).toHaveCount(2);
+      await expect(page.locator(".hd-week").last()).toContainText("미달성");
+      await page.keyboard.press("Escape");
+      await expect(recent).toBeFocused();
       await expect(page.getByText("수정 기간이 지났어요")).toBeVisible();
       await page.getByLabel("11.19 기록 보기").click();
       const edit=page.getByRole("button",{name:"19일 기록 수정"});
