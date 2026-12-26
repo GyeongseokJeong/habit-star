@@ -5,7 +5,7 @@ import {
   splitMemo,
   recordWords,
 } from "@/lib/habits/detail-record";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   CalendarDays,
   ChevronLeft,
@@ -19,7 +19,6 @@ import {
   Clock3,
   ChevronDown,
   Pin,
-  RotateCcw,
   X,
 } from "lucide-react";
 import {
@@ -61,19 +60,17 @@ function Starlight({
       ["달성", "모두 실천", "준수"].includes(s.status) &&
       !["달성", "모두 실천", "준수", "초과 달성"].includes(old.status)
     ) {
-      sky.current
-        ?.querySelector(".hd-stars")
-        ?.animate(
-          [
-            { opacity: 0.85 },
-            {
-              opacity: 1,
-              filter: "brightness(1.7) drop-shadow(0 0 5px var(--hd-gold))",
-            },
-            { opacity: 0.85 },
-          ],
-          { duration: 1400 },
-        );
+      sky.current?.querySelector(".hd-stars")?.animate(
+        [
+          { opacity: 0.85 },
+          {
+            opacity: 1,
+            filter: "brightness(1.7) drop-shadow(0 0 5px var(--hd-gold))",
+          },
+          { opacity: 0.85 },
+        ],
+        { duration: 1400 },
+      );
     }
   }, [s]);
 
@@ -352,7 +349,6 @@ type Props = {
   source: DetailSource;
   day: string;
   select: (day: string) => void;
-  inline?: ReactNode;
   title: string;
   description?: string;
 } & (
@@ -385,7 +381,6 @@ export function HabitDetail({
   source,
   day,
   select,
-  inline,
   pinned,
   pin,
   title,
@@ -461,33 +456,31 @@ export function HabitDetail({
   );
   return (
     <div className="rv hd">
-      {!inline && (
-        <div className="rv-item">
-          <span>{item.icon}</span>
-          <div>
-            <h2>
-              {clipped || expanded ? (
-                <button
-                  className="hd-expand"
-                  aria-expanded={expanded}
-                  onClick={() => expand(!expanded)}
-                >
-                  {nameLabel}
-                </button>
-              ) : (
-                nameLabel
-              )}
-            </h2>
-            <small>{description}</small>
-          </div>
-          {pinButton}
-          {settings && (
-            <button aria-label="습관 설정" onClick={settings}>
-              <SlidersHorizontal size={18} />
-            </button>
-          )}
+      <div className="rv-item">
+        <span>{item.icon}</span>
+        <div>
+          <h2>
+            {clipped || expanded ? (
+              <button
+                className="hd-expand"
+                aria-expanded={expanded}
+                onClick={() => expand(!expanded)}
+              >
+                {nameLabel}
+              </button>
+            ) : (
+              nameLabel
+            )}
+          </h2>
+          <small>{description}</small>
         </div>
-      )}
+        {pinButton}
+        {settings && (
+          <button aria-label="습관 설정" onClick={settings}>
+            <SlidersHorizontal size={18} />
+          </button>
+        )}
+      </div>
       <div className="rv-panel hd-panel">
         <div className="rv-period">
           <button
@@ -576,7 +569,7 @@ export function HabitDetail({
             })}
           </div>
         </div>
-        {!readOnly && !(inline && day === today) && (
+        {!readOnly && (
           <>
             {allowed ? (
               <>
@@ -616,13 +609,6 @@ export function HabitDetail({
         )}
       </div>
       <div className="hd-actions">
-        {inline && pinButton}
-        {inline && start !== current && (
-          <button onClick={() => jump(current)}>
-            <RotateCcw size={14} />
-            이번 주
-          </button>
-        )}
         {weeks > 1 && (
           <button
             ref={opener}

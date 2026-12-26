@@ -1785,44 +1785,6 @@ html[data-byeolharu-theme="dark"] .byeolharu.light .closing-copy p { color: #e1d
 .delete-confirmation .delete-button {
   margin-top: 0;
 }
-.detail-heading {
-  text-align: center;
-  margin: 16px 0 20px;
-}
-.detail-heading .habit-emoji {
-  width: 58px;
-  height: 58px;
-  font-size: 32px;
-  border-radius: 15px;
-}
-.detail-heading h3 {
-  font-weight: 550;
-  font-size: 18px;
-  margin: 12px 0 6px;
-  overflow-wrap: anywhere;
-}
-.detail-heading p {
-  color: var(--muted);
-  font-size: 13px;
-}
-.detail-heading + fieldset { margin-top: 16px; }
-.keyword-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.keyword-chips button {
-  min-height: 44px;
-  background: var(--soft);
-  border: 1px solid transparent;
-  color: var(--body);
-  border-radius: 22px;
-  padding: 8px 12px;
-  font-size: 12px;
-}
-.keyword-chips button:hover {
-  border-color: var(--sage);
-}
 .modal .text-button {
   margin-top: 6px;
 }
@@ -4368,26 +4330,9 @@ html[data-byeolharu-theme="dark"] .byeolharu.light .closing-copy p { color: #e1d
 
 
 /* C3 minimal interaction polish. Existing cards, spacing, CTA palette and landscape stay unchanged. */
-.keyword-chips button[aria-pressed="true"] {
-  border-color: var(--selection-bg);
-  background: color-mix(in srgb, var(--selection-bg) 18%, var(--surface));
-  color: var(--ink);
-  font-weight: 600;
-}
-.keyword-chips button:focus-visible,
 .weekly-reflection-today:focus-visible {
   outline: 2px solid var(--selection-bg);
   outline-offset: 2px;
-}
-.modal:has(.detail-heading) .primary:disabled {
-  opacity: .5;
-  cursor: not-allowed;
-  filter: saturate(.65);
-}
-.habit-detail-undo {
-  color: var(--danger);
-  font-size: 13px;
-  margin-top: 4px;
 }
 .weekly-reflection-today {
   display: inline-flex;
@@ -5735,7 +5680,6 @@ html[data-byeolharu-theme="dark"] .byeolharu.light .closing-copy p { color: #e1d
   --done-surface: color-mix(in srgb, var(--sage) 10%, var(--surface));
   --done-line: color-mix(in srgb, var(--sage) 31%, var(--line));
 }
-.detail-heading .detail-edit { min-height: 44px; gap: 6px; color: var(--home-link); }
 .habit-card .card-content, .wh-section .wh-row .wh-name {
   padding: 10px 4px 10px 12px;
   min-height: 66px;

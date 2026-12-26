@@ -40,7 +40,7 @@ type Props = {
   habits: Habit[];
   pins: string[];
   pin: (id: string) => void;
-  initial?: Item;
+  initial?: Item & { day: string };
   back: () => void;
   confirm: () => void;
   settings: (item: Item) => void;
@@ -131,7 +131,7 @@ export function HabitReview(props: Props) {
   const [query, search] = useState("");
   const [selectedFilter, filterBy] = useState("전체");
   const [detail, inspect] = useState<{ item: Item; day: string } | null>(() =>
-    initial ? { item: initial, day: today } : null,
+    initial ? { item: initial, day: initial.day } : null,
   );
   const [editing, edit] = useState(false);
   const scroll = useRef([0, 0]);
@@ -629,30 +629,8 @@ export function HabitReview(props: Props) {
   );
 }
 
-export type HomeHistory = Pick<
-  Props,
-  "context" | "history" | "book" | "pin" | "pins"
->;
-export function HomeInsight({
-  item,
-  children,
-  ...data
-}: HomeHistory & { item: Item & Habit; children: ReactNode }) {
-  const [editing, edit] = useState(false);
-  return (
-    <Inspection
-      {...data}
-      item={item}
-      habits={[item]}
-      startDay={data.context.today}
-      editing={editing}
-      edit={edit}
-      inline={children}
-    />
-  );
-}
+type HomeHistory = Pick<Props, "context" | "history" | "book" | "pin" | "pins">;
 function Inspection({
-  inline,
   calendar,
   item,
   startDay,
@@ -671,7 +649,6 @@ function Inspection({
   Partial<
     Pick<Props, "back" | "settings" | "confirm" | "calendar" | "habits">
   > & {
-    inline?: ReactNode;
     item: Item;
     startDay: string;
     editing: boolean;
@@ -685,7 +662,10 @@ function Inspection({
   const week = weekly ? book.week(id, start, today) : undefined;
   const status = week && reviewStatus(book, week, today);
   const definition = weekly ? book.definition(id, today) : undefined;
-  const daily = weekly ? undefined : history[day]?.find((h) => h.id === id);
+  const daily = weekly
+    ? undefined
+    : ((day === today ? habits?.find((h) => h.id === id) : undefined) ??
+      history[day]?.find((h) => h.id === id));
   const row = weekly ? book.daily(id, day) : undefined;
   const active = weekly
     ? !!week && !!row && !definition?.archived
@@ -720,7 +700,6 @@ function Inspection({
         }
         day={day}
         select={select}
-        inline={inline}
         pinned={pinned}
         pin={() => pin(id)}
         settings={canConfigure && settings ? () => settings(item) : undefined}
@@ -730,7 +709,6 @@ function Inspection({
         allowed={allowed}
         edit={() => edit(true)}
       />
-      {day === today && inline}
       {week?.partial && week.phase === "open" && (
         <p>
           주간 평가는 {shortDate(shift(start, 7))}(월) 오전 5시부터 시작해요.

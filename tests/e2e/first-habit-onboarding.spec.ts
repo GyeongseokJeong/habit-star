@@ -1,3 +1,4 @@
+import { completeFromDetail } from "./fixtures/detail";
 import { previousInstall } from "./fixtures/previous-install";
 import { openHome } from "./fixtures/open-home";
 import { expect, test } from "@playwright/test";
@@ -74,10 +75,7 @@ test("detail-first completion never strands keyboard focus when its card folds",
   });
   await card.locator(".card-content").focus();
   await page.keyboard.press("Enter");
-  const detail = page.getByRole("dialog", { name: "오늘의 실천 기록" });
-  await expect(detail).toBeVisible();
-  await detail.getByRole("button", { name: "실천 완료" }).click();
-  await expect(detail).toHaveCount(0);
+  await completeFromDetail(page);
   await expect(page.locator(".home-notice-message")).toContainText("첫 실천이에요!");
   // The standard completed group stays collapsed, but the focus must not
   // fall through to body once the held card moves after its brief cue.

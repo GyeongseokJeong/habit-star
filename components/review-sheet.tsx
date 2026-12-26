@@ -2,6 +2,7 @@ import {
   activityName,
   recordWords,
   recordHint,
+  dayText,
   splitMemo,
   joinMemo,
   memoBudget,
@@ -54,7 +55,8 @@ export type EditContext = {
   today: string;
   points: Record<string, number>;
   save: (cmd: WeeklyCommand) => Promise<void>;
-  correct: (base: Entity, patch: DailyRecordPatch) => Promise<void>;
+  correct: (base: Entity, patch: DailyRecordPatch) => Promise<string | void>;
+  notify: (message: string) => void;
 };
 export function ReviewSheet({
   context,
@@ -99,7 +101,10 @@ export function ReviewSheet({
   const [{ body, tags }, setMemo] = useState(() =>
     splitMemo(initial.memo, words),
   );
-  const memo = joinMemo(body, tags);
+  const memo = joinMemo(
+    body.trim() || tags.length || body === initial.memo ? body : "",
+    tags,
+  );
   const [more, expand] = useState(false);
   const [error, fail] = useState("");
   const [saving, busy] = useState(false);
@@ -210,20 +215,33 @@ export function ReviewSheet({
         : initial.count + 1000;
   const revised = week ? week.count - initial.count + count : 0;
   const canAdd =
-    count < initial.count || (count < max &&
-    (!week ||
-      week.rule.mode === "limit" ||
-      week.count - initial.count + count < week.rule.n));
+    count < initial.count ||
+    (count < max &&
+      (!week ||
+        week.rule.mode === "limit" ||
+        week.count - initial.count + count < week.rule.n));
   async function submit() {
     if (lock.current || !valid || !changed) return;
     lock.current = true;
     busy(true);
     try {
-      if (command) await context.save(command);
-      else await context.correct(initial.base, patch);
+      const message = command
+        ? await context.save(command)
+        : await context.correct(initial.base, patch);
+      const saved =
+        value === original
+          ? (memo ? "메모만 저장했어요" : "메모를 지웠어요") +
+            " · " +
+            dayText(original ?? "unknown", item.title, week?.rule) +
+            " 유지"
+          : (day === today ? "오늘" : +day.slice(-2) + "일") +
+            " 기록을 저장했어요";
       close();
+      context.notify(message || saved);
     } catch {
-      fail("기록을 저장하지 못했어요. 입력 내용을 확인하고 다시 시도해 주세요.");
+      fail(
+        "기록을 저장하지 못했어요. 입력 내용을 확인하고 다시 시도해 주세요.",
+      );
       busy(false);
       lock.current = false;
     }

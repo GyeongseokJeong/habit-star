@@ -1,3 +1,4 @@
+import { openRecord } from "./fixtures/detail";
 import { test, expect, type Page } from "@playwright/test";
 import { openHome } from "./fixtures/open-home";
 test.use({ timezoneId: "Asia/Seoul" });
@@ -414,4 +415,78 @@ test("V4-C.1 keeps Sunday at zero when correcting a confirmed week on Monday", a
   await expect(sunday).toContainText("없음");
   await expect(page.locator(".hd-message")).toContainText("기록 확인이 필요해요");
   await expect(page.locator(".hd-metric")).toHaveText("—");
+});
+
+test("V5.2-A.1 limit memo preserves unknown until an explicit choice and survives correction", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-12-14T12:00:00+09:00"));
+  await page.setViewportSize({ width: 320, height: 640 });
+  await openHome(page);
+  await add(page, "음주 줄이기", "주간 제한");
+  const detail = page.locator("button.wh-name").filter({ hasText: "음주 줄이기" });
+  await detail.click();
+  const today = page.locator(".hd .rv-days [aria-current=date]");
+  const sheet = await openRecord(page);
+  await expect(sheet.locator(".record-options [aria-pressed=true]")).toHaveCount(0);
+  await sheet.getByRole("textbox").fill("약속이 있어요");
+  await expect(sheet.locator(".record-hint")).toContainText("미확인 유지");
+  await sheet.getByRole("button", { name: "메모 저장" }).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(page.locator(".home-notice-message")).toContainText("메모만 저장했어요 · 미확인 유지");
+  await expect(today).toContainText("미확인");
+  await page.reload();
+  await detail.click();
+  await expect(today).toHaveAttribute("aria-label", /미확인 · 메모 있음/);
+  await openRecord(page);
+  await expect(sheet.getByRole("textbox")).toHaveValue("약속이 있어요");
+  await sheet.getByRole("button", { name: "음주 없음" }).click();
+  await sheet.getByRole("button", { name: "기록 저장", exact: true }).click();
+  await expect(today).toContainText("없음");
+  await openRecord(page);
+  await sheet.getByRole("button", { name: "음주함" }).click();
+  await sheet.getByRole("button", { name: "수정 완료" }).click();
+  await expect(today).toContainText("음주");
+  for (const d of [15, 16]) {
+    await page.clock.setFixedTime(new Date("2026-12-" + d + "T12:00:00+09:00"));
+    await page.reload();
+    await detail.click();
+    await openRecord(page);
+    await sheet.getByRole("button", { name: "음주함" }).click();
+    await expect(sheet.locator(".record-hint")).toContainText(d === 15 ? "한도 도달" : "1일 초과");
+    await sheet.getByRole("button", { name: "기록 저장", exact: true }).click();
+    await expect(today).toContainText("음주");
+  }
+  await expect(page.locator(".hd-message")).toContainText("초과");
+  await openRecord(page);
+  await sheet.getByRole("button", { name: "음주 없음" }).click();
+  await expect(sheet.locator(".record-hint")).toContainText("한도 이내로 돌아와요");
+  await sheet.getByRole("button", { name: "수정 완료" }).click();
+  await expect(page.locator(".hd-metric")).toHaveText("2일");
+  await expect(today).toContainText("없음");
+});
+
+test("V5.2-A.1 repeated goal stops at target and allows memo only on another day", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-12-14T12:00:00+09:00"));
+  await openHome(page);
+  await add(page, "운동하기", "주간 목표");
+  const detail = page.locator("button.wh-name").filter({ hasText: "운동하기" });
+  await detail.click();
+  const sheet = await openRecord(page);
+  const plus = sheet.getByRole("button", { name: "기록 늘리기" });
+  for (let i = 0; i < 3; i++) await plus.click();
+  await expect(plus).toBeDisabled();
+  await expect(sheet.locator(".record-hint")).toContainText("목표를 달성");
+  await sheet.getByRole("button", { name: "기록 저장", exact: true }).click();
+  await expect(page.locator(".hd-metric")).toContainText("3 / 3회");
+  await page.clock.setFixedTime(new Date("2026-12-15T12:00:00+09:00"));
+  await page.reload();
+  await page.locator(".wh-achieved-toggle").click();
+  await detail.click();
+  await expect(page.locator(".hd-edit")).toHaveText("오늘 메모 남기기");
+  await openRecord(page);
+  await expect(plus).toHaveCount(0);
+  await sheet.getByRole("button", { name: "뿌듯함" }).click();
+  await sheet.getByRole("button", { name: "메모 저장" }).click();
+  await expect(page.locator(".hd-edit")).toHaveText("오늘 메모 수정");
+  await expect(page.locator(".hd-metric")).toContainText("3 / 3회");
+  await expect(page.locator(".hd .rv-days [aria-current=date]")).toHaveAttribute("aria-label", /0회 · 메모 있음/);
 });

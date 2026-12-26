@@ -15,11 +15,15 @@ async function recordPractice(page, memo) {
   const heading=memberCard(page);
   if (!await heading.isVisible()) await page.locator(".normal-done-toggle").click();
   await heading.click();
-  const detail=page.getByRole("dialog");
+  await page.locator(".hd-edit").click();
+  const detail=page.locator("dialog.record-sheet");
   assert.equal(await detail.getByRole("button",{name:/[1-5]점/}).count(),0);
-  await detail.getByRole("textbox",{name:"나에게 남기는 한 줄"}).fill(memo);
-  await detail.getByRole("button",{name:/^(실천 완료|기록 저장)$/}).click();
+  await detail.getByRole("textbox",{name:"메모 (선택)"}).fill(memo);
+  const practice = detail.getByRole("button", {name:"실천 완료", exact:true});
+  if (await practice.getAttribute("aria-pressed") !== "true") await practice.click();
+  await detail.getByRole("button",{name:/^(메모 저장|기록 저장)$/}).click();
   await detail.waitFor({state:"detached",timeout:8000});
+  await page.locator("#weekly-reflection-back").click();
 }
 
 async function seed(page, origin, expired, hydrated = true) {
