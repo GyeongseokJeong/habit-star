@@ -55,6 +55,11 @@ const messages = {
   owned: "별하루 플러스를 이용할 수 있어요.",
   ready: "이 Google Play 계정에 복원할 구매가 없어요.",
 };
+// The packaged shell coalesces appStateChange and visibilitychange.
+export function watchPlayResume(host: EventTarget, refresh: () => void) {
+  host.addEventListener("byeolharu:native-resume", refresh);
+  return () => host.removeEventListener("byeolharu:native-resume", refresh);
+}
 export function usePlus(bridge?: PlusBridge, joined?: string) {
   const [receipt, set] = useState<PlayReceipt>();
   const [notice, say] = useState("");
@@ -74,9 +79,7 @@ export function usePlus(bridge?: PlusBridge, joined?: string) {
             ? { ...next, state: "ready" }
             : next,
         );
-        if (action !== "silent" || next.state === "owned")
-          say(messages[next.state]);
-        else if (action === "silent" && next.state === "ready") say("");
+        say(action === "silent" ? "" : messages[next.state]);
       } catch {
         say(messages.unavailable);
       } finally {
@@ -87,13 +90,13 @@ export function usePlus(bridge?: PlusBridge, joined?: string) {
     [bridge],
   );
   useEffect(() => {
-    const resume = () => {
-      if (document.visibilityState === "visible") void sync("silent");
+    if (!bridge) return;
+    const refresh = () => {
+      void sync("silent");
     };
-    void sync("silent");
-    document.addEventListener("visibilitychange", resume);
-    return () => document.removeEventListener("visibilitychange", resume);
-  }, [sync]);
+    refresh();
+    return watchPlayResume(window, refresh);
+  }, [sync, bridge]);
   const policy = access(receipt, joined);
   return {
     ...policy,
