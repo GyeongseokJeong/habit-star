@@ -91,6 +91,7 @@ test("declining Escape once preserves the nested correction and memo",async({pag
   await sheet.getByRole("button", { name: "닫기" }).click();
   await prompt.getByRole("button", { name: "변경사항 버리기" }).click();
   await expect(sheet).toHaveCount(0);
+  await expect(page.locator(".hd-edit")).toBeFocused();
   await page.getByText("15일 기록하기").click();
   await expect(sheet.getByRole("textbox")).toHaveValue("");
   await page.keyboard.press("Escape");

@@ -139,8 +139,13 @@ export function ReviewSheet({
       viewport?.removeEventListener("resize", fit);
       viewport?.removeEventListener("scroll", fit);
       el.close();
-      if (opener instanceof HTMLElement && opener.isConnected)
-        opener.focus({ preventScroll: true });
+      // During discard the portalled confirmation still makes the page inert
+      // until React removes both dialogs in this commit.
+      queueMicrotask(() => {
+        if (opener instanceof HTMLElement && opener.isConnected &&
+            document.activeElement === document.body)
+          opener.focus({ preventScroll: true });
+      });
     };
   }, []);
   useLayoutEffect(() => {
