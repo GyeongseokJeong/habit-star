@@ -11,14 +11,15 @@ const labels = {
 
 // Each group owns its disclosure state. Unmount empty groups and key them
 // by view so a previous filter's open list cannot leak into the next one.
-export function CompletedGroup<T>({ kind, compact, items, renderItem, nudge }: {
+export function CompletedGroup<T>({ kind, compact, items, renderItem, nudge, defaultOpen = false }: {
   kind: keyof typeof labels;
   compact: boolean;
   items: readonly T[];
   renderItem: (item: T) => ReactNode;
   nudge?: 0 | 1 | 2;
+  defaultOpen?: boolean;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
   const mode = compact ? "compact" : "normal";
   const weekly = kind !== "daily";
   const name = weekly ? "wh-" + kind : mode;

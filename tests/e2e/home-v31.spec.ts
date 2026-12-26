@@ -1,3 +1,4 @@
+import { backHome, openRecord } from "./fixtures/detail";
 import { previousInstall } from "./fixtures/previous-install";
 import { expect, test } from "@playwright/test";
 import { openHome } from "./fixtures/open-home";
@@ -181,10 +182,12 @@ test("a failed recheck keeps the prior rating and memo for the next save", async
     .filter({ hasText: "미온수 한 잔 & 영양제" });
   const check = card.locator(".daily-check");
   await card.locator(".card-content").click();
+  await openRecord(page);
   await expect(page.getByRole("dialog").getByRole("button", { name: /[1-5]점/ })).toHaveCount(0);
   const memo = "메모만 수정";
   await page.getByRole("dialog").getByRole("textbox").fill(memo);
-  await page.getByRole("button", { name: "기록 저장", exact: true }).click();
+  await page.getByRole("button", {name:"메모 저장",exact:true}).click();
+  await backHome(page);
   await expect(card.locator(".card-content p")).toHaveText(memo);
   await expect.poll(savedRating).toBe(5);
   await check.click();

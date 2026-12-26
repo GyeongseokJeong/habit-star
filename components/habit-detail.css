@@ -118,7 +118,7 @@ body:has(.record-sheet[open]){overflow:hidden}
 .record-sheet fieldset{min-width:0;margin:0;padding:0;border:0}
 .record-sheet legend,.record-label label{font-size:.92rem;font-weight:650}
 .record-sheet legend{margin-bottom:10px}
-.record-sheet button{display:flex;align-items:center;justify-content:center;gap:5px;border-radius:12px;font-size:.91rem;color:var(--body)}
+.rv-sheet.record-sheet button{display:flex;align-items:center;justify-content:center;gap:5px;border-radius:12px;font-size:.91rem;color:var(--body)}
 .record-sheet button:focus-visible{outline:2px solid var(--home-link);outline-offset:1px}
 .record-options{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .record-options button,.record-step,.record-sheet .record-zero,.record-chips button{border:1px solid transparent;min-height:48px;background:var(--soft)}

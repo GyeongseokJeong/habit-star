@@ -1,3 +1,4 @@
+import { backHome, openRecord } from "./fixtures/detail";
 import { openHome } from "./fixtures/open-home";
 import { readFile } from "node:fs/promises";
 import { test, expect } from "@playwright/test";
@@ -136,7 +137,7 @@ test("repeat presets and weekdays update today's list and rate without losing ed
     .locator(".completion-metric .metric-value")
     .innerText();
   await page.getByRole("button", { name: /^요일 반복 습관, .*기록 상세 열기$/ }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "습관 수정", exact: true }).click();
+  await page.getByRole("button", { name: "습관 설정", exact: true }).click();
   await page.getByRole("button", { name: restPreset, exact: true }).click();
   await page.getByRole("button", { name: "수정 완료", exact: true }).click();
   await expect(
@@ -242,7 +243,7 @@ test("editing, star cancellation, plain completion, deferred reminders, theme an
     .getByRole("button", { name: "새 습관 추가하기", exact: true })
     .click();
   await page.getByRole("button", { name: /^기능 회귀 습관, .*기록 상세 열기$/ }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "습관 수정", exact: true }).click();
+  await page.getByRole("button", { name: "습관 설정", exact: true }).click();
   await page.getByPlaceholder("예: 하루 10분 책 읽기").fill("수정된 습관");
   await page.getByRole("button",{name:"저녁",exact:true}).click();
   await page.getByLabel("예정 시간", { exact: true }).fill("23:59");
@@ -264,12 +265,11 @@ test("editing, star cancellation, plain completion, deferred reminders, theme an
     page.getByRole("button", { name: "수정된 습관 실천하기", exact: true }),
   ).toHaveAttribute("aria-pressed", "false");
   await page.getByRole("heading", { name: "수정된 습관", exact: true }).click();
-  await page
-    .getByPlaceholder("오늘의 느낌을 가볍게 남겨보세요.")
-    .fill("회귀 확인 메모");
-  await page
-    .getByRole("button", { name: "실천 완료", exact: true })
-    .click();
+  const record = await openRecord(page);
+  await record.getByRole("textbox").fill("회귀 확인 메모");
+  await record.getByRole("button", { name: "실천 완료", exact: true }).click();
+  await record.getByRole("button", { name: "기록 저장", exact: true }).click();
+  await backHome(page);
   await page
     .getByRole("button", { name: "다크 모드로 전환", exact: true })
     .click();
@@ -286,7 +286,7 @@ test("editing, star cancellation, plain completion, deferred reminders, theme an
     page.getByRole("button", { name: "라이트 모드로 전환", exact: true }),
   ).toBeVisible();
   await page.getByRole("button", { name: /^수정된 습관, .*기록 상세 열기$/ }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "습관 수정", exact: true }).click();
+  await page.getByRole("button", { name: "습관 설정", exact: true }).click();
   await expect(page.getByRole("switch", { name: "루틴 알림" })).toHaveCount(0);
   await page
     .getByRole("button", { name: "이 습관 삭제하기", exact: true })

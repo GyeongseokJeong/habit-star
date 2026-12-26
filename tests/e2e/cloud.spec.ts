@@ -1,3 +1,4 @@
+import { backHome, openRecord } from "./fixtures/detail";
 import { openHome } from "./fixtures/open-home";
 import { previousInstall } from "./fixtures/previous-install";
 import { execFileSync } from "node:child_process";
@@ -185,12 +186,9 @@ test("email confirmation, two-device offline sync, conflict resolution, import a
     await page
       .getByRole("heading", { name: "이전할 로컬 기록", exact: true })
       .click();
-    await page
-      .getByPlaceholder("오늘의 느낌을 가볍게 남겨보세요.")
-      .fill("기기 A에서 쓴 메모");
-    await page
-      .getByRole("button", { name: "기록 저장", exact: true })
-      .click();
+    await (await openRecord(page)).getByRole("textbox").fill("기기 A에서 쓴 메모");
+    await page.getByRole("button", { name: "메모 저장", exact: true }).click();
+    await backHome(page);
     await page.getByRole("button", { name: "계정 및 데이터 관리" }).click();
     await openRecords(page);
     await page.getByRole("button", { name: "지금 동기화" }).click();
@@ -219,8 +217,9 @@ test("email confirmation, two-device offline sync, conflict resolution, import a
     await secondContext.setOffline(true);
     const editMemo = async (device: typeof page, memo: string) => {
       await device.getByRole("heading", { name: "이전할 로컬 기록", exact: true }).click();
-      await device.getByRole("textbox", { name: "나에게 남기는 한 줄" }).fill(memo);
-      await device.getByRole("button", { name: "기록 저장", exact: true }).click();
+      await (await openRecord(device)).getByRole("textbox").fill(memo);
+      await device.getByRole("button", { name: "메모 저장", exact: true }).click();
+      await backHome(device);
       await expect(device.locator(".habit-card").filter({ hasText: "이전할 로컬 기록" })).toContainText(memo);
     };
     await editMemo(page, "기기 A의 오프라인 수정");
@@ -266,7 +265,7 @@ test("email confirmation, two-device offline sync, conflict resolution, import a
       [second, "B 기기의 습관 수정"],
     ] as const) {
       await device.getByRole("button", { name: /^이전할 로컬 기록, .*기록 상세 열기$/ }).click();
-      await device.getByRole("dialog").getByRole("button", { name: "습관 수정", exact: true }).click();
+      await device.getByRole("button", { name: "습관 설정", exact: true }).click();
       await device.getByPlaceholder("예: 하루 10분 책 읽기").fill(title);
       await device
         .getByRole("button", { name: "수정 완료", exact: true })
@@ -425,7 +424,7 @@ test("same-ID guest import remains resumable on conflict and completes only afte
   await page.getByRole("tab", { name: /전체/ }).click();
   await expandNormalCompleted(page);
   await page.getByRole("button", { name: /^미온수 한 잔 & 영양제, .*기록 상세 열기$/ }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "습관 수정", exact: true }).click();
+  await page.getByRole("button", { name: "습관 설정", exact: true }).click();
   await page
     .getByPlaceholder("예: 하루 10분 책 읽기")
     .fill("비회원에서 바꾼 같은 ID");

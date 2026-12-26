@@ -1,3 +1,4 @@
+import { backHome, openRecord } from "./fixtures/detail";
 import { openHome } from "./fixtures/open-home";
 import { expect, test } from "@playwright/test";
 
@@ -13,37 +14,41 @@ async function createHabit(page: import("@playwright/test").Page, title: string)
   await page.getByRole("tab", { name: "전체", exact: true }).click();
 }
 
-test("C3 detail keeps its original layout and avoids duplicate memo keywords", async ({ page }) => {
+test("V5.2-A.1 daily memo, practice and undo are independent", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.clock.setFixedTime(new Date("2026-12-21T12:00:00+09:00"));
   await createHabit(page, "C3 메모 확인");
   await page.locator(".habit-card").filter({ hasText: "C3 메모 확인" }).locator(".card-content").click();
-  const dialog = page.getByRole("dialog", { name: "오늘의 실천 기록" });
-  await expect(dialog.locator(".hd-metric")).toContainText("0 / 7일");
-  const save = dialog.getByRole("button", { name: "실천 완료" });
-  await expect(save).toBeEnabled();
-  await expect(dialog.getByRole("button", { name: "오늘 실천 기록 취소" })).toHaveCount(0);
-  const memo = dialog.getByPlaceholder("오늘의 느낌을 가볍게 남겨보세요.");
+  const metric = page.locator(".hd-metric");
+  await expect(metric).toContainText("0 / 7일");
+  const dialog = await openRecord(page);
+  await expect(dialog.locator(".record-save button")).toBeDisabled();
+  const memo = dialog.getByRole("textbox");
   await memo.fill("내가 쓴 뿌듯함의 기록");
   const keyword = dialog.getByRole("button", { name: /뿌듯함/ });
   await keyword.click();
   await expect(keyword).toHaveAttribute("aria-pressed", "true");
-  await expect(memo).toHaveValue("내가 쓴 뿌듯함의 기록 · 뿌듯함");
+  await expect(memo).toHaveValue("내가 쓴 뿌듯함의 기록");
   await keyword.click();
   await expect(keyword).toHaveAttribute("aria-pressed", "false");
   await expect(memo).toHaveValue("내가 쓴 뿌듯함의 기록");
   await expect(dialog.getByRole("button", { name: /상세 [1-5]점/ })).toHaveCount(0);
-  await expect(save).toBeEnabled();
-  await save.click();
+  await dialog.getByRole("button", {name:"메모 저장"}).click();
   await expect(dialog).toHaveCount(0);
-  await page.locator(".normal-done-toggle").click();
-  await page.locator(".normal-completed-list .habit-card").filter({ hasText: "C3 메모 확인" }).locator(".card-content").click();
-  const reopened = page.getByRole("dialog", { name: "오늘의 실천 기록" });
-  await expect(reopened.locator(".hd-metric")).toContainText("1 / 7일");
-  await expect(reopened.getByRole("button", { name: "오늘 실천 기록 취소" })).toBeVisible();
-  await expect(reopened.getByPlaceholder("오늘의 느낌을 가볍게 남겨보세요.")).toHaveValue("내가 쓴 뿌듯함의 기록");
-  await reopened.getByRole("button", { name: "오늘 실천 기록 취소" }).click();
-  await expect(reopened).toHaveCount(0);
+  await expect(metric).toContainText("0 / 7일");
+  await expect(page.locator(".hd .rv-days [aria-label*='메모 있음']")).toHaveCount(1);
+  await openRecord(page);
+  await expect(memo).toHaveValue("내가 쓴 뿌듯함의 기록");
+  await dialog.getByRole("button", { name: "실천 완료", exact:true }).click();
+  await dialog.getByRole("button", { name: "기록 저장", exact:true }).click();
+  await expect(metric).toContainText("1 / 7일");
+  await openRecord(page);
+  await expect(memo).toHaveValue("내가 쓴 뿌듯함의 기록");
+  await dialog.getByRole("button", {name:"미완료",exact:true}).click();
+  await dialog.getByRole("button", {name:"실천 취소",exact:true}).click();
+  await expect(metric).toContainText("0 / 7일");
+  await expect(page.locator(".hd .rv-days [aria-label*='메모 있음']")).toHaveCount(1);
+  await backHome(page);
   await expect(page.locator(".normal-pending-list .habit-card").filter({ hasText: "C3 메모 확인" })).toBeVisible();
 });
 
@@ -77,4 +82,45 @@ test("declining Escape once preserves the nested correction and memo",async({pag
   await page.keyboard.press("Escape");
   await expect(sheet.getByRole("textbox",{name:"메모 (선택)"})).toHaveValue("유지할 메모");
   expect(prompts).toBe(1);
+});
+
+test("V5.2-A.1 500-character memo includes separators, preserves text and leaves completion unchanged", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.clock.setFixedTime(new Date("2026-12-21T12:00:00+09:00"));
+  await createHabit(page, "물 마시기");
+  const card = page.locator(".habit-card").filter({ hasText: "물 마시기" });
+  await card.locator(".card-content").click();
+  const sheet = await openRecord(page);
+  const input = sheet.getByRole("textbox");
+  const chip = sheet.getByRole("button", { name: "뿌듯함" });
+  await expect(sheet.locator(".record-chips [aria-expanded]")).toHaveCSS("display", "flex");
+  const body = "가".repeat(494);
+  await input.fill(body + "나");
+  await chip.click();
+  await expect(chip).toHaveAttribute("aria-pressed", "false");
+  await expect(sheet.getByRole("alert")).toContainText("500자");
+  await expect(input).toHaveValue(body + "나");
+  await input.fill(body);
+  await chip.click();
+  await expect(chip).toHaveAttribute("aria-pressed", "true");
+  await expect(sheet.locator(".record-label")).toContainText("500 / 500");
+  await input.focus();
+  await page.setViewportSize({ width: 320, height: 385 });
+  await expect(sheet.locator(".record-save button")).toBeInViewport({ ratio: 0.99 });
+  await expect(input).toBeInViewport();
+  await page.setViewportSize({ width: 320, height: 640 });
+  await sheet.getByRole("button", { name: "메모 저장" }).click();
+  const saved = page.locator(".hd-saved");
+  await expect(saved.locator("p")).toHaveText(body);
+  await saved.getByRole("button", { name: "더 보기" }).click();
+  await expect(saved.locator("p")).toHaveAttribute("data-full", "true");
+  await expect(page.locator(".hd-metric")).toContainText("0 / 7일");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.reload();
+  await page.getByRole("tab", { name: "전체", exact: true }).click();
+  await card.locator(".card-content").click();
+  await openRecord(page);
+  await expect(input).toHaveValue(body);
+  await expect(chip).toHaveAttribute("aria-pressed", "true");
+  await expect(sheet.locator(".record-save button")).toBeDisabled();
 });

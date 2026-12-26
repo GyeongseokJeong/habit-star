@@ -1,3 +1,4 @@
+import { backHome } from "./fixtures/detail";
 import { previousInstall } from "./fixtures/previous-install";
 import { expect, test } from "@playwright/test";
 
@@ -58,8 +59,8 @@ test("compact check reuses existing optimistic save, completion fold and cancel"
   const pending = page.locator(".compact-habit-group .compact-habit-card").first();
   await expect(pending).toBeVisible();
   await pending.locator(".compact-habit-row").click();
-  await expect(page.getByRole("dialog", { name: "오늘의 실천 기록" })).toBeVisible();
-  await page.getByRole("button", { name: "닫기", exact: true }).click();
+  await expect(page.locator(".hd-header")).toContainText("습관 상세");
+  await backHome(page);
   const title = (await pending.locator(".compact-habit-title").innerText()).trim();
   await expect(pending.locator(".star-tray")).toHaveCount(0);
   await pending.locator(".daily-check").click();
@@ -70,11 +71,11 @@ test("compact check reuses existing optimistic save, completion fold and cancel"
     has: page.locator(".compact-habit-title", { hasText: title }),
   });
   await expect(finished).toBeVisible();
-  await finished.locator(".compact-habit-row").click();
   await expect(finished.locator(".compact-habit-row")).toHaveAttribute("aria-label", /실천 완료, 기록 상세 열기/);
   await expect(finished.getByRole("button", {name: /[1-5]점/})).toHaveCount(0);
-  await expect(page.getByRole("dialog").getByRole("button", {name: "습관 수정"})).toBeVisible();
-  await page.getByRole("button", { name: "닫기", exact: true }).click();
+  await finished.locator(".compact-habit-row").click();
+  await expect(page.getByRole("button", {name: "습관 설정"})).toBeVisible();
+  await backHome(page);
   await finished.locator(".daily-check").click();
   await expect(page.locator(".compact-habit-group .compact-habit-card").filter({
     has: page.locator(".compact-habit-title", { hasText: title }),

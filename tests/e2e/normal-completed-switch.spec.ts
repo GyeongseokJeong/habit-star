@@ -1,3 +1,4 @@
+import { completeFromDetail, openRecord } from "./fixtures/detail";
 import { previousInstall } from "./fixtures/previous-install";
 import { openHome } from "./fixtures/open-home";
 import { expect, test } from "@playwright/test";
@@ -96,10 +97,7 @@ test("completed reflection restores focus to the stable tab when its card moves"
   await expect(opener).toBeVisible();
   await opener.focus();
   await page.keyboard.press("Enter");
-  const dialog = page.getByRole("dialog", { name: "오늘의 실천 기록" });
-  await expect(dialog).toBeVisible();
-  await dialog.getByRole("button", { name: "실천 완료" }).click();
-  await expect(dialog).toHaveCount(0);
+  await completeFromDetail(page);
   await expect(page.getByRole("button", { name: "완료한 습관 1개", exact: true })).toHaveAttribute("aria-expanded", "false");
   await expect(page.getByRole("tab", { name: "저녁", exact: true })).toBeFocused();
 });
@@ -186,9 +184,11 @@ for (const width of [320, 360, 390, 430]) {
     expect(layout.separate && layout.centered && layout.fits).toBe(true);
     expect(layout.lines).toBeLessThanOrEqual(2);
     await card.locator(".card-content").click();
-    const dialog = page.getByRole("dialog");
+    const dialog = await openRecord(page);
     await expect(dialog.locator(".star-tray")).toHaveCount(0);
-    const chips = dialog.locator(".keyword-chips button");
+    const chips = dialog.locator(".record-chips [aria-pressed]");
+    await expect(chips).toHaveCount(3);
+    await dialog.getByRole("button", { name: "더보기" }).click();
     await expect(chips).toHaveCount(5);
     // Translating the sheet can transiently round a 44px rect to 43.99997px.
     // Keep the full touch target requirement and measure the settled sheet.

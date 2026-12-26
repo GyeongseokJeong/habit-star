@@ -1,3 +1,4 @@
+import { completeFromDetail } from "./fixtures/detail";
 import { previousInstall } from "./fixtures/previous-install";
 import { openHome } from "./fixtures/open-home";
 import { expect, test } from "@playwright/test";
@@ -169,7 +170,7 @@ test("earned Stage 2 appears once, then undo and reload do not celebrate", async
   await seedConstellationPoints(page, 6);
   await expect(page.locator(".constellation-stage-celebration")).toHaveCount(0);
   await page.getByRole("heading", { name: "독서 30분 & TOP 50 책장", exact: true }).click();
-  await page.getByRole("button", { name: "실천 완료", exact: true }).click();
+  await completeFromDetail(page);
   await expect(page.getByRole("button", { name: /나의 별자리 STAGE 2/ })).toBeVisible();
   await expect(page.locator(".constellation-stage-celebration")).toHaveText(/별자리가 한층 밝아졌어요 · STAGE 2/);
   await expect(page.locator(".starlit-card")).toHaveClass(/starlit-card-celebrating/);
@@ -178,11 +179,7 @@ test("earned Stage 2 appears once, then undo and reload do not celebrate", async
   await expect(page.locator(".constellation-stage-celebration")).toHaveCount(0);
   await page.getByRole("button", { name: "완료한 습관 1개", exact: true }).click();
   await page.getByRole("heading", { name: "독서 30분 & TOP 50 책장", exact: true }).click();
-  // The 0-star save button is intentionally disabled in C3; use the
-  // explicit cancellation action to undo a previously check-only habit.
-  const detail = page.getByRole("dialog", { name: "오늘의 실천 기록" });
-  await expect(detail.getByRole("button", { name: "기록 저장" })).toBeEnabled();
-  await detail.getByRole("button", { name: "오늘 실천 기록 취소" }).click();
+  await completeFromDetail(page, false);
   await expect(page.getByRole("button", { name: /나의 별자리 STAGE 1/ })).toBeVisible();
   await expect(page.locator(".constellation-stage-celebration")).toHaveCount(0);
 });
@@ -232,7 +229,7 @@ test("growth derives from real check-only completion and survives reload without
   await page.getByRole("button", { name: "닫기", exact: true }).click();
 
   await page.getByRole("heading", { name: "독서 30분 & TOP 50 책장", exact: true }).click();
-  await page.getByRole("button", { name: "실천 완료", exact: true }).click();
+  await completeFromDetail(page);
 
   await page.getByRole("button", { name: /나의 별자리 STAGE 1/ }).click();
   await expect(dialog.getByText("1점", { exact: true })).toBeVisible();
@@ -501,7 +498,7 @@ test("hybrid scoring uses the dated plan, crosses the Stage on five actual compl
   await expect(dialog.locator(".constellation-growth-numbers strong")).toHaveText("6점"); // 4 legacy + 2 today
   await dialog.getByRole("button", { name: "닫기", exact: true }).click();
   await page.getByRole("heading", { name: "혼합 점수 습관 5", exact: true }).click();
-  await page.getByRole("button", { name: "실천 완료", exact: true }).click();
+  await completeFromDetail(page);
   const second = page.getByRole("button", { name: /나의 별자리 STAGE 2/ });
   await expect(second).toBeVisible();
   await expect(page.locator(".constellation-stage-celebration")).toHaveText(/STAGE 2/);
@@ -511,7 +508,7 @@ test("hybrid scoring uses the dated plan, crosses the Stage on five actual compl
   await dialog.getByRole("button", { name: "닫기", exact: true }).click();
   await page.locator(".normal-done-toggle").click();
   await page.getByRole("heading", { name: "혼합 점수 습관 5", exact: true }).click();
-  await page.getByRole("button", { name: "오늘 실천 기록 취소" }).click();
+  await completeFromDetail(page, false);
   await first.click();
   await expect(dialog.locator(".constellation-growth-numbers strong")).toHaveText("6점");
   await expect(page.locator(".constellation-stage-celebration")).toHaveCount(0);

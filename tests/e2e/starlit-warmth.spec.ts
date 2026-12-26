@@ -232,7 +232,7 @@ test("deferred reminder data survives editing and reload on a narrow dark screen
   await page.getByRole("button", { name: "완료한 습관 1개", exact: true }).click();
 
   await page.getByRole("button", { name: /^미온수 한 잔 & 영양제, .*기록 상세 열기$/ }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "습관 수정", exact: true }).click();
+  await page.getByRole("button", { name: "습관 설정", exact: true }).click();
   const editor = page.getByRole("dialog", { name: "습관 수정하기" });
   await expect(editor.getByRole("switch", { name: "루틴 알림" })).toHaveCount(0);
   await editor.getByLabel("예정 시간").fill("08:30");

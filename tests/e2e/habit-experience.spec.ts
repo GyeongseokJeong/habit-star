@@ -1,3 +1,4 @@
+import { backHome, openRecord } from "./fixtures/detail";
 import { previousInstall } from "./fixtures/previous-install";
 import { openHome } from "./fixtures/open-home";
 import { expect, test } from "@playwright/test";
@@ -87,7 +88,7 @@ for (const width of [320, 361, 390, 430]) {
     ).toBe(true);
     await dialog.getByRole("button", { name: "새 습관 추가하기" }).click();
     await page.getByRole("button", { name: /^나만의 하루 기록, .*기록 상세 열기$/ }).click();
-    await page.getByRole("dialog").getByRole("button", { name: "습관 수정", exact: true }).click();
+    await page.getByRole("button", { name: "습관 설정", exact: true }).click();
     const edit = page.getByRole("dialog", { name: "습관 수정하기" });
     await expect(edit.getByRole("button", { name: /템플릿/ })).toHaveCount(0);
     await expect(edit.getByPlaceholder("예: 하루 10분 책 읽기")).toHaveValue(
@@ -103,7 +104,7 @@ for (const width of [320, 361, 390, 430]) {
     await page.reload();
     await page.getByRole("tab", { name: "전체", exact: true }).click();
     await page.getByRole("button", { name: /^나만의 하루 기록, .*기록 상세 열기$/ }).click();
-    await page.getByRole("dialog").getByRole("button", { name: "습관 수정", exact: true }).click();
+    await page.getByRole("button", { name: "습관 설정", exact: true }).click();
     await expect(
       page.getByRole("button", { name: "매일", exact: true }),
     ).toHaveAttribute("aria-pressed", "true");
@@ -161,23 +162,24 @@ test("settings and reflection preserve each other's fields offline", async ({
   ).toHaveAttribute("aria-pressed", "true");
   await page.locator(".normal-done-toggle").click();
   await card.getByRole("heading", { name: "분리 기록" }).click();
-  let detail = page.getByRole("dialog", { name: "오늘의 실천 기록" });
+  let detail = await openRecord(page);
   await expect(detail.getByLabel("예정 시간")).toHaveCount(0);
   await expect(detail.getByRole("switch", { name: "루틴 알림" })).toHaveCount(
     0,
   );
   await expect(detail.locator(".star-tray")).toHaveCount(0);
   await detail
-    .getByRole("textbox", { name: "나에게 남기는 한 줄" })
+    .getByRole("textbox", { name: "메모 (선택)" })
     .fill("오늘의 뿌듯함");
-  await detail.getByRole("button", { name: "+ 뿌듯함" }).click();
+  await detail.getByRole("button", { name: "뿌듯함" }).click();
   await expect(
-    detail.getByRole("textbox", { name: "나에게 남기는 한 줄" }),
-  ).toHaveValue("오늘의 뿌듯함 · 뿌듯함");
-  await detail.getByRole("button", {name:"기록 저장",exact:true}).click();
+    detail.getByRole("textbox", { name: "메모 (선택)" }),
+  ).toHaveValue("오늘의 뿌듯함");
+  await page.getByRole("button", {name:"메모 저장",exact:true}).click();
+  await backHome(page);
   await expect(card.locator(".daily-check")).toHaveAttribute("aria-pressed","true");
   await card.getByRole("button", { name: /^분리 기록, .*기록 상세 열기$/ }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "습관 수정", exact: true }).click();
+  await page.getByRole("button", { name: "습관 설정", exact: true }).click();
   let edit = page.getByRole("dialog", { name: "습관 수정하기" });
   await expect(edit.getByText("오늘의 별점")).toHaveCount(0);
   await expect(edit.getByText("짧은 기록")).toHaveCount(0);
@@ -194,18 +196,20 @@ test("settings and reflection preserve each other's fields offline", async ({
   await expect(updated.locator(".daily-check")).toHaveAttribute("aria-pressed","true");
   await expect(updated).toContainText("오늘의 뿌듯함");
   await updated.getByRole("heading", { name: "분리 기록 수정" }).click();
-  detail = page.getByRole("dialog", { name: "오늘의 실천 기록" });
+  detail = await openRecord(page);
   await expect(
-    detail.getByRole("textbox", { name: "나에게 남기는 한 줄" }),
-  ).toHaveValue("오늘의 뿌듯함 · 뿌듯함");
+    detail.getByRole("textbox", { name: "메모 (선택)" }),
+  ).toHaveValue("오늘의 뿌듯함");
   await detail
-    .getByRole("textbox", { name: "나에게 남기는 한 줄" })
+    .getByRole("textbox", { name: "메모 (선택)" })
     .fill("오늘의 뿌듯함 수정");
   await expect(detail.getByRole("button", { name: /상세 [1-5]점/ })).toHaveCount(0);
-  await detail.getByRole("button", {name:"기록 저장",exact:true}).click();
+  await page.getByRole("button", {name:"메모 저장",exact:true}).click();
+  await backHome(page);
   await expect(updated.locator(".home-rating")).toHaveCount(0);
   await expect(updated.locator(".daily-check")).toHaveAttribute("aria-pressed","true");
   await updated.locator(".card-content").click();
+  await openRecord(page);
   await expect(detail.locator(".star.filled")).toHaveCount(0);
   await detail.getByRole("button",{name:"닫기"}).click();
 
@@ -220,7 +224,7 @@ test("settings and reflection preserve each other's fields offline", async ({
   await expect(persisted).toContainText("13:30");
   await expect(persisted.locator(".daily-check")).toHaveAttribute("aria-pressed","true");
   await persisted.getByRole("button", { name: /^분리 기록 수정, .*기록 상세 열기$/ }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "습관 수정", exact: true }).click();
+  await page.getByRole("button", { name: "습관 설정", exact: true }).click();
   edit = page.getByRole("dialog", { name: "습관 수정하기" });
   await expect(edit.getByRole("switch", { name: "루틴 알림" })).toHaveCount(0);
   await expect(
@@ -274,22 +278,22 @@ test("rapid memo keywords update immediately, keep the card steady, and persist 
   );
   await context.setOffline(true);
   await card.locator(".card-content").click();
-  const detail=page.getByRole("dialog");
-  const keyword = detail.locator(".keyword-chips button");
+  await backHome(page);
+  expect(await card.evaluate(el => Array.from(el.parentElement!.children).indexOf(el))).toBe(beforeIndex);
+  await card.locator(".card-content").click();
+  const detail = await openRecord(page);
+  const keyword = detail.locator(".record-chips [aria-pressed]");
+  await detail.getByRole("button", {name:"더보기"}).click();
   for (let i = 0; i < 5; i++) {
     await keyword.nth(i).click();
     await expect(keyword.nth(i)).toHaveAttribute("aria-pressed", "true");
   }
   await keyword.last().click();
-  const memo = await detail.getByRole("textbox").inputValue();
-  expect(memo).toContain("피로 극복");
-  expect(memo).not.toContain("조금 지침");
-  expect(
-    await card.evaluate((element) =>
-      Array.from(element.parentElement!.children).indexOf(element),
-    ),
-  ).toBe(beforeIndex);
+  await expect(detail.getByRole("textbox")).toHaveValue("");
+  await expect(detail.locator(".record-chips [aria-pressed=true]")).toHaveCount(4);
   await detail.getByRole("button",{name:"실천 완료",exact:true}).click();
+  await detail.getByRole("button",{name:"기록 저장",exact:true}).click();
+  await backHome(page);
   await expect(completion).not.toHaveText(initialCompletion);
   // Completed cards now leave the pending grid and move into a collapsed group.
   await expect(page.locator(".normal-done-toggle")).toBeVisible();
@@ -301,18 +305,24 @@ test("rapid memo keywords update immediately, keep the card steady, and persist 
   await page.reload();
   await all.click();
   await page.locator(".normal-done-toggle").click();
+  await expect(card).toContainText("몰입도 100%");
+  await expect(card).not.toContainText("피로 극복");
   await card.locator(".card-content").click();
-  await expect(detail.getByRole("textbox")).toHaveValue(memo);
-  await detail.getByRole("textbox").fill("");
-  await detail.getByRole("button",{name:"기록 저장",exact:true}).click();
-  await expect(detail).toHaveCount(0);
+  await openRecord(page);
+  const selected = detail.locator(".record-chips [aria-pressed=true]");
+  await expect(selected).toHaveCount(4);
+  for (let i = 0; i < 4; i++) await selected.first().click();
+  await detail.getByRole("button",{name:"메모 삭제",exact:true}).click();
+  await backHome(page);
   await expect(card.locator(".card-content p")).toHaveCount(0);
   await expect(card.locator(".daily-check")).toHaveAttribute("aria-pressed","true");
   await page.reload();
   await all.click();
   await page.locator(".normal-done-toggle").click();
   await card.locator(".card-content").click();
+  await openRecord(page);
   await expect(detail.getByRole("textbox")).toHaveValue("");
+  await expect(selected).toHaveCount(0);
 });
 
 test.describe("mobile touch keywords", () => {
@@ -330,6 +340,7 @@ test.describe("mobile touch keywords", () => {
       has: page.getByRole("heading", { name: "미온수 한 잔 & 영양제" }),
     });
     await card.locator(".card-content").tap();
+    await openRecord(page);
     const chip = page.getByRole("button", { name: /뿌듯함/ });
     const memo = page.getByRole("dialog").getByRole("textbox");
     const original = await memo.inputValue();
@@ -338,7 +349,9 @@ test.describe("mobile touch keywords", () => {
     await chip.tap();
     await expect(chip).toHaveAttribute("aria-pressed", "false");
     await expect(memo).toHaveValue(original);
-    await page.getByRole("button",{name:"기록 저장",exact:true}).tap();
+    await expect(page.locator(".record-save button")).toBeDisabled();
+    await page.getByRole("button",{name:"닫기",exact:true}).tap();
+    await backHome(page);
     await expect(card.locator(".daily-check")).toHaveAttribute("aria-pressed","true");
     await expect(card).not.toHaveAttribute("data-rating");
   });
@@ -354,6 +367,7 @@ test("keyboard keyword focus and activation stay accessible", async ({ page }) =
   await page.getByRole("tab", { name: "전체", exact: true }).click();
   await page.getByRole("button", { name: "완료한 습관 1개", exact: true }).click();
   await page.getByRole("heading",{name:"미온수 한 잔 & 영양제"}).click();
+  await openRecord(page);
   const chip = page.getByRole("button", { name: /뿌듯함/ });
   await chip.focus();
   await page.keyboard.press("Tab");
@@ -364,7 +378,7 @@ test("keyboard keyword focus and activation stay accessible", async ({ page }) =
   await expect(chip).toHaveAttribute("aria-pressed", "true");
 });
 
-test("guest storage failure clears after a successful retry without losing the record", async ({ page }) => {
+test("guest storage failure on home clears only after a successful detail retry", async ({ page }) => {
   await previousInstall(page);
   // Resolve the initial guest snapshot and time-based tab before manual navigation.
   // Otherwise an async startup tab selection can hide the target card mid-test.
@@ -377,29 +391,30 @@ test("guest storage failure clears after a successful retry without losing the r
   });
   await expect(readyCard.locator(".daily-check")).toBeVisible();
 
-  // Fail exactly one IndexedDB scopes write; leave existing data intact.
+  // Fail the home uncheck and first detail save, leaving startup writes intact.
   await page.evaluate(() => {
     const originalPut = IDBObjectStore.prototype.put;
-    let failed = false;
+    let failedHome = false;
     Object.defineProperty(IDBObjectStore.prototype, "put", {
       configurable: true,
       value: function (...args: Parameters<IDBObjectStore["put"]>) {
-        // Only fail the intended memo write. Failing an unrelated
-        // ensureDay/initialization write would hide the entire guest habit list.
         const state = args[0] as {
           entities?: Record<string, {
             kind?: string;
-            data?: { title?: string; memo?: string };
+            data?: { title?: string; memo?: string; completed?: boolean };
           }>;
         } | undefined;
-        const isTargetWrite = Object.values(state?.entities ?? {}).some(
-          (entry) =>
-            entry.kind === "habit_entries" &&
-            entry.data?.title === "미온수 한 잔 & 영양제" &&
-            entry.data.memo === "다시 저장한 메모",
-        );
-        if (!failed && this.name === "scopes" && isTargetWrite) {
-          failed = true;
+        const entry = Object.values(state?.entities ?? {}).find(
+          (row) => row.kind === "habit_entries" && row.data?.title === "미온수 한 잔 & 영양제",
+        )?.data;
+        if (this.name === "scopes" && entry &&
+            (failedHome ? entry.memo === "다시 저장한 메모" : entry.completed === false)) {
+          if (failedHome) {
+            Object.defineProperty(IDBObjectStore.prototype, "put", {
+              configurable: true, writable: true, value: originalPut,
+            });
+          }
+          failedHome = true;
           throw new DOMException("Simulated quota failure", "QuotaExceededError");
         }
         return Reflect.apply(originalPut, this, args);
@@ -407,17 +422,21 @@ test("guest storage failure clears after a successful retry without losing the r
     });
   });
 
-  const card = page.locator(".habit-card").filter({
-    has: page.getByRole("heading", { name: "미온수 한 잔 & 영양제" }),
-  });
-  const submit=async()=>{
-    if(!await page.getByRole("dialog").isVisible()) await card.locator(".card-content").click();
-    await page.getByRole("dialog").getByRole("textbox").fill("다시 저장한 메모");
-    await page.getByRole("button",{name:"기록 저장",exact:true}).click();
-  };
-  await submit();
-  await expect(page.locator('.sync-notice[role="alert"]')).toContainText("기록 저장을 확인해 주세요");
-  await submit();
+  const warning = page.locator('.sync-notice[role="alert"]');
+  await readyCard.locator(".daily-check").click();
+  await expect(warning).toContainText("기록 저장을 확인해 주세요");
+  await expect(readyCard.locator(".daily-check")).toHaveAttribute("aria-pressed", "true");
+  await readyCard.locator(".card-content").click();
+  const record = await openRecord(page);
+  const input = record.getByRole("textbox");
+  await input.fill("다시 저장한 메모");
+  const save = record.getByRole("button",{name:"메모 저장",exact:true});
+  await save.click();
+  await expect(record.locator('.record-save [role="alert"]')).toContainText("저장하지 못했어요");
+  await expect(input).toHaveValue("다시 저장한 메모");
+  await expect(warning).toContainText("기록 저장을 확인해 주세요");
+  await save.click();
+  await backHome(page);
 
   await expect(page.locator(".sync-notice")).toHaveCount(0);
 
@@ -447,7 +466,7 @@ test("guest storage failure clears after a successful retry without losing the r
   await page.getByRole("tab", { name: "전체", exact: true }).click();
   await page.getByRole("button", { name: "완료한 습관 1개", exact: true }).click();
   await page.getByRole("heading",{name:"미온수 한 잔 & 영양제"}).click();
-  await expect(page.getByRole("dialog").getByRole("textbox")).toHaveValue("다시 저장한 메모");
+  await expect((await openRecord(page)).getByRole("textbox")).toHaveValue("다시 저장한 메모");
   await expect(page.locator(".sync-notice")).toHaveCount(0);
 });
 
@@ -485,7 +504,7 @@ test("habit deletion uses a separate confirmation that preserves the editor on c
   await editor.getByPlaceholder("예: 하루 10분 책 읽기").fill("삭제 테스트 습관");
   await editor.getByRole("button", { name: "새 습관 추가하기" }).click();
   await page.getByRole("button", { name: /^삭제 테스트 습관, .*기록 상세 열기$/ }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "습관 수정", exact: true }).click();
+  await page.getByRole("button", { name: "습관 설정", exact: true }).click();
 
   const edit = page.getByRole("dialog", { name: "습관 수정하기" });
   const originalName = edit.getByPlaceholder("예: 하루 10분 책 읽기");
@@ -524,7 +543,7 @@ test("editing keeps uncommon icon visible without expanding the entire icon pale
   await create.getByRole("button", { name: "새 습관 추가하기" }).click();
 
   await page.getByRole("button", { name: /^나의 명상, .*기록 상세 열기$/ }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "습관 수정", exact: true }).click();
+  await page.getByRole("button", { name: "습관 설정", exact: true }).click();
   const edit = page.getByRole("dialog", { name: "습관 수정하기" });
   const icons = edit.locator(".habit-editor-icons .emoji-picker button");
   await expect(icons).toHaveCount(6);
