@@ -83,3 +83,38 @@ test("declining Escape once preserves the nested correction and memo",async({pag
   await expect(sheet.getByRole("textbox",{name:"메모 (선택)"})).toHaveValue("유지할 메모");
   expect(prompts).toBe(1);
 });
+
+test("V5.2-A.1 500-character memo includes separators, preserves text and leaves completion unchanged", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.clock.setFixedTime(new Date("2026-12-21T12:00:00+09:00"));
+  await createHabit(page, "물 마시기");
+  const card = page.locator(".habit-card").filter({ hasText: "물 마시기" });
+  await card.locator(".card-content").click();
+  const sheet = await openRecord(page);
+  const input = sheet.getByRole("textbox");
+  const chip = sheet.getByRole("button", { name: "뿌듯함" });
+  const body = "가".repeat(494);
+  await input.fill(body + "나");
+  await chip.click();
+  await expect(chip).toHaveAttribute("aria-pressed", "false");
+  await expect(sheet.getByRole("alert")).toContainText("500자");
+  await expect(input).toHaveValue(body + "나");
+  await input.fill(body);
+  await chip.click();
+  await expect(chip).toHaveAttribute("aria-pressed", "true");
+  await expect(sheet.locator(".record-label")).toContainText("500 / 500");
+  await sheet.getByRole("button", { name: "메모 저장" }).click();
+  const saved = page.locator(".hd-saved");
+  await expect(saved.locator("p")).toHaveText(body);
+  await saved.getByRole("button", { name: "더 보기" }).click();
+  await expect(saved.locator("p")).toHaveAttribute("data-full", "true");
+  await expect(page.locator(".hd-metric")).toContainText("0 / 7일");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.reload();
+  await page.getByRole("tab", { name: "전체", exact: true }).click();
+  await card.locator(".card-content").click();
+  await openRecord(page);
+  await expect(input).toHaveValue(body);
+  await expect(chip).toHaveAttribute("aria-pressed", "true");
+  await expect(sheet.locator(".record-save button")).toBeDisabled();
+});
