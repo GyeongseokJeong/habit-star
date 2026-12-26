@@ -93,6 +93,7 @@ test("V5.2-A.1 500-character memo includes separators, preserves text and leaves
   const sheet = await openRecord(page);
   const input = sheet.getByRole("textbox");
   const chip = sheet.getByRole("button", { name: "뿌듯함" });
+  await expect(sheet.locator(".record-chips [aria-expanded]")).toHaveCSS("display", "flex");
   const body = "가".repeat(494);
   await input.fill(body + "나");
   await chip.click();
@@ -103,6 +104,11 @@ test("V5.2-A.1 500-character memo includes separators, preserves text and leaves
   await chip.click();
   await expect(chip).toHaveAttribute("aria-pressed", "true");
   await expect(sheet.locator(".record-label")).toContainText("500 / 500");
+  await input.focus();
+  await page.setViewportSize({ width: 320, height: 385 });
+  await expect(sheet.locator(".record-save button")).toBeInViewport({ ratio: 0.99 });
+  await expect(input).toBeInViewport();
+  await page.setViewportSize({ width: 320, height: 640 });
   await sheet.getByRole("button", { name: "메모 저장" }).click();
   const saved = page.locator(".hd-saved");
   await expect(saved.locator("p")).toHaveText(body);
