@@ -1,4 +1,5 @@
 import {
+  Sparkles,
   Archive,
   ArrowLeft,
   CalendarDays,
@@ -14,6 +15,7 @@ export function ReviewNav({
   backLabel = "홈으로 돌아가기",
   help,
   fresh,
+  insights,
 }: {
   active: ReviewTab;
   select: (tab: ReviewTab) => void;
@@ -21,6 +23,7 @@ export function ReviewNav({
   backLabel?: string;
   help: () => void;
   fresh: boolean;
+  insights?: () => void;
 }) {
   return (
     <div className="review-nav">
@@ -34,6 +37,7 @@ export function ReviewNav({
           <ArrowLeft size={21} />
         </button>
         <h1>돌아보기</h1>
+        {insights && <button className="in-entry" onClick={insights}><Sparkles size={16}/>상세 분석</button>}
         <button
           aria-label={active === "달력" ? "달력 보는 법" : "돌아보기 안내"}
           onClick={help}

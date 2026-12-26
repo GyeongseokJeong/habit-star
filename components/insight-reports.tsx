@@ -107,6 +107,15 @@ export function RecordProof({
             >
               {statuses[w.status] ?? "미확인"}
               {!w.valid && " · 제외"}
+              {w.valid &&
+                w.rule.mode === "goal" &&
+                w.first >= 0 &&
+                " · " + dow[w.first] + " 시작"}
+              {w.valid && w.hit >= 0 && " · " + dow[w.hit] + " 도달"}
+              {w.valid &&
+                w.over >= 0 &&
+                w.rule.mode === "limit" &&
+                " · " + dow[w.over] + " 초과"}
             </Line>
           ))}
           <p>
@@ -387,7 +396,7 @@ function Weekly({ h }: { h: RecordSeries }) {
           />
           {limit && (
             <Distribution
-              title="한도를 넘긴 날"
+              title="기록상 한도를 넘긴 날"
               periods={over}
               get={(w) => w.over}
             />

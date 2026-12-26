@@ -16,6 +16,8 @@ import { WeekOverview } from "./week-overview";
 import { WeeklyReview } from "./week-review";
 import { WeeklyConfirmation } from "./week-confirmation";
 import {weekRange, summarizeGoals} from "@/lib/habits/week-trend";
+import { Insights } from "./insights";
+import { atCapacity, usePlus, type PlusBridge } from "@/lib/insights/plus";
 import { ReviewNav, type ReviewTab } from "./review-nav";
 import { openAnnual, seen, seenKey, lastYear } from "./recap-preferences";
 import { previousMonth } from "@/lib/habits/recap";
@@ -484,6 +486,8 @@ function HabitEditor({
             } catch (error) {
               setAlarmNotice(error instanceof Error && error.message === "day_changed"
                 ? "기록 날짜가 바뀌었어요. 습관을 다시 열어 주세요."
+                : error instanceof Error && error.message === "plus_limit" ? "무료 습관 7개를 모두 사용했어요. 창을 닫고 플러스를 확인해 주세요."
+                : error instanceof Error && error.message === "plus_checking" ? "등록 가능 개수를 확인 중이에요. 잠시 후 다시 저장해 주세요."
                 : isCurrentEditorScope() ? "습관을 저장하지 못했어요. 다시 시도해 주세요."
                 : "계정이 변경되었어요. 현재 계정에서 습관을 다시 열어 주세요.");
             } finally {
@@ -1114,7 +1118,8 @@ function MonthlyMatrix({
   );
 }
 
-export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare, nativeSave, nativeBackupExport, nativeAuthReturn, nativeReminderNavigation, nativeHabitNavigation }: {
+export default function Byeolharu({ nativePlus, nativeUpdates, nativeReminders, nativeShare, nativeSave, nativeBackupExport, nativeAuthReturn, nativeReminderNavigation, nativeHabitNavigation }: {
+  nativePlus?: PlusBridge;
   nativeUpdates?: NativeUpdateControls;
   nativeReminders?: NativeReminderControls;
   nativeShare?: (png: Blob, filename: string) => Promise<void>;
@@ -1159,6 +1164,9 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
   const reflectionScroll=useRef(0);
   const [inspection,setInspection]=useState<Item & { day: string }>();
   const scope = app.user?.id ?? "guest";
+  const plus = usePlus(nativePlus, app.user?.created_at);
+  const [analysis, setAnalysis] = useState<{ owner: string; day: string; limit: boolean } | null>(null);
+  useEffect(() => { setAnalysis(null); }, [scope, app.snapshot?.day]);
   const [pinList,setPinList]=useState<{scope:string;ids:string[]}>({scope:"",ids:[]});
   const pins=pinList.scope===scope?pinList.ids:[];
   useEffect(()=>{
@@ -1228,6 +1236,10 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
   const [editing, setEditingState] = useState<Habit | "new" | null>(null);
   const editorDay = useRef("");
   const setEditing = (value: Habit | "new" | null, template?: HabitTemplate) => {
+    if (value === "new" && full) {
+      setAnalysis({owner:scope,day:today,limit:true});
+      return;
+    }
     setInitialTemplate(template);
     if (value) editorDay.current = app.snapshot?.day ?? "";
     setEditingState(value);
@@ -1482,6 +1494,8 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
     if (scope !== activeScope.current) throw Error("계정이 변경되었어요.");
     if (editorDay.current !== recordDayKey(new Date(), app.user ? app.snapshot?.state.timezone : undefined))
       throw Error("day_changed");
+    if (editing === "new" && full) throw Error("plus_limit");
+    if (editing === "new" && plus.checking && atCapacity(true, habits, weeks)) throw Error("plus_checking");
     if (meta && editing && (meta.rule || (editing !== "new" && meta.revision))) {
       const id = editing==="new" ? uid() : editing.id;
       const fromDaily = editing!=="new" && habits.some(h=>h.id===id);
@@ -1558,6 +1572,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
   }, [activeTab]);
   useEffect(()=>{setReportOpen(false);setCalendarHelp(false);setPastDate(null);},[scope,activeTab,month.getTime()]);
   const weeks = today ? book.weeks(weekStart(today),today) : [];
+  const full = atCapacity(plus.limited, habits, weeks);
   const welcome=useWeekWelcome(book,today,scope);
   const weeklyOnly = !habits.length && weeks.length>0;
   const restoreCompletedGroup = useRef<string | null>(null);
@@ -1866,7 +1881,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
     exitReview();
     if((reviewOrigin==="overview"||reviewOrigin==="daily")&&weeks.length)openWeekly({type:"overview"});
   };
-  const reviewNav = (active:ReviewTab) => <ReviewNav active={active} select={selectReview} back={active==="보관함"&&lastReview.current?.tab!=="보관함"?backRecap:active==="습관"?returnFromReview:exitReview}
+  const reviewNav = (active:ReviewTab) => <ReviewNav insights={()=>setAnalysis({owner:scope,day:today,limit:false})} active={active} select={selectReview} back={active==="보관함"&&lastReview.current?.tab!=="보관함"?backRecap:active==="습관"?returnFromReview:exitReview}
     backLabel={active==="보관함"&&lastReview.current?.tab!=="보관함"?"달력으로 돌아가기":
       active==="습관"&&(reviewOrigin==="overview"||reviewOrigin==="daily")&&weeks.length?"이번 주 현황으로 돌아가기":undefined}
     help={()=>active==="달력"?setCalendarHelp(true):setReviewHelp(true)}
@@ -1946,7 +1961,7 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
   // Keep the app update notice off account/login screens,
   // an editor, an active record action, or a pending native navigation tap.
   const homeIdle = Boolean(
-    onHome && !weeklyPage && !reportOpen && !reviewHelp && !calendarHelp &&
+    onHome && !analysis && !weeklyPage && !reportOpen && !reviewHelp && !calendarHelp &&
     app.snapshot && startupDataReady(!!app.user, app.snapshot) &&
     !editing && !detailId && !accountOpen && !constellationOpen && !firstCollectionOpen && !reflectionOpen &&
     !pastDate && !sampleCleanupOpen && !celebration && !feedback &&
@@ -2512,6 +2527,12 @@ export default function Byeolharu({ nativeUpdates, nativeReminders, nativeShare,
           onCancel={() => setSampleCleanupOpen(false)}
           onConfirm={() => { void handleClearSampleHabits(); }}
         />
+      )}
+      {analysis && analysis.owner === scope && analysis.day === today && today && routineReady && (
+        <Insights key={scope+":"+today} owner={scope} today={today} history={allHistory}
+          habits={habits} book={book} plus={plus} limit={analysis.limit}
+          art={collectionArt(collection,getConstellationStage(growthPoints).stage).homeSrc}
+          onClose={()=>setAnalysis(null)} />
       )}
       {editing && editorScope.current === scope && (
         <HabitEditor
