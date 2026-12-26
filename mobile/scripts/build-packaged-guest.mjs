@@ -117,3 +117,10 @@ assert.ok(!js.includes("service_role"),"Do not embed server credentials");
 const html=readFileSync(resolve(out,"index.html"),"utf8");
 assert.ok(!/https?:\/\/[^"'\s]+/.test(html),"Packaged shell may not load remote scripts");
 console.log("Packaged Byeolharu guest UI: "+js.length+" bytes JS, "+result.css.length+" bytes CSS; source "+provenance.sourceSha.slice(0, 8));
+
+// No auth, storage, habit labels or network in the analysis worker.
+await build({
+  entryPoints: [resolve(mobile, "packaged-guest/insights-worker.ts")],
+  outfile: resolve(out, "insights-worker.js"),
+  platform: "browser", format: "iife", target: "es2022", bundle: true, minify: true,
+});
