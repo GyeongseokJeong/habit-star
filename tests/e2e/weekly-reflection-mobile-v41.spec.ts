@@ -121,12 +121,12 @@ for (const width of [320, 390, 430]) {
       await expect(recent).toBeFocused();
       await expect(page.getByText("수정 기간이 지났어요")).toBeVisible();
       await page.getByLabel("11.19 기록 보기").click();
-      const edit=page.getByRole("button",{name:"19일 기록 수정"});
+      const edit=page.getByRole("button",{name:"19일 기록하기"});
       expect((await edit.boundingBox())!.height).toBeGreaterThanOrEqual(44);
       await edit.click();
-      const sheet=page.getByRole("dialog",{name:"기록 수정"});
+      const sheet=page.getByRole("dialog",{name:"19일 기록하기"});
       await expect(sheet).toBeVisible();
-      await sheet.getByLabel("기록 늘리기").click();
+      await sheet.getByRole("button",{name:"실천 완료",exact:true}).click();
       await expect(sheet.locator(".rv-credit")).toContainText("0 → 1점");
       await sheet.getByRole("button",{name:"저장"}).click();
       await expect(sheet).toHaveCount(0);

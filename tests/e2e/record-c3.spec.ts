@@ -69,12 +69,12 @@ test("declining Escape once preserves the nested correction and memo",async({pag
   await page.getByRole("tab",{name:"전체",exact:true}).click();
   await page.locator(".habit-card .card-content").click();
   await page.getByLabel("12.15 기록 보기").click();
-  await page.getByText("15일 기록 수정").click();
-  const sheet=page.getByRole("dialog",{name:"기록 수정"});
-  await sheet.getByLabel("메모").fill("유지할 메모");
+  await page.getByText("15일 기록하기").click();
+  const sheet=page.getByRole("dialog",{name:"15일 기록하기"});
+  await sheet.getByRole("textbox",{name:"메모 (선택)"}).fill("유지할 메모");
   let prompts=0;
   page.on("dialog",async dialog=>{prompts++;await dialog.dismiss()});
   await page.keyboard.press("Escape");
-  await expect(sheet.getByLabel("메모")).toHaveValue("유지할 메모");
+  await expect(sheet.getByRole("textbox",{name:"메모 (선택)"})).toHaveValue("유지할 메모");
   expect(prompts).toBe(1);
 });

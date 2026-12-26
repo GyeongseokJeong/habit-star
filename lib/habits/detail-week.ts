@@ -54,9 +54,13 @@ export function describeWeek(
             : "실천 기록이 없어요"
         : now == null
           ? "오늘은 쉬는 날이에요"
-          : now
-            ? "오늘 실천 완료"
-            : "오늘의 실천이 남았어요";
+          : done === target
+            ? "예정된 날을 모두 채웠어요"
+            : done === target - 1 && !now
+              ? "하루만 더 실천하면 돼요"
+              : now
+                ? "오늘 실천 완료"
+                : "오늘의 실천이 남았어요";
     return {
       start,
       kind: "daily",
@@ -167,7 +171,7 @@ export function describeWeek(
     status: state,
     message:
       status === "over"
-        ? "한도 " + (count - rule.n) + unit + " 초과"
+        ? "한도를 " + (count - rule.n) + unit + " 초과했어요"
         : exempt
           ? "첫 주는 기록만 남겨요"
           : status === "confirmed"
@@ -176,10 +180,10 @@ export function describeWeek(
               ? "기록 확인이 필요해요"
               : status === "unconfirmed"
                 ? "기록 미확인"
-                : cells[days.indexOf(today)] === "unknown"
-                  ? "오늘 기록 미확인"
-                  : state === "한도 도달"
-                    ? "주간 한도 도달"
-                    : "주간 한도 이내",
+                : state === "한도 도달"
+                  ? "한도에 도달했어요"
+                  : cells[days.indexOf(today)] === "unknown" && !count
+                    ? "오늘 기록 미확인"
+                    : "현재 한도 이내예요",
   };
 }

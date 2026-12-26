@@ -23,6 +23,7 @@ import { type EditContext, ReviewSheet } from "./review-sheet";
 import { addCalendarDays as shift } from "@/lib/habits/record-day";
 import { isScheduled, type History, type Habit } from "@/lib/habits/domain";
 import { formatReflectionSchedule } from "@/lib/habits/weekly-reflection";
+import { describeWeek } from "@/lib/habits/detail-week";
 import { editable } from "@/lib/habits/record-window";
 import { weekStart } from "@/lib/habits/weekly-policy";
 import { ruleLabel, ruleUnit } from "@/lib/habits/weekly-labels";
@@ -713,7 +714,7 @@ function Inspection({
         description={
           weekly
             ? week
-              ? ruleLabel(week.rule)
+              ? ruleLabel(week.rule, week.settings.title)
               : "주간 습관"
             : schedule && formatReflectionSchedule(schedule)
         }
@@ -745,7 +746,21 @@ function Inspection({
         <ReviewSheet
           context={context}
           day={day}
-          item={item}
+          item={
+            weekly && week
+              ? {
+                  ...item,
+                  title: week.settings.title,
+                  icon: week.settings.icon,
+                }
+              : daily
+                ? { ...item, title: daily.title, icon: daily.icon }
+                : item
+          }
+          summary={describeWeek(
+            { item, book, history, today, schedule },
+            start,
+          )}
           week={week}
           daily={daily}
           close={() => edit(false)}
