@@ -101,10 +101,10 @@ for (const compact of [false, true]) {
     await page.getByLabel("뒤로 가기").click();
     await section.locator(".wh-today-toggle").click();
     await goalRow.locator(".wh-name").click();
-    await page.getByRole("button",{name:/일 기록 수정$/}).click();
+    await page.getByRole("button",{name:"오늘 기록 수정"}).click();
     await expect(page.locator(".wh-stars")).toHaveCount(0);
     await page.getByRole("dialog").getByRole("textbox").fill("걷기");
-    await page.getByRole("button", { name: "저장",exact:true }).click();
+    await page.getByRole("button", { name: "메모 저장",exact:true }).click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await page.getByLabel("뒤로 가기").click();
     await section.locator(".wh-today-toggle").click();
@@ -114,7 +114,7 @@ for (const compact of [false, true]) {
     await section.locator(".wh-today-toggle").click();
     await expect(goal).toHaveAttribute("aria-pressed", "true");
     await goalRow.locator(".wh-name").click();
-    await page.getByRole("button",{name:/일 기록 수정$/}).click();
+    await page.getByRole("button",{name:"오늘 기록 수정"}).click();
     await expect(page.getByRole("button", { name: /^[1-5]점$/ })).toHaveCount(0);
     await expect(page.getByRole("dialog").getByRole("textbox")).toHaveValue(
       "걷기",

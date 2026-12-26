@@ -73,7 +73,7 @@ for (const compact of [false, true]) {
     await expect(check("물 마시기")).toHaveCount(0);
     await expect(week.locator(".wh-finished")).toHaveCount(1);
     await week.locator(".wh-name").filter({ hasText: "물 마시기" }).click();
-    await page.getByRole("button",{name:/일 기록 수정$/}).click();
+    await page.getByRole("button",{name:"오늘 기록 수정"}).click();
     const detail = page.getByRole("dialog");
     await expect(detail.getByRole("button", { name: "기록 늘리기" })).toBeDisabled();
     await expect(detail.getByRole("button", { name: "기록 줄이기" })).toBeEnabled();
@@ -166,9 +166,9 @@ for (const compact of [false, true]) {
     const card = week.locator(".wh-name").filter({ hasText: "외국어 듣기" });
     const fold = week.locator(".wh-achieved-toggle");
     const dialog = page.getByRole("dialog");
-    const save = dialog.getByRole("button", { name: "저장", exact:true });
+    const save = dialog.getByRole("button", { name: /^(기록 저장|실천 취소)$/, exact:true });
     await card.press("Enter");
-    await page.getByRole("button",{name:/일 기록 수정$/}).click();
+    await page.getByRole("button",{name:"오늘 기록하기"}).click();
     await dialog.getByRole("button", { name: "기록 늘리기" }).press("Space");
     await save.press("Enter");
     await expect(dialog).toHaveCount(0);
@@ -178,7 +178,7 @@ for (const compact of [false, true]) {
     await expect(fold).toBeFocused();
     await page.keyboard.press("Enter");
     await card.press("Enter");
-    await page.getByRole("button",{name:/일 기록 수정$/}).click();
+    await page.getByRole("button",{name:"오늘 기록 수정"}).click();
     await dialog.getByRole("button", { name: "기록 줄이기" }).press("Space");
     await save.press("Enter");
     await expect(dialog).toHaveCount(0);

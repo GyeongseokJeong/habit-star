@@ -1,3 +1,10 @@
+import {
+  activityName,
+  dayText,
+  recordAction,
+  splitMemo,
+  recordWords,
+} from "@/lib/habits/detail-record";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   CalendarDays,
@@ -7,6 +14,10 @@ import {
   History,
   Lock,
   Pencil,
+  MessageSquareText,
+  SlidersHorizontal,
+  Clock3,
+  ChevronDown,
   Pin,
   RotateCcw,
   X,
@@ -26,12 +37,52 @@ function weekName(start: string, current: string) {
   return gap === 0 ? "이번 주" : gap === 1 ? "지난주" : gap + "주 전";
 }
 
-function Starlight({ summary: s }: { summary: DetailWeek }) {
+function Starlight({
+  summary: s,
+  title,
+}: {
+  summary: DetailWeek;
+  title: string;
+}) {
+  const unknown = s.cells.filter((v) => v === "unknown").length;
+  const previous = useRef(s);
+  const sky = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const old = previous.current;
+    previous.current = s;
+    if (
+      old.start !== s.start ||
+      old.kind !== s.kind ||
+      old.status === s.status ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    )
+      return;
+    if (
+      ["달성", "모두 실천", "준수"].includes(s.status) &&
+      !["달성", "모두 실천", "준수", "초과 달성"].includes(old.status)
+    ) {
+      sky.current
+        ?.querySelector(".hd-stars")
+        ?.animate(
+          [
+            { opacity: 0.85 },
+            {
+              opacity: 1,
+              filter: "brightness(1.7) drop-shadow(0 0 5px var(--hd-gold))",
+            },
+            { opacity: 0.85 },
+          ],
+          { duration: 1400 },
+        );
+    }
+  }, [s]);
+
   const ring = s.kind !== "limit" && s.count !== null && s.target > 0;
   const amount = s.count === null ? "—" : s.count;
   return (
     <div
       className="hd-sky"
+      ref={sky}
       data-limit={s.kind === "limit"}
       data-over={s.status === "초과"}
       aria-live="polite"
@@ -125,8 +176,15 @@ function Starlight({ summary: s }: { summary: DetailWeek }) {
         </span>
       </div>
       <div className="hd-message">
-        <small>{s.label}</small>
+        <small>
+          {s.kind === "limit"
+            ? s.label.replace("발생 기록", activityName(title) + " 기록")
+            : s.label}
+        </small>
         <strong>{s.message}</strong>
+        {unknown > 0 && (
+          <small className="hd-unknown">미확인 {unknown}일</small>
+        )}
       </div>
     </div>
   );
@@ -252,6 +310,44 @@ function WeekSheet({
   );
 }
 
+function SavedMemo({ memo, words }: { memo: string; words: string[] }) {
+  const { body, tags } = splitMemo(memo, words);
+  const ref = useRef<HTMLParagraphElement>(null);
+  const [more, setMore] = useState(false);
+  const [full, setFull] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || full) return;
+    const measure = () => setMore(el.scrollHeight > el.clientHeight + 1);
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    measure();
+    return () => observer.disconnect();
+  }, [body, full]);
+  return (
+    <div className="hd-saved">
+      {tags.map((t) => (
+        <span key={t}>#{t} </span>
+      ))}
+      {body && (
+        <p ref={ref} data-full={full}>
+          {body}
+        </p>
+      )}
+      {more && (
+        <button
+          type="button"
+          aria-expanded={full}
+          onClick={() => setFull(!full)}
+        >
+          {full ? "접기" : "더 보기"}
+          {full ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+        </button>
+      )}
+    </div>
+  );
+}
+
 type Props = {
   source: DetailSource;
   day: string;
@@ -259,27 +355,30 @@ type Props = {
   inline?: ReactNode;
   title: string;
   description?: string;
-} & ({
-  readOnly?: false;
-  pinned: boolean;
-  pin: () => void;
-  settings?: () => void;
-  calendar?: () => void;
-  memo?: string;
-  active: boolean;
-  allowed: boolean;
-  edit: () => void;
-} | {
-  readOnly: true;
-  pinned?: never;
-  pin?: never;
-  settings?: never;
-  calendar?: never;
-  memo?: never;
-  active?: never;
-  allowed?: never;
-  edit?: never;
-});
+} & (
+  | {
+      readOnly?: false;
+      pinned: boolean;
+      pin: () => void;
+      settings?: () => void;
+      calendar?: () => void;
+      memo?: string;
+      active: boolean;
+      allowed: boolean;
+      edit: () => void;
+    }
+  | {
+      readOnly: true;
+      pinned?: never;
+      pin?: never;
+      settings?: never;
+      calendar?: never;
+      memo?: never;
+      active?: never;
+      allowed?: never;
+      edit?: never;
+    }
+);
 
 export function HabitDetail({
   readOnly,
@@ -344,7 +443,17 @@ export function HabitDetail({
   const weeks = [0, 1, 2, 3].filter(
     (n) => shift(current, -7 * n) >= first,
   ).length;
-  const canLog = summary.cells[days.indexOf(day)] === "unknown";
+  const week = item.weekly ? book.week(item.id, start, today) : undefined;
+  const selected = summary.cells[days.indexOf(day)];
+  const only =
+    summary.kind === "goal" &&
+    !!week &&
+    week.count >= week.rule.n &&
+    selected === 0;
+  const action =
+    summary.kind === "limit" && selected === 0
+      ? "기록 수정"
+      : recordAction(selected === "unknown" ? null : selected, !!memo, only);
   const nameLabel = (
     <span ref={name} className="hd-title" data-open={expanded}>
       {title}
@@ -374,7 +483,7 @@ export function HabitDetail({
           {pinButton}
           {settings && (
             <button aria-label="습관 설정" onClick={settings}>
-              <Pencil size={18} />
+              <SlidersHorizontal size={18} />
             </button>
           )}
         </div>
@@ -423,26 +532,24 @@ export function HabitDetail({
             }
           }}
         >
-          <Starlight summary={summary} />
+          <Starlight summary={summary} title={title} />
           <div className="rv-days">
             {days.map((d, i) => {
               const n = summary.cells[i];
-              const text =
-                n == null
-                  ? "—"
-                  : n === "unknown"
-                    ? "미확인"
-                    : item.weekly
-                      ? n + "회"
-                      : n
-                        ? "완료"
-                        : "미완료";
+              const text = dayText(n, title, week?.rule);
+              const noted =
+                !readOnly &&
+                d <= today &&
+                !!(item.weekly
+                  ? week?.days[i]?.memo
+                  : history[d]?.find((h) => h.id === item.id)?.memo);
               return (
                 <button
                   key={d}
                   disabled={d > today}
                   data-done={typeof n === "number" && n > 0}
                   data-limit={summary.kind === "limit"}
+                  data-zero={summary.kind === "limit" && n === 0}
                   aria-current={d === today ? "date" : undefined}
                   aria-pressed={day === d}
                   onClick={() => select(d)}
@@ -450,9 +557,17 @@ export function HabitDetail({
                     shortDate(d) +
                     " 기록 보기 · " +
                     (d === today ? "오늘 · " : "") +
-                    (d > today ? "예정" : text)
+                    (d > today ? "예정" : text) +
+                    (noted ? " · 메모 있음" : "")
                   }
                 >
+                  {noted && (
+                    <MessageSquareText
+                      className="hd-note-mark"
+                      aria-hidden="true"
+                      size={11}
+                    />
+                  )}
                   {weekday(d)}
                   <b>{+d.slice(-2)}</b>
                   <small>{text}</small>
@@ -463,14 +578,22 @@ export function HabitDetail({
         </div>
         {!readOnly && !(inline && day === today) && (
           <>
-            {memo && <p className="hd-memo">{memo}</p>}
             {allowed ? (
               <>
-                <button className="hd-edit" onClick={edit}>
-                  <Pencil size={15} />
-                  {+day.slice(-2)}일 {canLog ? "기록하기" : "기록 수정"}
+                <button
+                  className="hd-edit"
+                  aria-haspopup="dialog"
+                  onClick={edit}
+                >
+                  {only ? (
+                    <MessageSquareText size={16} />
+                  ) : (
+                    <Pencil size={16} />
+                  )}
+                  {day === today ? "오늘" : +day.slice(-2) + "일"} {action}
                 </button>
                 <small className="hd-deadline">
+                  <Clock3 size={13} />
                   {shortDate(shift(day, 2))} 오전 5시까지 수정 가능
                 </small>
               </>
@@ -481,6 +604,13 @@ export function HabitDetail({
                   ? "수정 기간이 지났어요"
                   : "이날은 예정된 기록이 없어요"}
               </p>
+            )}
+            {memo && (
+              <SavedMemo
+                key={day + memo}
+                memo={memo}
+                words={recordWords(title, week?.rule)}
+              />
             )}
           </>
         )}

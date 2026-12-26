@@ -138,9 +138,9 @@ for (const [daily, weekly] of [
         "20",
       );
       await page.getByLabel("다음 주", { exact: true }).click();
-      await page.getByText("21일 기록 수정").click();
-      const sheet = page.getByRole("dialog", { name: "기록 수정" });
-      await sheet.getByLabel("기록 늘리기").click();
+      await page.getByText("오늘 기록하기").click();
+      const sheet = page.getByRole("dialog", { name: "오늘 기록하기" });
+      await sheet.getByRole("button",{name:"실천 완료",exact:true}).click();
       await sheet.getByRole("button", { name: "저장" }).click();
       await expect(sheet).toHaveCount(0);
       await fits();
@@ -205,9 +205,9 @@ test("40 daily + 20 weekly: switch, search, pin, return, correct and reopen", as
   await page.getByLabel("이전 주",{exact:true}).click();
   await expect(page.getByLabel("이번 주로 돌아가기")).toBeVisible();
   await page.screenshot({path:info.outputPath("sunday.png"),fullPage:true});
-  await page.getByText("20일 기록 수정").click();
+  await page.getByText("20일 기록하기").click();
   await page.getByLabel("기록 늘리기").click();
-  await page.getByRole("button", { name: "저장", exact: true }).click();
+  await page.getByRole("button", { name: "기록 저장", exact: true }).click();
   await expect(page.locator(".rv-days [aria-pressed=true]")).toContainText(
     "1회",
   );

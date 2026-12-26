@@ -93,3 +93,64 @@
 .hd .rv-days button:disabled{opacity:1;color:var(--muted);background:var(--soft)}
 .hd .rv-days button:disabled small{color:inherit}
 .hd .hd-message strong{letter-spacing:-.035em}
+
+/* V5.2-A.1 */
+.hd .rv-days button{position:relative;grid-template-columns:minmax(0,1fr);overflow-wrap:anywhere}
+.hd .rv-days small{font-size:.78rem}
+.hd .rv-days [data-zero=true]{background:var(--sage-soft);color:var(--sage)}
+html:not([data-byeolharu-theme="dark"]) .light .hd .rv-days [data-done=true][data-limit=false]{color:#795824}
+.hd .hd-note-mark{position:absolute;top:3px;right:2px}
+.hd .hd-message .hd-unknown{margin:4px 0 0;font-size:.8rem}
+.hd .hd-deadline{display:flex;gap:5px;align-items:center;justify-content:center;font-size:.81rem}
+.hd .hd-saved{background:var(--soft);color:var(--home-link);padding:10px 12px;border-radius:12px;margin:10px 0 12px;font-size:.83rem}
+.hd .hd-saved p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:.9rem;color:var(--body);line-height:1.6}
+.hd .hd-saved p[data-full=false]{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.hd .hd-saved button{display:flex;align-items:center;gap:4px;color:var(--home-link)}
+.hd .hd-panel .hd-edit{font-size:.96rem;min-height:48px}
+.rv-sheet.record-sheet[open]{display:flex;flex-direction:column;max-height:calc(var(--sheet-height,100dvh) - 8px);padding:0;overflow:hidden;overscroll-behavior:contain}
+body:has(.record-sheet[open]){overflow:hidden}
+.record-sheet .hd-drag{flex:none;height:22px}
+.record-sheet .modal-top{display:flex;align-items:center;justify-content:space-between;padding:0 12px 6px 20px;margin:0;flex:none}
+.record-sheet .record-body{padding:4px 20px 18px;overflow:auto;overscroll-behavior:contain;min-height:0}
+.record-sheet .record-habit{display:flex;align-items:center;gap:10px;overflow-wrap:anywhere;margin-bottom:16px}
+.record-habit>span{font:22px var(--font-emoji);background:var(--control-bg);border-radius:12px;padding:8px;flex:none}
+.record-habit small{display:block;margin-top:2px}
+.record-sheet fieldset{min-width:0;margin:0;padding:0;border:0}
+.record-sheet legend,.record-label label{font-size:.92rem;font-weight:650}
+.record-sheet legend{margin-bottom:10px}
+.record-sheet button{display:flex;align-items:center;justify-content:center;gap:5px;border-radius:12px;font-size:.91rem;color:var(--body)}
+.record-sheet button:focus-visible{outline:2px solid var(--home-link);outline-offset:1px}
+.record-options{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.record-options button,.record-step,.record-sheet .record-zero,.record-chips button{border:1px solid transparent;min-height:48px;background:var(--soft)}
+.record-sheet button[aria-pressed=true]{background:var(--goal-bg);color:var(--home-link);border-color:currentColor;font-weight:650}
+.record-sheet .record-options[data-limit=false] button:last-child[aria-pressed=true]{background:var(--gold-soft);color:var(--accent)}
+html:not([data-byeolharu-theme="dark"]) .light .record-sheet .record-options[data-limit=false] button:last-child[aria-pressed=true]{color:#795824}
+.record-sheet .record-options[data-limit=true] button:first-child[aria-pressed=true],.record-sheet .record-zero[aria-pressed=true]{background:var(--sage-soft);color:var(--sage)}
+.record-sheet .record-options[data-limit=true] button:last-child[aria-pressed=true]{background:var(--limit-bg);color:var(--limit-fg)}
+.record-sheet .record-reset{margin-left:auto;color:var(--home-link)}
+.record-step,.record-label{display:flex;align-items:center;justify-content:space-between}
+.record-step{padding:5px;border-radius:14px}
+.record-step button{background:var(--control-bg)}
+.record-sheet .record-zero{width:100%;margin-top:8px}
+.record-sheet .record-hint{font-size:.875rem;margin:10px 0;color:var(--body)}
+.record-sheet [role=alert],.record-sheet .record-hint[data-over=true]{color:var(--danger)}
+.record-label{border-top:1px solid var(--line);margin-top:16px;padding-top:14px}
+.record-label small{font-weight:400;font-size:.8rem}
+.record-chips{display:flex;gap:5px;flex-wrap:wrap;margin:10px 0}
+.record-sheet .record-chips button{padding:4px 9px;border-radius:24px;font-size:.84rem;min-height:44px}
+.record-sheet .record-chips [aria-expanded]{background:transparent;color:var(--home-link);padding-inline:5px}
+.record-sheet textarea{line-height:1.5;resize:none;overflow:hidden;display:block;scroll-margin-block:10px}
+.record-save{padding:12px 20px max(16px,env(safe-area-inset-bottom));border-top:1px solid var(--line);flex:none}
+.record-sheet .record-save button{width:100%;background:var(--home-link);color:var(--bg);font-size:1rem;font-weight:700;min-height:48px}
+.record-sheet .record-save button:disabled{opacity:1;background:var(--control-bg);color:var(--muted)}
+.record-save p[role=alert]{margin:0 0 8px;font-size:.85rem}
+@media(max-width:370px){
+ .record-sheet .record-body,.record-sheet .record-save{padding-inline:12px}
+ .record-sheet .record-chips button{font-size:.8rem;padding-inline:6px}
+ .hd .rv-days small{font-size:.75rem}
+ .hd .hd-note-mark{right:1px;top:1px}
+}
+@media(max-height:500px){
+ .record-sheet .hd-drag{display:none}
+ .record-sheet .record-save{padding-block:6px max(6px,env(safe-area-inset-bottom))}
+}
