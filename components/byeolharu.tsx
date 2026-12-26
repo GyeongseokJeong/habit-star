@@ -89,7 +89,7 @@ import { resolveHabitReminder, type HabitReminderNavigation } from "@/lib/habits
 import { alarmForSelectedTime } from "@/lib/habits/alarm-default-policy";
 import { scheduledTimeGroup, timeForSelectedGroup } from "@/lib/habits/habit-editor-time";
 import { AccountPanel, type AccountPage } from "@/components/account/account-panel";
-import { ConfirmDialog } from "@/components/confirm-dialog";
+import { ConfirmDialog, UnsavedChangesPrompt } from "@/components/confirm-dialog";
 import { useReminderPermissionGuide } from "@/components/reminder-permission-dialog";
 import { THEME_PREFERENCE_KEY, parseThemePreference, resolveTheme, type ThemePreference } from "@/lib/theme-preference";
 import { allocateCollectionGrowth, lockedCollectionId, needsFirstCollectionChoice, storedCollectionPeak } from "@/lib/constellation/collection-growth";
@@ -238,23 +238,6 @@ function Modal({
   );
 }
 
-
-/** Android unsaved changes use the shared Starlit Warmth confirmation. */
-function UnsavedChangesPrompt({ onContinue, onDiscard }: {
-  onContinue: () => void;
-  onDiscard: () => void;
-}) {
-  return (
-    <ConfirmDialog
-      title="저장하지 않고 나갈까요?"
-      description="작성 중인 변경사항이 사라져요."
-      cancelLabel="계속 작성"
-      confirmLabel="변경사항 버리기"
-      onCancel={onContinue}
-      onConfirm={onDiscard}
-    />
-  );
-}
 
 function HabitEditor({
   habit, weekly, today,

@@ -77,11 +77,26 @@ test("declining Escape once preserves the nested correction and memo",async({pag
   await page.getByText("15일 기록하기").click();
   const sheet=page.getByRole("dialog",{name:"15일 기록하기"});
   await sheet.getByRole("textbox",{name:"메모 (선택)"}).fill("유지할 메모");
-  let prompts=0;
-  page.on("dialog",async dialog=>{prompts++;await dialog.dismiss()});
+  const prompt = page.getByRole("dialog", { name: "저장하지 않고 나갈까요?" });
   await page.keyboard.press("Escape");
-  await expect(sheet.getByRole("textbox",{name:"메모 (선택)"})).toHaveValue("유지할 메모");
-  expect(prompts).toBe(1);
+  await expect(prompt.getByRole("button", { name: "계속 작성" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(prompt).toHaveCount(0);
+  await expect(sheet.getByRole("textbox")).toHaveValue("유지할 메모");
+
+  // Android Back uses these same controls, with the confirmation taking priority.
+  await sheet.getByRole("button", { name: "닫기" }).click();
+  await prompt.locator("[data-confirm-cancel]").click();
+  await expect(sheet.getByRole("textbox")).toHaveValue("유지할 메모");
+  await sheet.getByRole("button", { name: "닫기" }).click();
+  await prompt.getByRole("button", { name: "변경사항 버리기" }).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(page.locator(".hd-edit")).toBeFocused();
+  await page.getByText("15일 기록하기").click();
+  await expect(sheet.getByRole("textbox")).toHaveValue("");
+  await page.keyboard.press("Escape");
+  await expect(sheet).toHaveCount(0);
+  await expect(prompt).toHaveCount(0);
 });
 
 test("V5.2-A.1 500-character memo includes separators, preserves text and leaves completion unchanged", async ({ page }) => {
