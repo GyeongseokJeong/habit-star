@@ -48,7 +48,7 @@ const withPackageGuard = source => qa
   : source;
 const patched = withPackageGuard(template)
   .replace("__PACKAGE__", targetPackage)
-  .replace("__GUEST_SETTINGS_PLUGIN_REGISTER__", "registerPlugin(ByeolharuDeviceSettingsPlugin.class);\n        registerPlugin(ByeolharuAppUpdatePlugin.class);\n        registerPlugin(ByeolharuStarlightSavePlugin.class);");
+  .replace("__GUEST_SETTINGS_PLUGIN_REGISTER__", "registerPlugin(ByeolharuDeviceSettingsPlugin.class);\n        registerPlugin(ByeolharuAppUpdatePlugin.class);\n        registerPlugin(ByeolharuPlusPlugin.class);\n        registerPlugin(ByeolharuStarlightSavePlugin.class);");
 assert.ok(!patched.includes("__PACKAGE__"));
 assert.ok(!patched.includes("__GUEST_SETTINGS_PLUGIN_REGISTER__"));
 if (current !== patched) writeFileSync(path, patched);
@@ -62,6 +62,14 @@ writeFileSync(pluginPath, pluginTemplate.replaceAll("__PACKAGE__", targetPackage
 const updateTemplate = readFileSync(resolve(mobileRoot, "native/ByeolharuAppUpdatePlugin.java.template"), "utf8");
 assert.ok(updateTemplate.includes("__PACKAGE__"));
 writeFileSync(join(dirname(path), "ByeolharuAppUpdatePlugin.java"), updateTemplate.replaceAll("__PACKAGE__", targetPackage));
+const plusStart = process.env.BYEOLHARU_PLUS_START_MS || "0";
+const publicKey = process.env.BYEOLHARU_PLUS_PLAY_PUBLIC_KEY || "";
+assert.match(plusStart, /^(0|[1-9][0-9]{12})$/);
+assert.match(publicKey, /^[A-Za-z0-9+/=]*$/);
+assert.equal(plusStart === "0", !publicKey, "Configure both Plus settings or neither");
+const plusTemplate = readFileSync(resolve(mobileRoot, "native/ByeolharuPlusPlugin.java.template"), "utf8");
+writeFileSync(join(dirname(path), "ByeolharuPlusPlugin.java"), plusTemplate.replaceAll("__PACKAGE__", targetPackage)
+  .replace("__PLUS_START__", plusStart).replace("__PLUS_PUBLIC_KEY__", publicKey));
 const starlightTemplate = readFileSync(resolve(mobileRoot, "native/ByeolharuStarlightSavePlugin.java.template"), "utf8");
 assert.ok(starlightTemplate.includes("__PACKAGE__"));
 writeFileSync(join(dirname(path), "ByeolharuStarlightSavePlugin.java"), starlightTemplate.replaceAll("__PACKAGE__", targetPackage));
@@ -201,6 +209,11 @@ let versionedGradle = patchGradleVersion(gradle, readAndroidVersion(mobileRoot))
 if (!versionedGradle.includes(updateDependency)) {
   assert.equal((versionedGradle.match(/^dependencies \{/gm) || []).length, 1, "Expected one app dependency block");
   versionedGradle = versionedGradle.replace(/^dependencies \{/m, `dependencies {\n    ${updateDependency}`);
+}
+const billingDependency = "implementation 'com.android.billingclient:billing:8.3.0'";
+if (!versionedGradle.includes(billingDependency)) {
+  assert.equal((versionedGradle.match(/^dependencies \{/gm) || []).length, 1);
+  versionedGradle = versionedGradle.replace(/^dependencies \{/m, `dependencies {\n    ${billingDependency}`);
 }
 writeFileSync(gradlePath, versionedGradle);
 
