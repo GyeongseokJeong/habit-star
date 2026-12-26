@@ -88,3 +88,74 @@ it("counts a recovery spanning the period midpoint once and rotates unchanged fi
     discoveries(data, [], [{ ...first[0], week: weekNumber(days[0]) - 1 }]),
   ).toHaveLength(0);
 });
+
+it("retains a later recorded crossing after a gap and confirmed zero days with notes", async () => {
+  vi.setSystemTime(new Date(monday + "T12:00:00"));
+  const repo = new LocalRepository("guest:" + crypto.randomUUID(), () => [], {
+    getItem: () => null,
+  });
+  const exceeded = crypto.randomUUID(),
+    confirmed = crypto.randomUUID();
+  const day = shift(monday, 1),
+    next = shift(monday, 7);
+  try {
+    await repo.initialize();
+    for (const id of [exceeded, confirmed])
+      await repo.weekly(
+        {
+          type: "save",
+          settings: settings(id),
+          rule: { mode: "limit", once: true, n: 0 },
+        },
+        monday,
+      );
+    vi.setSystemTime(new Date(day + "T12:00:00"));
+    await repo.ensureDay();
+    await repo.weekly(
+      { type: "add", habit: exceeded, day, id: crypto.randomUUID() },
+      day,
+    );
+    const revision = new WeeklyBook(await repo.state()).daily(
+      confirmed,
+      day,
+    )!.revision;
+    await repo.weekly(
+      {
+        type: "edit",
+        habit: confirmed,
+        day,
+        revision,
+        count: 0,
+        rating: 0,
+        memo: "note",
+      },
+      day,
+    );
+    vi.setSystemTime(new Date(next + "T12:00:00"));
+    await repo.ensureDay();
+    const book = new WeeklyBook(await repo.state());
+    const before = project({}, [], book, next);
+    const x = before.rows.find((r) => r.id === exceeded)!;
+    expect(x.values.slice(-7, -5)).toEqual([null, 1]);
+    expect(x.periods.at(-1)?.over).toBe(1);
+    expect(
+      before.rows.find((r) => r.id === confirmed)!.values.at(-6),
+    ).toBeNull();
+    const { proof } = book.week(confirmed, monday, next)!;
+    await repo.weekly(
+      {
+        type: "confirm",
+        week: monday,
+        selected: [{ habit: confirmed, proof }],
+      },
+      next,
+    );
+    const after = project({}, [], new WeeklyBook(await repo.state()), next);
+    expect(
+      after.rows.find((r) => r.id === confirmed)!.values.slice(-7),
+    ).toEqual(Array(7).fill(0));
+  } finally {
+    repo.close();
+    vi.useRealTimers();
+  }
+});

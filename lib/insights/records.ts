@@ -34,7 +34,7 @@ function threshold(counts: (number | null)[], n: number) {
   let total = 0;
   for (let i = 0; i < counts.length; i++) {
     const value = counts[i];
-    if (value == null) return -1;
+    if (value == null) continue; // Accumulate known events without imputing a zero.
     total += value;
     if (total >= n) return i;
   }
@@ -123,7 +123,10 @@ export function project(
             ? "적응 주"
             : goal && hit >= 0 && j > hit && !r.count
               ? "목표 달성 후"
-              : r.memo && !r.count && !r.explicitZero
+              : r.memo &&
+                  !r.count &&
+                  !r.explicitZero &&
+                  week.status !== "confirmed"
                 ? "메모만 기록"
                 : counts[j] === null
                   ? "미확인"
