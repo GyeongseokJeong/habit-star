@@ -590,15 +590,16 @@ export function useHabitApp(samples: () => Habit[], nativeBackupExport?: (conten
           await r.ensureDay(allowed);
           await refresh(r);
         }
-        setError(
-          e instanceof Error && e.message === "day_changed"
-            ? "기록 날짜가 바뀌었어요. 오늘의 습관을 다시 열어주세요."
-            : e instanceof Error && e.message === "account_changed"
-            ? "계정이 변경되어 기록을 저장하지 못했어요."
-            : e instanceof Error && e.message === "conflict"
-            ? "계정 메뉴에서 충돌을 먼저 해결해주세요."
-            : "저장하지 못했습니다. 백업을 내려받고 저장 공간을 확인해주세요.",
-        );
+        const reason = e instanceof Error ? e.message : "";
+        if (reason === "day_changed") {
+          setError("기록 날짜가 바뀌었어요. 오늘의 습관을 다시 열어주세요.");
+        } else if (reason === "account_changed") {
+          setError("계정이 변경되어 기록을 저장하지 못했어요.");
+        } else if (reason === "conflict") {
+          setError("계정 메뉴에서 충돌을 먼저 해결해주세요.");
+        } else {
+          setError("저장하지 못했습니다. 백업을 내려받고 저장 공간을 확인해주세요.", r.member ? undefined : "storage");
+        }
         throw e;
       }
     },
@@ -680,6 +681,10 @@ export function useHabitApp(samples: () => Habit[], nativeBackupExport?: (conten
     await target.correctDaily(base, patch, snapshot.day, allowed);
     if (!allowed()) throw Error("account_changed");
     await refresh(target);
+    // A guest can retry a failed home write in detail. Keep any newer warning.
+    if (!target.member && allowed() && problem.source === "storage") {
+      setProblem(current => current === problem ? { message: "" } : current);
+    }
     if (!androidPackaged) void sync(false);
   };
   const chooseCollection = async (id: string) => {

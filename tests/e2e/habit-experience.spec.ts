@@ -378,7 +378,7 @@ test("keyboard keyword focus and activation stay accessible", async ({ page }) =
   await expect(chip).toHaveAttribute("aria-pressed", "true");
 });
 
-test("guest storage failure clears after a successful retry without losing the record", async ({ page }) => {
+test("guest storage failure on home clears only after a successful detail retry", async ({ page }) => {
   await previousInstall(page);
   // Resolve the initial guest snapshot and time-based tab before manual navigation.
   // Otherwise an async startup tab selection can hide the target card mid-test.
@@ -391,29 +391,30 @@ test("guest storage failure clears after a successful retry without losing the r
   });
   await expect(readyCard.locator(".daily-check")).toBeVisible();
 
-  // Fail exactly one IndexedDB scopes write; leave existing data intact.
+  // Fail the home uncheck and first detail save, leaving startup writes intact.
   await page.evaluate(() => {
     const originalPut = IDBObjectStore.prototype.put;
-    let failed = false;
+    let failedHome = false;
     Object.defineProperty(IDBObjectStore.prototype, "put", {
       configurable: true,
       value: function (...args: Parameters<IDBObjectStore["put"]>) {
-        // Only fail the intended memo write. Failing an unrelated
-        // ensureDay/initialization write would hide the entire guest habit list.
         const state = args[0] as {
           entities?: Record<string, {
             kind?: string;
-            data?: { title?: string; memo?: string };
+            data?: { title?: string; memo?: string; completed?: boolean };
           }>;
         } | undefined;
-        const isTargetWrite = Object.values(state?.entities ?? {}).some(
-          (entry) =>
-            entry.kind === "habit_entries" &&
-            entry.data?.title === "미온수 한 잔 & 영양제" &&
-            entry.data.memo === "다시 저장한 메모",
-        );
-        if (!failed && this.name === "scopes" && isTargetWrite) {
-          failed = true;
+        const entry = Object.values(state?.entities ?? {}).find(
+          (row) => row.kind === "habit_entries" && row.data?.title === "미온수 한 잔 & 영양제",
+        )?.data;
+        if (this.name === "scopes" && entry &&
+            (failedHome ? entry.memo === "다시 저장한 메모" : entry.completed === false)) {
+          if (failedHome) {
+            Object.defineProperty(IDBObjectStore.prototype, "put", {
+              configurable: true, writable: true, value: originalPut,
+            });
+          }
+          failedHome = true;
           throw new DOMException("Simulated quota failure", "QuotaExceededError");
         }
         return Reflect.apply(originalPut, this, args);
@@ -421,10 +422,11 @@ test("guest storage failure clears after a successful retry without losing the r
     });
   });
 
-  const card = page.locator(".habit-card").filter({
-    has: page.getByRole("heading", { name: "미온수 한 잔 & 영양제" }),
-  });
-  await card.locator(".card-content").click();
+  const warning = page.locator('.sync-notice[role="alert"]');
+  await readyCard.locator(".daily-check").click();
+  await expect(warning).toContainText("기록 저장을 확인해 주세요");
+  await expect(readyCard.locator(".daily-check")).toHaveAttribute("aria-pressed", "true");
+  await readyCard.locator(".card-content").click();
   const record = await openRecord(page);
   const input = record.getByRole("textbox");
   await input.fill("다시 저장한 메모");
@@ -432,6 +434,7 @@ test("guest storage failure clears after a successful retry without losing the r
   await save.click();
   await expect(record.locator('.record-save [role="alert"]')).toContainText("저장하지 못했어요");
   await expect(input).toHaveValue("다시 저장한 메모");
+  await expect(warning).toContainText("기록 저장을 확인해 주세요");
   await save.click();
   await backHome(page);
 
