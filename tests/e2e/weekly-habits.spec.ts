@@ -439,6 +439,11 @@ test("V5.2-A.1 limit memo preserves unknown until an explicit choice and survive
   await openRecord(page);
   await expect(sheet.getByRole("textbox")).toHaveValue("약속이 있어요");
   await sheet.getByRole("button", { name: "음주 없음" }).click();
+  // A deliberate zero is an unsaved edit even when the numeric count stays at zero.
+  await sheet.getByRole("button", { name: "닫기" }).click();
+  const prompt = page.getByRole("dialog", { name: "저장하지 않고 나갈까요?" });
+  await prompt.getByRole("button", { name: "계속 작성" }).click();
+  await expect(sheet.getByRole("button", { name: "음주 없음" })).toHaveAttribute("aria-pressed", "true");
   await sheet.getByRole("button", { name: "기록 저장", exact: true }).click();
   await expect(today).toContainText("없음");
   await openRecord(page);

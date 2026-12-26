@@ -1,3 +1,4 @@
+import { UnsavedChangesPrompt } from "./confirm-dialog";
 import {
   activityName,
   recordWords,
@@ -108,6 +109,7 @@ export function ReviewSheet({
   const [more, expand] = useState(false);
   const [error, fail] = useState("");
   const [saving, busy] = useState(false);
+  const [discardPrompt, setDiscardPrompt] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const area = useRef<HTMLTextAreaElement>(null);
   const lock = useRef(false);
@@ -163,11 +165,9 @@ export function ReviewSheet({
     setMemo({ body, tags: next });
   }
   function cancel() {
-    if (
-      !lock.current &&
-      (!changed || window.confirm("저장하지 않은 수정을 취소할까요?"))
-    )
-      close();
+    if (lock.current || discardPrompt) return;
+    if (changed) setDiscardPrompt(true);
+    else close();
   }
   const rating = count ? initial.rating : 0;
   const patch = { completed: count > 0, rating, memo };
@@ -315,6 +315,12 @@ export function ReviewSheet({
           <X size={20} />
         </button>
       </div>
+      {discardPrompt && (
+        <UnsavedChangesPrompt
+          onContinue={() => setDiscardPrompt(false)}
+          onDiscard={close}
+        />
+      )}
       <div className="record-body">
         <div className="record-habit">
           <span aria-hidden="true">{item.icon}</span>

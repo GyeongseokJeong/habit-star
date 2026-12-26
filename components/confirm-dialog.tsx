@@ -126,3 +126,19 @@ export function ConfirmDialog({
     portalTarget,
   );
 }
+
+export function UnsavedChangesPrompt({ onContinue, onDiscard }: {
+  onContinue: () => void;
+  onDiscard: () => void;
+}) {
+  return (
+    <ConfirmDialog
+      title="저장하지 않고 나갈까요?"
+      description="작성 중인 변경사항이 사라져요."
+      cancelLabel="계속 작성"
+      confirmLabel="변경사항 버리기"
+      onCancel={onContinue}
+      onConfirm={onDiscard}
+    />
+  );
+}

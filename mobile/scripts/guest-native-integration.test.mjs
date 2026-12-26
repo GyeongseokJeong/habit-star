@@ -74,6 +74,7 @@ test("STEP 11 preserves scheduled jobs until the guest repository finishes loadi
 
 test("shared confirmation protects unsaved drafts, habit deletion and Android restore", () => {
   const ui = read("components/byeolharu.tsx");
+  const sheet = read("components/review-sheet.tsx");
   const panel = read("components/account/account-panel.tsx");
   const confirm = read("components/confirm-dialog.tsx");
   const css = read("app/globals.css");
@@ -83,13 +84,18 @@ test("shared confirmation protects unsaved drafts, habit deletion and Android re
   assert.match(ui, /onClose=\{requestClose\}/);
   assert.match(ui, /guardUnsaved=\{Boolean\(nativeReminders\)\}/);
   assert.match(ui, /hasUnsavedHabitSettings\(initialDraft\.current, draft\)/);
-  assert.match(ui, /hasUnsavedDailyRecord\(initialDraft\.current, draft\)/);
+  // The shared sheet distinguishes an unknown limit from an explicit zero.
+  assert.match(sheet, /changed\s*=\s*value !== original \|\| memoChanged/);
+  assert.match(sheet, /if \(changed\) setDiscardPrompt\(true\)/);
+  assert.match(sheet, /className="modal-top"[\s\S]*?onClick=\{cancel\}\s+aria-label="닫기"/);
+  assert.match(sheet, /<UnsavedChangesPrompt\s+onContinue=\{\(\) => setDiscardPrompt\(false\)\}\s+onDiscard=\{close\}/);
+  assert.doesNotMatch(sheet, /window\.confirm\(/);
+  assert.match(confirm, /function UnsavedChangesPrompt[\s\S]*?<ConfirmDialog[\s\S]*?onCancel=\{onContinue\}[\s\S]*?onConfirm=\{onDiscard\}/);
   assert.match(ui, /title="이 습관을 삭제할까요\?"/);
   assert.match(ui, /cancelLabel="유지하기"/);
   assert.match(ui, /confirmLabel="삭제하기"/);
   assert.doesNotMatch(ui, /className="delete-confirmation"/);
   assert.match(comparison, /initial\.scheduledTime/);
-  assert.match(comparison, /initial\.memo/);
 
   assert.match(panel, /title="백업을 복원할까요\?"/);
   assert.match(panel, /inspectPortableBackup\(content, scope\)/);
@@ -118,7 +124,18 @@ test("individual reminder tap reuses guarded record detail without auto-completi
   assert.match(native, /nativeHabitNavigation=\{isAndroid \? habitNavigation : null\}/);
   assert.match(ui, /resolveHabitReminder\(nativeHabitNavigation/);
   assert.match(ui, /blocked: Boolean\(editing \|\| detailId \|\| accountOpen/);
-  assert.match(ui, /setDetailId\(result\.habit\.id\)/);
-  assert.match(ui, /nativeDetailOrigin\.day !== recordDayKey\(new Date\(\)/);
+  const tap = ui.slice(ui.indexOf("const result = resolveHabitReminder("), ui.indexOf("}, [nativeHabitNavigation,"));
+  assert.match(tap, /openDetail\(result\.habit\.id,\s*false,\s*today,/);
+  const detail = ui.match(/const openDetail\s*=[\s\S]*?\n  \};/)?.[0] ?? "";
+  assert.match(detail, /setInspection\(\{\s*id,[\s\S]*?weekly,\s*day\s*\}\)/);
+  assert.doesNotMatch(tap + detail, /\b(?:setHabits|correctDaily|saveWeekly|toggleCompletion)\s*\(/);
+  // The reminder opens the same detail as a card. The repository rechecks the
+  // record day inside the transaction, even if the sheet stayed open past 05:00.
+  const hook = read("lib/habits/use-habit-app.ts");
+  const repo = read("lib/habits/repository.ts");
+  assert.match(hook, /target\.correctDaily\(base, patch, snapshot\.day, allowed\)/);
+  const correction = repo.slice(repo.indexOf("async correctDaily("), repo.indexOf("async weekly("));
+  assert.match(correction, /if \(!allowed\(\)\) throw Error\("account_changed"\)/);
+  assert.match(correction, /recordDayKey\(new Date\(\)[\s\S]*?today !== expectedDay[\s\S]*?throw Error\("day_changed"\)[\s\S]*?dailyCorrection\(/);
   assert.match(native, /extra\?\.category === "wrapup"/);
 });
