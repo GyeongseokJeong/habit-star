@@ -73,7 +73,12 @@ export function usePlus(bridge?: PlusBridge, joined?: string) {
       if (action !== "silent") say("");
       try {
         const next = await (action === "buy" ? bridge.buy() : bridge.status());
-        set(next);
+        // A cancelled checkout keeps its freshly fetched offer available for retry.
+        set(
+          next.state === "cancelled" && next.price
+            ? { ...next, state: "ready" }
+            : next,
+        );
         say(action === "silent" ? "" : messages[next.state]);
       } catch {
         say(messages.unavailable);
@@ -96,6 +101,7 @@ export function usePlus(bridge?: PlusBridge, joined?: string) {
   return {
     ...policy,
     busy,
+    checking: !!bridge && !receipt && busy,
     price: receipt?.price,
     notice:
       notice ||
