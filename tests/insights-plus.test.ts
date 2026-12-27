@@ -1,6 +1,11 @@
 import { it, expect } from "vitest";
 import { readFileSync } from "node:fs";
-import { access, atCapacity, type PlayReceipt } from "@/lib/insights/plus";
+import {
+  watchPlayResume,
+  access,
+  atCapacity,
+  type PlayReceipt,
+} from "@/lib/insights/plus";
 const start = Date.parse("2027-02-01T00:00:00Z");
 const free: PlayReceipt = {
   start,
@@ -56,4 +61,16 @@ it("keeps verification and acknowledgement native and disallows consuming the pu
   expect(java).toMatch(/PURCHASED \|\| !valid\(p\)[\s\S]*?acknowledgePurchase/);
   expect(java).toContain("verifier.verify");
   expect(java).not.toMatch(/consumeAsync|out.put\(.*[Tt]oken/);
+});
+
+it("refreshes Play on native resume without a WebView visibility transition and unsubscribes", () => {
+  const host = new EventTarget();
+  let count = 0;
+  const stop = watchPlayResume(host, () => {
+    count++;
+  });
+  host.dispatchEvent(new Event("byeolharu:native-resume"));
+  stop();
+  host.dispatchEvent(new Event("byeolharu:native-resume"));
+  expect(count).toBe(1);
 });
