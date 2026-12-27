@@ -88,9 +88,22 @@ export function Readiness({
   signals: Link[];
   extra: number;
 }) {
-  const ready = data.rows.filter(available).length;
+  const eligible = data.rows.filter(available);
+  const sample = eligible[0];
+  const ready = eligible.length;
   return (
     <Panel title="지금 확인 가능한 결과">
+      {sample && (
+        <p>
+          {sample.title} ·{" "}
+          {sample.rule?.mode === "goal"
+            ? "목표를 시작하고 채운 요일"
+            : sample.rule
+              ? "한도 도달과 초과 기록"
+              : "요일별 실천과 복귀 기록"}
+          을 살펴볼 수 있어요.
+        </p>
+      )}
       <Line label="습관별 패턴">
         {ready} / {data.rows.length}개
       </Line>
@@ -227,8 +240,9 @@ function Method() {
     <>
       <Panel title="분석에 쓰는 기록">
         <p>
-          오전 5시부터 하루를 세고, 지난 일요일까지 마감된 12주를 살펴봐요. 이번
-          주는 포함하지 않아요.
+          오전 5시부터 하루를 세고 마감된 12주를 살펴봐요. 요일 지정 습관이
+          있으면 습관별·연관성 탭에서 24주로 늘릴 수 있어요. 발견은 항상 12주
+          기준이에요.
         </p>
         <Line label="요일별 실천율">같은 요일 4일</Line>
         <Line label="복귀율">중단 5번</Line>
@@ -237,10 +251,12 @@ function Method() {
         <p>
           예정일에 다른 활동이 있으면 빈 체크를 미실천으로 추정해요. 관찰 근거가
           부족한 날, 메모만 쓴 날과 미확인 발생 횟수는 제외해요. 주간 제한
-          준수는 확인한 주만 인정해요.
+          준수는 확인한 주만 인정해요. 주간 확인이 끝난 날은 메모가 있어도 0회로
+          반영해요.
         </p>
       </Panel>
       <Panel title="발견 선정 기준">
+        <p>두 비율의 차이는 %p로 표시해요. 60%와 40%의 차이는 20%p예요.</p>
         <p>
           매주 월요일에 최대 3개를 골라요. 같은 발견은 3주 뒤에 다시 보여 주고,
           8%p 이상 바뀌면 더 일찍 보여 줄 수 있어요. 무료로 첫 발견과 근거를
@@ -283,9 +299,17 @@ export function Insights({
   const [wasPaid] = useState(plus.paid);
   const prefsKey = "insights-v12:" + owner;
   const [prefs, setPrefs] = useState(() => read(prefsKey));
+  const [expanded, expand] = useState(false);
+  const canExtend =
+    plus.paid &&
+    mode !== "발견" &&
+    habits.some(
+      (h) => h.repeatDays && h.repeatDays.length > 0 && h.repeatDays.length < 7,
+    );
+  const span = canExtend && expanded ? 24 : 12;
   const data = useMemo(
-    () => project(history, habits, book, today, 12, previous ? 1 : 0),
-    [history, habits, book, today, previous],
+    () => project(history, habits, book, today, span, previous ? 1 : 0),
+    [history, habits, book, today, previous, span],
   );
   const { days, rows } = data;
   const [job, done] = useState<{ data: WindowData; signals: Link[] | null }>();
@@ -380,17 +404,23 @@ export function Insights({
       return;
     }
     if (f.pair) {
+      expand(false);
       pick(f.pair);
       tab("연관성");
     } else {
+      expand(false);
       select(f.id);
       tab("습관별");
     }
   }
   const extra = Math.max(0, pool.length - 1);
   const ready = <Readiness data={data} signals={signals ?? []} extra={extra} />;
+  const sparse = !rows.some(available) && !signals?.length && !pool.length;
   const upsell = (
-    <button className="in-cta" onClick={() => open("별하루 플러스")}>
+    <button
+      className={sparse ? "in-soft" : "in-cta"}
+      onClick={() => open("별하루 플러스")}
+    >
       <Crown size={17} />
       구매 전 확인하기
     </button>
@@ -436,7 +466,7 @@ export function Insights({
         </header>
         <div className="in-dates">
           <CalendarDays size={16} />
-          12주 · {days[0].replaceAll("-", ".")} –{" "}
+          {span}주 · {days[0].replaceAll("-", ".")} –{" "}
           {days.at(-1)?.slice(5).replace("-", ".")}
           {plus.paid && <b>PLUS</b>}
         </div>
@@ -463,7 +493,22 @@ export function Insights({
             ))}
           </nav>
         )}
-        <div className="in-stack" key={String(page) + mode + previous}>
+        {!page && canExtend && (
+          <div className="in-between">
+            <span>분석 기간</span>
+            <button
+              aria-pressed={expanded}
+              onClick={() => {
+                if (a && b && mode === "연관성")
+                  pick({ a: a.id, b: b.id, lag });
+                expand(!expanded);
+              }}
+            >
+              {expanded ? "12주로 돌아가기" : "24주로 늘려 보기"}
+            </button>
+          </div>
+        )}
+        <div className="in-stack" key={String(page) + mode + previous + span}>
           {page === "분석 기준" ? (
             <Method />
           ) : signals === undefined ? (
@@ -528,7 +573,7 @@ export function Insights({
                 </p>
                 {plus.canBuy && (
                   <button
-                    className="in-cta"
+                    className={sparse && !limit ? "in-soft" : "in-cta"}
                     disabled={plus.busy}
                     onClick={plus.buy}
                   >
@@ -579,7 +624,9 @@ export function Insights({
               </div>
               {plus.paid && !wasPaid && (
                 <p role="status">
-                  플러스에서 추가 발견과 직접 비교가 열렸어요.
+                  {extra > 0
+                    ? "추가 발견 " + extra + "개가 열렸어요."
+                    : "습관별 분석과 직접 비교를 이용할 수 있어요."}
                 </p>
               )}
               {!shown.length && (
@@ -621,6 +668,10 @@ export function Insights({
                     <b>
                       <Sparkles size={16} />
                       {f.kind}
+                      {madePurchase &&
+                        !previous &&
+                        pool.indexOf(f) > 0 &&
+                        " · 새로 열림"}
                       {!plus.paid && " · 무료 발견"}
                     </b>
                     <button
@@ -642,20 +693,26 @@ export function Insights({
                   </button>
                 </section>
               ))}
-              {!plus.paid && (
-                <Panel title="별하루 플러스">
-                  {pool.slice(1).map((f) => (
-                    <Line key={f.key} label={f.kind}>
-                      <LockKeyhole size={14} />
-                    </Line>
-                  ))}
-                  <p>
-                    {extra ? "추가 발견 " + extra + "개와 " : ""}습관별 패턴과
-                    두 습관의 관계를 살펴보세요.
-                  </p>
-                  {upsell}
-                </Panel>
-              )}
+              {!plus.paid &&
+                (sparse ? (
+                  <>
+                    <p>기록을 더 모은 뒤 분석을 확인해 보세요.</p>
+                    {upsell}
+                  </>
+                ) : (
+                  <Panel title="별하루 플러스">
+                    {pool.slice(1).map((f) => (
+                      <Line key={f.key} label={f.kind}>
+                        <LockKeyhole size={14} />
+                      </Line>
+                    ))}
+                    <p>
+                      {extra ? "추가 발견 " + extra + "개와 " : ""}습관별 패턴과
+                      두 습관의 관계를 살펴보세요.
+                    </p>
+                    {upsell}
+                  </Panel>
+                ))}
               <div className="in-between">
                 <button onClick={() => open("분석 기준")}>선정 기준</button>
                 {!!prefs.hidden.length && (

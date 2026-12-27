@@ -153,6 +153,16 @@ export function RecordProof({
   );
 }
 
+export function longest(h: RecordSeries) {
+  let run = 0,
+    best = 0;
+  h.values.forEach((v, i) => {
+    if (h.notes[i] === "예정 없음") return;
+    run = v === 1 ? run + 1 : 0;
+    best = Math.max(best, run);
+  });
+  return best;
+}
 function Daily({ h }: { h: RecordSeries }) {
   const days = h.values.filter((x) => x != null),
     wins = days.filter(Boolean).length,
@@ -176,7 +186,23 @@ function Daily({ h }: { h: RecordSeries }) {
                 : `확인한 ${days.length}일 중 ${wins}일 실천했어요`}
         </h2>
         {perfect ? (
-          <p>관찰한 날에 중단이 없어 복귀율을 계산하지 않았어요.</p>
+          <>
+            <Line label="기록이 있는 주">
+              {
+                new Set(
+                  h.values.flatMap((v, i) =>
+                    v === 1 ? [Math.floor(i / 7)] : [],
+                  ),
+                ).size
+              }
+              주
+            </Line>
+            <Line label="가장 긴 예정일 연속 실천">{longest(h)}일</Line>
+            <p>
+              예정이 없는 날은 건너뛰고, 확인하지 못한 날은 연속 기록을 끊어요.
+              관찰된 중단이 없어 복귀율은 생략했어요.
+            </p>
+          </>
         ) : cases.length >= 5 ? (
           <div className="in-flex">
             <div
@@ -337,6 +363,20 @@ function Weekly({ h }: { h: RecordSeries }) {
         </Panel>
       ) : (
         <>
+          {perfect && !limit && known.length >= 6 && (
+            <Panel title="꾸준히 이어온 방법">
+              <Line label="금요일까지 달성">
+                {known.filter((w) => w.hit <= 4).length}/{known.length}주
+              </Line>
+              <Line label="목표를 채우기까지 평균">
+                {(
+                  known.reduce((n, w) => n + w.hit + 1, 0) / known.length
+                ).toFixed(1)}
+                일
+              </Line>
+              <p>월요일을 첫날로 계산해요.</p>
+            </Panel>
+          )}
           {(!perfect || limit) && (
             <Panel
               title={
@@ -459,8 +499,9 @@ export function PairReport({
         <h2>{verdict[p.decision]}</h2>
         {show && (
           <p>
-            {a.title} {term} 기록이 있는 날을 기준으로 {target}률이{" "}
-            {gapText(p.diff!)}.
+            {a.title} {term} 기록이 있는 날은 없는 날보다{" "}
+            {lag ? "다음 날" : "같은 날"} {target}률이{" "}
+            {p.diff === 0 ? "같았어요" : gapText(p.diff!)}.
           </p>
         )}
         {[1, 0].map((k) => (

@@ -64,3 +64,13 @@ it("never displays sparse comparison rates and shows the last lag exclusion", ()
   expect(p).not.toContain("100%");
   expect(p).not.toContain("NaN");
 });
+
+it("breaks perfect observed runs on unknown days but skips unscheduled days", () => {
+  const page = render({
+    ...a,
+    values: [1, null, 1, 1, null, 1],
+    notes: ["완료", "예정 없음", "완료", "완료", "미확인", "완료"],
+  });
+  expect(page).toContain("가장 긴 예정일 연속 실천");
+  expect(page).toContain(">3일</strong>");
+});

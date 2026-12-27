@@ -159,3 +159,21 @@ it("retains a later recorded crossing after a gap and confirmed zero days with n
     vi.useRealTimers();
   }
 });
+
+it("expands scheduled habits to 24 closed weeks without counting rest days as failures", () => {
+  const book = new WeeklyBook({ entities: {} });
+  const scheduled = { ...h, repeatDays: [1, 3, 5] };
+  const history = Object.fromEntries(
+    Array.from({ length: 169 }, (_, i) => [
+      shift(monday, -i),
+      [{ ...scheduled, completed: true }],
+    ]),
+  );
+  for (const weeks of [12, 24] as const) {
+    const data = project(history, [scheduled], book, monday, weeks);
+    expect(data.days).toHaveLength(weeks * 7);
+    expect(data.days.at(-1)).toBe(shift(monday, -1));
+    expect(data.rows[0].values.filter((x) => x === 1)).toHaveLength(weeks * 3);
+    expect(data.rows[0].values).not.toContain(0);
+  }
+});
