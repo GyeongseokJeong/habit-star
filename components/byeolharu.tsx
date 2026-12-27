@@ -16,7 +16,7 @@ import { WeekOverview } from "./week-overview";
 import { WeeklyReview } from "./week-review";
 import { WeeklyConfirmation } from "./week-confirmation";
 import {weekRange, summarizeGoals} from "@/lib/habits/week-trend";
-import { Insights } from "./insights";
+import { Insights, type PlanPreview } from "./insights";
 import { atCapacity, usePlus, type PlusBridge } from "@/lib/insights/plus";
 import { ReviewNav, type ReviewTab } from "./review-nav";
 import { openAnnual, seen, seenKey, lastYear } from "./recap-preferences";
@@ -1118,7 +1118,8 @@ function MonthlyMatrix({
   );
 }
 
-export default function Byeolharu({ nativePlus, nativeUpdates, nativeReminders, nativeShare, nativeSave, nativeBackupExport, nativeAuthReturn, nativeReminderNavigation, nativeHabitNavigation }: {
+export default function Byeolharu({ plusPreview, nativePlus, nativeUpdates, nativeReminders, nativeShare, nativeSave, nativeBackupExport, nativeAuthReturn, nativeReminderNavigation, nativeHabitNavigation }: {
+  plusPreview?: PlanPreview;
   nativePlus?: PlusBridge;
   nativeUpdates?: NativeUpdateControls;
   nativeReminders?: NativeReminderControls;
@@ -1164,7 +1165,8 @@ export default function Byeolharu({ nativePlus, nativeUpdates, nativeReminders, 
   const reflectionScroll=useRef(0);
   const [inspection,setInspection]=useState<Item & { day: string }>();
   const scope = app.user?.id ?? "guest";
-  const plus = usePlus(nativePlus, app.user?.created_at);
+  const playPlus = usePlus(plusPreview ? undefined : nativePlus, app.user?.created_at);
+  const plus = plusPreview?.plus ?? playPlus;
   const [analysis, setAnalysis] = useState<{ owner: string; day: string; limit: boolean } | null>(null);
   useEffect(() => { setAnalysis(null); }, [scope, app.snapshot?.day]);
   const [pinList,setPinList]=useState<{scope:string;ids:string[]}>({scope:"",ids:[]});
@@ -2530,7 +2532,7 @@ export default function Byeolharu({ nativePlus, nativeUpdates, nativeReminders, 
       )}
       {analysis && analysis.owner === scope && analysis.day === today && today && routineReady && (
         <Insights key={scope+":"+today} owner={scope} today={today} history={allHistory}
-          habits={habits} book={book} plus={plus} limit={analysis.limit}
+          habits={habits} book={book} plus={plus} preview={plusPreview} limit={analysis.limit}
           art={collectionArt(collection,getConstellationStage(growthPoints).stage).homeSrc}
           onClose={()=>setAnalysis(null)} />
       )}

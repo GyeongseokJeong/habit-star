@@ -39,7 +39,14 @@ import {
   kind,
 } from "./insight-reports";
 
+export type PlanPreview = {
+  plus: Plus;
+  controls: React.ReactNode;
+  checkout: React.ReactNode;
+  sample?: (today: string) => { habits: Habit[]; history: History; book: WeeklyBook };
+};
 type Props = {
+  preview?: PlanPreview;
   history: History;
   habits: Habit[];
   book: WeeklyBook;
@@ -277,7 +284,18 @@ function Method() {
   );
 }
 
-export function Insights({
+export function Insights(props: Props) {
+  const sample = props.preview?.sample;
+  const example = useMemo(() => sample?.(props.today), [sample, props.today]);
+  return example ? (
+    <AnalysisView key="sample" {...props} {...example} owner="qa-example" />
+  ) : (
+    <AnalysisView key={props.owner} {...props} />
+  );
+}
+
+function AnalysisView({
+  preview,
   history,
   habits,
   book,
@@ -298,7 +316,10 @@ export function Insights({
   const [attempt, retry] = useState(0);
   const [wasPaid] = useState(plus.paid);
   const prefsKey = "insights-v12:" + owner;
-  const [prefs, setPrefs] = useState(() => read(prefsKey));
+  const transient = !!preview?.sample;
+  const [prefs, setPrefs] = useState<Preferences>(() =>
+    transient ? { hidden: [], seen: [] } : read(prefsKey),
+  );
   const [expanded, expand] = useState(false);
   const canExtend =
     plus.paid &&
@@ -371,7 +392,7 @@ export function Insights({
     }
   }, [mode, page, previous]);
   useEffect(() => {
-    if (!shown.length || previous || mode !== "발견" || page) return;
+    if (transient || !shown.length || previous || mode !== "발견" || page) return;
     const stored = read(prefsKey);
     const seen = stored.seen.filter(
       (s) =>
@@ -386,11 +407,11 @@ export function Insights({
         ...shown.map(({ key, kind, value }) => ({ key, kind, value, week })),
       ],
     });
-  }, [shown, week, prefsKey, previous, mode, page]);
+  }, [shown, week, prefsKey, previous, mode, page, transient]);
   function hide(key?: string) {
     const hidden = key ? [...prefs.hidden, key] : [];
     setPrefs({ ...prefs, hidden });
-    save(prefsKey, { ...read(prefsKey), hidden });
+    if (!transient) save(prefsKey, { ...read(prefsKey), hidden });
   }
   function back() {
     if (page && !(limit && page === "별하루 플러스")) open(null);
@@ -464,6 +485,7 @@ export function Insights({
             </button>
           )}
         </header>
+        {preview?.controls}
         <div className="in-dates">
           <CalendarDays size={16} />
           {span}주 · {days[0].replaceAll("-", ".")} –{" "}
@@ -567,18 +589,22 @@ export function Insights({
                     ))}
                   </div>
                 </Panel>
-                <p>
-                  구매는 Google Play 계정에 연결돼요. 같은 기기에서 별하루
-                  계정을 바꿔도 이용할 수 있어요.
-                </p>
-                {plus.canBuy && (
-                  <button
-                    className={sparse && !limit ? "in-soft" : "in-cta"}
-                    disabled={plus.busy}
-                    onClick={plus.buy}
-                  >
-                    {plus.price} · 한 번 구매하기
-                  </button>
+                {preview ? preview.checkout : (
+                  <>
+                    <p>
+                      구매는 Google Play 계정에 연결돼요. 같은 기기에서 별하루
+                      계정을 바꿔도 이용할 수 있어요.
+                    </p>
+                    {plus.canBuy && (
+                      <button
+                        className={sparse && !limit ? "in-soft" : "in-cta"}
+                        disabled={plus.busy}
+                        onClick={plus.buy}
+                      >
+                        {plus.price} · 한 번 구매하기
+                      </button>
+                    )}
+                  </>
                 )}
                 <div className="in-between">
                   <button onClick={back}>무료로 돌아가기</button>
