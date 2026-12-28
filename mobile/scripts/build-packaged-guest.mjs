@@ -113,6 +113,7 @@ const result = await postcss([tailwind({base:root})]).process(
 writeFileSync(resolve(out,"app.css"), result.css);
 const js = readFileSync(resolve(out,"app.js"),"utf8");
 assert.equal(js.includes("qa-plan-switch-v1"), testBuild, "Plus preview must only ship in QA and Debug");
+assert.equal(js.includes("effect-trial-v1"), testBuild, "Mock effect purchases must only ship in QA and Debug");
 assert.equal(js.includes("ByeolharuPlus"), !testBuild, "Only the production shell can register Play Billing");
 assert.ok(js.length > 30000,"Actual application bundle appears empty");
 assert.ok(!js.includes("service_role"),"Do not embed server credentials");

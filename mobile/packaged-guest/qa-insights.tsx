@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { useEffectTrial } from "./qa-effects";
 import type { PlanPreview } from "../../components/insights";
 import { access, FREE_HABIT_LIMIT, type PlayReceipt } from "../../lib/insights/plus";
 import { entityKey, type Entity, type Habit, type History } from "../../lib/habits/domain";
@@ -24,7 +25,9 @@ export function useQaPreview(): PlanPreview {
   const [plan, select] = useState<Plan>("new");
   const [sample, showSample] = useState(false);
   const upgrade = () => select("plus");
+  const effects = useEffectTrial();
   return {
+    effects,
     plus: {
       ...previewPolicy(plan), busy: false, checking: false, notice: "",
       restore: undefined, buy: upgrade,

@@ -1,5 +1,10 @@
+import { useContext } from "react";
+import { EffectLayer, PracticeEffect } from "./practice-effect";
+
 // Centre the light on the check itself, even when the hero is scrolled away.
 export function CheckSparkles() {
+  const { id } = useContext(PracticeEffect);
+  if (id !== "basic") return <EffectLayer burst />;
   return (
     <svg className="check-sparkles" width="28" height="56" viewBox="0 0 28 56" aria-hidden="true" focusable="false">
       <path d="M5 9Q6 18 13 19Q6 20 5 29Q4 20 -3 19Q4 18 5 9Z" />
@@ -14,8 +19,13 @@ export function CheckSparkles() {
 export function playCheckSparkles(button: HTMLButtonElement) {
   if (!button.isConnected || document.hidden || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   const layer = button.querySelector<SVGSVGElement>(".check-sparkles");
-  if (!layer || !layer.animate) return;
-  layer.querySelectorAll("path").forEach((star, i) => {
+  const burst = button.querySelector<HTMLElement>(".fx-burst");
+  if ((!layer && !burst) || !button.animate) return;
+  burst?.getAnimations?.({ subtree: true }).forEach(animation => {
+    animation.currentTime = 0;
+    animation.play();
+  });
+  layer?.querySelectorAll("path").forEach((star, i) => {
     star.animate([
       { opacity: 0, transform: "translate(4px, 3px) scale(.48)" },
       { opacity: 1, transform: "scale(1.08)", offset: .33 },

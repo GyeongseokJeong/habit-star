@@ -136,6 +136,35 @@ async function backDispatcher() {
     .map((part) => JSON.parse(part.trim()))
     .join("");
 }
+test("Home store previews effects without billing or changing habits and restores focus on Back", async ({page}) => {
+  const dispatch = await backDispatcher();
+  await page.setViewportSize({ width: 320, height: 740 });
+  await openHome(page);
+  const open = page.getByRole("button", { name: "별빛 스토어 열기", exact: true });
+  await open.focus();
+  await open.press("Enter");
+  const store = page.getByRole("dialog", { name: "별빛 스토어" });
+  await expect(store.getByRole("button", { name: "효과", exact: true })).toHaveAttribute("aria-pressed", "true");
+  for (const name of ["컬렉션 준비 중", "테마 준비 중"]) {
+    await expect(store.getByRole("button", { name })).toBeDisabled();
+  }
+  await store.getByRole("button", { name: /유성우/ }).click();
+  await store.getByRole("button", { name: "풍성하게" }).click();
+  await store.getByRole("button", { name: "내 홈에서 미리보기" }).click();
+  const sheet = page.getByRole("dialog", { name: "유성우 미리보기" });
+  await expect(sheet.locator(".fx-sky")).toHaveAttribute("data-strength", "풍성하게");
+  await sheet.getByRole("button", { name: /체크해서 효과 보기/ }).click();
+  await expect(sheet.getByRole("button", { name: /구매|적용하기/ })).toHaveCount(0);
+  expect(await page.evaluate(dispatch)).toBe("handled");
+  await expect(sheet).toHaveCount(0);
+  await expect(store).toBeVisible();
+  await store.getByRole("button", { name: "플러스", exact: true }).click();
+  await expect(store.locator(".store-buy")).toBeDisabled();
+  expect(await page.evaluate(dispatch)).toBe("handled");
+  await expect(open).toBeFocused();
+  await expect(page.locator("#main .fx-sky, #main .daily-check")).toHaveCount(0);
+});
+
 test("Android Back closes Plus information, store, then account independently", async ({page}) => {
   const dispatch = await backDispatcher();
   await openHome(page);

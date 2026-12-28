@@ -1,3 +1,5 @@
+@import "./store-effects.css";
+
 .insights .in-root.store-root {
   display: flex;
   flex-direction: column;
@@ -20,12 +22,13 @@
 }
 .store-root .store-tabs button:disabled {
   cursor: default;
-  min-height: 36px;
+  min-height: 44px;
   color: var(--muted);
   font-weight: 450;
   opacity: 1;
 }
-.store-tabs span {
+.insights .store-tabs button { font-size: .88rem; padding: 3px 0; color: var(--body); }
+.insights .store-tabs button[aria-pressed="true"] {
   display: grid;
   place-items: center;
   font-weight: 700;
@@ -104,7 +107,7 @@
   border-top: 1px solid var(--line);
   margin-top: auto;
 }
-.store-footer > button:not(.store-buy) { margin: 12px auto; }
+.store-footer > button:not(.store-buy, .in-cta) { margin: 12px auto; }
 .insights .store-root > details { margin-bottom: 12px; padding-block: 0; }
 .insights .store-root button.in-cta,
 .insights .store-buy {
@@ -127,7 +130,7 @@
   display: flex;
   align-items: center;
 }
-.insights .store-actions button, .insights .store-footer > button:not(.store-buy) {
+.insights .store-actions button, .insights .store-footer > button:not(.store-buy, .in-cta) {
   flex: 1;
   color: var(--body);
   min-height: 50px;

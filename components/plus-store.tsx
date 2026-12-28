@@ -15,6 +15,8 @@ import {
   collectionArt,
   DEFAULT_COLLECTION,
 } from "@/lib/constellation/collections";
+import { StoreEffects } from "./store-effects";
+import type { EffectTrial } from "./practice-effect";
 import type { Plus } from "@/lib/insights/plus";
 import {
   purchaseLabel,
@@ -37,7 +39,11 @@ type StoreProps = {
   back: () => void;
   visit: (id: Shortcut) => void;
   retry?: () => void;
+  homeCard?: React.ReactNode;
+  showEffects?: boolean;
+  onEffects?: (open: boolean) => void;
   preview?: {
+    effects?: EffectTrial;
     controls: React.ReactNode;
     checkout: React.ReactNode;
     sample?: unknown;
@@ -185,11 +191,18 @@ export function PlusStore({
   visit,
   retry,
   preview,
+  homeCard,
+  showEffects = false,
+  onEffects,
 }: StoreProps) {
   const [info, show] = useState(false);
   const open = () => show(true);
   const close = () => show(false);
   const first = useRef<HTMLButtonElement>(null);
+  const switchTab = (effects: boolean) => {
+    onEffects?.(effects);
+    first.current?.closest("dialog")?.scrollTo(0, 0);
+  };
   const initiallyPaid = useRef(plus.paid);
   useEffect(() => {
     if (plus.paid !== initiallyPaid.current) {
@@ -214,14 +227,15 @@ export function PlusStore({
         <h1>별빛 스토어</h1>
         <button
           type="button"
-          aria-label={plus.paid ? "구매 정보 열기" : "구매 안내 열기"}
+          aria-label={showEffects ? "내 효과 보기" : plus.paid ? "구매 정보 열기" : "구매 안내 열기"}
           onClick={open}
         >
           <History size={21} />
         </button>
       </header>
       <div className="store-tabs" role="group" aria-label="스토어 메뉴">
-        {["효과", "컬렉션", "테마"].map((t) => (
+        <button type="button" aria-pressed={showEffects} onClick={() => switchTab(true)}>효과</button>
+        {["컬렉션", "테마"].map((t) => (
           <button
             type="button"
             key={t}
@@ -232,8 +246,24 @@ export function PlusStore({
             {t}
           </button>
         ))}
-        <span aria-current="page">플러스</span>
+        <button type="button" aria-pressed={!showEffects} onClick={() => switchTab(false)}>플러스</button>
       </div>
+      {showEffects ? (
+        <StoreEffects homeCard={homeCard} trial={preview?.effects} inventory={info} closeInventory={close} />
+      ) : (
+        <PlusContent plus={plus} content={content} visit={visit} retry={retry} preview={preview} info={info} open={open} close={close} />
+      )}
+    </div>
+  );
+}
+
+function PlusContent({ plus, content, visit, retry, preview, info, open, close }: Omit<StoreProps, "back"> & {
+  info: boolean;
+  open: () => void;
+  close: () => void;
+}) {
+  return (
+    <>
       {preview && (
         <details>
           <summary>
@@ -313,6 +343,6 @@ export function PlusStore({
         )}
       </footer>
       {info && <PurchaseInfo plus={plus} preview={preview} close={close} />}
-    </div>
+    </>
   );
 }

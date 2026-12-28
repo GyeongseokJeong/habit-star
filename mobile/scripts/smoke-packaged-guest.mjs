@@ -9,6 +9,7 @@ import { readFileSync, statSync, existsSync, writeFileSync } from "node:fs";
 import { resolve, extname, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "@playwright/test";
+import { assertStoreEffects } from "./smoke-store-effects.mjs";
 import { assertWrapupSettingsStable } from "./smoke-wrapup-settings.mjs";
 import { assertOfflineIdentity, assertForegroundSync } from "./smoke-offline-identity.mjs";
 import { assertOfflineMaintenance } from "./smoke-offline-maintenance.mjs";
@@ -297,6 +298,9 @@ try {
   console.log("PASS: weekly guest template, alarm opt-out and single check persist across a packaged reload");
   if(errors.length)throw new Error("Packaged app runtime exceptions: "+errors.join("\n")+"\nFailed resources: "+requests.join(", "));
   console.log("PASS: first-party guest UI mounted from packaged assets, no JS startup errors");
+  if (JSON.parse(readFileSync(resolve(dir,"build-info.json"), "utf8")).variant === "debug") {
+    await assertStoreEffects(browser, localOrigin);
+  }
   // A fatal bundle must mark the *rendered* recovery surface for native
   // launch release, not just set a global error flag. Isolated page, no data.
   const brokenPage = await browser.newPage({viewport:{width:393,height:852},colorScheme:"dark"});
