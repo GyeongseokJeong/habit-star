@@ -52,7 +52,7 @@ import {
   Pencil,
   Plus,
   Sparkles,
-  ShoppingBag,
+  Store,
   Sun,
   Sunrise,
   Trash2,
@@ -2249,7 +2249,7 @@ export default function Byeolharu({ plusPreview, nativeEffects, nativePlus, nati
             {onHome && today && routineReady && (
               <button type="button" className="icon-button home-store" aria-label="별빛 스토어 열기"
                 onClick={() => setAnalysis({owner:scope,day:today,limit:false,store:"effects"})}>
-                <ShoppingBag size={20} aria-hidden="true" />
+                <Store size={22} strokeWidth={1.85} aria-hidden="true" />
               </button>
             )}
             <button

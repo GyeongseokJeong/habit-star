@@ -1,17 +1,60 @@
+.fx-heading,
+.insights .fx-heading h2,
+.fx-heading strong {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.fx-heading {
+  justify-content: space-between;
+  margin-bottom: 8px;
+  min-height: 22px;
+  color: var(--body);
+  font-size: 0.8125rem;
+  font-weight: 650;
+}
+.insights .fx-heading h2 {
+  margin: 0;
+  font-size: 0.95rem;
+  color: var(--ink);
+}
+.fx-heading h2 svg {
+  color: var(--home-link);
+}
+.fx-heading strong {
+  color: var(--sage);
+}
 .insights .fx-banner {
   position: relative;
   flex-direction: column;
   align-items: flex-start;
   isolation: isolate;
-  min-height: clamp(102px, 14dvh, 125px);
+  width: 100%;
+  min-height: clamp(102px, 14dvh, 113px);
   padding: 12px 18px;
-  background:
-    linear-gradient(90deg, #14172e 6%, transparent 80%),
-    #11162e url("/assets/home-constellation/stage-04.webp") right center / auto 100% no-repeat;
+  background: #0b102a;
   overflow: hidden;
-  border: 1px solid #34384f;
-  border-radius: 16px;
+  border: 1px solid var(--line);
+  border-bottom: none;
+  border-radius: 16px 16px 0 0;
   color: #fff7ef;
+}
+.fx-banner img {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: auto;
+  height: 100%;
+  max-width: 100%;
+  object-fit: contain;
+  object-position: right center;
+  z-index: -2;
+}
+.fx-banner::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, #14172e 4%, #131732ed 27%, transparent 73%);
+  z-index: -1;
 }
 .fx-banner strong {
   font-size: 1.34rem;
@@ -27,7 +70,8 @@
   padding: 5px 10px;
   border-radius: 20px;
 }
-.fx-banner > :not(canvas) {
+.fx-banner strong,
+.fx-banner span {
   position: relative;
 }
 .fx-sky,
@@ -54,24 +98,11 @@
 .wh-check:has(.fx-burst) {
   overflow: visible;
 }
-.insights .fx-example,
-.fx-example strong,
-.fx-example [role="group"],
 .fx-density {
   display: flex;
   align-items: center;
   gap: 4px;
 }
-.insights .fx-example {
-  flex-wrap: wrap;
-  justify-content: space-between;
-  min-height: 44px;
-  padding-block: 4px;
-}
-.fx-example strong {
-  font-size: 0.89rem;
-}
-.insights .fx-example button,
 .insights .fx-density button {
   font-size: 0.81rem;
   padding: 3px 9px;
@@ -79,7 +110,6 @@
   border-radius: 12px;
   font-weight: 500;
 }
-.insights .fx-example button[aria-pressed="true"],
 .insights .fx-density button[aria-pressed="true"] {
   background: var(--selection-bg);
   color: var(--selection-fg);
@@ -107,6 +137,9 @@
   margin-bottom: 6px;
   padding-right: 18px;
   overflow: hidden;
+}
+.insights .fx-preview .fx-check {
+  border-radius: 0 0 16px 16px;
 }
 .insights .fx-check:disabled {
   opacity: 1;
@@ -147,6 +180,31 @@
   color: var(--body);
   font-size: 0.79rem;
   font-weight: 400;
+}
+/* Give the list its own space between the preview and checkout. Leave
+   short landscape screens in normal document flow. */
+@media (min-height: 541px) {
+  .insights .store-root:has(.fx-products) {
+    height: 100%;
+  }
+  .insights .store-panel:has(.fx-products) {
+    flex: 1 1 0;
+    min-height: 0;
+  }
+  .insights .fx-products {
+    flex: 1 1 0;
+    min-height: 8rem;
+    overflow-y: auto;
+    overflow-anchor: none;
+    scrollbar-width: thin;
+    scroll-padding-block: 4px;
+  }
+  .insights .fx-products .fx-row {
+    scroll-margin: 0;
+  }
+}
+.insights .fx-products + .fx-footer {
+  position: static;
 }
 .insights .fx-list {
   padding-block: 6px;
@@ -230,8 +288,37 @@
   .insights .fx-list {
     padding-block: 3px;
   }
-  .insights .fx-example button {
-    padding-inline: 6px;
+}
+@media (max-height: 675px) {
+  .fx-heading {
+    margin-bottom: 5px;
+  }
+  .insights .fx-banner {
+    min-height: 96px;
+    padding-block: 9px;
+  }
+  .insights .fx-preview .fx-check {
+    min-height: 56px;
+    margin-bottom: 5px;
+  }
+  .insights .fx-products .fx-row {
+    min-height: 44px;
+    padding-block: 3px;
+  }
+  .insights .fx-products .fx-list h3 {
+    margin-block: 2px 4px;
+    font-size: 0.9rem;
+  }
+  .insights .fx-products + .fx-footer {
+    padding-block: 6px max(6px, env(safe-area-inset-bottom, 0px));
+  }
+}
+@media (max-width: 350px) {
+  .insights .fx-banner {
+    padding-inline: 14px;
+  }
+  .fx-banner strong {
+    font-size: 1.21rem;
   }
 }
 @media (max-height: 490px) {
