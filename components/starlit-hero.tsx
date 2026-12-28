@@ -1,4 +1,5 @@
 import { useId, useImperativeHandle, useRef, type Ref } from "react";
+import { StageSeal } from "./stage-seal";
 import { EffectLayer } from "./practice-effect";
 import { practiceLights, pulseTiming } from "@/lib/constellation/practice-lights";
 import { ArrowRight, ChevronRight } from "lucide-react";
@@ -71,7 +72,7 @@ export function StarlitHero({
   });
 
   return (
-    <section className="starlit-hero" aria-label="나의 별자리 미리보기">
+    <section className="starlit-hero" data-final={art?.stage === 6 || undefined} aria-label="나의 별자리 미리보기">
       {art && onViewConstellation ? (
         <button
           type="button"
@@ -87,6 +88,7 @@ export function StarlitHero({
             height={art.homeHeight}
             fetchPriority="high"
           />
+          {art.stage === 6 && <StageSeal collectionId={collection.id} />}
           {!celebratedStage && <EffectLayer />}
           {lights.length > 0 && !celebratedStage && (
             <svg ref={sky} key={art.homeSrc} className="practice-lights" viewBox={`0 0 ${art.homeWidth} ${art.homeHeight}`}

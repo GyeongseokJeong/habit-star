@@ -1,3 +1,4 @@
+import { StageTrial } from "./qa-stage";
 import React, { useState } from "react";
 import { useEffectTrial } from "./qa-effects";
 import type { PlanPreview } from "../../components/insights";
@@ -52,6 +53,7 @@ export function useQaPreview(): PlanPreview {
         <p role="status" style={{ marginTop: 6, fontSize: 13 }}>
           {sample ? "읽기 전용 예시 · 저장 안 됨" : "내 기록"} · {plan === "plus" ? "플러스 무제한" : plan === "existing" ? "기존 사용자 무제한" : `신규 사용자 ${freeLabel}`}
         </p>
+        <StageTrial />
       </section>
     ),
     checkout: (

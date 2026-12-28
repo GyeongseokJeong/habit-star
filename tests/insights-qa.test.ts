@@ -16,6 +16,9 @@ it("starts free and uses the same allowance check without creating a purchase", 
   expect(html).toContain("QA · 결제 없음");
   expect(html).toContain("신규 사용자 무료 5개");
   expect(html).toContain("예시 기록 보기");
+  expect(html).toContain("stage-trial-v1");
+  expect(html).toContain("스테이지 상승 체험");
+  for (const label of ["별빛 사슴", "은하 고래", "세계수"]) expect(html).toContain(label);
   const active = Array.from({length: 5}, (_, i) => ({id: String(i)}));
   for (const plan of ["new", "existing", "plus"] as const) {
     const state = previewPolicy(plan);

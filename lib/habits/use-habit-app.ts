@@ -671,8 +671,9 @@ export function useHabitApp(samples: () => Habit[], nativeBackupExport?: (conten
     const allowed = () => !deletionInFlight.current && !widgetLogoutPending.current && isBackupScopeCurrent(target, token);
     await target.weekly(command, snapshot.day, allowed);
     if (!allowed()) throw Error("account_changed");
-    await refresh(target);
+    const saved = await refresh(target);
     if (!androidPackaged) void sync(false);
+    return saved;
   };
   const correctDaily = async (base: import("./domain").Entity, patch: import("./domain").DailyRecordPatch) => {
     const target = repo.current, token = epoch.current;

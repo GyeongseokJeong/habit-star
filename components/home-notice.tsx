@@ -15,7 +15,7 @@ export type Notify = (message: string, undo?: Undo, habit?: string) => void;
 
 // One slot for saved, checked and undo feedback. Never carry a pending
 // action over an account switch or a 05:00 day boundary.
-export function useHomeNotice(identity: string) {
+export function useHomeNotice(identity: string, paused = false) {
   const current = useRef(identity);
   current.current = identity;
   const [notice, setNotice] = useState<(Notice & { identity: string }) | null>(
@@ -34,9 +34,10 @@ export function useHomeNotice(identity: string) {
       setNotice(null);
       return;
     }
+    if (paused) return;
     const timer = setTimeout(() => setNotice(null), notice.undo ? 4000 : 3500);
     return () => clearTimeout(timer);
-  }, [notice, identity]);
+  }, [notice, identity, paused]);
 
   const dismissUndo = useCallback(() => {
     setNotice((previous) => (previous?.undo ? null : previous));

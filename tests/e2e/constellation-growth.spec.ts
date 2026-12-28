@@ -174,6 +174,10 @@ test("earned Stage 2 appears once, then undo and reload do not celebrate", async
   await expect(page.getByRole("button", { name: /나의 별자리 STAGE 2/ })).toBeVisible();
   await expect(page.locator(".constellation-stage-celebration")).toHaveText(/별자리가 한층 밝아졌어요 · STAGE 2/);
   await expect(page.locator(".starlit-card")).toHaveClass(/starlit-card-celebrating/);
+  const card = page.getByRole("dialog", {name: /한 단계 올랐어요/});
+  await expect(card).toContainText("7점 달성");
+  await card.getByRole("button", {name: "계속하기"}).click();
+  await expect(card).toHaveCount(0);
   await page.reload();
   await expect(page.getByRole("button", { name: /나의 별자리 STAGE 2/ })).toBeVisible();
   await expect(page.locator(".constellation-stage-celebration")).toHaveCount(0);
@@ -502,6 +506,8 @@ test("hybrid scoring uses the dated plan, crosses the Stage on five actual compl
   const second = page.getByRole("button", { name: /나의 별자리 STAGE 2/ });
   await expect(second).toBeVisible();
   await expect(page.locator(".constellation-stage-celebration")).toHaveText(/STAGE 2/);
+  await expect(page.locator("dialog.stage-rise")).toBeVisible();
+  await page.keyboard.press("Escape");
   await page.reload();
   await second.click();
   await expect(dialog.locator(".constellation-growth-numbers strong")).toHaveText("7점"); // 4 legacy + 3 today
@@ -513,3 +519,44 @@ test("hybrid scoring uses the dated plan, crosses the Stage on five actual compl
   await expect(dialog.locator(".constellation-growth-numbers strong")).toHaveText("6점");
   await expect(page.locator(".constellation-stage-celebration")).toHaveCount(0);
 });
+
+for (const [id,label,width] of [["deer","별빛 사슴",320],["whale","은하 고래",390],["worldtree","세계수",430]] as const) {
+  for (const stage of [5,6]) {
+    test(`stage rise ${id} · ${stage} grants the committed art once and preserves undo`, async ({page}) => {
+      await page.setViewportSize({width, height:width === 320 ? 568 : 820});
+      if (id === "whale") await page.emulateMedia({reducedMotion:"reduce"});
+      await previousInstall(page, label);
+      await expect(page.locator(".starlit-card")).toBeVisible();
+      await seedConstellationPoints(page,stage === 5 ? 99 : 199,id);
+      const card = page.getByRole("dialog", {name:stage === 5 ? /한 단계 올랐어요/ : /최종 단계 달성/});
+      await expect(page.locator(".starlit-kicker")).toHaveText("STAGE " + (stage-1));
+      await expect(card).toHaveCount(0);
+      await page.getByRole("button",{name:/독서.*실천하기/}).click();
+      await expect(card).toBeVisible();
+      await expect(card).toHaveAttribute("data-collection", id);
+      await expect(card.locator("header")).toContainText(label);
+      if (stage === 6 && id === "deer") await card.locator(".rise-skip").click();
+      if (stage === 6 && id === "whale") await expect(card.locator(".rise-skip")).toHaveCount(0);
+      await expect(card.locator(".rise-result")).toContainText(stage === 5 ? "100점 달성" : "200점 달성");
+      await expect(card.locator(".rise-next")).toBeInViewport({ratio:1});
+      if (process.env.V0_CAPTURE_CONSTELLATION_SCREENSHOTS === "1")
+        await page.screenshot({path:`/tmp/stage-${id}-${stage}.png`});
+      if (stage === 6) {
+        await card.getByRole("button",{name:"내 별자리 감상하기"}).click();
+        await expect(page.locator(".rise-gallery")).toContainText(label);
+        await page.keyboard.press("Escape");
+        await card.getByRole("button",{name:"홈으로 돌아가기"}).click();
+      } else {
+        await card.getByRole("button",{name:"계속하기"}).click();
+      }
+      await expect(card).toHaveCount(0);
+      await expect(page.locator(".starlit-card .stage-seal")).toHaveCount(stage === 6 ? 1 : 0);
+      await expect(page.locator(".starlit-card .whale-core")).toHaveCount(stage === 6 && id === "whale" ? 1 : 0);
+      if (process.env.V0_CAPTURE_CONSTELLATION_SCREENSHOTS === "1" && stage === 6)
+        await page.screenshot({path:`/tmp/home-${id}.png`});
+      await page.getByRole("button",{name:"실행 취소"}).click();
+      await expect(page.locator(".starlit-kicker")).toHaveText("STAGE " + (stage-1));
+      await expect(page.locator("dialog.stage-rise")).toHaveCount(0);
+    });
+  }
+}
