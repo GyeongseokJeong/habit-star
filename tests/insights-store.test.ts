@@ -103,10 +103,18 @@ it("shows 5 / 4 / 4 in order and badges only near the free allowance", () => {
   expect(order(fresh)).toEqual(["limit", "week", "single", "link", "pair"]);
   expect(order(legacy)).toEqual(["link", "pair", "week", "single"]);
   expect(order(paid)).toEqual(["week", "single", "link", "pair"]);
-  expect(page(fresh, 4)).toContain("플러스 무제한 · 무료 7개");
-  expect(page(fresh, 5)).toContain("무료 7개 중 5개 사용");
-  expect(page(fresh, 7)).toContain("무료 7개 모두 사용");
-  expect(page(legacy, 9)).not.toContain("무료 7개");
+  for (const count of [0, 1, 2, 3]) {
+    expect(page(fresh, count)).toContain("플러스 무제한 · 무료 5개");
+    expect(page(fresh, count)).not.toContain("개 사용");
+  }
+  expect(page(fresh, 4)).toContain("무료 5개 중 4개 사용");
+  for (const count of [5, 6, 60]) {
+    expect(page(fresh, count)).toContain("무료 5개 모두 사용");
+    expect(page(fresh, count)).not.toContain("무료 5개 중");
+  }
+  expect(page(fresh, 5)).toContain("습관을 6개 이상 등록할 수 있어요");
+  expect(page(legacy, 9)).not.toContain("무료 5개");
+  expect(page(paid, 9)).not.toContain("무료 5개");
   const owned = page(paid);
   expect(owned).toContain("구매 정보");
   expect(owned).not.toMatch(/상세 분석 보기|구매하기|구매 복원|자동 갱신/);

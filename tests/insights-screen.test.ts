@@ -50,15 +50,15 @@ it("only advertises an increased allowance to new users", () => {
     return html(
       el(PlusStore, {
         plus,
-        content: storeContent(plus, 6, [], discoveryAccess([], []), [], false),
+        content: storeContent(plus, 4, [], discoveryAccess([], []), [], false),
         back: () => {},
         visit: () => {},
       }),
     );
   };
   expect(offer(90)).toContain("습관 무제한 등록은 계속 무료예요");
-  expect(offer(90)).not.toContain("무료 7개");
-  expect(offer(100)).toContain("무료 7개 중 6개 사용");
+  expect(offer(90)).not.toContain("무료 5개");
+  expect(offer(100)).toContain("무료 5개 중 4개 사용");
   expect(offer(100)).not.toContain("계속 무료예요");
   expect(offer(110)).toContain("₩3,900");
 });

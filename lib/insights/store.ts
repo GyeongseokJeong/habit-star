@@ -1,6 +1,6 @@
 import type { Finding } from "./discovery";
 import { MIN_COMPARISON_DAYS, type Link } from "./engine";
-import type { Plus } from "./plus";
+import { FREE_HABIT_LIMIT, type Plus } from "./plus";
 import { available, type RecordSeries } from "./records";
 
 // Reserve the free slot before hiding. Muting it must never reveal a paid slot.
@@ -192,21 +192,22 @@ export function storeContent(
         : "비교할 두 습관과 기록이 필요해요"
       : comparisonExample(rows),
   };
+  const full = count >= FREE_HABIT_LIMIT;
+  const oneLeft = count === FREE_HABIT_LIMIT - 1;
+  const allowance = `무료 ${FREE_HABIT_LIMIT}개`;
   const limit: Feature = {
     id: "limit",
     title: "습관 무제한",
-    badge:
-      count >= 7
-        ? "무료 7개 모두 사용"
-        : count >= 5
-          ? "무료 7개 중 " + count + "개 사용"
-          : undefined,
-    detail:
-      count >= 7
-        ? "습관을 8개 이상 등록할 수 있어요"
-        : count >= 5
-          ? "매일·주간 습관을 원하는 만큼 등록"
-          : "플러스 무제한 · 무료 7개",
+    badge: full
+      ? `${allowance} 모두 사용`
+      : oneLeft
+        ? `${allowance} 중 ${count}개 사용`
+        : undefined,
+    detail: full
+      ? `습관을 ${FREE_HABIT_LIMIT + 1}개 이상 등록할 수 있어요`
+      : oneLeft
+        ? "매일·주간 습관을 원하는 만큼 등록"
+        : `플러스 무제한 · ${allowance}`,
   };
   return {
     caption,

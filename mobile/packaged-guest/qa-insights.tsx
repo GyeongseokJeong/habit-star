@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import type { PlanPreview } from "../../components/insights";
-import { access, type PlayReceipt } from "../../lib/insights/plus";
+import { access, FREE_HABIT_LIMIT, type PlayReceipt } from "../../lib/insights/plus";
 import { entityKey, type Entity, type Habit, type History } from "../../lib/habits/domain";
 import { addCalendarDays as shift } from "../../lib/habits/record-day";
 import { WeeklyBook, WEEKLY, type Fact } from "../../lib/habits/weekly";
@@ -8,6 +8,7 @@ import { weekStart } from "../../lib/habits/weekly-policy";
 
 // This module is reachable only in Android test bundles. No storage, billing or sync.
 type Plan = "new" | "existing" | "plus";
+const freeLabel = `무료 ${FREE_HABIT_LIMIT}개`;
 export function previewPolicy(plan: Plan) {
   const receipt: PlayReceipt = {
     start: 2,
@@ -38,7 +39,7 @@ export function useQaPreview(): PlanPreview {
           </button>
         </div>
         <div className="in-segments" role="group" aria-label="테스트 이용권">
-          {([["new", "무료 7개"], ["existing", "기존 무료"], ["plus", "플러스"]] as const)
+          {([["new", freeLabel], ["existing", "기존 무료"], ["plus", "플러스"]] as const)
             .map(([id, label]) => (
               <button type="button" key={id} aria-pressed={plan === id} onClick={() => select(id)}>
                 {label}
@@ -46,7 +47,7 @@ export function useQaPreview(): PlanPreview {
             ))}
         </div>
         <p role="status" style={{ marginTop: 6, fontSize: 13 }}>
-          {sample ? "읽기 전용 예시 · 저장 안 됨" : "내 기록"} · {plan === "plus" ? "플러스 무제한" : plan === "existing" ? "기존 사용자 무제한" : "신규 사용자 무료 7개"}
+          {sample ? "읽기 전용 예시 · 저장 안 됨" : "내 기록"} · {plan === "plus" ? "플러스 무제한" : plan === "existing" ? "기존 사용자 무제한" : `신규 사용자 ${freeLabel}`}
         </p>
       </section>
     ),
@@ -68,10 +69,12 @@ export function exampleRecords(today: string) {
   const daily = (n: number, title: string, icon: string): Habit => ({
     ...settings(n, title, icon), rating: 0, memo: "", completed: false,
   });
+  // Three daily/scheduled habits plus the weekly goal and limit. Keep a
+  // scheduled habit for the 24-week view and a daily baseline for observation.
   const habits: Habit[] = [
-    daily(1, "아침 산책", "🌿"), daily(2, "물 한 잔", "💧"),
+    { ...daily(1, "아침 산책", "🌿"), repeatDays: [1, 2, 3, 4, 5] },
+    daily(2, "물 한 잔", "💧"),
     daily(3, "하루 돌아보기", "🌙"),
-    { ...daily(4, "책 읽기", "📖"), repeatDays: [1, 3, 5] },
   ];
   const goal = settings(5, "주 3일 운동", "🏃");
   const limit = settings(6, "야식 줄이기", "🍜");
@@ -98,8 +101,8 @@ export function exampleRecords(today: string) {
   }
   for (let i = 0; i < 175; i++) {
     const day = shift(start, i), w = Math.floor(i / 7), d = i % 7;
-    const walk = random() < .5;
-    const completed = [walk, random() < (walk ? .93 : .07), true, random() < .68];
+    const walk = d < 5 && random() < .5;
+    const completed = [walk, random() < (walk ? .93 : .07), true];
     history[day] = habits.map((h, index) => ({ ...h, completed: completed[index] }));
     const workouts = [[0, 2, 4], [1, 4, 6], [3, 5], [2, 4, 6]][w % 4];
     const snacks = [[5], [2, 4, 6], [], [1, 6]][w % 4];

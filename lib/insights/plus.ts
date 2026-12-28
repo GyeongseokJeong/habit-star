@@ -47,6 +47,8 @@ export function storeAccess(receipt?: PlayReceipt, joined?: string) {
   };
 }
 
+export const FREE_HABIT_LIMIT = 5;
+
 export function activeCount(
   habits: { id: string }[],
   weekly: { habit: string }[],
@@ -59,7 +61,7 @@ export function atCapacity(
   habits: { id: string }[],
   weekly: { habit: string }[],
 ) {
-  return limited && activeCount(habits, weekly) >= 7;
+  return limited && activeCount(habits, weekly) >= FREE_HABIT_LIMIT;
 }
 const messages = {
   disabled: "Google Play 출시 준비 중이에요.",
