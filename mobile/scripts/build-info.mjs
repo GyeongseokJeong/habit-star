@@ -50,5 +50,9 @@ export function sourceBuildInfo(root, cloudEnabled = false, variant = androidVar
   if (process.env.GITHUB_ACTIONS === "true") {
     assert.equal(sha, process.env.GITHUB_SHA, "Git SHA must match the GitHub Actions checkout");
   }
-  return buildInfoFor(version, sha, cloudEnabled, variant, widgetPracticeMode(variant));
+  const info = buildInfoFor(version, sha, cloudEnabled, variant, widgetPracticeMode(variant));
+  const mode = process.env.BYEOLHARU_STORE_MODE || "off";
+  if (mode === "off") return info;
+  assert.ok(["restore", "internal"].includes(mode) && info.applicationId === ANDROID_APPLICATION_IDS.release);
+  return Object.freeze({ ...info, effectsStore: mode });
 }

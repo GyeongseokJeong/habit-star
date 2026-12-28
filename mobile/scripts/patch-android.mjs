@@ -6,6 +6,7 @@ import { readFileSync, writeFileSync, readdirSync, mkdirSync, copyFileSync } fro
 import { resolve, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
+import { renderPlayPlugin } from "./play-store.mjs";
 import { applyLauncherIcons } from "./generate-launcher-icons.mjs";
 import { applyLaunchScreen } from "./patch-launch-screen.mjs";
 import { androidPackage, isQa, androidVariant, patchGradleVersion, readAndroidVersion } from "./android-release-version.mjs";
@@ -48,7 +49,7 @@ const withPackageGuard = source => qa
   : source;
 const patched = withPackageGuard(template)
   .replace("__PACKAGE__", targetPackage)
-  .replace("__GUEST_SETTINGS_PLUGIN_REGISTER__", "registerPlugin(ByeolharuDeviceSettingsPlugin.class);\n        registerPlugin(ByeolharuAppUpdatePlugin.class);\n        registerPlugin(ByeolharuPlusPlugin.class);\n        registerPlugin(ByeolharuStarlightSavePlugin.class);");
+  .replace("__GUEST_SETTINGS_PLUGIN_REGISTER__", "registerPlugin(ByeolharuDeviceSettingsPlugin.class);\n        registerPlugin(ByeolharuAppUpdatePlugin.class);\n        registerPlugin(ByeolharuPlusPlugin.class);\n        registerPlugin(ByeolharuEffectsPlugin.class);\n        registerPlugin(ByeolharuStarlightSavePlugin.class);");
 assert.ok(!patched.includes("__PACKAGE__"));
 assert.ok(!patched.includes("__GUEST_SETTINGS_PLUGIN_REGISTER__"));
 if (current !== patched) writeFileSync(path, patched);
@@ -70,6 +71,8 @@ assert.equal(plusStart === "0", !publicKey, "Configure both Plus settings or nei
 const plusTemplate = readFileSync(resolve(mobileRoot, "native/ByeolharuPlusPlugin.java.template"), "utf8");
 writeFileSync(join(dirname(path), "ByeolharuPlusPlugin.java"), plusTemplate.replaceAll("__PACKAGE__", targetPackage)
   .replace("__PLUS_START__", plusStart).replace("__PLUS_PUBLIC_KEY__", publicKey));
+const effectsTemplate = readFileSync(resolve(mobileRoot, "native/ByeolharuEffectsPlugin.java.template"), "utf8");
+writeFileSync(join(dirname(path), "ByeolharuEffectsPlugin.java"), renderPlayPlugin(effectsTemplate, targetPackage));
 const starlightTemplate = readFileSync(resolve(mobileRoot, "native/ByeolharuStarlightSavePlugin.java.template"), "utf8");
 assert.ok(starlightTemplate.includes("__PACKAGE__"));
 writeFileSync(join(dirname(path), "ByeolharuStarlightSavePlugin.java"), starlightTemplate.replaceAll("__PACKAGE__", targetPackage));

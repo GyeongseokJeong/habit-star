@@ -36,7 +36,7 @@ import {
   storeContent,
   type Shortcut,
 } from "@/lib/insights/store";
-import type { EffectTrial } from "./practice-effect";
+import type { EffectStore } from "./practice-effect";
 import { PlusStore, type StoreTab } from "./plus-store";
 import {
   Line,
@@ -48,7 +48,7 @@ import {
 } from "./insight-reports";
 
 export type PlanPreview = {
-  effects?: EffectTrial;
+  effects?: EffectStore;
   plus: Plus;
   controls: React.ReactNode;
   checkout: React.ReactNode;
@@ -60,6 +60,7 @@ export type PlanPreview = {
 };
 type Props = {
   preview?: PlanPreview;
+  effectStore?: EffectStore;
   history: History;
   habits: Habit[];
   book: WeeklyBook;
@@ -278,6 +279,7 @@ export function Insights(props: Props) {
 
 function AnalysisView({
   preview,
+  effectStore,
   history,
   habits,
   book,
@@ -847,6 +849,7 @@ function AnalysisView({
     >
       {shopping ? (
         <PlusStore
+          effectStore={effectStore}
           activeTab={storeTab}
           onTabChange={setStoreTab}
           homeArt={homeArt}

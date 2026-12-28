@@ -1,0 +1,256 @@
+package __PACKAGE__;
+
+import android.content.SharedPreferences;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
+import android.os.Handler;
+import android.os.Looper;
+import android.util.Base64;
+import com.android.billingclient.api.*;
+import com.getcapacitor.JSObject;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+import java.nio.charset.StandardCharsets;
+import java.security.KeyFactory;
+import java.security.PublicKey;
+import java.security.Signature;
+import java.security.spec.X509EncodedKeySpec;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/** Non-consumable effects belong to the Play profile, independently of Plus and app login. */
+@CapacitorPlugin(name = "ByeolharuEffects")
+public class ByeolharuEffectsPlugin extends Plugin {
+    private static final String MODE = "__STORE_MODE__";
+    private static final String KEY = "__EFFECTS_PUBLIC_KEY__";
+    private static final int OK = BillingClient.BillingResponseCode.OK;
+    private static final long GRACE = 7L * 86400000;
+    private static final Map<String, String> products = new LinkedHashMap<>();
+    static {
+        __STORE_PRODUCTS__
+    }
+
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private final Map<String, String> states = new LinkedHashMap<>();
+    private final Map<String, String> prices = new LinkedHashMap<>();
+    private PluginCall current;
+    private BillingClient client;
+    private PublicKey verifierKey;
+    private String target;
+    private boolean checkout;
+
+    @PluginMethod public void status(PluginCall call) { main.post(() -> start(call, false)); }
+    @PluginMethod public void buy(PluginCall call) { main.post(() -> start(call, true)); }
+
+    private SharedPreferences prefs() {
+        return getContext().getSharedPreferences("play-effects-v1", 0);
+    }
+
+    private void start(PluginCall call, boolean buy) {
+        if (current != null) { call.reject("busy"); return; }
+        if (buy && (!"internal".equals(MODE) || !products.containsKey(call.getString("id")) ||
+                call.getString("price", "").trim().isEmpty())) {
+            call.reject("invalid checkout"); return;
+        }
+        current = call;
+        states.clear();
+        prices.clear();
+        target = buy ? call.getString("id") : null;
+        checkout = false;
+        verifierKey = null;
+        try {
+            if (!"app.byeolharu.android".equals(getContext().getPackageName()) || KEY.isEmpty() ||
+                    (!"internal".equals(MODE) && !"restore".equals(MODE))) {
+                finish(call, "disabled"); return;
+            }
+            verifierKey = KeyFactory.getInstance("RSA").generatePublic(
+                new X509EncodedKeySpec(Base64.decode(KEY, Base64.DEFAULT)));
+            // A cached Play inventory cannot extend the seven-day offline grace period.
+            ConnectivityManager cm = getContext().getSystemService(ConnectivityManager.class);
+            Network network = cm == null ? null : cm.getActiveNetwork();
+            NetworkCapabilities caps = network == null ? null : cm.getNetworkCapabilities(network);
+            if (caps == null || !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) {
+                finish(call, "unavailable"); return;
+            }
+            main.postDelayed(() -> finish(call, "unavailable"), buy ? 180000 : 25000);
+            client = BillingClient.newBuilder(getContext())
+                .enablePendingPurchases(PendingPurchasesParams.newBuilder().enableOneTimeProducts().build())
+                .setListener((result, items) -> main.post(() -> {
+                    if (current != call || !checkout) return;
+                    checkout = false;
+                    int code = result.getResponseCode();
+                    if (code == BillingClient.BillingResponseCode.USER_CANCELED) finish(call, "cancelled");
+                    else if (code == BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED) inventory(call, false);
+                    else if (code == OK && items != null && containsTarget(items)) {
+                        // A checkout callback is a delta. Never revoke unrelated purchases here.
+                        inspect(call, items, false, false);
+                    } else inventory(call, false);
+                })).build();
+            client.startConnection(new BillingClientStateListener() {
+                @Override public void onBillingServiceDisconnected() {
+                    main.post(() -> finish(call, "unavailable"));
+                }
+                @Override public void onBillingSetupFinished(BillingResult result) {
+                    main.post(() -> {
+                        if (current != call) return;
+                        if (result.getResponseCode() == OK) inventory(call, buy);
+                        else finish(call, "unavailable");
+                    });
+                }
+            });
+        } catch (Exception e) { finish(call, "unavailable"); }
+    }
+
+    private boolean containsTarget(List<Purchase> items) {
+        for (Purchase p : items) if (p.getProducts().contains(products.get(target))) return true;
+        return false;
+    }
+
+    private void inventory(PluginCall call, boolean buy) {
+        client.queryPurchasesAsync(QueryPurchasesParams.newBuilder()
+            .setProductType(BillingClient.ProductType.INAPP).build(), (result, items) -> main.post(() -> {
+                if (current != call) return;
+                if (result.getResponseCode() != OK) finish(call, "unavailable");
+                else inspect(call, items, true, buy);
+            }));
+    }
+
+    private boolean valid(Purchase p) {
+        try {
+            if (p.getProducts().size() != 1 || p.getQuantity() != 1 ||
+                    !getContext().getPackageName().equals(p.getPackageName()) || p.getPurchaseToken().isEmpty()) return false;
+            Signature verifier = Signature.getInstance("SHA1withRSA");
+            verifier.initVerify(verifierKey);
+            verifier.update(p.getOriginalJson().getBytes(StandardCharsets.UTF_8));
+            return verifier.verify(Base64.decode(p.getSignature(), Base64.DEFAULT));
+        } catch (Exception e) { return false; }
+    }
+
+    private void grant(String id) {
+        prefs().edit().putLong(products.get(id), System.currentTimeMillis()).apply();
+        states.put(id, "owned");
+    }
+
+    private void inspect(PluginCall call, List<Purchase> items, boolean full, boolean buy) {
+        Map<String, Purchase> unconfirmed = new LinkedHashMap<>();
+        for (String id : products.keySet()) {
+            String sku = products.get(id);
+            Purchase match = null;
+            for (Purchase p : items) {
+                if (p.getProducts().contains(sku)) {
+                    match = p;
+                    if (p.getPurchaseState() == Purchase.PurchaseState.PURCHASED) break;
+                }
+            }
+            if (match == null && !full) continue;
+            prices.remove(id);
+            if (match != null && match.getPurchaseState() == Purchase.PurchaseState.PURCHASED && valid(match)) {
+                if (match.isAcknowledged()) { grant(id); continue; }
+                unconfirmed.put(id, match);
+            }
+            prefs().edit().remove(sku).apply();
+            if (match == null) states.put(id, "missing");
+            else if (unconfirmed.containsKey(id)) states.put(id, "confirming");
+            else if (match.getPurchaseState() == Purchase.PurchaseState.PENDING) states.put(id, "pending");
+            else states.put(id, "invalid");
+        }
+        if (unconfirmed.isEmpty()) { offers(call, buy); return; }
+        // One expensive/failed acknowledgement must not block processing other products.
+        for (String id : new ArrayList<>(unconfirmed.keySet())) {
+            Purchase p = unconfirmed.get(id);
+            client.acknowledgePurchase(AcknowledgePurchaseParams.newBuilder()
+                .setPurchaseToken(p.getPurchaseToken()).build(), result -> main.post(() -> {
+                    if (current != call || unconfirmed.remove(id) == null) return;
+                    if (result.getResponseCode() == OK) grant(id);
+                    if (unconfirmed.isEmpty()) offers(call, buy);
+                }));
+        }
+    }
+
+    private void offers(PluginCall call, boolean buy) {
+        List<QueryProductDetailsParams.Product> query = new ArrayList<>();
+        for (String id : products.keySet()) {
+            if (!"missing".equals(states.get(id))) continue;
+            if (!"internal".equals(MODE)) { states.put(id, "disabled"); continue; }
+            query.add(QueryProductDetailsParams.Product.newBuilder().setProductId(products.get(id))
+                .setProductType(BillingClient.ProductType.INAPP).build());
+        }
+        if (query.isEmpty()) { finish(call, "complete"); return; }
+        client.queryProductDetailsAsync(QueryProductDetailsParams.newBuilder()
+            .setProductList(query).build(), (result, response) -> main.post(() -> {
+                if (current != call) return;
+                if (result.getResponseCode() != OK) { finish(call, "unavailable"); return; }
+                ProductDetails selected = null;
+                for (ProductDetails details : response.getProductDetailsList()) {
+                    if (!BillingClient.ProductType.INAPP.equals(details.getProductType())) continue;
+                    for (String id : products.keySet()) {
+                        if (!products.get(id).equals(details.getProductId()) || !"missing".equals(states.get(id))) continue;
+                        List<ProductDetails.OneTimePurchaseOfferDetails> options = details.getOneTimePurchaseOfferDetailsList();
+                        if (options == null || options.size() != 1) continue;
+                        ProductDetails.OneTimePurchaseOfferDetails option = options.get(0);
+                        if (option.getRentalDetails() != null || option.getPreorderDetails() != null ||
+                                (option.getOfferId() != null && !option.getOfferId().isEmpty()) || option.getFormattedPrice().trim().isEmpty() ||
+                                option.getPriceAmountMicros() <= 0) continue;
+                        prices.put(id, option.getFormattedPrice());
+                        states.put(id, "ready");
+                        if (id.equals(target)) selected = details;
+                    }
+                }
+                if (!buy || selected == null) { finish(call, "complete"); return; }
+                if (!call.getString("price", "").equals(prices.get(target))) { finish(call, "changed"); return; }
+                launch(call, selected);
+            }));
+    }
+
+    private void launch(PluginCall call, ProductDetails selected) {
+        if (getActivity() == null || getActivity().isFinishing()) { finish(call, "unavailable"); return; }
+        BillingFlowParams.ProductDetailsParams.Builder params =
+            BillingFlowParams.ProductDetailsParams.newBuilder().setProductDetails(selected);
+        String token = selected.getOneTimePurchaseOfferDetailsList().get(0).getOfferToken();
+        if (token != null && !token.isEmpty()) params.setOfferToken(token);
+        checkout = true;
+        BillingResult result = client.launchBillingFlow(getActivity(), BillingFlowParams.newBuilder()
+            .setProductDetailsParamsList(Collections.singletonList(params.build())).build());
+        int code = result.getResponseCode();
+        if (code == OK) return;
+        checkout = false;
+        if (code == BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED) inventory(call, false);
+        else finish(call, code == BillingClient.BillingResponseCode.USER_CANCELED ? "cancelled" : "unavailable");
+    }
+
+    private void finish(PluginCall call, String result) {
+        if (current != call) return;
+        current = null;
+        main.removeCallbacksAndMessages(null);
+        if (client != null) client.endConnection();
+        client = null;
+        JSObject out = new JSObject();
+        out.put("mode", verifierKey == null ? "off" : MODE);
+        out.put("result", result);
+        JSObject items = new JSObject();
+        for (String id : products.keySet()) {
+            String state = states.get(id);
+            long verified = prefs().getLong(products.get(id), 0);
+            long age = System.currentTimeMillis() - verified;
+            if (state == null) state = verifierKey != null && verified > 0 && age >= 0 && age < GRACE
+                ? "offline" : "unavailable";
+            if ("missing".equals(state)) state = "unavailable";
+            JSObject entry = new JSObject();
+            entry.put("state", state);
+            entry.put("price", prices.containsKey(id) ? prices.get(id) : "");
+            items.put(id, entry);
+        }
+        out.put("items", items);
+        call.resolve(out);
+    }
+
+    @Override protected void handleOnDestroy() {
+        main.post(() -> { if (current != null) finish(current, "unavailable"); });
+    }
+}

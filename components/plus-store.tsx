@@ -18,7 +18,7 @@ import {
   DEFAULT_COLLECTION,
 } from "@/lib/constellation/collections";
 import { StoreEffects } from "./store-effects";
-import type { EffectTrial } from "./practice-effect";
+import type { EffectStore } from "./practice-effect";
 import type { Plus } from "@/lib/insights/plus";
 import {
   purchaseLabel,
@@ -50,10 +50,10 @@ type StoreProps = {
   visit: (id: Shortcut) => void;
   retry?: () => void;
   homeArt?: import("@/lib/constellation/collections").CollectionArtwork;
+  effectStore?: EffectStore;
   activeTab?: StoreTab;
   onTabChange?: (tab: StoreTab) => void;
   preview?: {
-    effects?: EffectTrial;
     controls: React.ReactNode;
     checkout: React.ReactNode;
     sample?: unknown;
@@ -202,6 +202,7 @@ export function PlusStore({
   retry,
   preview,
   homeArt,
+  effectStore,
   activeTab = "plus",
   onTabChange,
 }: StoreProps) {
@@ -284,7 +285,7 @@ export function PlusStore({
       <div className="store-panel" role="tabpanel" id={id + "panel"} aria-labelledby={id + activeTab}
         tabIndex={empty ? 0 : undefined}>
         {activeTab === "effects" ? (
-          <StoreEffects homeArt={homeArt} trial={preview?.effects} inventory={info} closeInventory={close} />
+          <StoreEffects homeArt={homeArt} store={effectStore} inventory={info} closeInventory={close} />
         ) : activeTab === "plus" ? (
           <PlusContent plus={plus} content={content} visit={visit} retry={retry} preview={preview} info={info} open={open} close={close} />
         ) : (

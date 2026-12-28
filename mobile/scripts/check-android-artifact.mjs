@@ -203,6 +203,10 @@ function verifyArtifact(kind, filename, tool) {
     const dump = path => run("java", ["-jar", tool, "dump", "manifest", "--bundle=" + filename, "--xpath=" + path]).trim();
     const xml = run("java", ["-jar", tool, "dump", "manifest", "--bundle=" + filename]);
     validateBackgroundBundleManifest(xml, expected.backgroundBackup);
+    if (expected.effectsStore) {
+      assert.match(xml, /<uses-permission\b[^>]*android:name="com\.android\.vending\.BILLING"/, "Play Billing permission missing");
+      assert.match(xml, /<uses-permission\b[^>]*android:name="android\.permission\.ACCESS_NETWORK_STATE"/);
+    }
     metadata = {
       applicationId: dump("/manifest/@package"),
       versionCode: dump("/manifest/@android:versionCode"),
