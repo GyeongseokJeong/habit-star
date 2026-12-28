@@ -136,6 +136,27 @@ async function backDispatcher() {
     .map((part) => JSON.parse(part.trim()))
     .join("");
 }
+test("Android Back closes Plus information, store, then account independently", async ({page}) => {
+  const dispatch = await backDispatcher();
+  await openHome(page);
+  await page.getByRole("button", {name:"계정 및 데이터 관리"}).click();
+  const entry = page.getByRole("button", {name:"별빛 스토어", exact:true});
+  await entry.click();
+  const store = page.getByRole("dialog", {name:"별빛 스토어", exact:true});
+  await expect(store.getByRole("button", {name:"플러스 출시 준비 중"})).toBeDisabled();
+  await store.getByRole("button", {name:"구매 안내", exact:true}).click();
+  const sheet = page.getByRole("dialog", {name:"구매 안내", exact:true});
+  await expect(sheet).toBeVisible();
+  expect(await page.evaluate(dispatch)).toBe("handled");
+  await expect(sheet).toHaveCount(0);
+  await expect(store).toBeVisible();
+  expect(await page.evaluate(dispatch)).toBe("handled");
+  await expect(store).toHaveCount(0);
+  await expect(entry).toBeVisible();
+  expect(await page.evaluate(dispatch)).toBe("handled");
+  await expect(page.locator("dialog[open]")).toHaveCount(0);
+});
+
 test("Android Back returns from recap to archive, then exits to the original home tab", async ({
   page,
 }) => {
