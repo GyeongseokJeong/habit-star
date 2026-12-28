@@ -17,6 +17,7 @@ export function buildReceipt(info, env, fileHash, pin) {
   for (const hash of [pin,fileHash]) assert.match(hash,/^[a-f0-9]{64}$/);
   return {
     status:"signed", playUpload:"unconfirmed", package:info.applicationId,
+    effectsStore:info.effectsStore ?? "off",
     version:version.name, versionCode:version.code, sourceSha:info.sourceSha,
     runId:env.GITHUB_RUN_ID, attempt:env.GITHUB_RUN_ATTEMPT, signedSha256:fileHash,
     uploadCertificateSha256:pin, signedAt:new Date().toISOString(),

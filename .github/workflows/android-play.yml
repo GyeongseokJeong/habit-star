@@ -2,6 +2,11 @@ name: Android · Play AAB (manual upload)
 on:
   workflow_dispatch:
     inputs:
+      effects_store:
+        description: "Effects only. Internal opens real Play checkout. Use license testers and test cards."
+        type: choice
+        options: ["off", "restore", "internal"]
+        default: "off"
       background_device_acceptance:
         description: Confirm device update, data, widget, notifications and OF-04B backup acceptance
         type: boolean
@@ -54,6 +59,7 @@ jobs:
     needs: authorize
     uses: ./.github/workflows/android-poc.yml
     with:
+      effects_store: ${{ inputs.effects_store }}
       play_sequence: ${{ format('{0}', github.run_number) }}
       version_name: ${{ inputs.version_name }}
       highest_used: ${{ inputs.highest_play_version_code }}
@@ -69,6 +75,7 @@ jobs:
       actions: read
     env:
       BYEOLHARU_ANDROID_RELEASE: "1"
+      BYEOLHARU_STORE_MODE: ${{ inputs.effects_store }}
       BYEOLHARU_BACKGROUND_RELEASE_ENABLED: "1"
       BYEOLHARU_PLAY_SEQUENCE: ${{ github.run_number }}
       BYEOLHARU_PLAY_NAME: ${{ inputs.version_name }}

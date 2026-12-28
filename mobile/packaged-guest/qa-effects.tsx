@@ -5,7 +5,7 @@ import {
   basicEffect,
   type EffectChoice,
   type EffectId,
-  type EffectTrial,
+  type EffectStore,
 } from "../../components/practice-effect";
 
 // QA/Debug only. Keep the trial in memory, independent of Play, Plus and habit storage.
@@ -22,7 +22,7 @@ export function updateTrial(state: Trial, action: Action): Trial {
   return { ...state, active: action.choice };
 }
 
-export function useEffectTrial(): EffectTrial {
+export function useEffectTrial(): EffectStore {
   const [state, dispatch] = useReducer(updateTrial, initialTrial);
   return {
     ...state,

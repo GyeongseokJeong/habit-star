@@ -3,6 +3,9 @@ on:
   workflow_dispatch:
   workflow_call:
     inputs:
+      effects_store:
+        type: string
+        default: "off"
       highest_used:
         type: string
         required: true
@@ -144,6 +147,8 @@ jobs:
     timeout-minutes: 40
     env:
       BYEOLHARU_ANDROID_RELEASE: "1"
+      BYEOLHARU_STORE_MODE: ${{ inputs.effects_store || 'off' }}
+      BYEOLHARU_EFFECTS_PLAY_PUBLIC_KEY: ${{ inputs.play_sequence && vars.BYEOLHARU_EFFECTS_PLAY_PUBLIC_KEY || '' }}
       BYEOLHARU_PLAY_SEQUENCE: ${{ inputs.play_sequence }}
       PLAY_MAX_VERSION_CODE: ${{ inputs.highest_used }}
       BYEOLHARU_PLAY_NAME: ${{ inputs.version_name }}
@@ -199,6 +204,9 @@ jobs:
           (cd "$bundle_dir" && sha256sum app-release.aab build-info.json > SHA256SUMS)
           echo "bundle_hash=$(sha256sum "$bundle_dir/app-release.aab" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
         id: provenance
+      - name: Exercise internal effects in a separate unsigned web build with simulated Play responses
+        if: github.event_name == 'pull_request'
+        run: node mobile/scripts/smoke-play-effects.mjs --fixture
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.play_sequence != '' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
         with:

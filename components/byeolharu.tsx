@@ -6,7 +6,7 @@ import { validRule, weekStart, type Rule } from "@/lib/habits/weekly-policy";
 import { same } from "@/lib/habits/domain";
 import { addCalendarDays as shift } from "@/lib/habits/record-day";
 import { CompletedGroup } from "./completed-group";
-import { PracticeEffect, basicEffect } from "./practice-effect";
+import { PracticeEffect, basicEffect, type EffectStore } from "./practice-effect";
 import { CheckSparkles, playCheckSparkles, stopCheck, completionDelay, COMPLETION_HOLD_MS } from "./check-sparkles";
 import { useHomeNotice } from "./home-notice";
 import { HABIT_ICONS, QUICK_HABIT_ICONS, QUICK_TEMPLATES, TEMPLATE_GROUPS, type HabitTemplate } from "@/lib/habits/habit-templates";
@@ -1119,8 +1119,9 @@ function MonthlyMatrix({
   );
 }
 
-export default function Byeolharu({ plusPreview, nativePlus, nativeUpdates, nativeReminders, nativeShare, nativeSave, nativeBackupExport, nativeAuthReturn, nativeReminderNavigation, nativeHabitNavigation }: {
+export default function Byeolharu({ plusPreview, nativeEffects, nativePlus, nativeUpdates, nativeReminders, nativeShare, nativeSave, nativeBackupExport, nativeAuthReturn, nativeReminderNavigation, nativeHabitNavigation }: {
   plusPreview?: PlanPreview;
+  nativeEffects?: EffectStore;
   nativePlus?: PlusBridge;
   nativeUpdates?: NativeUpdateControls;
   nativeReminders?: NativeReminderControls;
@@ -1166,6 +1167,7 @@ export default function Byeolharu({ plusPreview, nativePlus, nativeUpdates, nati
   const reflectionScroll=useRef(0);
   const [inspection,setInspection]=useState<Item & { day: string }>();
   const scope = app.user?.id ?? "guest";
+  const effectStore = plusPreview ? plusPreview.effects : nativeEffects;
   const playPlus = usePlus(plusPreview ? undefined : nativePlus, app.user?.created_at);
   const plus = plusPreview?.plus ?? playPlus;
   const [analysis, setAnalysis] = useState<{ owner: string; day: string; limit: boolean; store?: boolean | "effects" } | null>(null);
@@ -2184,7 +2186,7 @@ export default function Byeolharu({ plusPreview, nativePlus, nativeUpdates, nati
     onViewConstellation: ready ? () => setConstellationPage("growth") : undefined,
   };
   return (
-    <PracticeEffect.Provider value={plusPreview?.effects?.active ?? basicEffect}>
+    <PracticeEffect.Provider value={effectStore?.active ?? basicEffect}>
     <div ref={homeScroll.root} data-home={onHome || undefined} className={`byeolharu ${theme} ${compactView ? "compact-view" : ""} ${reflectionOpen || (activeTab==="matrix"&&!vault&&!recap&&!timeline) ? "reflection-layout" : ""} ${timelineOpen ? "timeline-layout" : ""} ${routineReady ? "" : "is-startup-loading"}`}
       data-launch-surface={startup.kind === "loading" ? "preparing" : "presentable"}>
       <a href="#main" className="skip-link">
@@ -2684,7 +2686,7 @@ export default function Byeolharu({ plusPreview, nativePlus, nativeUpdates, nati
       )}
       {analysis && analysis.owner === scope && analysis.day === today && today && routineReady && (
         <Insights key={scope+":"+today} owner={scope} today={today} history={allHistory}
-          habits={habits} book={book} plus={plus} preview={plusPreview} limit={analysis.limit}
+          habits={habits} book={book} plus={plus} preview={plusPreview} effectStore={effectStore} limit={analysis.limit}
           art={collectionArt(collection,getConstellationStage(growthPoints).stage).homeSrc}
           homeArt={collectionArt(collection,getConstellationStage(growthPoints).stage)}
           store={analysis.store} count={activeCount(habits,weeks)}

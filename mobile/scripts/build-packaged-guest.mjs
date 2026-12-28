@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { QA_PACKAGE } from "./android-release-version.mjs";
+import { playStoreConfig } from "./play-store.mjs";
 import { sourceBuildInfo } from "./build-info.mjs";
 import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { resolve, dirname } from "node:path";
@@ -17,6 +18,7 @@ const mobile = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const root = resolve(mobile, "..");
 const out = resolve(mobile, "www-packaged-guest");
 const provenance = sourceBuildInfo(root, true);
+const billing = playStoreConfig(provenance.applicationId);
 const testBuild = provenance.variant === "debug" || provenance.applicationId === QA_PACKAGE;
 const widgetDirectPractice = ["debug", "release-enabled"].includes(provenance.widgetPractice);
 // Public API settings only. Never package secret/service-role credentials.
@@ -54,6 +56,7 @@ await build({
     "process.env.NODE_ENV": '"production"',
     "process.env.NEXT_PUBLIC_APP_VERSION": JSON.stringify(provenance.version),
     "process.env.NEXT_PUBLIC_BUILD_SHA": JSON.stringify(provenance.sourceSha),
+    "process.env.NEXT_PUBLIC_EFFECTS_PLAY": JSON.stringify(billing.mode === "off" ? "false" : "true"),
     "process.env.NEXT_PUBLIC_ANDROID_TEST_BUILD": JSON.stringify(testBuild ? "true" : "false"),
     "process.env.NEXT_PUBLIC_ANDROID_RELEASE": JSON.stringify(provenance.variant === "release" ? "true" : "false"),
     "process.env.NEXT_PUBLIC_ANDROID_WIDGET_DIRECT_PRACTICE": JSON.stringify(widgetDirectPractice ? "true" : "false"),
@@ -115,6 +118,7 @@ const js = readFileSync(resolve(out,"app.js"),"utf8");
 assert.equal(js.includes("qa-plan-switch-v1"), testBuild, "Plus preview must only ship in QA and Debug");
 assert.equal(js.includes("effect-trial-v1"), testBuild, "Mock effect purchases must only ship in QA and Debug");
 assert.equal(js.includes("ByeolharuPlus"), !testBuild, "Only the production shell can register Play Billing");
+assert.equal(js.includes("ByeolharuEffects"), billing.mode !== "off", "Play effects require explicit opt-in");
 assert.ok(js.length > 30000,"Actual application bundle appears empty");
 assert.ok(!js.includes("service_role"),"Do not embed server credentials");
 const html=readFileSync(resolve(out,"index.html"),"utf8");

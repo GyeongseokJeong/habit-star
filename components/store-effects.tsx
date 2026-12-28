@@ -10,7 +10,7 @@ import {
   useReducedMotion,
   type EffectChoice,
   type EffectId,
-  type EffectTrial,
+  type EffectStore,
 } from "./practice-effect";
 
 import { collectionArt, DEFAULT_COLLECTION, type CollectionArtwork } from "@/lib/constellation/collections";
@@ -132,18 +132,19 @@ function EffectSheet({
 }
 
 export function StoreEffects({
-  trial,
+  store,
   homeArt,
   inventory,
   closeInventory,
 }: {
-  trial?: EffectTrial;
+  store?: EffectStore;
   homeArt?: CollectionArtwork;
   inventory: boolean;
   closeInventory: () => void;
 }) {
-  const active = trial?.active ?? basicEffect;
-  const owned = trial?.owned ?? ["basic"];
+  const play = store?.play;
+  const active = store?.active ?? basicEffect;
+  const owned = store?.owned ?? ["basic"];
   const available = ids.filter((id) => !owned.includes(id));
   const [choice, select] = useState<EffectChoice>(() => (active.id === "basic" ? { id: "rain" } : active));
   const [preview, show] = useState(false);
@@ -192,7 +193,7 @@ export function StoreEffects({
               ) : owned.includes(key) ? (
                 "보유 중"
               ) : (
-                "900원"
+                play?.label(key) ?? "900원"
               )}
             </strong>
           </button>
@@ -208,7 +209,7 @@ export function StoreEffects({
           {name} 사용 중
         </strong>
       ) : (
-        trial?.action(
+        store?.action(
           choice,
           () => {
             show(false);
@@ -224,7 +225,7 @@ export function StoreEffects({
             <br />
           </b>
         )}
-        {trial
+        {play ? play.help(id) : store
           ? notice ||
             (owned.includes(id)
               ? "홈 카드와 습관 체크에 적용돼요"
@@ -259,7 +260,15 @@ export function StoreEffects({
       {inventory && (
         <EffectSheet title="내 효과" close={closeInventory}>
           {group("보유한 효과", owned)}
-          {trial && <p>앱을 종료하면 체험한 효과가 초기화돼요.</p>}
+          {play ? (
+            <>
+              <p>구매한 Google Play 계정으로 복원할 수 있어요.</p>
+              <button type="button" className="store-buy" disabled={play.busy} onClick={play.restore}>
+                {play.busy ? "확인 중…" : "효과 구매 복원"}
+              </button>
+              <p role="status">{play.restoreNotice}</p>
+            </>
+          ) : store && <p>앱을 종료하면 체험한 효과가 초기화돼요.</p>}
         </EffectSheet>
       )}
       {preview && (

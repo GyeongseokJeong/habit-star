@@ -13,8 +13,15 @@ export type EffectChoice = { id: EffectId };
 export const basicEffect: EffectChoice = { id: "basic" };
 export const PracticeEffect = createContext<EffectChoice>(basicEffect);
 
-// Only the QA/Debug shell can supply these actions. A preview has no write capability.
-export type EffectTrial = {
+// Android injects either a session-only trial or a verified Play inventory. Web has neither.
+export type EffectStore = {
+  play?: {
+    label: (id: EffectId) => string;
+    help: (id: EffectId) => string;
+    busy: boolean;
+    restore: () => void;
+    restoreNotice: string;
+  };
   owned: readonly EffectId[];
   active: EffectChoice;
   action: (choice: EffectChoice, onApplied: () => void, onBought: () => void) => React.ReactNode;
