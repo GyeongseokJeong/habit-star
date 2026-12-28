@@ -6,6 +6,7 @@ import { validRule, weekStart, type Rule } from "@/lib/habits/weekly-policy";
 import { same } from "@/lib/habits/domain";
 import { addCalendarDays as shift } from "@/lib/habits/record-day";
 import { CompletedGroup } from "./completed-group";
+import { PracticeEffect, basicEffect } from "./practice-effect";
 import { CheckSparkles, playCheckSparkles } from "./check-sparkles";
 import { useHomeNotice } from "./home-notice";
 import { HABIT_ICONS, QUICK_HABIT_ICONS, QUICK_TEMPLATES, TEMPLATE_GROUPS, type HabitTemplate } from "@/lib/habits/habit-templates";
@@ -51,6 +52,7 @@ import {
   Pencil,
   Plus,
   Sparkles,
+  ShoppingBag,
   Sun,
   Sunrise,
   Trash2,
@@ -1167,7 +1169,7 @@ export default function Byeolharu({ plusPreview, nativePlus, nativeUpdates, nati
   const scope = app.user?.id ?? "guest";
   const playPlus = usePlus(plusPreview ? undefined : nativePlus, app.user?.created_at);
   const plus = plusPreview?.plus ?? playPlus;
-  const [analysis, setAnalysis] = useState<{ owner: string; day: string; limit: boolean; store?: boolean } | null>(null);
+  const [analysis, setAnalysis] = useState<{ owner: string; day: string; limit: boolean; store?: boolean | "effects" } | null>(null);
   useEffect(() => { setAnalysis(null); }, [scope, app.snapshot?.day]);
   const [pinList,setPinList]=useState<{scope:string;ids:string[]}>({scope:"",ids:[]});
   const pins=pinList.scope===scope?pinList.ids:[];
@@ -2160,7 +2162,21 @@ export default function Byeolharu({ plusPreview, nativePlus, nativeUpdates, nati
       defaultOpen={restoreCompletedGroup.current === completedGroupKey} nudge={completedGroupNudge} />
   );
 
+  const heroProps = {
+    daily: weeklyOnly ? undefined : {
+      count: summary.completed, total: actualScheduledCount,
+      open: () => {
+        openDailyHome();
+        requestAnimationFrame(() => document.getElementById("daily-habits")?.scrollIntoView({block:"start"}));
+      },
+    },
+    weekly: weeks.length ? {...goalStats, habits: weeks.length, open: toWeek} : undefined,
+    streak, compact: compactView, collection,
+    points: ready ? growthPoints : undefined,
+    onViewConstellation: ready ? () => setConstellationPage("growth") : undefined,
+  };
   return (
+    <PracticeEffect.Provider value={plusPreview?.effects?.active ?? basicEffect}>
     <div ref={homeScroll.root} data-home={onHome || undefined} className={`byeolharu ${theme} ${compactView ? "compact-view" : ""} ${reflectionOpen || (activeTab==="matrix"&&!vault&&!recap&&!timeline) ? "reflection-layout" : ""} ${timelineOpen ? "timeline-layout" : ""} ${routineReady ? "" : "is-startup-loading"}`}
       data-launch-surface={startup.kind === "loading" ? "preparing" : "presentable"}>
       <a href="#main" className="skip-link">
@@ -2194,9 +2210,10 @@ export default function Byeolharu({ plusPreview, nativePlus, nativeUpdates, nati
             </span>
           </a>
           {today && <time className="home-date" dateTime={today}>
-            {new Date(today + "T12:00:00Z").toLocaleDateString("ko-KR", {
+            <span>{new Date(today + "T12:00:00Z").toLocaleDateString("ko-KR", {
               timeZone: "UTC", month: "long", day: "numeric", weekday: "long",
-            })}
+            })}</span>
+            <span className="home-date-short">{today.slice(5).replace("-", ".")} ({new Date(today + "T12:00:00Z").toLocaleDateString("ko-KR", {timeZone:"UTC",weekday:"short"})})</span>
           </time>}
           <nav className="desktop-nav" aria-label="주 메뉴">
             <button
@@ -2219,6 +2236,12 @@ export default function Byeolharu({ plusPreview, nativePlus, nativeUpdates, nati
               <span className={storageWarning ? "warning-dot" : "saved-dot"} />
               {storageWarning ? "저장 확인 필요" : app.status}
             </span>
+            {onHome && today && routineReady && (
+              <button type="button" className="icon-button home-store" aria-label="별빛 스토어 열기"
+                onClick={() => setAnalysis({owner:scope,day:today,limit:false,store:"effects"})}>
+                <ShoppingBag size={20} aria-hidden="true" />
+              </button>
+            )}
             <button
               className="icon-button"
               aria-label={
@@ -2307,21 +2330,7 @@ export default function Byeolharu({ plusPreview, nativePlus, nativeUpdates, nati
           <h1>오늘도, 나답게 빛나는 하루 <Sparkles size={21} /></h1>
         </div>}
         {closingDay && <p className="closing-reminder">하루를 마무리하는 시간이에요.</p>}
-        <StarlitHero
-          daily={weeklyOnly ? undefined : {
-            count: summary.completed, total: actualScheduledCount,
-            open: () => {
-              openDailyHome();
-              requestAnimationFrame(() => document.getElementById("daily-habits")?.scrollIntoView({block:"start"}));
-            },
-          }}
-          weekly={weeks.length ? {...goalStats, habits: weeks.length, open: toWeek} : undefined}
-          streak={streak}
-          pulseRef={pulse}
-          compact={compactView}
-          collection={collection}
-          points={ready ? growthPoints : undefined}
-          onViewConstellation={ready ? () => setConstellationPage("growth") : undefined}
+        <StarlitHero {...heroProps} pulseRef={pulse}
           celebratedStage={celebration?.scope === scope && celebration.day === today && celebration.collectionId === collection.id ? celebration.stage : null}
         />
         </div>
@@ -2669,6 +2678,7 @@ export default function Byeolharu({ plusPreview, nativePlus, nativeUpdates, nati
         <Insights key={scope+":"+today} owner={scope} today={today} history={allHistory}
           habits={habits} book={book} plus={plus} preview={plusPreview} limit={analysis.limit}
           art={collectionArt(collection,getConstellationStage(growthPoints).stage).homeSrc}
+          homeCard={<StarlitHero {...heroProps} />}
           store={analysis.store} count={activeCount(habits,weeks)}
           onClose={()=>{
             setAnalysis(null);
@@ -2710,5 +2720,6 @@ export default function Byeolharu({ plusPreview, nativePlus, nativeUpdates, nati
         onOpenRecords={() => { setAccountPage("records"); setAccountOpen(true); }}
       />}
     </div>
+    </PracticeEffect.Provider>
   );
 }

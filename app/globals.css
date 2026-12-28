@@ -5514,6 +5514,16 @@ html[data-byeolharu-theme="dark"] .byeolharu.light .closing-copy p { color: #e1d
 .compact-view .starlit-copy { gap: 3px; }
 .compact-view .starlit-title { font-size: clamp(17px, 2.2vw, 24px); }
 .compact-view .starlit-arrow { width: 17px; height: 17px; }
+.byeolharu .home-store { color: var(--home-link); }
+.home-date-short { display: none; }
+@media (max-width: 374px), (min-width: 851px) and (max-width: 1000px) {
+  .header-inner:has(.home-store) .home-date > span:first-child { display: none; }
+  .header-inner:has(.home-store) .home-date-short { display: inline; }
+}
+@media (max-width: 360px) {
+  .site-header .header-inner:has(.home-store) { padding: 0 10px; }
+  .site-header .header-inner:has(.home-store) .brand { gap: 4px; }
+}
 .home-date { color: var(--muted); font-size: 13px; white-space: nowrap; }
 .closing-reminder { color: var(--muted); margin: 0 0 10px; font-size: 12px; }
 .metric-label { display: inline-flex; align-items: center; gap: 2px; }

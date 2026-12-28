@@ -1,4 +1,5 @@
 import { useId, useImperativeHandle, useRef, type Ref } from "react";
+import { EffectLayer } from "./practice-effect";
 import { practiceLights, pulseTiming } from "@/lib/constellation/practice-lights";
 import { ArrowRight, ChevronRight } from "lucide-react";
 import { getConstellationStage } from "@/lib/constellation/art";
@@ -86,6 +87,7 @@ export function StarlitHero({
             height={art.homeHeight}
             fetchPriority="high"
           />
+          {!celebratedStage && <EffectLayer />}
           {lights.length > 0 && !celebratedStage && (
             <svg ref={sky} key={art.homeSrc} className="practice-lights" viewBox={`0 0 ${art.homeWidth} ${art.homeHeight}`}
               preserveAspectRatio="xMaxYMid meet" aria-hidden="true" focusable="false">

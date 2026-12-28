@@ -36,6 +36,7 @@ import {
   storeContent,
   type Shortcut,
 } from "@/lib/insights/store";
+import type { EffectTrial } from "./practice-effect";
 import { PlusStore } from "./plus-store";
 import {
   Line,
@@ -47,6 +48,7 @@ import {
 } from "./insight-reports";
 
 export type PlanPreview = {
+  effects?: EffectTrial;
   plus: Plus;
   controls: React.ReactNode;
   checkout: React.ReactNode;
@@ -67,7 +69,8 @@ type Props = {
   plus: Plus;
   onClose: () => void;
   limit?: boolean;
-  store?: boolean;
+  store?: boolean | "effects";
+  homeCard?: React.ReactNode;
   count?: number;
 };
 type Mode = "발견" | "습관별" | "연관성";
@@ -285,12 +288,15 @@ function AnalysisView({
   onClose,
   limit,
   store,
+  homeCard,
   count,
 }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [mode, tab] = useState<Mode>("발견"),
     [page, open] = useState<Page>(limit || store ? "별빛 스토어" : null);
   const shopping = page === "별빛 스토어";
+  const [effectsTab, setEffectsTab] = useState(store === "effects");
+  const showingEffects = shopping && effectsTab;
   const [shortcut, setShortcut] = useState<Shortcut>();
   const [choosing, choose] = useState(false);
   const [previous, prior] = useState(false),
@@ -322,14 +328,14 @@ function AnalysisView({
   const { days, rows } = data;
   const [job, done] = useState<{ data: WindowData; signals: Link[] | null }>();
   useEffect(
-    () =>
+    () => showingEffects ? undefined :
       background(
         owner,
         rows,
         (signals) => done({ data, signals }),
         () => done({ data, signals: null }),
       ),
-    [owner, data, rows, attempt],
+    [owner, data, rows, attempt, showingEffects],
   );
   const signals = job?.data === data ? job.signals : undefined;
   const pool = useMemo(
@@ -419,6 +425,7 @@ function AnalysisView({
   }
   function back() {
     if (shopping && (limit || store)) return onClose();
+    if (shopping) setEffectsTab(false);
     if (page) return open(null);
     if (shortcut === "week" && mode !== "발견") return tab("발견");
     if (shortcut) {
@@ -840,6 +847,9 @@ function AnalysisView({
     >
       {shopping ? (
         <PlusStore
+          showEffects={effectsTab}
+          onEffects={setEffectsTab}
+          homeCard={homeCard}
           plus={plus}
           preview={preview}
           back={back}
