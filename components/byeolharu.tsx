@@ -8,6 +8,7 @@ import { addCalendarDays as shift } from "@/lib/habits/record-day";
 import { CompletedGroup } from "./completed-group";
 import { PracticeEffect, basicEffect, type EffectStore } from "./practice-effect";
 import { CheckSparkles, playCheckSparkles, stopCheck, completionDelay, COMPLETION_HOLD_MS } from "./check-sparkles";
+import { StageCelebration } from "./stage-celebration";
 import { useHomeNotice } from "./home-notice";
 import { HABIT_ICONS, QUICK_HABIT_ICONS, QUICK_TEMPLATES, TEMPLATE_GROUPS, type HabitTemplate } from "@/lib/habits/habit-templates";
 import { RepeatFields, WEEKDAYS } from "./repeat-fields";
@@ -96,7 +97,7 @@ import { AccountPanel, type AccountPage } from "@/components/account/account-pan
 import { ConfirmDialog, UnsavedChangesPrompt } from "@/components/confirm-dialog";
 import { useReminderPermissionGuide } from "@/components/reminder-permission-dialog";
 import { THEME_PREFERENCE_KEY, parseThemePreference, resolveTheme, type ThemePreference } from "@/lib/theme-preference";
-import { allocateCollectionGrowth, lockedCollectionId, needsFirstCollectionChoice, storedCollectionPeak } from "@/lib/constellation/collection-growth";
+import { allocateCollectionGrowth, dayGrowth, lockedCollectionId, needsFirstCollectionChoice, storedCollectionPeak } from "@/lib/constellation/collection-growth";
 import { COLLECTION_FIRST_CHOICE_POINTS, COLLECTION_CHOICE_INTERVAL } from "@/lib/constellation/collection-choice-policy";
 import { collectionArt, BASE_COLLECTIONS, DEFAULT_COLLECTION, resolveCollection, collectionAccess } from "@/lib/constellation/collections";
 import { FirstCollectionDialog } from "@/components/constellation-collection-selector";
@@ -1192,11 +1193,10 @@ export default function Byeolharu({ plusPreview, nativeEffects, nativePlus, nati
     habitId: string | null; pickerOpen: boolean;
   } | null>(null);
   const timelineReturn = useRef<{ control: string; scroll: number } | null>(null);
-  const [celebration, setCelebration] = useState<{ stage: number; scope: string; day: string; collectionId: string } | null>(null);
+  const [celebration, setCelebration] = useState<{ stage: number; scope: string; day: string; collectionId: string; open: boolean } | null>(null);
   const firstPracticeSeen = useRef(new Set<string>());
   const [sampleCleanupOpen, setSampleCleanupOpen] = useState(false);
   const [sampleCleanupBusy, setSampleCleanupBusy] = useState(false);
-  const celebrationTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [themeMode, setThemeMode] = useState<ThemePreference>("system");
   const [systemDark, setSystemDark] = useState(false);
   const [themePreferenceLoaded, setThemePreferenceLoaded] = useState(false);
@@ -1286,7 +1286,7 @@ export default function Byeolharu({ plusPreview, nativeEffects, nativePlus, nati
       return false;
     }
   };
-  const { show: showToast, feedback, dismissUndo } = useHomeNotice(scope + ":" + app.snapshot?.day);
+  const { show: showToast, feedback, dismissUndo } = useHomeNotice(scope + ":" + app.snapshot?.day, !!celebration?.open);
   // Restore a rating on a same-day recheck without counting an unchecked record.
   const uncheckedRatings = useMemo(() => new Map<string, number>(), [scope, app.snapshot?.day]);
 
@@ -1325,7 +1325,6 @@ export default function Byeolharu({ plusPreview, nativeEffects, nativePlus, nati
       clearInterval(clock);
       window.removeEventListener("beforeinstallprompt", install);
       appearance.removeEventListener("change", onAppearanceChange);
-      if (celebrationTimer.current) clearTimeout(celebrationTimer.current);
       if (compactFocusTimer.current) clearTimeout(compactFocusTimer.current);
       if (normalFocusTimer.current) clearTimeout(normalFocusTimer.current);
       if (completedGroupNudgeTimer.current) clearTimeout(completedGroupNudgeTimer.current);
@@ -1377,9 +1376,7 @@ export default function Byeolharu({ plusPreview, nativeEffects, nativePlus, nati
 
   const showStageCelebration = (stage: number, actionScope: string, actionDay: string, collectionId: string) => {
     if (activeScope.current !== actionScope) return;
-    setCelebration({ stage, scope: actionScope, day: actionDay, collectionId });
-    if (celebrationTimer.current) clearTimeout(celebrationTimer.current);
-    celebrationTimer.current = setTimeout(() => setCelebration(null), 3600);
+    setCelebration({ stage, scope: actionScope, day: actionDay, collectionId, open: false });
   };
 
   // Transient UI acknowledgement only; an existing completed history never replays it.
@@ -1643,12 +1640,22 @@ export default function Byeolharu({ plusPreview, nativeEffects, nativePlus, nati
   // Detach the previous callback at a day/account boundary, even for late saves.
   const pulse = useMemo(() => createRef<() => void>(), [scope, today]);
   const saveWeeklyRecord = async (cmd: WeeklyCommand) => {
-    await app.saveWeekly(cmd);
+    const saved = await app.saveWeekly(cmd);
     if ((cmd.type !== "add" && cmd.type !== "edit") || cmd.day !== today || (cmd.type === "add" && cmd.restore)) return;
     const week = book.week(cmd.habit, weekStart(today), today);
     if (!week || week.rule.mode !== "goal" || week.status === "achieved") return;
     const delta = cmd.type === "add" ? 1 : cmd.count - (book.daily(cmd.habit, today)?.count ?? 0);
-    if (delta > 0 && (week.rule.once || week.count + delta >= week.rule.n)) pulse.current?.();
+    if (delta <= 0) return;
+    if (saved?.day === today && collectionGrowth.todayOwner === collection.id) {
+      const prior = growth.days.find(row => row.day === today)?.points ?? 0;
+      const gained = dayGrowth(saved.state, today) - prior;
+      const stage = getConstellationStage(growthPoints + gained).stage;
+      if (stage > getConstellationStage(growthPoints).stage) {
+        showStageCelebration(stage, scope, today, collection.id);
+        return;
+      }
+    }
+    if (week.rule.once || week.count + delta >= week.rule.n) pulse.current?.();
   };
   const correctFromDetail = async (...[base, patch]: Parameters<typeof app.correctDaily>) => {
     const snapshot = app.snapshot;
@@ -1975,6 +1982,31 @@ export default function Byeolharu({ plusPreview, nativeEffects, nativePlus, nati
   }, [nativeHabitNavigation, openDailyHome, app.snapshot, app.user, visibleHabits, editing,
     detailId, accountOpen, constellationOpen, pastDate, sampleCleanupOpen,
     app.busy, scope, today]);
+
+  // Only the save handlers can enqueue a rise. Confirm the persisted stage and
+  // its owner again after the check feedback, including a quick undo or switch.
+  const committedStage = getConstellationStage(growthPoints).stage;
+  const validRise = celebration && routineReady && celebration.scope === scope &&
+    celebration.day === today && celebration.collectionId === collection.id &&
+    collectionGrowth.todayOwner === collection.id && celebration.stage === committedStage;
+  const canReveal = onHome && !analysis && !weeklyPage && !reportOpen && !reviewHelp &&
+    !calendarHelp && !editing && !detailId && !accountOpen && !constellationOpen &&
+    !firstCollectionOpen && !pastDate && !sampleCleanupOpen;
+  useEffect(() => {
+    if (!celebration) return;
+    if (!validRise || (celebration.open && !canReveal)) {
+      setCelebration(null);
+      return;
+    }
+    if (celebration.open) return;
+    // Give detail and weekly sheets time to return to home. Never interrupt
+    // a new task with an old reward or stack a second modal.
+    const timer = setTimeout(() => {
+      const show = canReveal && !document.hidden && !document.querySelector("dialog[open]");
+      setCelebration(current => current !== celebration ? current : show ? { ...current, open: true } : null);
+    }, canReveal ? 700 : 3600);
+    return () => clearTimeout(timer);
+  }, [celebration, validRise, canReveal]);
 
   // Keep the app update notice off account/login screens,
   // an editor, an active record action, or a pending native navigation tap.
@@ -2341,7 +2373,7 @@ export default function Byeolharu({ plusPreview, nativeEffects, nativePlus, nati
         </div>}
         {closingDay && <p className="closing-reminder">하루를 마무리하는 시간이에요.</p>}
         <StarlitHero {...heroProps} pulseRef={pulse}
-          celebratedStage={celebration?.scope === scope && celebration.day === today && celebration.collectionId === collection.id ? celebration.stage : null}
+          celebratedStage={validRise ? committedStage : null}
         />
         </div>
         {routineReady && (welcome.pending>0||welcome.announce) && <WeekNotice pending={welcome.pending} open={()=>{
@@ -2721,6 +2753,9 @@ export default function Byeolharu({ plusPreview, nativeEffects, nativePlus, nati
         </Modal>
       )}
       {feedback}
+      {validRise && canReveal && celebration?.open && (
+        <StageCelebration collection={collection} stage={committedStage} onClose={() => setCelebration(null)} />
+      )}
       {routineReady && <SyncNotice
         error={app.error}
         storageWarning={storageWarning}

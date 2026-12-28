@@ -4,8 +4,8 @@ import { openHome } from "./open-home";
 
 /** Reproduce the original guest seed in isolated storage only, including its
  * baseline for real-practice and cleanup checks. Never overwrite a real fixture. */
-export async function previousInstall(page: Page) {
-  await openHome(page);
+export async function previousInstall(page: Page, label?: string) {
+  await openHome(page, label);
   const day = await page.evaluate(() => {
     const d = new Date();
     if (d.getHours() < 5) d.setDate(d.getDate() - 1);

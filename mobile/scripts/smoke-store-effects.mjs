@@ -114,6 +114,20 @@ export async function assertStoreEffects(browser, origin) {
     assert.equal(await applied.count(), 0);
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await tab("플러스").click();
+    // Use the packaged test-only controls without granting or switching a collection.
+    await page.getByText(/^테스트 설정/).click();
+    await page.getByText("스테이지 상승 체험", {exact:true}).click();
+    const trial = page.locator("[data-qa-stage]");
+    await trial.getByRole("button", { name: "은하 고래" }).click();
+    await trial.locator(".whale-core").waitFor({state:"attached"});
+    await trial.getByRole("button", { name: /6단계 축하 보기/ }).click();
+    const card = page.locator("dialog.stage-rise[data-collection=whale]");
+    await card.locator(".rise-skip").click();
+    await card.getByRole("button", {name:"체험으로 돌아가기"}).click();
+    await trial.getByRole("button", {name:"3단계", exact:true}).click();
+    await trial.getByRole("button", {name:/3단계 축하 보기/}).click();
+    await card.getByRole("button", {name:"계속하기"}).click();
+    await page.getByText(/^테스트 설정/).click();
     const cta = page.locator(".store-footer .in-cta");
     assert.equal(
       await cta.evaluate((el) => {
