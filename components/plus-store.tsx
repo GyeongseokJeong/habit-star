@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
 import {
   ArrowRightLeft,
   ChartNoAxesColumn,
@@ -7,7 +7,9 @@ import {
   CircleCheck,
   History,
   Infinity as Unlimited,
+  Layers,
   Link2,
+  Palette,
   Sparkles,
   X,
 } from "lucide-react";
@@ -33,6 +35,14 @@ const icons = {
 };
 const art = collectionArt(DEFAULT_COLLECTION, 4).homeSrc;
 
+const tabs = [
+  { id: "effects", label: "효과" },
+  { id: "collections", label: "컬렉션" },
+  { id: "themes", label: "테마" },
+  { id: "plus", label: "플러스" },
+] as const;
+export type StoreTab = (typeof tabs)[number]["id"];
+
 type StoreProps = {
   plus: Plus;
   content: ReturnType<typeof storeContent>;
@@ -40,8 +50,8 @@ type StoreProps = {
   visit: (id: Shortcut) => void;
   retry?: () => void;
   homeArt?: import("@/lib/constellation/collections").CollectionArtwork;
-  showEffects?: boolean;
-  onEffects?: (open: boolean) => void;
+  activeTab?: StoreTab;
+  onTabChange?: (tab: StoreTab) => void;
   preview?: {
     effects?: EffectTrial;
     controls: React.ReactNode;
@@ -192,17 +202,34 @@ export function PlusStore({
   retry,
   preview,
   homeArt,
-  showEffects = false,
-  onEffects,
+  activeTab = "plus",
+  onTabChange,
 }: StoreProps) {
   const [info, show] = useState(false);
   const open = () => show(true);
   const close = () => show(false);
   const first = useRef<HTMLButtonElement>(null);
-  const switchTab = (effects: boolean) => {
-    onEffects?.(effects);
+  const id = useId();
+  const empty = activeTab === "collections" || activeTab === "themes";
+  const switchTab = (tab: StoreTab) => {
+    close();
+    onTabChange?.(tab);
     first.current?.closest("dialog")?.scrollTo(0, 0);
   };
+  function moveTab(event: React.KeyboardEvent<HTMLButtonElement>, index: number) {
+    const count = tabs.length;
+    let next: number;
+    switch (event.key) {
+      case "ArrowLeft": next = (index + count - 1) % count; break;
+      case "ArrowRight": next = (index + 1) % count; break;
+      case "Home": next = 0; break;
+      case "End": next = count - 1; break;
+      default: return;
+    }
+    event.preventDefault();
+    event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus();
+    switchTab(tabs[next].id);
+  }
   const initiallyPaid = useRef(plus.paid);
   useEffect(() => {
     if (plus.paid !== initiallyPaid.current) {
@@ -225,34 +252,48 @@ export function PlusStore({
           <ChevronLeft />
         </button>
         <h1>별빛 스토어</h1>
-        <button
-          type="button"
-          aria-label={showEffects ? "내 효과 보기" : plus.paid ? "구매 정보 열기" : "구매 안내 열기"}
-          onClick={open}
-        >
-          <History size={21} />
-        </button>
-      </header>
-      <div className="store-tabs" role="group" aria-label="스토어 메뉴">
-        <button type="button" aria-pressed={showEffects} onClick={() => switchTab(true)}>효과</button>
-        {["컬렉션", "테마"].map((t) => (
+        {empty ? (
+          <span className="store-header-space" aria-hidden="true" />
+        ) : (
           <button
             type="button"
-            key={t}
-            disabled
-            aria-label={t + " 준비 중"}
-            title="준비 중"
+            aria-label={activeTab === "effects" ? "내 효과 보기" : plus.paid ? "구매 정보 열기" : "구매 안내 열기"}
+            onClick={open}
           >
-            {t}
+            <History size={21} />
+          </button>
+        )}
+      </header>
+      <div className="store-tabs" role="tablist" aria-label="스토어 메뉴">
+        {tabs.map((tab, index) => (
+          <button
+            type="button"
+            key={tab.id}
+            id={id + tab.id}
+            role="tab"
+            aria-selected={tab.id === activeTab}
+            aria-controls={id + "panel"}
+            tabIndex={tab.id === activeTab ? 0 : -1}
+            onKeyDown={event => moveTab(event, index)}
+            onClick={() => switchTab(tab.id)}
+          >
+            {tab.label}
           </button>
         ))}
-        <button type="button" aria-pressed={!showEffects} onClick={() => switchTab(false)}>플러스</button>
       </div>
-      {showEffects ? (
-        <StoreEffects homeArt={homeArt} trial={preview?.effects} inventory={info} closeInventory={close} />
-      ) : (
-        <PlusContent plus={plus} content={content} visit={visit} retry={retry} preview={preview} info={info} open={open} close={close} />
-      )}
+      <div className="store-panel" role="tabpanel" id={id + "panel"} aria-labelledby={id + activeTab}
+        tabIndex={empty ? 0 : undefined}>
+        {activeTab === "effects" ? (
+          <StoreEffects homeArt={homeArt} trial={preview?.effects} inventory={info} closeInventory={close} />
+        ) : activeTab === "plus" ? (
+          <PlusContent plus={plus} content={content} visit={visit} retry={retry} preview={preview} info={info} open={open} close={close} />
+        ) : (
+          <div className="store-empty" role="status">
+            <span aria-hidden="true">{activeTab === "collections" ? <Layers size={30} /> : <Palette size={30} />}</span>
+            {activeTab === "collections" ? "컬렉션 상품을 준비하고 있어요" : "테마 상품을 준비하고 있어요"}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

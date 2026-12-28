@@ -37,7 +37,7 @@ import {
   type Shortcut,
 } from "@/lib/insights/store";
 import type { EffectTrial } from "./practice-effect";
-import { PlusStore } from "./plus-store";
+import { PlusStore, type StoreTab } from "./plus-store";
 import {
   Line,
   Panel,
@@ -295,8 +295,8 @@ function AnalysisView({
   const [mode, tab] = useState<Mode>("발견"),
     [page, open] = useState<Page>(limit || store ? "별빛 스토어" : null);
   const shopping = page === "별빛 스토어";
-  const [effectsTab, setEffectsTab] = useState(store === "effects");
-  const showingEffects = shopping && effectsTab;
+  const [storeTab, setStoreTab] = useState<StoreTab>(store === "effects" ? "effects" : "plus");
+  const skipAnalysis = shopping && storeTab !== "plus";
   const [shortcut, setShortcut] = useState<Shortcut>();
   const [choosing, choose] = useState(false);
   const [previous, prior] = useState(false),
@@ -328,14 +328,14 @@ function AnalysisView({
   const { days, rows } = data;
   const [job, done] = useState<{ data: WindowData; signals: Link[] | null }>();
   useEffect(
-    () => showingEffects ? undefined :
+    () => skipAnalysis ? undefined :
       background(
         owner,
         rows,
         (signals) => done({ data, signals }),
         () => done({ data, signals: null }),
       ),
-    [owner, data, rows, attempt, showingEffects],
+    [owner, data, rows, attempt, skipAnalysis],
   );
   const signals = job?.data === data ? job.signals : undefined;
   const pool = useMemo(
@@ -351,8 +351,8 @@ function AnalysisView({
     rows.find((r) => r.id === habit) ?? rows.find((r) => !r.rule) ?? rows[0];
   const direct = useMemo(
     () =>
-      shopping && plus.paid ? (signals?.[0] ?? directPair(rows)) : undefined,
-    [shopping, plus.paid, signals, rows],
+      shopping && storeTab === "plus" && plus.paid ? (signals?.[0] ?? directPair(rows)) : undefined,
+    [shopping, storeTab, plus.paid, signals, rows],
   );
   const requested = choice ?? signals?.[0];
   const a = rows.find((r) => r.id === requested?.a) ?? rows[0];
@@ -425,7 +425,7 @@ function AnalysisView({
   }
   function back() {
     if (shopping && (limit || store)) return onClose();
-    if (shopping) setEffectsTab(false);
+    if (shopping) setStoreTab("plus");
     if (page) return open(null);
     if (shortcut === "week" && mode !== "발견") return tab("발견");
     if (shortcut) {
@@ -847,8 +847,8 @@ function AnalysisView({
     >
       {shopping ? (
         <PlusStore
-          showEffects={effectsTab}
-          onEffects={setEffectsTab}
+          activeTab={storeTab}
+          onTabChange={setStoreTab}
           homeArt={homeArt}
           plus={plus}
           preview={preview}

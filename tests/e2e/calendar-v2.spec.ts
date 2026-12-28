@@ -136,6 +136,44 @@ async function backDispatcher() {
     .map((part) => JSON.parse(part.trim()))
     .join("");
 }
+test("All store tabs share one underline and empty categories stay selectable without checkout", async ({page}) => {
+  await page.setViewportSize({width: 320, height: 740});
+  await openHome(page);
+  await page.getByRole("button", {name: "별빛 스토어 열기"}).click();
+  const store = page.getByRole("dialog", {name: "별빛 스토어"});
+  const tabs = store.getByRole("tablist", {name: "스토어 메뉴"});
+  const tab = (name: string) => tabs.getByRole("tab", {name, exact: true});
+  await expect(tabs.getByRole("tab")).toHaveCount(4);
+  const bounds = await tabs.boundingBox();
+  for (const name of ["효과", "컬렉션", "테마", "플러스"]) {
+    await tab(name).click();
+    await expect(tabs.getByRole("tab", {selected: true})).toHaveCount(1);
+    await expect(tab(name)).toHaveAttribute("aria-selected", "true");
+    await expect(tab(name)).toHaveCSS("box-shadow", /inset/);
+    await expect(tab(name)).toHaveCSS("border-radius", "0px");
+    expect(await tabs.boundingBox()).toEqual(bounds);
+    const panel = store.getByRole("tabpanel", {name, exact: true});
+    await expect(panel).toBeVisible();
+    if (name === "컬렉션" || name === "테마") {
+      await expect(panel.getByRole("status")).toHaveText(name + " 상품을 준비하고 있어요");
+      await expect(panel.getByRole("button")).toHaveCount(0);
+      await expect(store.locator(".fx-footer, .store-footer, .fx-banner, .store-banner")).toHaveCount(0);
+      await expect(store.locator(".in-top button")).toHaveCount(1);
+    }
+  }
+  await tab("플러스").press("ArrowRight");
+  await expect(tab("효과")).toBeFocused();
+  await tab("효과").press("ArrowLeft");
+  await expect(tab("플러스")).toBeFocused();
+  await tab("플러스").press("Home");
+  await expect(tab("효과")).toBeFocused();
+  await tab("효과").press("End");
+  await expect(tab("플러스")).toBeFocused();
+  await tab("테마").click();
+  expect(await page.evaluate(await backDispatcher())).toBe("handled");
+  await expect(store).toHaveCount(0);
+});
+
 test("Home store previews effects without billing or changing habits and restores focus on Back", async ({page}) => {
   const dispatch = await backDispatcher();
   await page.setViewportSize({ width: 320, height: 740 });
@@ -144,10 +182,7 @@ test("Home store previews effects without billing or changing habits and restore
   await open.focus();
   await open.press("Enter");
   const store = page.getByRole("dialog", { name: "별빛 스토어" });
-  await expect(store.getByRole("button", { name: "효과", exact: true })).toHaveAttribute("aria-pressed", "true");
-  for (const name of ["컬렉션 준비 중", "테마 준비 중"]) {
-    await expect(store.getByRole("button", { name })).toBeDisabled();
-  }
+  await expect(store.getByRole("tab", {name: "효과", selected: true})).toBeVisible();
   await store.getByRole("button", { name: /유성우/ }).click();
   await expect(store.getByText("효과 강도")).toHaveCount(0);
   await store.getByRole("button", { name: "기본 별빛", exact: true }).click();
@@ -167,7 +202,7 @@ test("Home store previews effects without billing or changing habits and restore
   expect(await page.evaluate(dispatch)).toBe("handled");
   await expect(sheet).toHaveCount(0);
   await expect(store).toBeVisible();
-  await store.getByRole("button", { name: "플러스", exact: true }).click();
+  await store.getByRole("tab", { name: "플러스", exact: true }).click();
   await expect(store.locator(".store-buy")).toBeDisabled();
   expect(await page.evaluate(dispatch)).toBe("handled");
   await expect(open).toBeFocused();
@@ -181,6 +216,7 @@ test("Android Back closes Plus information, store, then account independently", 
   const entry = page.getByRole("button", {name:"별빛 스토어", exact:true});
   await entry.click();
   const store = page.getByRole("dialog", {name:"별빛 스토어", exact:true});
+  await expect(store.getByRole("tab", {name:"플러스", selected:true})).toBeVisible();
   await expect(store.getByRole("button", {name:"플러스 출시 준비 중"})).toBeDisabled();
   await store.getByRole("button", {name:"구매 안내", exact:true}).click();
   const sheet = page.getByRole("dialog", {name:"구매 안내", exact:true});
