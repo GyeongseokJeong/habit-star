@@ -125,15 +125,16 @@ assert.ok(backScript.indexOf("dialog[open]") < backScript.indexOf(".byeolharu.re
   "A modal over the reflection must close before navigating to the calendar");
 const themeScript = javaStringConstant("READ_THEME_JS");
 
-function runBack({ updateBack = null, dialog = null, confirmDialog = null, reflection = null, timeline = null, recap = null, archiveBack = null, selected = null, interacted = false } = {}) {
+function runBack({ updateBack = null, dialog = null, stack = [], focused = null, confirmDialog = null, reflection = null, timeline = null, recap = null, archiveBack = null, selected = null, interacted = false } = {}) {
   const clicks = [];
   const all = { click: () => clicks.push("all") };
   const guard = { __byeolharuBackInteraction: interacted };
   const document = {
+    activeElement: { closest: selector => selector === "dialog[open]" ? focused : null },
+    querySelectorAll: selector => selector === "dialog[open]" ? (dialog ? [dialog] : stack) : [],
     querySelector: selector => {
       if (selector === ".byeolharu-confirm-dialog[open]") return confirmDialog;
       if (selector === "dialog[open] [data-update-back]") return updateBack;
-      if (selector === "dialog[open]") return dialog;
       if (selector === ".byeolharu.reflection-layout") return reflection;
       if (selector === ".byeolharu.timeline-layout") return timeline;
       if (selector === ".byeolharu .rec-page") return recap;
@@ -207,6 +208,15 @@ const modal = {
     return null;
   },
 };
+const layers = [];
+const layer = name => ({
+  querySelector: selector => selector === "button.modal-back" ? { click: () => layers.push(name) } : null,
+});
+const accountLayer = layer("account"), storeLayer = layer("store"), sheetLayer = layer("sheet");
+assert.equal(runBack({ stack: [storeLayer, accountLayer], focused: storeLayer }).result, "handled");
+assert.equal(runBack({ stack: [accountLayer, storeLayer, sheetLayer] }).result, "handled");
+assert.equal(runBack({ stack: [accountLayer, storeLayer] }).result, "handled");
+assert.deepEqual(layers, ["store", "sheet", "store"], "Back must close only the foreground dialog, including after focus leaves a button");
 const keepClicks = [];
 const confirmPrompt = {
   querySelector: selector => selector === "[data-confirm-cancel]"

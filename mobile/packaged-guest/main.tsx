@@ -4,6 +4,7 @@ import { Capacitor, registerPlugin } from "@capacitor/core";
 import { App } from "@capacitor/app";
 import { isAndroidReturnUrl } from "../../lib/supabase/android-return";
 import { LocalNotifications } from "@capacitor/local-notifications";
+import { useQaPreview } from "./qa-insights";
 import type { PlusBridge } from "../../lib/insights/plus";
 import Byeolharu from "../../components/byeolharu";
 import { usePlayAppUpdate } from "./native-app-update";
@@ -80,10 +81,15 @@ function readReminderLedger(scope: string): {id:number; at:number}[] {
     return Array.isArray(value) ? value : [];
   } catch { return []; }
 }
-const nativePlus = isAndroid ? registerPlugin<PlusBridge>("ByeolharuPlus") : undefined;
+// Compile the preview out of the Play bundle. Never create a billing bridge in tests.
+const usePlanPreview = process.env.NEXT_PUBLIC_ANDROID_TEST_BUILD === "true" && isAndroid
+  ? useQaPreview : () => undefined;
+const nativePlus = process.env.NEXT_PUBLIC_ANDROID_TEST_BUILD !== "true" && isAndroid
+  ? registerPlugin<PlusBridge>("ByeolharuPlus") : undefined;
 const deviceSettings = isAndroid ? registerPlugin<DeviceSettings>("ByeolharuDeviceSettings") : null;
 
 function GuestNativeApp() {
+  const plusPreview = usePlanPreview();
   const nativeUpdates = usePlayAppUpdate(isAndroid);
   // null: not configured on this installation; false: explicitly opted out.
   const [enabled, setEnabled] = useState<boolean | null>(null);
@@ -802,7 +808,7 @@ function GuestNativeApp() {
         onInspectPending, onAuditPending, onRepairPending, onEnabledChange, onSnapshot,
         registerWidgetPractice: widgetDirectPractice ? registerWidgetPractice : undefined }
     : undefined;
-  return <Byeolharu nativeReminders={nativeReminders} nativeUpdates={nativeUpdates} nativePlus={nativePlus} nativeShare={isAndroid ? shareStarlightPngOnAndroid : undefined} nativeSave={isAndroid ? saveStarlightPngOnAndroid : undefined} nativeBackupExport={isAndroid ? exportGuestBackupOnAndroid : undefined} nativeAuthReturn={isAndroid ? nativeAuthReturn : undefined} nativeReminderNavigation={isAndroid ? wrapupNavigation : null} nativeHabitNavigation={isAndroid ? habitNavigation : null} />;
+  return <Byeolharu nativeReminders={nativeReminders} nativeUpdates={nativeUpdates} nativePlus={nativePlus} plusPreview={plusPreview} nativeShare={isAndroid ? shareStarlightPngOnAndroid : undefined} nativeSave={isAndroid ? saveStarlightPngOnAndroid : undefined} nativeBackupExport={isAndroid ? exportGuestBackupOnAndroid : undefined} nativeAuthReturn={isAndroid ? nativeAuthReturn : undefined} nativeReminderNavigation={isAndroid ? wrapupNavigation : null} nativeHabitNavigation={isAndroid ? habitNavigation : null} />;
 }
 
 const root = document.getElementById("byeolharu-root");

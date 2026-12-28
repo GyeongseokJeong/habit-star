@@ -31,6 +31,13 @@ import type { Link } from "@/lib/insights/engine";
 import { background } from "@/lib/insights/background";
 import type { Plus } from "@/lib/insights/plus";
 import {
+  directPair,
+  discoveryAccess,
+  storeContent,
+  type Shortcut,
+} from "@/lib/insights/store";
+import { PlusStore } from "./plus-store";
+import {
   Line,
   Panel,
   HabitReport,
@@ -39,7 +46,18 @@ import {
   kind,
 } from "./insight-reports";
 
+export type PlanPreview = {
+  plus: Plus;
+  controls: React.ReactNode;
+  checkout: React.ReactNode;
+  sample?: (today: string) => {
+    habits: Habit[];
+    history: History;
+    book: WeeklyBook;
+  };
+};
 type Props = {
+  preview?: PlanPreview;
   history: History;
   habits: Habit[];
   book: WeeklyBook;
@@ -49,10 +67,11 @@ type Props = {
   plus: Plus;
   onClose: () => void;
   limit?: boolean;
+  store?: boolean;
+  count?: number;
 };
 type Mode = "발견" | "습관별" | "연관성";
-type Page =
-  "분석 기준" | "별하루 플러스" | "발견 근거" | "분석 준비 상황" | null;
+type Page = "분석 기준" | "별빛 스토어" | "발견 근거" | "분석 준비 상황" | null;
 type Pair = Pick<Link, "a" | "b" | "lag">;
 type Preferences = { hidden: string[]; seen: Seen[] };
 function read(key: string): Preferences {
@@ -76,9 +95,7 @@ function save(key: string, p: Preferences) {
     localStorage.setItem(key, JSON.stringify(p));
   } catch {}
 }
-export function unlocked(pool: Finding[], paid: boolean, hidden: string[]) {
-  return pool.slice(0, paid ? 3 : 1).filter((f) => !hidden.includes(f.key));
-}
+export { unlocked } from "@/lib/insights/store";
 export function Readiness({
   data,
   signals,
@@ -137,37 +154,6 @@ export function Readiness({
         )}
       </details>
     </Panel>
-  );
-}
-export function Offer({
-  plus,
-  limit,
-  art,
-}: {
-  plus: Plus;
-  limit?: boolean;
-  art: string;
-}) {
-  return (
-    <section className="in-hero" style={{ backgroundImage: sky(art) }}>
-      <b>
-        <Crown size={17} /> 별하루 플러스 · 한 번 구매
-      </b>
-      <h2>
-        {limit
-          ? "무료 습관 7개를 모두 사용했어요"
-          : plus.price
-            ? plus.price + " · 상세 분석과 무제한 습관"
-            : "내 습관을 더 깊이 살펴보세요"}
-      </h2>
-      <p>
-        {plus.limited
-          ? "구매 후 습관을 개수 제한 없이 등록할 수 있어요."
-          : plus.legacy
-            ? "기존 사용자는 무료로도 습관을 무제한 등록할 수 있어요."
-            : "현재 습관 수에는 제한이 없어요."}
-      </p>
-    </section>
   );
 }
 const sky = (art: string) =>
@@ -277,7 +263,18 @@ function Method() {
   );
 }
 
-export function Insights({
+export function Insights(props: Props) {
+  const sample = props.preview?.sample;
+  const example = useMemo(() => sample?.(props.today), [sample, props.today]);
+  return example ? (
+    <AnalysisView key="sample" {...props} {...example} owner="qa-example" />
+  ) : (
+    <AnalysisView key={props.owner} {...props} />
+  );
+}
+
+function AnalysisView({
+  preview,
   history,
   habits,
   book,
@@ -287,10 +284,15 @@ export function Insights({
   plus,
   onClose,
   limit,
+  store,
+  count,
 }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [mode, tab] = useState<Mode>("발견"),
-    [page, open] = useState<Page>(limit ? "별하루 플러스" : null);
+    [page, open] = useState<Page>(limit || store ? "별빛 스토어" : null);
+  const shopping = page === "별빛 스토어";
+  const [shortcut, setShortcut] = useState<Shortcut>();
+  const [choosing, choose] = useState(false);
   const [previous, prior] = useState(false),
     [habit, select] = useState(""),
     [choice, pick] = useState<Pair>(),
@@ -298,7 +300,10 @@ export function Insights({
   const [attempt, retry] = useState(0);
   const [wasPaid] = useState(plus.paid);
   const prefsKey = "insights-v12:" + owner;
-  const [prefs, setPrefs] = useState(() => read(prefsKey));
+  const transient = !!preview?.sample;
+  const [prefs, setPrefs] = useState<Preferences>(() =>
+    transient ? { hidden: [], seen: [] } : read(prefsKey),
+  );
   const [expanded, expand] = useState(false);
   const canExtend =
     plus.paid &&
@@ -306,10 +311,13 @@ export function Insights({
     habits.some(
       (h) => h.repeatDays && h.repeatDays.length > 0 && h.repeatDays.length < 7,
     );
-  const span = canExtend && expanded ? 24 : 12;
+  // A store preview always refers to the current 12 closed weeks. Keep the
+  // report's week and range intact when returning without choosing a shortcut.
+  const span = !shopping && canExtend && expanded ? 24 : 12;
+  const offset = !shopping && previous ? 1 : 0;
   const data = useMemo(
-    () => project(history, habits, book, today, span, previous ? 1 : 0),
-    [history, habits, book, today, previous, span],
+    () => project(history, habits, book, today, span, offset),
+    [history, habits, book, today, offset, span],
   );
   const { days, rows } = data;
   const [job, done] = useState<{ data: WindowData; signals: Link[] | null }>();
@@ -328,12 +336,18 @@ export function Insights({
     () => (signals ? discoveries(data, signals, prefs.seen) : []),
     [data, signals, prefs.seen],
   );
-  const shown = useMemo(
-    () => unlocked(pool, plus.paid, prefs.hidden),
-    [pool, plus.paid, prefs.hidden],
+  const access = useMemo(
+    () => discoveryAccess(pool, prefs.hidden),
+    [pool, prefs.hidden],
   );
+  const shown = plus.paid ? access.paid : access.free;
   const h =
     rows.find((r) => r.id === habit) ?? rows.find((r) => !r.rule) ?? rows[0];
+  const direct = useMemo(
+    () =>
+      shopping && plus.paid ? (signals?.[0] ?? directPair(rows)) : undefined,
+    [shopping, plus.paid, signals, rows],
+  );
   const requested = choice ?? signals?.[0];
   const a = rows.find((r) => r.id === requested?.a) ?? rows[0];
   const b =
@@ -343,23 +357,22 @@ export function Insights({
   const selected = shown.find((f) => f.key === proof);
   const find = (id: string) => rows.find((r) => r.id === id)!;
   const madePurchase = plus.paid && !wasPaid;
-  const headline =
-    page === "별하루 플러스" && plus.paid
-      ? "플러스 이용 중"
-      : (page ?? "상세 분석");
+  const headline = page ?? "상세 분석";
   const week = weekNumber(days[0]);
   useEffect(() => {
-    if (madePurchase && page === "별하루 플러스")
-      dialog.current?.scrollTo(0, 0);
-  }, [madePurchase, page]);
+    if (limit && plus.paid) onClose();
+  }, [limit, plus.paid, onClose]);
   useEffect(() => {
     const el = dialog.current!;
+    const origin = document.activeElement;
     const before = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     el.showModal();
     return () => {
       el.close();
       document.body.style.overflow = before;
+      if (origin instanceof HTMLElement && origin.isConnected)
+        origin.focus({ preventScroll: true });
     };
   }, []);
   useEffect(() => {
@@ -371,7 +384,8 @@ export function Insights({
     }
   }, [mode, page, previous]);
   useEffect(() => {
-    if (!shown.length || previous || mode !== "발견" || page) return;
+    if (transient || !shown.length || previous || mode !== "발견" || page)
+      return;
     const stored = read(prefsKey);
     const seen = stored.seen.filter(
       (s) =>
@@ -386,15 +400,32 @@ export function Insights({
         ...shown.map(({ key, kind, value }) => ({ key, kind, value, week })),
       ],
     });
-  }, [shown, week, prefsKey, previous, mode, page]);
+  }, [shown, week, prefsKey, previous, mode, page, transient]);
   function hide(key?: string) {
     const hidden = key ? [...prefs.hidden, key] : [];
     setPrefs({ ...prefs, hidden });
-    save(prefsKey, { ...read(prefsKey), hidden });
+    if (!transient) save(prefsKey, { ...read(prefsKey), hidden });
+  }
+  function visit(id: Shortcut) {
+    if (!plus.paid) return;
+    setShortcut(id);
+    prior(false);
+    expand(false);
+    pick(id === "pair" ? direct : undefined);
+    select(rows.find(available)?.id ?? "");
+    tab(id === "week" ? "발견" : id === "single" ? "습관별" : "연관성");
+    choose(id === "pair");
+    open(null);
   }
   function back() {
-    if (page && !(limit && page === "별하루 플러스")) open(null);
-    else if (!page && mode !== "발견") tab("발견");
+    if (shopping && (limit || store)) return onClose();
+    if (page) return open(null);
+    if (shortcut === "week" && mode !== "발견") return tab("발견");
+    if (shortcut) {
+      setShortcut(undefined);
+      choose(false);
+      open("별빛 스토어");
+    } else if (mode !== "발견") tab("발견");
     else onClose();
   }
   function go(f: Finding) {
@@ -413,17 +444,42 @@ export function Insights({
       tab("습관별");
     }
   }
-  const extra = Math.max(0, pool.length - 1);
+  const extra = access.extra.length;
   const ready = <Readiness data={data} signals={signals ?? []} extra={extra} />;
   const sparse = !rows.some(available) && !signals?.length && !pool.length;
   const upsell = (
     <button
       className={sparse ? "in-soft" : "in-cta"}
-      onClick={() => open("별하루 플러스")}
+      onClick={() => open("별빛 스토어")}
     >
       <Crown size={17} />
-      구매 전 확인하기
+      별하루 플러스 보기
     </button>
+  );
+  const recommendFirst = shortcut === "link";
+  const recommendations = signals && a && b && (
+    <details key={String(recommendFirst)} open={recommendFirst}>
+      <summary>추천 조합 · {signals.length}개</summary>
+      {signals.length ? (
+        signals.map((s) => (
+          <button
+            type="button"
+            className="in-option"
+            key={JSON.stringify([s.a, s.b, s.lag])}
+            onClick={() => {
+              pick(s);
+              if (recommendFirst) setShortcut("pair");
+              dialog.current?.scrollTo(0, 0);
+            }}
+          >
+            {find(s.a).title} → {find(s.b).title} ·{" "}
+            {s.lag ? "다음 날" : "같은 날"}
+          </button>
+        ))
+      ) : (
+        <p>추천 기준을 통과한 조합이 없어요.</p>
+      )}
+    </details>
   );
   const pairProof = (pair: Pair) => (
     <>
@@ -438,16 +494,8 @@ export function Insights({
       />
     </>
   );
-  return (
-    <dialog
-      ref={dialog}
-      className="insights"
-      aria-label={headline}
-      onCancel={(e) => {
-        e.preventDefault();
-        back();
-      }}
-    >
+  function report() {
+    return (
       <div className="in-root">
         <header className="in-top">
           <button className="modal-back" aria-label="뒤로 가기" onClick={back}>
@@ -464,11 +512,20 @@ export function Insights({
             </button>
           )}
         </header>
+        {preview?.controls}
         <div className="in-dates">
           <CalendarDays size={16} />
           {span}주 · {days[0].replaceAll("-", ".")} –{" "}
           {days.at(-1)?.slice(5).replace("-", ".")}
-          {plus.paid && <b>PLUS</b>}
+          {!page && (
+            <button
+              type="button"
+              aria-label="별빛 스토어"
+              onClick={() => open("별빛 스토어")}
+            >
+              PLUS
+            </button>
+          )}
         </div>
         {!page && (
           <nav aria-label="상세 분석">
@@ -526,73 +583,6 @@ export function Insights({
             </Panel>
           ) : page === "분석 준비 상황" ? (
             ready
-          ) : page === "별하루 플러스" ? (
-            plus.paid ? (
-              <>
-                <Panel
-                  title={
-                    wasPaid
-                      ? "플러스를 이용 중이에요"
-                      : "별하루 플러스가 열렸어요"
-                  }
-                >
-                  <p>무제한 습관과 상세 분석을 이용할 수 있어요.</p>
-                  <button
-                    className="in-cta"
-                    onClick={() => (limit ? onClose() : open(null))}
-                  >
-                    {limit ? "습관 등록으로 돌아가기" : "분석 계속 보기"}
-                  </button>
-                </Panel>
-                {ready}
-              </>
-            ) : (
-              <>
-                <Offer plus={plus} limit={limit} art={art} />
-                {ready}
-                <Panel title="구매 전후 비교">
-                  <div className="in-table">
-                    {[
-                      ["이용 범위", "무료", "플러스"],
-                      ["매주 발견", "최대 1개", "최대 3개"],
-                      ["습관별 분석", "—", "전체"],
-                      ["연관성 직접 비교", "—", "가능"],
-                      ["습관 등록", plus.limited ? "7개" : "무제한", "무제한"],
-                    ].map(([name, x, y]) => (
-                      <div key={name}>
-                        <span>{name}</span>
-                        <span>{x}</span>
-                        <b>{y}</b>
-                      </div>
-                    ))}
-                  </div>
-                </Panel>
-                <p>
-                  구매는 Google Play 계정에 연결돼요. 같은 기기에서 별하루
-                  계정을 바꿔도 이용할 수 있어요.
-                </p>
-                {plus.canBuy && (
-                  <button
-                    className={sparse && !limit ? "in-soft" : "in-cta"}
-                    disabled={plus.busy}
-                    onClick={plus.buy}
-                  >
-                    {plus.price} · 한 번 구매하기
-                  </button>
-                )}
-                <div className="in-between">
-                  <button onClick={back}>무료로 돌아가기</button>
-                  {plus.restore && (
-                    <button disabled={plus.busy} onClick={plus.restore}>
-                      구매 복원
-                    </button>
-                  )}
-                </div>
-                <p role="status">
-                  {plus.busy ? "구매 내역을 확인하고 있어요…" : plus.notice}
-                </p>
-              </>
-            )
           ) : page === "발견 근거" ? (
             selected ? (
               <>
@@ -612,7 +602,12 @@ export function Insights({
           ) : mode === "발견" ? (
             <>
               <div className="in-between">
-                <h3>{previous ? "지난주" : "이번 주"} 발견</h3>
+                <h3>
+                  {previous ? "지난주" : "이번 주"} 발견
+                  {plus.paid && shown.length > 0
+                    ? " · " + shown.length + "개"
+                    : ""}
+                </h3>
                 <button
                   onClick={() => {
                     prior(!previous);
@@ -622,7 +617,7 @@ export function Insights({
                   {previous ? "이번 주로" : "지난주 보기"}
                 </button>
               </div>
-              {plus.paid && !wasPaid && (
+              {madePurchase && !previous && (
                 <p role="status">
                   {extra > 0
                     ? "추가 발견 " + extra + "개가 열렸어요."
@@ -670,7 +665,7 @@ export function Insights({
                       {f.kind}
                       {madePurchase &&
                         !previous &&
-                        pool.indexOf(f) > 0 &&
+                        access.extra.includes(f) &&
                         " · 새로 열림"}
                       {!plus.paid && " · 무료 발견"}
                     </b>
@@ -701,7 +696,7 @@ export function Insights({
                   </>
                 ) : (
                   <Panel title="별하루 플러스">
-                    {pool.slice(1).map((f) => (
+                    {access.extra.map((f) => (
                       <Line key={f.key} label={f.kind}>
                         <LockKeyhole size={14} />
                       </Line>
@@ -769,7 +764,9 @@ export function Insights({
             <p>두 가지 이상 습관을 등록하면 비교할 수 있어요.</p>
           ) : (
             <>
+              {recommendFirst && recommendations}
               <div className="in-panel">
+                <h3>두 습관 직접 비교</h3>
                 <SelectHabit
                   label="기준 습관"
                   rows={rows.filter((r) => r !== b)}
@@ -808,30 +805,133 @@ export function Insights({
                 b={b}
                 lag={lag}
               />
-              <details>
-                <summary>추천 조합 · {signals.length}개</summary>
-                {signals.length ? (
-                  signals.map((s) => (
-                    <button
-                      className="in-option"
-                      key={JSON.stringify([s.a, s.b, s.lag])}
-                      onClick={() => {
-                        pick(s);
-                        dialog.current?.scrollTo(0, 0);
-                      }}
-                    >
-                      {find(s.a).title} → {find(s.b).title} ·{" "}
-                      {s.lag ? "다음 날" : "같은 날"}
-                    </button>
-                  ))
-                ) : (
-                  <p>추천 기준을 통과한 조합이 없어요.</p>
-                )}
-              </details>
+              {!recommendFirst && recommendations}
+              {choosing && (
+                <PairPicker
+                  rows={rows.filter((r) => r !== a)}
+                  onClose={() => choose(false)}
+                  onSelect={(id) => {
+                    pick({ a: a.id, b: id, lag });
+                    choose(false);
+                  }}
+                />
+              )}
             </>
           )}
         </div>
       </div>
+    );
+  }
+  return (
+    <dialog
+      ref={dialog}
+      className="insights"
+      aria-label={headline}
+      onClose={(event) => {
+        // Repeated platform Back can send a non-cancelable cancel. If the
+        // route changed inside this dialog, keep the mounted view modal.
+        const el = event.currentTarget;
+        if (el.isConnected && !el.open) el.showModal();
+      }}
+      onCancel={(e) => {
+        e.preventDefault();
+        back();
+      }}
+    >
+      {shopping ? (
+        <PlusStore
+          plus={plus}
+          preview={preview}
+          back={back}
+          visit={visit}
+          retry={
+            signals === null
+              ? () => {
+                  done(undefined);
+                  retry(attempt + 1);
+                }
+              : undefined
+          }
+          content={storeContent(
+            plus,
+            transient ? rows.length : (count ?? rows.length),
+            rows,
+            access,
+            signals,
+            !!direct,
+          )}
+        />
+      ) : (
+        report()
+      )}
+    </dialog>
+  );
+}
+
+function PairPicker({
+  rows,
+  onClose,
+  onSelect,
+}: {
+  rows: RecordSeries[];
+  onClose: () => void;
+  onSelect: (id: string) => void;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const [query, search] = useState("");
+  useEffect(() => {
+    const el = ref.current!;
+    el.showModal();
+    return () => el.close();
+  }, []);
+  const matches = rows.filter((r) =>
+    r.title.toLowerCase().includes(query.trim().toLowerCase()),
+  );
+  return (
+    <dialog
+      ref={ref}
+      className="store-sheet"
+      aria-labelledby="pair-title"
+      onCancel={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        onClose();
+      }}
+    >
+      <header>
+        <h2 id="pair-title">비교할 습관 선택</h2>
+        <button
+          type="button"
+          onClick={onClose}
+          className="modal-back"
+          aria-label="닫기"
+        >
+          <X />
+        </button>
+      </header>
+      <div className="in-select">
+        <input
+          type="search"
+          placeholder="습관 검색"
+          aria-label="비교할 습관 검색"
+          value={query}
+          onChange={(e) => search(e.target.value)}
+        />
+      </div>
+      {matches.length ? (
+        matches.map((r) => (
+          <button
+            key={r.id}
+            type="button"
+            className="in-option"
+            onClick={() => onSelect(r.id)}
+          >
+            {r.icon} {r.title} · {kind(r)}
+          </button>
+        ))
+      ) : (
+        <p>일치하는 습관이 없어요.</p>
+      )}
     </dialog>
   );
 }

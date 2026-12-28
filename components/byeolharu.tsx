@@ -16,8 +16,8 @@ import { WeekOverview } from "./week-overview";
 import { WeeklyReview } from "./week-review";
 import { WeeklyConfirmation } from "./week-confirmation";
 import {weekRange, summarizeGoals} from "@/lib/habits/week-trend";
-import { Insights } from "./insights";
-import { atCapacity, usePlus, type PlusBridge } from "@/lib/insights/plus";
+import { Insights, type PlanPreview } from "./insights";
+import { activeCount, atCapacity, usePlus, type PlusBridge } from "@/lib/insights/plus";
 import { ReviewNav, type ReviewTab } from "./review-nav";
 import { openAnnual, seen, seenKey, lastYear } from "./recap-preferences";
 import { previousMonth } from "@/lib/habits/recap";
@@ -486,7 +486,7 @@ function HabitEditor({
             } catch (error) {
               setAlarmNotice(error instanceof Error && error.message === "day_changed"
                 ? "기록 날짜가 바뀌었어요. 습관을 다시 열어 주세요."
-                : error instanceof Error && error.message === "plus_limit" ? "무료 습관 7개를 모두 사용했어요. 창을 닫고 플러스를 확인해 주세요."
+                : error instanceof Error && error.message === "plus_limit" ? "입력한 내용은 유지돼요. 등록 한도가 해제되면 다시 저장해 주세요."
                 : error instanceof Error && error.message === "plus_checking" ? "등록 가능 개수를 확인 중이에요. 잠시 후 다시 저장해 주세요."
                 : isCurrentEditorScope() ? "습관을 저장하지 못했어요. 다시 시도해 주세요."
                 : "계정이 변경되었어요. 현재 계정에서 습관을 다시 열어 주세요.");
@@ -1118,7 +1118,8 @@ function MonthlyMatrix({
   );
 }
 
-export default function Byeolharu({ nativePlus, nativeUpdates, nativeReminders, nativeShare, nativeSave, nativeBackupExport, nativeAuthReturn, nativeReminderNavigation, nativeHabitNavigation }: {
+export default function Byeolharu({ plusPreview, nativePlus, nativeUpdates, nativeReminders, nativeShare, nativeSave, nativeBackupExport, nativeAuthReturn, nativeReminderNavigation, nativeHabitNavigation }: {
+  plusPreview?: PlanPreview;
   nativePlus?: PlusBridge;
   nativeUpdates?: NativeUpdateControls;
   nativeReminders?: NativeReminderControls;
@@ -1164,8 +1165,9 @@ export default function Byeolharu({ nativePlus, nativeUpdates, nativeReminders, 
   const reflectionScroll=useRef(0);
   const [inspection,setInspection]=useState<Item & { day: string }>();
   const scope = app.user?.id ?? "guest";
-  const plus = usePlus(nativePlus, app.user?.created_at);
-  const [analysis, setAnalysis] = useState<{ owner: string; day: string; limit: boolean } | null>(null);
+  const playPlus = usePlus(plusPreview ? undefined : nativePlus, app.user?.created_at);
+  const plus = plusPreview?.plus ?? playPlus;
+  const [analysis, setAnalysis] = useState<{ owner: string; day: string; limit: boolean; store?: boolean } | null>(null);
   useEffect(() => { setAnalysis(null); }, [scope, app.snapshot?.day]);
   const [pinList,setPinList]=useState<{scope:string;ids:string[]}>({scope:"",ids:[]});
   const pins=pinList.scope===scope?pinList.ids:[];
@@ -1237,6 +1239,7 @@ export default function Byeolharu({ nativePlus, nativeUpdates, nativeReminders, 
   const editorDay = useRef("");
   const setEditing = (value: Habit | "new" | null, template?: HabitTemplate) => {
     if (value === "new" && full) {
+      setInitialTemplate(template);
       setAnalysis({owner:scope,day:today,limit:true});
       return;
     }
@@ -1494,7 +1497,10 @@ export default function Byeolharu({ nativePlus, nativeUpdates, nativeReminders, 
     if (scope !== activeScope.current) throw Error("계정이 변경되었어요.");
     if (editorDay.current !== recordDayKey(new Date(), app.user ? app.snapshot?.state.timezone : undefined))
       throw Error("day_changed");
-    if (editing === "new" && full) throw Error("plus_limit");
+    if (editing === "new" && full) {
+      setAnalysis({owner:scope,day:today,limit:true});
+      throw Error("plus_limit");
+    }
     if (editing === "new" && plus.checking && atCapacity(true, habits, weeks)) throw Error("plus_checking");
     if (meta && editing && (meta.rule || (editing !== "new" && meta.revision))) {
       const id = editing==="new" ? uid() : editing.id;
@@ -2528,12 +2534,6 @@ export default function Byeolharu({ nativePlus, nativeUpdates, nativeReminders, 
           onConfirm={() => { void handleClearSampleHabits(); }}
         />
       )}
-      {analysis && analysis.owner === scope && analysis.day === today && today && routineReady && (
-        <Insights key={scope+":"+today} owner={scope} today={today} history={allHistory}
-          habits={habits} book={book} plus={plus} limit={analysis.limit}
-          art={collectionArt(collection,getConstellationStage(growthPoints).stage).homeSrc}
-          onClose={()=>setAnalysis(null)} />
-      )}
       {editing && editorScope.current === scope && (
         <HabitEditor
           key={editing === "new" ? "new" : editing.id}
@@ -2641,6 +2641,7 @@ export default function Byeolharu({ nativePlus, nativeUpdates, nativeReminders, 
             app={app}
             page={accountPage}
             onNavigate={setAccountPage}
+            onStore={routineReady && today ? () => setAnalysis({owner:scope,day:today,limit:false,store:true}) : undefined}
             theme={themeMode}
             onThemeChange={setThemeMode}
             compactView={compactView}
@@ -2663,6 +2664,16 @@ export default function Byeolharu({ nativePlus, nativeUpdates, nativeReminders, 
             } : undefined}
           />
         </Modal>
+      )}
+      {analysis && analysis.owner === scope && analysis.day === today && today && routineReady && (
+        <Insights key={scope+":"+today} owner={scope} today={today} history={allHistory}
+          habits={habits} book={book} plus={plus} preview={plusPreview} limit={analysis.limit}
+          art={collectionArt(collection,getConstellationStage(growthPoints).stage).homeSrc}
+          store={analysis.store} count={activeCount(habits,weeks)}
+          onClose={()=>{
+            setAnalysis(null);
+            if (analysis.limit && plus.paid && !editing) setEditing("new",initialTemplate);
+          }} />
       )}
       {reviewHelp && <Modal title="돌아보기 안내" onClose={()=>setReviewHelp(false)}>
         <p>월요일 오전 5시부터 새 주가 시작돼요. 달성률에는 기록이 있는 날의 예정된 습관만 포함돼요. 오늘과 어제의 기록만 수정할 수 있어요.</p>

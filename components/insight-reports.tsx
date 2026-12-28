@@ -4,6 +4,7 @@ import {
   compare,
   gapText,
   percent,
+  MIN_COMPARISON_DAYS,
   type Comparison,
 } from "@/lib/insights/engine";
 import {
@@ -468,7 +469,7 @@ export function HabitReport({
 }
 
 const verdict: Record<Comparison["decision"], string> = {
-  insufficient: "두 조건에 각각 10일 이상 필요해요",
+  insufficient: "두 조건에 각각 " + MIN_COMPARISON_DAYS + "일 이상 필요해요",
   constant: "비교 대상의 결과가 모두 같아요",
   weekday: "요일을 맞추면 차이가 작아져요",
   uncertain: "반복되는 차이가 뚜렷하지 않아요",
@@ -488,7 +489,7 @@ export function PairReport({
   lag: 0 | 1;
 }) {
   const p = compare(a, b, lag, data.rows.length, activityCounts(data.rows));
-  const show = p.min >= 10 && p.diff !== null;
+  const show = p.min >= MIN_COMPARISON_DAYS && p.diff !== null;
   const term = verb(a),
     target = verb(b);
   return (

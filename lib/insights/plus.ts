@@ -35,16 +35,33 @@ export function access(receipt: PlayReceipt | undefined, joined?: string) {
     canBuy: !!(start && !paid && receipt?.state === "ready" && receipt.price),
   };
 }
+// Keep the store browsable without starting sales or the registration cap.
+// A future release must opt in here AND provision the native Play policy.
+const SALES_ENABLED = false;
+export function storeAccess(receipt?: PlayReceipt, joined?: string) {
+  const policy = access(receipt, joined);
+  return {
+    ...policy,
+    limited: SALES_ENABLED && policy.limited,
+    canBuy: SALES_ENABLED && policy.canBuy && !!receipt?.price.trim(),
+  };
+}
+
+export const FREE_HABIT_LIMIT = 5;
+
+export function activeCount(
+  habits: { id: string }[],
+  weekly: { habit: string }[],
+) {
+  return new Set([...habits.map((h) => h.id), ...weekly.map((w) => w.habit)])
+    .size;
+}
 export function atCapacity(
   limited: boolean,
   habits: { id: string }[],
   weekly: { habit: string }[],
 ) {
-  return (
-    limited &&
-    new Set([...habits.map((h) => h.id), ...weekly.map((w) => w.habit)]).size >=
-      7
-  );
+  return limited && activeCount(habits, weekly) >= FREE_HABIT_LIMIT;
 }
 const messages = {
   disabled: "Google Play 출시 준비 중이에요.",
@@ -97,11 +114,12 @@ export function usePlus(bridge?: PlusBridge, joined?: string) {
     refresh();
     return watchPlayResume(window, refresh);
   }, [sync, bridge]);
-  const policy = access(receipt, joined);
+  const policy = storeAccess(receipt, joined);
   return {
     ...policy,
+    playState: receipt?.state,
     busy,
-    checking: !!bridge && !receipt && busy,
+    checking: SALES_ENABLED && !!bridge && !receipt && busy,
     price: receipt?.price,
     notice:
       notice ||
@@ -116,4 +134,6 @@ export function usePlus(bridge?: PlusBridge, joined?: string) {
     },
   };
 }
-export type Plus = ReturnType<typeof usePlus>;
+export type Plus = Omit<ReturnType<typeof usePlus>, "playState"> & {
+  playState?: PlayReceipt["state"];
+};

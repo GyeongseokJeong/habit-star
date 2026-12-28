@@ -47,6 +47,8 @@ public class MainActivity extends BridgeActivity {
     // an in-app transition. Do not mutate history or clear local records.
     // Priority: modal > reflection/timeline > recap > active tab > WebView history > root.
     // #rec-back is in the sibling review header for the archive, inside the page for details.
+    // Store sheets can cover both Insights and an account/editor modal.
+    // Focus belongs to the top layer. On blur, use the last mounted dialog.
     private static final String HANDLE_IN_APP_BACK_JS =
         "(function(){" +
         "if(!window.__byeolharuBackClickGuard){" +
@@ -60,7 +62,12 @@ public class MainActivity extends BridgeActivity {
         "}" +
         "var updateBack=document.querySelector('dialog[open] [data-update-back]');" +
         "if(updateBack){updateBack.click();return 'handled';}" +
-        "var dialog=document.querySelector('dialog[open]');" +
+        "var active=document.activeElement;" +
+        "var dialog=active&&active.closest('dialog[open]');" +
+        "if(!dialog){" +
+        "var dialogs=document.querySelectorAll('dialog[open]');" +
+        "dialog=dialogs[dialogs.length-1];" +
+        "}" +
         "if(dialog){" +
         "var back=dialog.querySelector('button.modal-back');" +
         "var close=dialog.querySelector('.modal-top button:last-child');" +

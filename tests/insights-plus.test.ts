@@ -3,7 +3,9 @@ import { readFileSync } from "node:fs";
 import {
   watchPlayResume,
   access,
+  activeCount,
   atCapacity,
+  storeAccess,
   type PlayReceipt,
 } from "@/lib/insights/plus";
 const start = Date.parse("2027-02-01T00:00:00Z");
@@ -46,11 +48,22 @@ it("requires verified ownership or unexpired offline verification", () => {
   expect(access({ ...free, state: "unavailable" }).paid).toBe(false);
   expect(access({ ...free, price: "" }).canBuy).toBe(false);
 });
-it("counts active IDs once across rule changes", () => {
+it("allows the fifth active habit and blocks only new registrations from the sixth", () => {
   const daily = Array.from({ length: 6 }, (_, i) => ({ id: String(i) }));
-  expect(atCapacity(true, daily, [{ habit: "1" }])).toBe(false);
-  expect(atCapacity(true, daily, [{ habit: "7" }])).toBe(true);
-  expect(atCapacity(false, daily, [{ habit: "7" }])).toBe(false);
+  for (const count of [0, 3, 4, 5, 6]) {
+    const active = daily.slice(0, count);
+    expect(atCapacity(access(free).limited, active, [])).toBe(count >= 5);
+    expect(atCapacity(false, active, [])).toBe(false);
+    expect(atCapacity(storeAccess(free).limited, active, [])).toBe(false);
+  }
+});
+it("shares five slots across schedules and frees a slot when an active ID is removed", () => {
+  const daily = [{ id: "a" }, { id: "b" }, { id: "c" }];
+  const weekly = [{ habit: "c" }, { habit: "goal" }, { habit: "limit" }];
+  expect(activeCount(daily, weekly)).toBe(5);
+  expect(atCapacity(true, daily, weekly)).toBe(true);
+  expect(atCapacity(true, daily, weekly.slice(0, 2))).toBe(false);
+  expect(atCapacity(true, daily.slice(1), weekly)).toBe(false);
 });
 it("keeps verification and acknowledgement native and disallows consuming the purchase", () => {
   const java = readFileSync(
