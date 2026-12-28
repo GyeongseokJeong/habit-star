@@ -1,7 +1,9 @@
 import { createElement as el } from "react";
 import { renderToStaticMarkup as html } from "react-dom/server";
 import { it, expect } from "vitest";
-import { Offer, Readiness, unlocked } from "@/components/insights";
+import { Readiness, unlocked } from "@/components/insights";
+import { PlusStore } from "@/components/plus-store";
+import { discoveryAccess, storeContent } from "@/lib/insights/store";
 import type { Plus } from "@/lib/insights/plus";
 import { access } from "@/lib/insights/plus";
 import { ReviewNav } from "@/components/review-nav";
@@ -45,10 +47,19 @@ it("only advertises an increased allowance to new users", () => {
       restore: undefined,
       buy: () => {},
     };
-    return html(el(Offer, { plus, art: "/art.webp" }));
+    return html(
+      el(PlusStore, {
+        plus,
+        content: storeContent(plus, 6, [], discoveryAccess([], []), [], false),
+        back: () => {},
+        visit: () => {},
+      }),
+    );
   };
-  expect(offer(90)).toContain("기존 사용자는 무료로도");
-  expect(offer(100)).not.toContain("기존 사용자는");
+  expect(offer(90)).toContain("습관 무제한 등록은 계속 무료예요");
+  expect(offer(90)).not.toContain("무료 7개");
+  expect(offer(100)).toContain("무료 7개 중 6개 사용");
+  expect(offer(100)).not.toContain("계속 무료예요");
   expect(offer(110)).toContain("₩3,900");
 });
 it("keeps the three review tabs and adds a separate entry", () => {

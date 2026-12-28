@@ -89,6 +89,8 @@ function serialRisk(pairs: Pair[], key: "x" | "y") {
   );
 }
 
+export const MIN_COMPARISON_DAYS = 10;
+
 export function compare(
   a: Series,
   b: Series,
@@ -131,7 +133,7 @@ export function compare(
   const family = Math.max(1, 2 * habitCount * (habitCount - 1));
   let corrected: number | null = null;
   function decide(): Decision {
-    if (base.min < 10 || base.diff === null) return "insufficient";
+    if (base.min < MIN_COMPARISON_DAYS || base.diff === null) return "insufficient";
     if (pairs.every((r) => r.y === pairs[0].y)) return "constant";
     const dir = Math.sign(base.diff),
       size = Math.abs(base.diff);

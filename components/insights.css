@@ -1,3 +1,5 @@
+@import "./plus-store.css";
+
 .byeolharu .review-nav .in-entry {
   margin-left: auto;
   color: var(--home-link);
@@ -111,9 +113,7 @@
   margin: 0 0 14px;
   flex-wrap: wrap;
 }
-.insights .in-dates b,
-.insights .in-between b,
-.insights .in-table b {
+.insights .in-between b {
   color: var(--accent);
 }
 .insights nav,
@@ -208,20 +208,6 @@
   padding: 12px 14px;
   min-height: 50px;
   font-size: 0.96rem;
-}
-.insights .in-table > div {
-  display: grid;
-  grid-template-columns: 1.4fr 1fr 1fr;
-  gap: 4px;
-  text-align: right;
-  padding: 9px 0;
-  font-size: 0.86rem;
-}
-.insights .in-table > div span:first-child {
-  text-align: left;
-}
-.insights .in-table > div + div {
-  border-top: 1px solid var(--line);
 }
 .insights .in-line {
   color: var(--body);
@@ -337,8 +323,5 @@
   }
   .insights .in-panel {
     padding: 13px;
-  }
-  .insights .in-table > div {
-    font-size: 0.8rem;
   }
 }
