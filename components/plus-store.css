@@ -4,6 +4,8 @@
   display: flex;
   flex-direction: column;
   min-height: 100dvh;
+  --store-gutter: 16px;
+  padding-inline: var(--store-gutter);
   padding-bottom: env(safe-area-inset-bottom,0px);
 }
 .insights .store-root > * { flex-shrink: 0; }
@@ -12,29 +14,58 @@
   min-width: 48px;
 }
 .insights .store-root > .in-top { padding-block: 3px; }
+@media (max-width: 360px) {
+  .insights .in-root.store-root { --store-gutter: 11px; }
+}
+.store-header-space { width: 48px; }
 .store-root .store-tabs {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0,1fr));
-  padding: 3px;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  margin-bottom: 14px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0 calc(-1 * var(--store-gutter)) 12px;
+  border-bottom: 1px solid var(--line);
 }
-.store-root .store-tabs button:disabled {
-  cursor: default;
+.insights .store-tabs button {
   min-height: 44px;
-  color: var(--muted);
-  font-weight: 450;
-  opacity: 1;
+  padding: 3px 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--body);
+  font-size: .88rem;
+  font-weight: 500;
 }
-.insights .store-tabs button { font-size: .88rem; padding: 3px 0; color: var(--body); }
-.insights .store-tabs button[aria-pressed="true"] {
+.insights .store-tabs button[aria-selected="true"] {
+  color: var(--home-link);
+  font-weight: 700;
+  box-shadow: inset 0 -3px var(--home-link);
+}
+.insights .store-tabs button:focus-visible {
+  outline: 2px solid var(--home-link);
+  outline-offset: -4px;
+}
+.store-panel {
+  display: flex;
+  flex-direction: column;
+  flex: 1 0 auto;
+}
+.store-panel > * { flex-shrink: 0; }
+.store-empty {
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+  margin-block: auto;
+  padding: 32px 0 clamp(32px, 14dvh, 128px);
+  text-align: center;
+  font-size: 1rem;
+  font-weight: 650;
+}
+.store-empty > span {
   display: grid;
   place-items: center;
-  font-weight: 700;
-  background: var(--goal-bg);
-  border-radius: 10px;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
   color: var(--home-link);
+  background: var(--goal-bg);
 }
 .insights .store-banner {
   display: flex;
@@ -108,7 +139,7 @@
   margin-top: auto;
 }
 .store-footer > button:not(.store-buy, .in-cta) { margin: 12px auto; }
-.insights .store-root > details { margin-bottom: 12px; padding-block: 0; }
+.insights .store-panel > details { margin-bottom: 12px; padding-block: 0; }
 .insights .store-root button.in-cta,
 .insights .store-buy {
   width: 100%;

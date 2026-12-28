@@ -10,6 +10,7 @@ export async function assertStoreEffects(browser, origin) {
   });
   const button = (name) => page.getByRole("button", { name, exact: true });
   const open = () => button("별빛 스토어 열기").click();
+  const tab = (name) => page.getByRole("tab", { name, exact: true });
   const sheet = page.locator(".fx-sheet");
   const applied = page.locator("#main .starlit-card .fx-sky");
   const errors = [];
@@ -65,6 +66,17 @@ export async function assertStoreEffects(browser, origin) {
       previous = id;
       await open();
     }
+    for (const category of ["컬렉션", "테마"]) {
+      await tab(category).click();
+      const panel = page.getByRole("tabpanel", { name: category });
+      await panel.getByText(category + " 상품을 준비하고 있어요").waitFor();
+      assert.equal(await panel.getByRole("button").count(), 0);
+      assert.equal(await panel.locator(".fx-checkout, .store-footer, details").count(), 0);
+    }
+    await tab("효과").click();
+    await page.locator(".fx-row").filter({ hasText: "오로라 물결" }).filter({ hasText: "사용 중" }).waitFor();
+    assert.equal(await page.locator(".fx-row").count(), 5);
+    assert.equal(await page.locator(".fx-row").filter({ hasText: "보유 중" }).count(), 3);
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page
       .locator(".fx-footer")
@@ -79,7 +91,7 @@ export async function assertStoreEffects(browser, origin) {
     await sheet.waitFor({ state: "detached" });
     assert.equal(await applied.count(), 0);
     await page.emulateMedia({ reducedMotion: "no-preference" });
-    await button("플러스").click();
+    await tab("플러스").click();
     const cta = page.locator(".store-footer .in-cta");
     assert.equal(
       await cta.evaluate((el) => {
