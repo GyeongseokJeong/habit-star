@@ -7,7 +7,7 @@ import { same } from "@/lib/habits/domain";
 import { addCalendarDays as shift } from "@/lib/habits/record-day";
 import { CompletedGroup } from "./completed-group";
 import { PracticeEffect, basicEffect } from "./practice-effect";
-import { CheckSparkles, playCheckSparkles } from "./check-sparkles";
+import { CheckSparkles, playCheckSparkles, stopCheck, completionDelay, COMPLETION_HOLD_MS } from "./check-sparkles";
 import { useHomeNotice } from "./home-notice";
 import { HABIT_ICONS, QUICK_HABIT_ICONS, QUICK_TEMPLATES, TEMPLATE_GROUPS, type HabitTemplate } from "@/lib/habits/habit-templates";
 import { RepeatFields, WEEKDAYS } from "./repeat-fields";
@@ -117,7 +117,6 @@ import { SyncNotice } from "@/components/sync-notice";
 import { StarlightLoading, StarlightSyncProgress } from "@/components/starlight-loading";
 import { startupLoadingView } from "@/lib/habits/starlight-loading";
 export type { Habit, TimeGroup } from "@/lib/habits/domain";
-const COMPLETION_HOLD_MS = 900;
 const FIRST_PRACTICE_MESSAGE = "첫 실천이에요! 작은 시작이 빛나요.";
 const FIRST_PRACTICE_SEEN_KEY = "byeolharu_first_practice_celebrated_v1:";
 type Tab = "all" | RoutinePeriod | "matrix";
@@ -1406,6 +1405,7 @@ export default function Byeolharu({ plusPreview, nativePlus, nativeUpdates, nati
     if (!completed) uncheckedRatings.set(id, pending.rating);
     const rating = completed ? (uncheckedRatings.get(id) ?? pending.rating) : 0;
     if (!completed) {
+      stopCheck(button);
       setCelebration(null);
     }
     const earnedStage = app.snapshot && earnedStageFromCompletion(
@@ -1428,16 +1428,17 @@ export default function Byeolharu({ plusPreview, nativePlus, nativeUpdates, nati
     }
     const priorTimer = reorderTimers.current.get(id);
     if (priorTimer) clearTimeout(priorTimer);
-    reorderTimers.current.set(
-      id,
-      setTimeout(() => {
-        const nextHeld = new Map(heldCompletionRef.current);
-        nextHeld.delete(id);
-        heldCompletionRef.current = nextHeld;
-        setHeldCompletion(nextHeld);
-        reorderTimers.current.delete(id);
-      }, COMPLETION_HOLD_MS),
-    );
+    const started = performance.now();
+    let feedbackMs = 0;
+    // Hold visual order only. Start the effect clock after persistence, including
+    // slow local saves. A superseding tap takes over the same held row.
+    const releaseRow = () => {
+      const nextHeld = new Map(heldCompletionRef.current);
+      nextHeld.delete(id);
+      heldCompletionRef.current = nextHeld;
+      setHeldCompletion(nextHeld);
+      reorderTimers.current.delete(id);
+    };
 
     const previousWrite = completionWrites.current.get(id) ?? Promise.resolve();
     const write = previousWrite
@@ -1468,12 +1469,15 @@ export default function Byeolharu({ plusPreview, nativePlus, nativeUpdates, nati
                 completed: pending.completed, rating: pending.rating, memo: item.memo,
               });
             }));
+            stopCheck(button);
             if (pending.completed) uncheckedRatings.delete(id);
             else uncheckedRatings.set(id, rating);
             setCelebration(null);
           }, id);
         }
-        if (completed && completionOverridesRef.current.get(id) === override) playCheckSparkles(button);
+        if (completed && completionOverridesRef.current.get(id) === override) {
+          feedbackMs = playCheckSparkles(button);
+        }
         if (earnedStage && completionOverridesRef.current.get(id) === override) {
           showStageCelebration(earnedStage, scope, day, collection.id);
         } else if (completed && completionOverridesRef.current.get(id) === override) {
@@ -1487,6 +1491,10 @@ export default function Byeolharu({ plusPreview, nativePlus, nativeUpdates, nati
         if (completionWrites.current.get(id) !== write) return;
         completionWrites.current.delete(id);
         if (completionOverridesRef.current.get(id) !== override) return;
+        const delay = completionDelay(feedbackMs, performance.now() - started);
+        if (delay > 0 && button.isConnected) {
+          reorderTimers.current.set(id, setTimeout(releaseRow, delay));
+        } else releaseRow();
         const next = new Map(completionOverridesRef.current);
         next.delete(id);
         completionOverridesRef.current = next;
@@ -1977,7 +1985,7 @@ export default function Byeolharu({ plusPreview, nativePlus, nativeUpdates, nati
     (!nativeAuthReturn || nativeAuthReturn <= handledAuthReturn.current) &&
     (!nativeHabitNavigation || nativeHabitNavigation.serial <= handledHabitNavigation.current) &&
     (!nativeReminderNavigation || nativeReminderNavigation.serial <= handledReminderNavigation.current));
-  // Only visual order changes. Keep the held-completion period (900ms),
+  // Only visual order changes. Keep the minimum held-completion period,
   // then sort each group by scheduled HH:mm; unscheduled routines come last.
   const filtered = prioritize(sortHabitsForDisplay(
     scheduledHabits.filter(h => visibleInRoutine(h, activeTab)),
@@ -2137,7 +2145,7 @@ export default function Byeolharu({ plusPreview, nativePlus, nativeUpdates, nati
         toggleCompletion(habit.id, button);
         if (compactFocusTimer.current) clearTimeout(compactFocusTimer.current);
         if (fromKeyboard) {
-          // Preserve keyboard navigation before the existing 900ms completion
+          // Preserve keyboard navigation before completion
           // reordering can unmount the focused button.
           compactFocusTimer.current = setTimeout(() => {
             if (document.activeElement !== button) return;
@@ -2678,7 +2686,7 @@ export default function Byeolharu({ plusPreview, nativePlus, nativeUpdates, nati
         <Insights key={scope+":"+today} owner={scope} today={today} history={allHistory}
           habits={habits} book={book} plus={plus} preview={plusPreview} limit={analysis.limit}
           art={collectionArt(collection,getConstellationStage(growthPoints).stage).homeSrc}
-          homeCard={<StarlitHero {...heroProps} />}
+          homeArt={collectionArt(collection,getConstellationStage(growthPoints).stage)}
           store={analysis.store} count={activeCount(habits,weeks)}
           onClose={()=>{
             setAnalysis(null);

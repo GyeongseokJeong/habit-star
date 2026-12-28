@@ -70,7 +70,7 @@ type Props = {
   onClose: () => void;
   limit?: boolean;
   store?: boolean | "effects";
-  homeCard?: React.ReactNode;
+  homeArt?: import("@/lib/constellation/collections").CollectionArtwork;
   count?: number;
 };
 type Mode = "발견" | "습관별" | "연관성";
@@ -288,7 +288,7 @@ function AnalysisView({
   onClose,
   limit,
   store,
-  homeCard,
+  homeArt,
   count,
 }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -849,7 +849,7 @@ function AnalysisView({
         <PlusStore
           showEffects={effectsTab}
           onEffects={setEffectsTab}
-          homeCard={homeCard}
+          homeArt={homeArt}
           plus={plus}
           preview={preview}
           back={back}

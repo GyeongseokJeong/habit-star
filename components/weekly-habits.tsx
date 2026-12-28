@@ -4,7 +4,7 @@ import { visibleInRoutine } from "@/lib/habits/time-tab";
 import { ruleLabel, ruleUnit, limitActivity } from "@/lib/habits/weekly-labels";
 import type { Notify } from "./home-notice";
 import { CompletedGroup } from "./completed-group";
-import { CheckSparkles, playCheckSparkles } from "./check-sparkles";
+import { CheckSparkles, playCheckSparkles, stopCheck, completionDelay } from "./check-sparkles";
 import { ChartColumn, Check, CircleAlert, Plus } from "lucide-react";
 import { addCalendarDays as shift } from "@/lib/habits/record-day";
 import {
@@ -179,6 +179,7 @@ export function WeeklySection({
     try {
       if (target && row) {
         await save({ type: "undo", habit, day: today, target });
+        stopCheck(button);
         if (moves) release(habit);
         removed.current.set(habit, {
           revision: row.revision,
@@ -188,8 +189,8 @@ export function WeeklySection({
       } else {
         await add(habit, id);
         if (moves) {
-          timers.current.set(habit, setTimeout(() => release(habit), 900));
-          playCheckSparkles(button);
+          const feedbackMs = playCheckSparkles(button);
+          timers.current.set(habit, setTimeout(() => release(habit), completionDelay(feedbackMs)));
         }
         const activity = w.rule.mode === "limit" ? limitActivity(w.settings.title) : "";
         const message = reachesGoal ? " · 이번 주 달성" : moves ? " · 오늘 실천" : activity ? " · " + activity + " 기록" : " · 1회 기록";
@@ -197,6 +198,7 @@ export function WeeklySection({
           const current = latest.current.daily(habit, today);
           if (!current?.active.includes(id)) throw Error("weekly_stale");
           await save({ type: "undo", habit, day: today, target: id });
+          stopCheck(button);
           if (w.rule.once)
             removed.current.set(habit, {
               revision: current.revision,
