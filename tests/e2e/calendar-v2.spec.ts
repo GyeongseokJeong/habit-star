@@ -149,11 +149,20 @@ test("Home store previews effects without billing or changing habits and restore
     await expect(store.getByRole("button", { name })).toBeDisabled();
   }
   await store.getByRole("button", { name: /유성우/ }).click();
-  await store.getByRole("button", { name: "풍성하게" }).click();
-  await store.getByRole("button", { name: "내 홈에서 미리보기" }).click();
+  await expect(store.getByText("효과 강도")).toHaveCount(0);
+  await store.getByRole("button", { name: "기본 별빛", exact: true }).click();
+  await expect(store.locator(".check-sparkles path")).toHaveCount(3);
+  await store.getByRole("button", { name: "유성우", exact: true }).click();
+  await store.getByRole("button", { name: "유성우 홈에서 체험" }).click();
   const sheet = page.getByRole("dialog", { name: "유성우 미리보기" });
-  await expect(sheet.locator(".fx-sky")).toHaveAttribute("data-strength", "풍성하게");
-  await sheet.getByRole("button", { name: /체크해서 효과 보기/ }).click();
+  await expect(sheet.locator(".fx-sky")).toHaveAttribute("data-effect", "meteor");
+  await sheet.getByRole("button", { name: "간편", exact: true }).click();
+  const water = sheet.getByRole("button", { name: "물 한 잔 마시기 체험" });
+  await expect(water).toHaveClass(/fx-compact/);
+  await water.click();
+  await expect(sheet.getByRole("button", { name: "완료한 습관 1" })).toBeVisible();
+  await sheet.getByRole("button", { name: "다시 체험" }).click();
+  await expect(water).toHaveAttribute("aria-pressed", "false");
   await expect(sheet.getByRole("button", { name: /구매|적용하기/ })).toHaveCount(0);
   expect(await page.evaluate(dispatch)).toBe("handled");
   await expect(sheet).toHaveCount(0);

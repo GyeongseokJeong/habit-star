@@ -1,5 +1,7 @@
+import { Check, ShoppingBag } from "lucide-react";
 import React, { useReducer } from "react";
 import {
+  effects,
   basicEffect,
   type EffectChoice,
   type EffectId,
@@ -24,29 +26,36 @@ export function useEffectTrial(): EffectTrial {
   const [state, dispatch] = useReducer(updateTrial, initialTrial);
   return {
     ...state,
-    action(choice, onApplied) {
+    action(choice, onApplied, onBought) {
       const owned = state.owned.includes(choice.id);
       return (
         <div className="fx-checkout" data-qa-effects="effect-trial-v1">
-          <p>QA 체험 · 실제 결제 없이 앱을 종료할 때까지 유지돼요.</p>
           {owned ? (
             <button
               type="button"
               className="store-buy"
-              onClick={() => {
+              aria-describedby="effect-action-help"
+              onClick={(event) => {
+                if (event.detail > 1) return;
                 dispatch({ type: "apply", choice });
                 onApplied();
               }}
             >
-              홈에 적용하기
+              <Check size={18} aria-hidden="true" />
+              {effects[choice.id].name} 홈에 적용하기
             </button>
           ) : (
             <button
               type="button"
               className="store-buy"
-              onClick={() => dispatch({ type: "buy", id: choice.id })}
+              aria-describedby="effect-action-help"
+              onClick={() => {
+                dispatch({ type: "buy", id: choice.id });
+                onBought();
+              }}
             >
-              900원 구매 체험 · 결제 없음
+              <ShoppingBag size={18} aria-hidden="true" />
+              {effects[choice.id].name} · 900원 구매 체험
             </button>
           )}
         </div>

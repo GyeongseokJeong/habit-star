@@ -26,31 +26,59 @@ export async function assertStoreEffects(browser, origin) {
     await button("별빛 사슴").click();
     await button("별빛 사슴으로 시작하기").click();
     await open();
+    await page.waitForFunction(() => {
+      const icons = [...document.querySelectorAll(".fx-icon")];
+      return icons.length === 5 && icons.every((el) => el.getContext("2d").getImageData(8, 8, 1, 1).data[3]);
+    });
+    let previous = null;
     for (const [id, name] of [
-      ["rain", "별빛 비"],
+      ["rain", "별빛 소나기"],
       ["meteor", "유성우"],
-      ["petals", "꽃잎 바람"],
+      ["petals", "별꽃 개화"],
       ["aurora", "오로라 물결"],
     ]) {
       await page.locator(".fx-row").filter({ hasText: name }).click();
-      await button("풍성하게").click();
-      await button("내 홈에서 미리보기").click();
-      await sheet.locator(".fx-check").click();
-      await button("900원 구매 체험 · 결제 없음").click();
-      await button("홈에 적용하기").waitFor();
-      assert.equal(await page.locator('#main .fx-sky[data-effect="' + id + '"]').count(), 0);
-      await button("홈에 적용하기").click();
+      const example = page.locator(".fx-check");
+      await example.click();
+      const first = await example.locator(".fx-spray").elementHandle();
+      await example.click();
+      await page.waitForFunction((el) => !el.isConnected, first);
+      await example.locator(".fx-spray").waitFor();
+      assert.equal(await example.locator(".fx-spray").count(), 1);
+      await button(name + " 홈에서 체험").click();
+      await button("간편").click();
+      await button("물 한 잔 마시기 체험").click();
+      await sheet.locator(".fx-spray").waitFor();
+      await button("다시 체험").click();
+      assert.equal(await sheet.locator(".fx-spray").count(), 0);
+      assert.equal(await sheet.locator(".fx-check").count(), 6);
+      await button(name + " · 900원 구매 체험").click();
+      await button(name + " 홈에 적용하기").waitFor();
+      assert.equal(await page.locator("#main .daily-check").count(), 0);
+      assert.equal(await applied.evaluateAll((nodes) => nodes[0]?.dataset.effect ?? null), previous);
+      await button("닫기").click();
       await sheet.waitFor({ state: "detached" });
+      await page.locator(".fx-row").filter({ hasText: name }).filter({ hasText: "보유 중" }).waitFor();
+      await button(name + " 홈에 적용하기").click();
       await button("뒤로 가기").click();
       assert.equal(await applied.getAttribute("data-effect"), id);
-      assert.equal(await applied.getAttribute("data-strength"), "풍성하게");
+      previous = id;
       await open();
     }
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page
+      .locator(".fx-footer")
+      .getByText(/애니메이션이 꺼져 있어요/)
+      .waitFor();
+    assert.equal(await page.locator(".fx-check").isDisabled(), true);
+    assert.equal(await page.locator(".fx-spray").count(), 0);
     await button("내 효과 보기").click();
     await sheet.locator(".fx-row").filter({ hasText: "기본 별빛" }).click();
-    await button("내 홈에서 미리보기").click();
-    await button("홈에 적용하기").click();
+    await button("기본 별빛 홈에서 체험").click();
+    await button("기본 별빛 홈에 적용하기").click();
+    await sheet.waitFor({ state: "detached" });
     assert.equal(await applied.count(), 0);
+    await page.emulateMedia({ reducedMotion: "no-preference" });
     await button("플러스").click();
     const cta = page.locator(".store-footer .in-cta");
     assert.equal(
@@ -75,9 +103,7 @@ export async function assertStoreEffects(browser, origin) {
     await sheet.waitFor();
     assert.equal(await sheet.locator(".fx-row").count(), 1);
     assert.deepEqual(errors, []);
-    console.log(
-      "PASS: four QA effects, purchase before apply, default, session reset and Plus contrast",
-    );
+    console.log("PASS: four QA effects, purchase before apply, default, session reset and Plus contrast");
   } finally {
     await page.close();
   }

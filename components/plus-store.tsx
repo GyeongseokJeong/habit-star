@@ -39,7 +39,7 @@ type StoreProps = {
   back: () => void;
   visit: (id: Shortcut) => void;
   retry?: () => void;
-  homeCard?: React.ReactNode;
+  homeArt?: import("@/lib/constellation/collections").CollectionArtwork;
   showEffects?: boolean;
   onEffects?: (open: boolean) => void;
   preview?: {
@@ -191,7 +191,7 @@ export function PlusStore({
   visit,
   retry,
   preview,
-  homeCard,
+  homeArt,
   showEffects = false,
   onEffects,
 }: StoreProps) {
@@ -249,7 +249,7 @@ export function PlusStore({
         <button type="button" aria-pressed={!showEffects} onClick={() => switchTab(false)}>플러스</button>
       </div>
       {showEffects ? (
-        <StoreEffects homeCard={homeCard} trial={preview?.effects} inventory={info} closeInventory={close} />
+        <StoreEffects homeArt={homeArt} trial={preview?.effects} inventory={info} closeInventory={close} />
       ) : (
         <PlusContent plus={plus} content={content} visit={visit} retry={retry} preview={preview} info={info} open={open} close={close} />
       )}
