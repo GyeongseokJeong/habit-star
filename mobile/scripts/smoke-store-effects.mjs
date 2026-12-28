@@ -12,6 +12,18 @@ export async function assertStoreEffects(browser, origin) {
   const open = () => button("별빛 스토어 열기").click();
   const tab = (name) => page.getByRole("tab", { name, exact: true });
   const sheet = page.locator(".fx-sheet");
+  const status = page.locator(".fx-heading [role=status]");
+  const selectedVisible = async () => {
+    const visible = await page.locator('.fx-products [aria-pressed="true"]').evaluate((el) => {
+      const row = el.getBoundingClientRect();
+      const list = el.closest(".fx-products").getBoundingClientRect();
+      const footer = document.querySelector(".fx-products + .fx-footer").getBoundingClientRect();
+      const preview = document.querySelector(".fx-preview").getBoundingClientRect();
+      return preview.top >= 0 && row.top >= list.top - 1 && row.bottom <= list.bottom + 1 &&
+        row.bottom <= footer.top + 1 && footer.bottom <= innerHeight + 1;
+    });
+    assert.ok(visible, "selected effect should remain between preview and checkout");
+  };
   const applied = page.locator("#main .starlit-card .fx-sky");
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
@@ -31,6 +43,9 @@ export async function assertStoreEffects(browser, origin) {
       const icons = [...document.querySelectorAll(".fx-icon")];
       return icons.length === 5 && icons.every((el) => el.getContext("2d").getImageData(8, 8, 1, 1).data[3]);
     });
+    await page.setViewportSize({ width: 360, height: 640 });
+    await page.locator(".fx-row").filter({ hasText: "오로라 물결" }).click();
+    await selectedVisible();
     let previous = null;
     for (const [id, name] of [
       ["rain", "별빛 소나기"],
@@ -39,6 +54,8 @@ export async function assertStoreEffects(browser, origin) {
       ["aurora", "오로라 물결"],
     ]) {
       await page.locator(".fx-row").filter({ hasText: name }).click();
+      await selectedVisible();
+      assert.doesNotMatch(await status.textContent(), /사용 중|보유 중/);
       const example = page.locator(".fx-check");
       await example.click();
       const first = await example.locator(".fx-spray").elementHandle();
@@ -60,12 +77,17 @@ export async function assertStoreEffects(browser, origin) {
       await button("닫기").click();
       await sheet.waitFor({ state: "detached" });
       await page.locator(".fx-row").filter({ hasText: name }).filter({ hasText: "보유 중" }).waitFor();
+      assert.match(await status.textContent(), /보유 중/);
+      await selectedVisible();
       await button(name + " 홈에 적용하기").click();
+      await status.getByText("사용 중").waitFor();
+      await selectedVisible();
       await button("뒤로 가기").click();
       assert.equal(await applied.getAttribute("data-effect"), id);
       previous = id;
       await open();
     }
+    await page.setViewportSize({ width: 360, height: 790 });
     for (const category of ["컬렉션", "테마"]) {
       await tab(category).click();
       const panel = page.getByRole("tabpanel", { name: category });

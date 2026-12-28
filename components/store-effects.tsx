@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Check, Droplets, House, Sparkles, X } from "lucide-react";
 import { CheckSparkles, playCheckSparkles, stopCheck } from "./check-sparkles";
 import {
@@ -17,22 +17,12 @@ import { collectionArt, DEFAULT_COLLECTION, type CollectionArtwork } from "@/lib
 import { EffectHomeTrial } from "./effect-home-trial";
 
 const ids = Object.keys(effects) as EffectId[];
+const freeEffects: readonly EffectId[] = ["basic"];
 
-function ExampleCheck({
-  choice,
-  still,
-  paused = false,
-}: {
-  choice: EffectChoice;
-  still: boolean;
-  paused?: boolean;
-}) {
+function ExampleCheck({ choice, still, paused = false }: { choice: EffectChoice; still: boolean; paused?: boolean }) {
   const ref = useRef<HTMLButtonElement>(null);
-  const [comparison, compare] = useState<EffectChoice | null>(null);
-  const basic = comparison === choice;
   const [repeat, replay] = useState(0);
-  const sample = basic ? basicEffect : choice;
-  const label = effects[sample.id].name;
+  const label = effects[choice.id].name;
   useEffect(() => {
     if (paused || still) return;
     const button = ref.current!;
@@ -44,65 +34,32 @@ function ExampleCheck({
       clearTimeout(timer);
       stopCheck(button);
     };
-  }, [sample, repeat, paused, still]);
+  }, [choice, repeat, paused, still]);
   return (
-    <PracticeEffect.Provider value={sample}>
-      <div className="fx-example">
-        <strong>
-          <Sparkles size={17} />
-          미리보기
-        </strong>
-        {choice.id !== "basic" && (
-          <div role="group" aria-label="체크 효과 비교">
-            {[true, false].map((isBasic) => (
-              <button
-                type="button"
-                key={String(isBasic)}
-                aria-pressed={basic === isBasic}
-                onClick={() => {
-                  compare(isBasic ? choice : null);
-                  replay((n) => n + 1);
-                }}
-              >
-                {isBasic ? "기본 별빛" : effects[choice.id].name}
-              </button>
-            ))}
-          </div>
-        )}
+    <button
+      type="button"
+      className="fx-check"
+      ref={ref}
+      disabled={still}
+      aria-label={label + (still ? " · 동작 줄이기 사용 중" : " 체크 효과 다시 보기")}
+      onClick={() => replay((n) => n + 1)}
+    >
+      <i aria-hidden="true">
+        <Droplets size={21} />
+      </i>
+      <div className="fx-label">
+        <b>물 한 잔 마시기</b>
+        <small>{still ? "동작 줄이기 사용 중" : "체크 효과 다시 보기"}</small>
       </div>
-      <button
-        type="button"
-        className="fx-check"
-        ref={ref}
-        disabled={still}
-        aria-label={label + (still ? " · 동작 줄이기 사용 중" : " 체크 효과 다시 보기")}
-        onClick={() => replay((n) => n + 1)}
-      >
-        <i aria-hidden="true">
-          <Droplets size={21} />
-        </i>
-        <div className="fx-label">
-          <b>물 한 잔 마시기</b>
-          <small>{still ? "동작 줄이기 사용 중" : "눌러서 다시 보기"}</small>
-        </div>
-        <span aria-hidden="true">
-          <Check size={15} />
-        </span>
-        <CheckSparkles />
-      </button>
-    </PracticeEffect.Provider>
+      <span aria-hidden="true">
+        <Check size={15} />
+      </span>
+      <CheckSparkles />
+    </button>
   );
 }
 
-function EffectSheet({
-  title,
-  close,
-  children,
-}: {
-  title: string;
-  close: () => void;
-  children: React.ReactNode;
-}) {
+function EffectSheet({ title, close, children }: { title: string; close: () => void; children: React.ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const el = ref.current!;
@@ -131,6 +88,36 @@ function EffectSheet({
   );
 }
 
+// Keep the selected row in view after a purchase moves it to another group,
+// or when a longer checkout message changes the available height.
+function useEffectList(choice: EffectChoice, owned: readonly EffectId[], covered: boolean) {
+  const list = useRef<HTMLDivElement>(null);
+  // Play can return a fresh array without a change in ownership.
+  const ownership = owned.join(",");
+  useLayoutEffect(() => {
+    const box = list.current;
+    if (!box || covered) return;
+    const selected = box.querySelector<HTMLButtonElement>('[aria-pressed="true"]');
+    if (!selected) return;
+    const reveal = () => {
+      const bounds = box.getBoundingClientRect();
+      const row = selected.getBoundingClientRect();
+      const groupTop = selected.closest("section")?.getBoundingClientRect().top ?? row.top;
+      const top = row.bottom - groupTop <= bounds.height ? groupTop : row.top;
+      if (top < bounds.top) {
+        box.scrollTop -= Math.ceil(bounds.top - top);
+      } else if (row.bottom > bounds.bottom) {
+        box.scrollTop += Math.ceil(row.bottom - bounds.bottom) + 4;
+      }
+    };
+    reveal();
+    const observer = new ResizeObserver(reveal);
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, [choice, ownership, covered]);
+  return list;
+}
+
 export function StoreEffects({
   store,
   homeArt,
@@ -144,7 +131,7 @@ export function StoreEffects({
 }) {
   const play = store?.play;
   const active = store?.active ?? basicEffect;
-  const owned = store?.owned ?? ["basic"];
+  const owned = store?.owned ?? freeEffects;
   const available = ids.filter((id) => !owned.includes(id));
   const [choice, select] = useState<EffectChoice>(() => (active.id === "basic" ? { id: "rain" } : active));
   const [preview, show] = useState(false);
@@ -154,16 +141,12 @@ export function StoreEffects({
   const { id } = choice;
   const name = effects[id].name;
   const current = id === active.id;
-  const banner = useRef<HTMLButtonElement>(null);
+  const art = homeArt ?? collectionArt(DEFAULT_COLLECTION, 4);
+  const list = useEffectList(choice, owned, inventory || preview);
   const selectItem = (key: EffectId) => {
     select({ id: key });
     announce("");
     if (inventory) closeInventory();
-    const dialog = banner.current?.closest("dialog");
-    if (dialog && dialog.scrollTop > 0) {
-      dialog.scrollTop = 0;
-      banner.current?.focus({ preventScroll: true });
-    }
   };
   function group(title: string, items: readonly EffectId[]) {
     if (!items.length) return null;
@@ -173,13 +156,7 @@ export function StoreEffects({
           {title} <span>{items.length}</span>
         </h3>
         {items.map((key) => (
-          <button
-            type="button"
-            key={key}
-            className="fx-row"
-            aria-pressed={key === id}
-            onClick={() => selectItem(key)}
-          >
+          <button type="button" key={key} className="fx-row" aria-pressed={key === id} onClick={() => selectItem(key)}>
             <EffectIcon id={key} />
             <b>{effects[key].name}</b>
             <strong data-current={key === active.id}>
@@ -193,7 +170,7 @@ export function StoreEffects({
               ) : owned.includes(key) ? (
                 "보유 중"
               ) : (
-                play?.label(key) ?? "900원"
+                (play?.label(key) ?? "900원")
               )}
             </strong>
           </button>
@@ -225,37 +202,53 @@ export function StoreEffects({
             <br />
           </b>
         )}
-        {play ? play.help(id) : store
-          ? notice ||
-            (owned.includes(id)
-              ? "홈 카드와 습관 체크에 적용돼요"
-              : "홈 배경과 습관 체크에 적용 · 실제 결제 없음")
-          : "미리보기만 가능해요 · 판매 준비 중"}
+        {play
+          ? play.help(id)
+          : store
+            ? notice ||
+              (owned.includes(id) ? "홈 카드와 습관 체크에 적용돼요" : "홈 배경과 습관 체크에 적용 · 실제 결제 없음")
+            : "미리보기만 가능해요 · 판매 준비 중"}
       </p>
     </footer>
   );
   return (
     <PracticeEffect.Provider value={choice}>
-      <button
-        type="button"
-        ref={banner}
-        aria-label={name + " 홈에서 체험"}
-        className="fx-banner"
-        onClick={() => show(true)}
-      >
-        <EffectLayer paused={preview || inventory} />
-        <strong>{name}</strong>
-        <span>
-          <House size={15} />
-          홈에서 체험
-        </span>
-      </button>
-      <ExampleCheck key={id} choice={choice} still={still} paused={preview || inventory} />
-      {group(
-        "내 효과",
-        ids.filter((key) => owned.includes(key)),
-      )}
-      {group("구매 가능한 효과", available)}
+      <div className="fx-preview" role="group" aria-label={name + " 미리보기"}>
+        <div className="fx-heading">
+          <h2>
+            <Sparkles size={17} aria-hidden="true" />
+            미리보기
+          </h2>
+          <span role="status" aria-atomic="true">
+            <span className="sr-only">{name} </span>
+            {current ? (
+              <strong>
+                <Check size={15} aria-hidden="true" />
+                사용 중
+              </strong>
+            ) : owned.includes(id) ? (
+              "보유 중"
+            ) : null}
+          </span>
+        </div>
+        <button type="button" aria-label={name + " 홈에서 체험"} className="fx-banner" onClick={() => show(true)}>
+          <img src={art.homeSrc} alt="" />
+          <EffectLayer paused={preview || inventory} />
+          <strong>{name}</strong>
+          <span>
+            <House size={15} />
+            홈에서 체험
+          </span>
+        </button>
+        <ExampleCheck key={id} choice={choice} still={still} paused={preview || inventory} />
+      </div>
+      <div className="fx-products" role="region" aria-label="효과 목록" ref={list}>
+        {group(
+          "내 효과",
+          ids.filter((key) => owned.includes(key)),
+        )}
+        {group("구매 가능한 효과", available)}
+      </div>
       {!preview && action}
       {inventory && (
         <EffectSheet title="내 효과" close={closeInventory}>
@@ -268,12 +261,14 @@ export function StoreEffects({
               </button>
               <p role="status">{play.restoreNotice}</p>
             </>
-          ) : store && <p>앱을 종료하면 체험한 효과가 초기화돼요.</p>}
+          ) : (
+            store && <p>앱을 종료하면 체험한 효과가 초기화돼요.</p>
+          )}
         </EffectSheet>
       )}
       {preview && (
         <EffectSheet title={name + " 미리보기"} close={() => show(false)}>
-          <EffectHomeTrial art={homeArt ?? collectionArt(DEFAULT_COLLECTION, 4)} />
+          <EffectHomeTrial art={art} />
           {action}
         </EffectSheet>
       )}

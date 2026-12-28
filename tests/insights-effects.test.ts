@@ -4,6 +4,7 @@ import { expect, it } from "vitest";
 import { basicEffect, effects, type EffectId } from "@/components/practice-effect";
 import { completionDelay } from "@/components/check-sparkles";
 import { effectDuration } from "@/components/effect-art";
+import { BASE_COLLECTIONS } from "@/lib/constellation/collections";
 import { StoreEffects } from "@/components/store-effects";
 import { initialTrial, updateTrial } from "../mobile/packaged-guest/qa-effects";
 
@@ -38,10 +39,22 @@ it("offers four previews without trial capabilities or Play actions on the regul
   expect(page.match(/900원/g)).toHaveLength(4);
   expect(page).toContain("홈에서 체험");
   expect(page).toContain("구매 가능한 효과");
-  expect(page).toContain("체크 효과 비교");
+  expect(page).toContain("체크 효과 다시 보기");
+  expect(page).not.toContain("체크 효과 비교");
   expect(page).not.toMatch(/효과 강도|풍성하게|data-strength/);
   expect(page).toContain("판매 준비 중");
   expect(page).not.toMatch(/구매 체험|홈에 적용하기|data-qa-effects/);
+});
+
+it("renders the supplied home artwork for every collection and stage", () => {
+  for (const collection of BASE_COLLECTIONS) {
+    for (const homeArt of collection.stages) {
+      const markup = renderToStaticMarkup(
+        createElement(StoreEffects, { inventory: false, closeInventory: () => {}, homeArt }),
+      );
+      expect(markup).toContain(`<img src="${homeArt.homeSrc}"`);
+    }
+  }
 });
 
 it("keeps each paid effect visible through its last frame even after a slow save", () => {
