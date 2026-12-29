@@ -23,6 +23,8 @@ on:
       - main
     paths:
       - "mobile/**"
+      - "tests/packaged/**"
+      - "playwright.update.config.ts"
       - "scripts/check-signing-policy.mjs"
       - ".github/workflows/android-*.yml"
       - "components/**"
@@ -184,6 +186,8 @@ jobs:
           bash ../scripts/gradle-ci.sh bundleRelease
       - name: Install Chromium for standard Release backup smoke
         run: pnpm exec playwright install --with-deps chromium
+      - name: Exercise the packaged Release update and year-end flows
+        run: pnpm exec playwright test --config playwright.update.config.ts
       - name: Exercise standard Release packaged worker and offline maintenance
         run: node mobile/scripts/smoke-offline-maintenance.mjs
       - name: Validate final release bundle identity, version, SDK and embedded source

@@ -29,4 +29,10 @@ begin
   if public.claim_collection('backup-drill')->>'status' is distinct from 'claimed'
     then raise exception 'drill ownership missing'; end if;
 end $$;
+reset role;
+-- Include an immutable closed report even if the wall clock precedes this drill's practice dates.
+insert into private.recap_seals(user_id,period,zone,cutoff,baseline,source)
+values ('b2000000-0000-4000-8000-000000000001','2020-12','UTC','2021-01-02 05:00Z',false,'{"days":[]}');
+insert into private.recap_reports(user_id,period,document)
+values ('b2000000-0000-4000-8000-000000000001','2020-12','{"empty":true}');
 commit;

@@ -38,6 +38,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const json=JSON.stringify({...receipt,file},null,2)+"\n";
   writeFileSync("play-receipt.json",json,{flag:"wx"});
   writeFileSync("SHA256SUMS",hash + "  " + file + "\n",{flag:"wx"});
-  appendFileSync(process.env.GITHUB_OUTPUT,"bundle=" + file + "\n");
-  appendFileSync(process.env.GITHUB_STEP_SUMMARY, "### Signed AAB · manual Play upload required\n\n    "+json.trim().replaceAll("\n","\n    ")+"\n");
+  appendFileSync(process.env.GITHUB_OUTPUT,"bundle=" + file + "\nversion_code=" + receipt.versionCode + "\n");
+  appendFileSync(process.env.GITHUB_STEP_SUMMARY, "### Signed AAB · wait for all release checks before manual upload\n\n    "+json.trim().replaceAll("\n","\n    ")+"\n");
 }

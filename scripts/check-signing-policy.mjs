@@ -47,7 +47,16 @@ export function checkWorkflow(name, text) {
   const index = text.indexOf("\n  sign-internal:");
   assert.ok(index > 0);
   assert.doesNotMatch(text.slice(0,index), /ANDROID_UPLOAD_|environment: play-internal|id-token: write/);
-  const job = text.slice(index);
+  const check = text.indexOf("\n  verify-play-notice:");
+  assert.ok(check > index, "Check the notice separately after signing");
+  const job = text.slice(index, check);
+  assert.match(job, /persist-credentials: false/);
+  assert.match(job, /version_code: \$\{\{ steps\.release\.outputs\.version_code \}\}/);
+  const notice = text.slice(check);
+  assert.doesNotMatch(notice, /secrets\.|environment:|continue-on-error:/);
+  assert.match(notice, /needs: sign-internal/);
+  assert.match(notice, /SIGNED_CODE: \$\{\{ needs\.sign-internal\.outputs\.version_code \}\}/);
+  assert.match(notice, /run: node mobile\/scripts\/check-play-notice\.mjs "\$SIGNED_CODE"/);
   assert.match(job, /if: github\.event_name == 'workflow_dispatch' && github\.ref == 'refs\/heads\/main' && inputs\.background_device_acceptance && github\.actor == github\.repository_owner && github\.triggering_actor == github\.repository_owner/);
   assert.match(job, /environment: play-internal/);
   assert.match(job, /actions\/workflows\/ci\.yml\/runs.*conclusion.*success[\s\S]*secrets\.ANDROID_UPLOAD_/);

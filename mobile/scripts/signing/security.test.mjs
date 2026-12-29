@@ -40,7 +40,8 @@ test("only protected delivery workflows access their own key and upload approved
       "environment: play-internal\n"+yaml,"environment: android-qa\n"+yaml];
     if (kind !== "poc") bad.push(yaml.replaceAll("refs/heads/main","refs/heads/other"),
       yaml.replace("persist-credentials: false","persist-credentials: true"));
-    if (kind === "play") bad.push(yaml.replaceAll("ci.yml/runs", "other.yml/runs"), yaml.replace("play-receipt.json", "untrusted.key"), yaml.replace("retention-days: 1", "retention-days: 14"), yaml.replaceAll("inputs.allow_repository_download", "true"),
+    if (kind === "play") bad.push(yaml.replace("needs.sign-internal.outputs.version_code", "github.run_number"),
+      yaml.replace("check-play-notice.mjs", "skipped.mjs"), yaml.replaceAll("ci.yml/runs", "other.yml/runs"), yaml.replace("play-receipt.json", "untrusted.key"), yaml.replace("retention-days: 1", "retention-days: 14"), yaml.replaceAll("inputs.allow_repository_download", "true"),
       yaml.replace("environment: play-internal","environment: staging"),yaml.replace("receipt.mjs","never.mjs"), "id-token: write\n" + yaml);
     if (kind === "qa") bad.push(yaml.replace("vars.BYEOLHARU_QA_SIGNING_ENABLED","true"), yaml.replace("github.sha","github.event.workflow_run.head_sha"),
       yaml.replace("qa-source.mjs","unchecked.mjs"), yaml.replace("path: byeolharu-qa.apk","path: ."));

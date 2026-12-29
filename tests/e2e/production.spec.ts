@@ -159,3 +159,10 @@ test("the Android announcement is readable as public copy from the packaged app 
   expect(response.headers()["access-control-allow-credentials"]).toBeUndefined();
   expect((await response.json()).features).toHaveLength(3);
 });
+
+test("the release email landing page returns only to the Play app", async ({ page }) => {
+  await page.goto("/auth/android-return?from=android-release");
+  const link = page.getByRole("link", { name: "별하루 앱으로 돌아가기" });
+  await expect(link).toHaveAttribute("href", "intent://auth/return#Intent;scheme=byeolharu-return;package=app.byeolharu.android;end");
+  await expect(link).toHaveAttribute("referrerpolicy", "no-referrer");
+});
