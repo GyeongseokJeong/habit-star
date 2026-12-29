@@ -1,3 +1,4 @@
+import { siteOrigin, supabaseUrl } from "../../mobile/public-auth-config.json";
 import { expect, test, type Page } from "@playwright/test";
 import { openHome } from "../e2e/fixtures/open-home";
 import { tourKey, tourDuration } from "../../lib/habits/native-app-update";
@@ -8,6 +9,10 @@ async function setup(page: Page, mode = "offer", width = 390) {
   const time = new Date("2026-12-22T12:00:00+09:00");
   if (mode === "expiry") await page.clock.install({ time });
   else await page.clock.setFixedTime(time);
+  // Only local release assets and the simulated notice are needed for this suite.
+  await page.route(/^https?:\/\//, (route) =>
+    new URL(route.request().url()).origin === "http://127.0.0.1:3884" ? route.continue() : route.abort(),
+  );
   await page.route("**/android-update.json", (route) =>
     route.fulfill({
       json: mode === "mismatch" ? { ...announcement, versionCode: announcement.versionCode + 1 } : announcement,
@@ -366,3 +371,51 @@ test("tour gestures stay scoped and examples leave the guest store and recap fla
   await expect(tour).toHaveCount(0);
   expect(await snapshot()).toEqual(before);
 });
+
+for (const signal of ["native-resume", "local-day-refresh"]) {
+  test("Seoul year-end archive opens on a running Release via " + signal, async ({ page }) => {
+    await setup(page, "fresh", 360);
+    await tap(page, "물 마시기 실천하기");
+    await expect(page.locator(".normal-done-toggle")).toBeVisible();
+    await page.clock.setFixedTime(new Date("2027-01-02T04:59:59+09:00"));
+    await page.reload();
+    await page.locator("#home-review").click();
+    await page.locator("#review-vault").click();
+    await expect(page.locator(".vault-empty")).toContainText("1월 2일 오전 5시");
+    await expect(page.locator(".vault-record")).toHaveCount(0);
+    if (signal === "native-resume")
+      await page.evaluate(() => window.dispatchEvent(new Event("byeolharu:native-pause")));
+    await page.clock.setFixedTime(new Date("2027-01-02T05:00:00+09:00"));
+    await page.evaluate(name => window.dispatchEvent(new Event("byeolharu:" + name)), signal);
+    await expect(page.locator("#rec-2026-12")).toBeVisible();
+    await page.locator(".vault-tabs button").last().click();
+    await expect(page.locator("#rec-2026")).toBeVisible();
+  });
+}
+
+for (const flow of ["signup", "recover"]) {
+  test("Android " + flow + " requests the correct browser callback without delivering mail", async ({ page }) => {
+    await setup(page, "fresh");
+    const info = await (await page.request.get("/build-info.json")).json();
+    const target = new URL("/auth/confirm", siteOrigin);
+    if (flow === "recover") target.searchParams.set("next", "/auth/reset");
+    target.searchParams.set("from", info.variant === "release" ? "android-release" : "android");
+    const callbacks: (string | null)[] = [];
+    await page.route(supabaseUrl + "/auth/v1/" + flow + "**", async route => {
+      if (route.request().method() === "POST")
+        callbacks.push(new URL(route.request().url()).searchParams.get("redirect_to"));
+      await route.fulfill({ json: {}, headers: { "Access-Control-Allow-Origin": "*" } });
+    });
+    await tap(page, "계정 및 데이터 관리");
+    if (flow === "recover") {
+      await tap(page, "로그인");
+      await tap(page, "비밀번호 찾기");
+    } else await tap(page, "회원가입");
+    await page.getByLabel("이메일", { exact: true }).fill("test@example.test");
+    if (flow === "signup")
+      await page.getByLabel("비밀번호", { exact: true }).fill("Test-" + crypto.randomUUID());
+    await tap(page, flow === "recover" ? "재설정 메일 보내기" : "이메일로 회원가입");
+    await expect(page.getByRole("heading", { name: flow === "recover" ? "메일을 확인해주세요" : "이메일 인증이 필요해요" })).toBeVisible();
+    expect(callbacks).toEqual([target.href]);
+  });
+}

@@ -55,6 +55,9 @@ if [ "${1:-}" = "--postgres" ]; then
   sql "$task_db" < tests/backup/seed.sql > /dev/null
   fingerprint "$task_db" > "$work/source"
   docker exec "$task_db" pg_dump -U postgres -Fc postgres | node scripts/pg-archive.mjs seal "$key" "$file"
+  # A withdrawal acknowledged AFTER this snapshot must be replayed before a restore can serve traffic.
+  sql "$task_db" < tests/backup/withdraw.sql
+  fingerprint "$task_db" > "$work/after-withdrawal"
   restore_db=$(docker run --network none -e POSTGRES_PASSWORD=local-test-only -d postgres:17-alpine)
   wait_for_postgres "$restore_db"
   # Cluster roles are not part of pg_dump. Keep all object grants and RLS.
@@ -64,5 +67,9 @@ if [ "${1:-}" = "--postgres" ]; then
   fingerprint "$restore_db" > "$work/restored"
   cmp "$work/source" "$work/restored"
   sql "$restore_db" < tests/backup/assert.sql > /dev/null
+  sql "$restore_db" < tests/backup/withdraw.sql
+  fingerprint "$restore_db" > "$work/reconciled"
+  cmp "$work/after-withdrawal" "$work/reconciled"
+  echo "PASS post-snapshot withdrawal replay and remaining data parity"
   echo "PASS encrypted restore: schema, table contents, RLS, sync, weekly records, conflicts and ownership"
 fi

@@ -65,6 +65,8 @@ jobs:
       highest_used: ${{ inputs.highest_play_version_code }}
 
   sign-internal:
+    outputs:
+      version_code: ${{ steps.release.outputs.version_code }}
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.background_device_acceptance && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && inputs.allow_repository_download
     needs: build
     environment: play-internal
@@ -145,3 +147,35 @@ jobs:
       - name: Remove local signed bundles
         if: always()
         run: rm -f byeolharu-internal.aab byeolharu-[0-9]*.aab
+
+  verify-play-notice:
+    # Only a manual Play upload follows signing. Re-run this job alone if the
+    # announcement was published later. Never re-sign or re-upload the bundle.
+    needs: sign-internal
+    if: inputs.effects_store != 'internal'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    env:
+      SIGNED_CODE: ${{ needs.sign-internal.outputs.version_code }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "24.22.1"
+      - name: Read the approved notice from current main as data only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/contents/public/android-update.json?ref=main" \
+            -H 'Accept: application/vnd.github.raw+json' > "$RUNNER_TEMP/approved.json"
+      - name: Check signed version against approved copy and live Android response
+        run: node mobile/scripts/check-play-notice.mjs "$SIGNED_CODE" "$RUNNER_TEMP/approved.json"
+      - name: Hold manual upload on failure
+        if: failure()
+        run: |
+          echo '### HOLD — do not upload to Play' >> "$GITHUB_STEP_SUMMARY"
+          echo "Verify public/android-update.json for signed code $SIGNED_CODE on main and production. Retry verify-play-notice only." >> "$GITHUB_STEP_SUMMARY"

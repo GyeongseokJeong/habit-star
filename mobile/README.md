@@ -13,7 +13,7 @@
 ## GitHub CI / APK 다운로드
 - 같은 저장소의 소유자 PR에서는 관련 경로가 변경되면 Android 빌드가 자동 실행됩니다. 저장소 변수 `BYEOLHARU_QA_SIGNING_ENABLED=true` 설정 및 빌드 성공 후 main의 [QA 서명](https://github.com/GyeongseokJeong/habit-star/actions/workflows/android-qa.yml)이 별도 환경에서 설치용 `byeolharu-qa.apk`를 제공합니다. 첫 사용 전 [QA 전용 키 등록](../docs/play-store/SIGNING.md)이 필요합니다.
 - main 버전은 [Android · build and QA](https://github.com/GyeongseokJeong/habit-star/actions/workflows/android-poc.yml)에서 수동으로 빌드합니다. QA 또는 Debug 산출물은 7일간 제공합니다. Debug 파일은 같은 저장소 PR에서만 업로드합니다.
-- [Play 업로드용 AAB](https://github.com/GyeongseokJeong/habit-star/actions/workflows/android-play.yml)은 소유자가 main에서 직접 요청하고 승인합니다. 승인된 작업에서만 기존 운영 키를 사용합니다. 서명된 AAB를 받아 소유자가 Play Console에 직접 업로드하고 출시합니다. Google 계정 연동은 필요하지 않습니다.
+- [Play 업로드용 AAB](https://github.com/GyeongseokJeong/habit-star/actions/workflows/android-play.yml)은 소유자가 main에서 직접 요청하고 승인합니다. 승인된 작업에서만 기존 운영 키를 사용합니다. [서명본과 운영 공지 대조](../docs/PLAY_LAUNCH.md)가 통과한 뒤 소유자가 Play Console에 직접 업로드합니다. Google 계정 연동은 필요하지 않습니다.
 - APK/AAB 실제 manifest debuggable 값, 원본 staging과 패키징 자산 바이트 일치, 위젯 cold runtime 및 application Release 활성화 metadata를 검증합니다. APK SHA256SUMS 및 같은 실행의 build-info를 확인하고 [STEP 4D 실기기 인수표](../docs/WIDGET_STABILIZATION_STEP4D.md)를 사용하세요.
 - 앱 설정 화면 하단에 Android 버전과 빌드 SHA 표시. PR의 SHA는 검증용 임시 병합 커밋일 수 있음. Web 버전은 루트 package.json에서 독립 관리합니다.
 
