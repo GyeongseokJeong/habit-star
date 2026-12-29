@@ -21,7 +21,7 @@ async function recordPractice(page, memo) {
   await detail.getByRole("textbox",{name:"메모 (선택)"}).fill(memo);
   const practice = detail.getByRole("button", {name:"실천 완료", exact:true});
   if (await practice.getAttribute("aria-pressed") !== "true") await practice.click();
-  await detail.getByRole("button",{name:/^(메모 저장|기록 저장)$/}).click();
+  await detail.getByRole("button",{name:/^(수정 완료|실천 완료하기)$/}).click();
   await detail.waitFor({state:"detached",timeout:8000});
   await page.locator("#weekly-reflection-back").click();
 }

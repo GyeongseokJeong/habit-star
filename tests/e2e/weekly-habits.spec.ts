@@ -428,7 +428,7 @@ test("V5.2-A.1 limit memo preserves unknown until an explicit choice and survive
   const sheet = await openRecord(page);
   await expect(sheet.locator(".record-options [aria-pressed=true]")).toHaveCount(0);
   await sheet.getByRole("textbox").fill("약속이 있어요");
-  await expect(sheet.locator(".record-hint")).toContainText("미확인 유지");
+  await expect(sheet.locator(".record-save-note")).toContainText("미확인 유지");
   await sheet.getByRole("button", { name: "메모 저장" }).click();
   await expect(sheet).toHaveCount(0);
   await expect(page.locator(".home-notice-message")).toContainText("메모만 저장했어요 · 미확인 유지");

@@ -154,3 +154,37 @@ html:not([data-byeolharu-theme="dark"]) .light .record-sheet .record-options[dat
  .record-sheet .hd-drag{display:none}
  .record-sheet .record-save{padding-block:6px max(6px,env(safe-area-inset-bottom))}
 }
+
+/* Record C+ V1.1. The day marker and keyboard focus stay independent of completion. */
+.record-sheet .record-save-note{margin:0 0 9px;color:var(--body);font-size:.875rem;line-height:1.45;text-align:center;word-break:keep-all}
+.record-sheet .record-hint[hidden]{display:none}
+.hd .rv-days button[aria-pressed=true][data-done=true][data-limit=false]:not(:focus-visible){outline-color:currentColor}
+.hd .hd-metric strong{display:inline-block}
+.hd-sparkles{display:none}
+@media (prefers-reduced-motion:no-preference){
+ .record-sheet .record-save button:enabled:active{transform:scale(.974)}
+ .hd-swipe[data-record-effect=complete] .hd-metric strong{animation:hd-count-pop 400ms ease-in-out}
+ .hd-swipe[data-record-effect=increment] .hd-metric strong{animation:hd-count-tick 280ms ease-out}
+ .hd .hd-swipe[data-record-effect=complete] .rv-days [aria-pressed=true]{
+   z-index:1;animation:hd-day-glow 710ms 100ms cubic-bezier(.28,.06,.3,1)
+ }
+ .hd-sparkles{display:block;position:absolute;inset:0;pointer-events:none;filter:drop-shadow(0 0 3px #ecae5b) drop-shadow(0 0 5px #fdb45088)}
+ .hd-sparkles i{position:absolute;left:50%;top:50%;width:20px;height:25px;opacity:0;background:#fff1be;clip-path:polygon(50% 0,61% 38%,100% 50%,61% 62%,50% 100%,39% 62%,0 50%,39% 38%);--dx:-24px;--dy:-36px;animation:hd-spark 630ms 192ms ease-in-out}
+ .hd-sparkles i:nth-child(2){--dx:26px;--dy:-24px;width:15px;height:19px;background:#ffda8e;animation-duration:580ms;animation-delay:245ms}
+ .hd-sparkles i:nth-child(3){--dx:-26px;--dy:9px;width:13px;height:16px;animation-duration:530ms;animation-delay:345ms}
+}
+@keyframes hd-count-pop{
+  20%{transform:scale(.91)}
+  53%{transform:translateY(-1px) scale(1.15)}
+}
+@keyframes hd-count-tick{45%{transform:scale(1.09)}}
+@keyframes hd-day-glow{
+  35%{transform:scale(1.05);box-shadow:inset 0 0 12px #ffbb6359,0 0 16px 2px #ffbd6155}
+  65%{transform:scale(1.015);box-shadow:inset 0 0 9px #ffbb6326,0 0 10px #ffbf462c}
+}
+@keyframes hd-spark{
+  0%{opacity:0;transform:translate(-50%,-50%) translate(calc(.35 * var(--dx)),calc(.35 * var(--dy))) scale(.36)}
+  33%{opacity:1;transform:translate(-50%,-50%) translate(calc(.75 * var(--dx)),calc(.68 * var(--dy))) scale(1.08)}
+  58%{opacity:.91}
+  100%{opacity:0;transform:translate(-50%,-50%) translate(var(--dx),var(--dy)) scale(.5)}
+}

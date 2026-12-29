@@ -105,7 +105,7 @@ for (const compact of [false, true]) {
     await page.getByRole("button",{name:"오늘 기록 수정"}).click();
     await expect(page.locator(".wh-stars")).toHaveCount(0);
     await page.getByRole("dialog").getByRole("textbox").fill("걷기");
-    await page.getByRole("button", { name: "메모 저장",exact:true }).click();
+    await page.getByRole("button", { name: "수정 완료",exact:true }).click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await page.getByLabel("뒤로 가기").click();
     await section.locator(".wh-today-toggle").click();
@@ -186,7 +186,7 @@ test("a failed recheck keeps the prior rating and memo for the next save", async
   await expect(page.getByRole("dialog").getByRole("button", { name: /[1-5]점/ })).toHaveCount(0);
   const memo = "메모만 수정";
   await page.getByRole("dialog").getByRole("textbox").fill(memo);
-  await page.getByRole("button", {name:"메모 저장",exact:true}).click();
+  await page.getByRole("button", {name:"수정 완료",exact:true}).click();
   await backHome(page);
   await expect(card.locator(".card-content p")).toHaveText(memo);
   await expect.poll(savedRating).toBe(5);

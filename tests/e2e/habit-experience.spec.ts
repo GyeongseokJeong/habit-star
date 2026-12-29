@@ -175,7 +175,7 @@ test("settings and reflection preserve each other's fields offline", async ({
   await expect(
     detail.getByRole("textbox", { name: "메모 (선택)" }),
   ).toHaveValue("오늘의 뿌듯함");
-  await page.getByRole("button", {name:"메모 저장",exact:true}).click();
+  await page.getByRole("button", {name:"수정 완료",exact:true}).click();
   await backHome(page);
   await expect(card.locator(".daily-check")).toHaveAttribute("aria-pressed","true");
   await card.getByRole("button", { name: /^분리 기록, .*기록 상세 열기$/ }).click();
@@ -204,7 +204,7 @@ test("settings and reflection preserve each other's fields offline", async ({
     .getByRole("textbox", { name: "메모 (선택)" })
     .fill("오늘의 뿌듯함 수정");
   await expect(detail.getByRole("button", { name: /상세 [1-5]점/ })).toHaveCount(0);
-  await page.getByRole("button", {name:"메모 저장",exact:true}).click();
+  await page.getByRole("button", {name:"수정 완료",exact:true}).click();
   await backHome(page);
   await expect(updated.locator(".home-rating")).toHaveCount(0);
   await expect(updated.locator(".daily-check")).toHaveAttribute("aria-pressed","true");
@@ -292,7 +292,7 @@ test("rapid memo keywords update immediately, keep the card steady, and persist 
   await expect(detail.getByRole("textbox")).toHaveValue("");
   await expect(detail.locator(".record-chips [aria-pressed=true]")).toHaveCount(4);
   await detail.getByRole("button",{name:"실천 완료",exact:true}).click();
-  await detail.getByRole("button",{name:"기록 저장",exact:true}).click();
+  await detail.getByRole("button",{name:"실천 완료하기",exact:true}).click();
   await backHome(page);
   await expect(completion).not.toHaveText(initialCompletion);
   // Completed cards now leave the pending grid and move into a collapsed group.
@@ -430,7 +430,7 @@ test("guest storage failure on home clears only after a successful detail retry"
   const record = await openRecord(page);
   const input = record.getByRole("textbox");
   await input.fill("다시 저장한 메모");
-  const save = record.getByRole("button",{name:"메모 저장",exact:true});
+  const save = record.getByRole("button",{name:"수정 완료",exact:true});
   await save.click();
   await expect(record.locator('.record-save [role="alert"]')).toContainText("저장하지 못했어요");
   await expect(input).toHaveValue("다시 저장한 메모");

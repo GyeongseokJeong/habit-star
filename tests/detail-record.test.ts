@@ -1,6 +1,10 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
+import { dailyRecordDefaults } from "@/lib/habits/record-defaults";
 import {
   dayText,
+  openingSelection,
+  recordFeedback,
+  recordSaveCopy,
   joinMemo,
   memoBudget,
   recordAction,
@@ -85,4 +89,107 @@ it("reserves chip separators in the 500 character payload and preserves legacy t
     expect(joinMemo(value.body, value.tags)).toBe(input);
   }
   expect(splitMemo(joinMemo(body, tags), words)).toEqual({ body, tags });
+});
+
+it("suggests completion only for an untouched binary practice today", () => {
+  const initial = { today: true, only: false, previous: false, memo: "" };
+  const goal = { mode: "goal", once: true, n: 3 } as const;
+  expect(openingSelection(0, initial)).toBe(1);
+  expect(openingSelection(0, { ...initial, rule: goal })).toBe(1);
+  for (const change of [
+    { today: false },
+    { previous: true },
+    { memo: "쉬기" },
+    { only: true, rule: goal },
+    { rule },
+    { rule: { ...goal, once: false } },
+  ]) {
+    expect(openingSelection(0, { ...initial, ...change })).toBe(0);
+  }
+  expect(openingSelection(null, { ...initial, rule })).toBeNull();
+  expect(
+    openingSelection(2, { ...initial, rule: { ...goal, once: false } }),
+  ).toBe(2);
+  expect(recordAction(0, true, false)).toBe("기록 수정");
+  expect(recordAction(0, false, false)).toBe("기록하기");
+});
+
+it("keeps the outcome next to the submit action for both text and chips", () => {
+  const note = {
+    title: "물 마시기",
+    original: 0,
+    value: 1,
+    hasMemo: true,
+    memoChanged: true,
+    only: false,
+  };
+  expect(recordSaveCopy(note)).toEqual({
+    label: "실천 완료하기",
+    note: "실천 완료와 메모가 함께 저장돼요.",
+  });
+  expect(recordSaveCopy({ ...note, value: 0 })).toEqual({
+    label: "메모 저장",
+    note: "실천 상태는 그대로 두고 메모만 저장해요.",
+  });
+  expect(recordSaveCopy({ ...note, original: 1 }).label).toBe("수정 완료");
+  expect(recordSaveCopy({ ...note, original: 1, value: 0 }).label).toBe(
+    "실천 취소",
+  );
+  expect(
+    recordSaveCopy({ ...note, original: null, value: null, rule }).note,
+  ).toContain("미확인 유지");
+  expect(
+    recordSaveCopy({
+      ...note,
+      original: null,
+      value: 0,
+      rule,
+      title: "음주 줄이기",
+    }).note,
+  ).toContain("음주 없음");
+});
+
+it("only rewards increases and distinguishes the weekly threshold from a repetition", () => {
+  const multi = { mode: "goal", once: false, n: 5 } as const;
+  expect(recordFeedback(0, 0, 2)).toBeUndefined();
+  expect(recordFeedback(0, 1, 0, rule)).toBeUndefined();
+  expect(recordFeedback(0, 1, 0)).toEqual({ kind: "complete", from: 0, to: 1 });
+  expect(recordFeedback(0, 1, 0, { ...multi, once: true })?.kind).toBe(
+    "complete",
+  );
+  expect(recordFeedback(1, 2, 3, multi)).toEqual({
+    kind: "increment",
+    from: 3,
+    to: 4,
+  });
+  expect(recordFeedback(1, 3, 3, multi)).toEqual({
+    kind: "complete",
+    from: 3,
+    to: 5,
+  });
+  expect(recordFeedback(3, 1, 5, multi)).toEqual({
+    kind: "decrease",
+    from: 5,
+    to: 3,
+  });
+});
+
+it("remembers a declined suggestion only for this scope and record day", () => {
+  const cache = new Map<string, string>();
+  vi.stubGlobal("localStorage", {
+    getItem: (key: string) => cache.get(key),
+    setItem: (key: string, value: string) => cache.set(key, value),
+  });
+  try {
+    const day = "2026-12-21";
+    dailyRecordDefaults("guest", day).remember("water");
+    expect(dailyRecordDefaults("guest", day).declined("water")).toBe(true);
+    expect(dailyRecordDefaults("other", day).declined("water")).toBe(false);
+    expect(dailyRecordDefaults("guest", "2026-12-22").declined("water")).toBe(
+      false,
+    );
+    expect(dailyRecordDefaults("guest", day).declined("walk")).toBe(false);
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

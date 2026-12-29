@@ -86,9 +86,10 @@ test("shared confirmation protects unsaved drafts, habit deletion and Android re
   assert.match(ui, /hasUnsavedHabitSettings\(initialDraft\.current, draft\)/);
   // The shared sheet distinguishes an unknown limit from an explicit zero.
   assert.match(sheet, /changed\s*=\s*value !== original \|\| memoChanged/);
-  assert.match(sheet, /if \(changed\) setDiscardPrompt\(true\)/);
+  // The preselected first completion enables Save, but isn't a user edit.
+  assert.match(sheet, /if \(changed && \(memoChanged \|\| value !== opening\)\) setDiscardPrompt\(true\)/);
   assert.match(sheet, /className="modal-top"[\s\S]*?onClick=\{cancel\}\s+aria-label="닫기"/);
-  assert.match(sheet, /<UnsavedChangesPrompt\s+onContinue=\{\(\) => setDiscardPrompt\(false\)\}\s+onDiscard=\{close\}/);
+  assert.match(sheet, /<UnsavedChangesPrompt\s+onContinue=\{\(\) => setDiscardPrompt\(false\)\}\s+onDiscard=\{\(\) => close\(\)\}/);
   assert.doesNotMatch(sheet, /window\.confirm\(/);
   assert.match(confirm, /function UnsavedChangesPrompt[\s\S]*?<ConfirmDialog[\s\S]*?onCancel=\{onContinue\}[\s\S]*?onConfirm=\{onDiscard\}/);
   assert.match(ui, /title="이 습관을 삭제할까요\?"/);

@@ -141,7 +141,7 @@ for (const [daily, weekly] of [
       await page.getByText("오늘 기록하기").click();
       const sheet = page.getByRole("dialog", { name: "오늘 기록하기" });
       await sheet.getByRole("button",{name:"실천 완료",exact:true}).click();
-      await sheet.getByRole("button", { name: "저장" }).click();
+      await sheet.getByRole("button", { name: "실천 완료하기", exact:true }).click();
       await expect(sheet).toHaveCount(0);
       await fits();
       await page.getByLabel("뒤로 가기").click();

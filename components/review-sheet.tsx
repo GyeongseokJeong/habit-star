@@ -8,7 +8,11 @@ import {
   joinMemo,
   memoBudget,
   selection,
+  openingSelection,
   recordAction,
+  recordFeedback,
+  recordSaveCopy,
+  type RecordFeedback,
 } from "@/lib/habits/detail-record";
 import { MEMO_MAX_LENGTH } from "@/lib/habits/memo-keywords";
 import type { DetailWeek } from "@/lib/habits/detail-week";
@@ -58,6 +62,8 @@ export type EditContext = {
   save: (cmd: WeeklyCommand) => Promise<void>;
   correct: (base: Entity, patch: DailyRecordPatch) => Promise<string | void>;
   notify: (message: string) => void;
+  declined: (id: string) => boolean;
+  haptic?: () => Promise<void>;
 };
 export function ReviewSheet({
   context,
@@ -74,7 +80,7 @@ export function ReviewSheet({
   week?: Week;
   daily?: Habit;
   summary: DetailWeek;
-  close: () => void;
+  close: (feedback?: RecordFeedback) => void;
 }) {
   const { state, today, member } = context;
   const [initial] = useState(() => {
@@ -96,7 +102,18 @@ export function ReviewSheet({
     limit,
     !!initial.row?.explicitZero || week?.status === "confirmed",
   );
-  const [value, choose] = useState(original);
+  const [opening] = useState(() =>
+    openingSelection(original, {
+      today: day === today,
+      memo: initial.memo,
+      rule: week?.rule,
+      previous: initial.row
+        ? initial.row.changes.length > 0
+        : context.declined(item.id),
+      only,
+    }),
+  );
+  const [value, choose] = useState(opening);
   const count = value ?? 0;
   const explicitZero = original === null && value === 0;
   const [{ body, tags }, setMemo] = useState(() =>
@@ -113,12 +130,14 @@ export function ReviewSheet({
   const dialog = useRef<HTMLDialogElement>(null);
   const area = useRef<HTMLTextAreaElement>(null);
   const lock = useRef(false);
+  const mounted = useRef(false);
   const drag = useRef<number | null>(null);
   const id = useId();
   const memoChanged = memo !== initial.memo;
   const changed = value !== original || memoChanged;
   const atLimit = memo.length >= MEMO_MAX_LENGTH;
   useLayoutEffect(() => {
+    mounted.current = true;
     const el = dialog.current!;
     const opener = document.activeElement;
     const viewport = window.visualViewport;
@@ -136,14 +155,18 @@ export function ReviewSheet({
     viewport?.addEventListener("resize", fit);
     viewport?.addEventListener("scroll", fit);
     return () => {
+      mounted.current = false;
       viewport?.removeEventListener("resize", fit);
       viewport?.removeEventListener("scroll", fit);
       el.close();
       // During discard the portalled confirmation still makes the page inert
       // until React removes both dialogs in this commit.
       queueMicrotask(() => {
-        if (opener instanceof HTMLElement && opener.isConnected &&
-            document.activeElement === document.body)
+        if (
+          opener instanceof HTMLElement &&
+          opener.isConnected &&
+          document.activeElement === document.body
+        )
           opener.focus({ preventScroll: true });
       });
     };
@@ -171,7 +194,7 @@ export function ReviewSheet({
   }
   function cancel() {
     if (lock.current || discardPrompt) return;
-    if (changed) setDiscardPrompt(true);
+    if (changed && (memoChanged || value !== opening)) setDiscardPrompt(true);
     else close();
   }
   const rating = count ? initial.rating : 0;
@@ -233,6 +256,13 @@ export function ReviewSheet({
       const message = command
         ? await context.save(command)
         : await context.correct(initial.base, patch);
+      if (!mounted.current) return;
+      const feedback = recordFeedback(
+        initial.count,
+        count,
+        week?.count ?? summary.count ?? 0,
+        week?.rule,
+      );
       const saved =
         value === original
           ? (memo ? "메모만 저장했어요" : "메모를 지웠어요") +
@@ -240,8 +270,10 @@ export function ReviewSheet({
             dayText(original ?? "unknown", item.title, week?.rule) +
             " 유지"
           : (day === today ? "오늘" : +day.slice(-2) + "일") +
-            " 기록을 저장했어요";
-      close();
+            (feedback?.kind === "decrease" && !count
+              ? "의 실천을 취소했어요"
+              : " 기록을 저장했어요");
+      close(feedback);
       context.notify(message || saved);
     } catch {
       fail(
@@ -270,16 +302,17 @@ export function ReviewSheet({
     partial: week?.partial,
     current: summary.start === weekStart(today),
   });
-  const saveLabel =
-    value === original && (memoChanged || only)
-      ? !memo && memoChanged
-        ? "메모 삭제"
-        : "메모 저장"
-      : !limit && initial.count && !count
-        ? "실천 취소"
-        : initial.count || (limit && original === 0)
-          ? "수정 완료"
-          : "기록 저장";
+  const { label: saveLabel, note } = recordSaveCopy({
+    original,
+    value,
+    rule: week?.rule,
+    memoChanged,
+    hasMemo: !!memo,
+    only,
+    title: item.title,
+  });
+  const showNote = changed && valid && !error && !!note;
+  const showHint = !showNote || (value !== original && !!week);
   const labels = limit
     ? [activity + " 없음", activity + "함"]
     : ["미완료", "실천 완료"];
@@ -323,7 +356,7 @@ export function ReviewSheet({
       {discardPrompt && (
         <UnsavedChangesPrompt
           onContinue={() => setDiscardPrompt(false)}
-          onDiscard={close}
+          onDiscard={() => close()}
         />
       )}
       <div className="record-body">
@@ -410,6 +443,7 @@ export function ReviewSheet({
           </fieldset>
         )}
         <p
+          hidden={!showHint}
           className="record-hint"
           role="status"
           data-over={limit && revised > summary.target && value !== original}
@@ -488,7 +522,16 @@ export function ReviewSheet({
             {error || "기록이 변경되었어요. 닫고 다시 확인해 주세요."}
           </p>
         )}
-        <button disabled={saving || !valid || !changed} onClick={submit}>
+        {showNote && (
+          <p className="record-save-note" id={id + "-save-note"} role="status">
+            {note}
+          </p>
+        )}
+        <button
+          aria-describedby={showNote ? id + "-save-note" : undefined}
+          disabled={saving || !valid || !changed}
+          onClick={submit}
+        >
           {saving ? "저장 중…" : saveLabel}
         </button>
       </div>
