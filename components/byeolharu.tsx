@@ -1689,7 +1689,6 @@ export default function Byeolharu({ plusPreview, nativeEffects, nativePlus, nati
   };
   const onHome = startup.kind === "ready" && activeTab !== "matrix" &&
     !reflectionOpen;
-  const showHomeFooter = onHome && !compactView;
   const homeScroll = useHomeScroll(onHome);
   const toWeek = () => {
     tabChosenManually.current=true;
@@ -1836,6 +1835,9 @@ export default function Byeolharu({ plusPreview, nativeEffects, nativePlus, nati
   };
   const timeline = timelineNav?.scope === scope && activeTab === "matrix" && routineReady ? timelineNav : null;
   const timelineOpen = timeline?.habitId != null;
+  // The calendar shares the home scene. Keep a just-added habit notice above
+  // it even when the user opens the calendar before the notice times out.
+  const feedbackAboveFooter = !compactView && !reflectionOpen && !timelineOpen && !recap && !vault;
   const openTimeline = (habitId: string | null = null) => {
     setTimelineNav({
       scope, originMonth: recap??dateKey(month).slice(0, 7),
@@ -2552,7 +2554,7 @@ export default function Byeolharu({ plusPreview, nativeEffects, nativePlus, nati
             </div>
           </section>
         </div>
-        {showHomeFooter && feedback}
+        {feedbackAboveFooter && feedback}
         <StarlitClosingFooter kind="home" completed={summary.completed > 0} hidden={compactView} />
         </>
         )}
@@ -2757,7 +2759,7 @@ export default function Byeolharu({ plusPreview, nativeEffects, nativePlus, nati
             }}/>
         </Modal>
       )}
-      {!showHomeFooter && feedback}
+      {!feedbackAboveFooter && feedback}
       {validRise && canReveal && celebration?.open && (
         <StageCelebration collection={collection} stage={committedStage} onClose={() => setCelebration(null)} />
       )}

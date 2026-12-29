@@ -367,6 +367,14 @@ async function assertFreePackage(browser, origin) {
       await editor.getByRole("button", { name: "새 습관 추가하기" }).click();
       await editor.waitFor({ state: "detached" });
     }
+    await page.locator("#home-review").click();
+    await page.locator('#tab-matrix[aria-selected="true"]').waitFor();
+    const notice = page.locator(".main-container > .toast");
+    await notice.waitFor();
+    const scene = page.locator("footer.closing-footer");
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    const box = await notice.boundingBox();
+    assert.ok(box.y + box.height < (await scene.boundingBox()).y, "Add notice overlaps the calendar footer");
     await page.reload();
     await page.getByRole("tab", { name: "전체", exact: true }).click();
     await page.getByText("무료 습관 6", { exact: true }).first().waitFor();
