@@ -268,7 +268,7 @@ test("editing, star cancellation, plain completion, deferred reminders, theme an
   const record = await openRecord(page);
   await record.getByRole("textbox").fill("회귀 확인 메모");
   await record.getByRole("button", { name: "실천 완료", exact: true }).click();
-  await record.getByRole("button", { name: "기록 저장", exact: true }).click();
+  await record.getByRole("button", { name: "실천 완료하기", exact: true }).click();
   await backHome(page);
   await page
     .getByRole("button", { name: "다크 모드로 전환", exact: true })

@@ -1,3 +1,4 @@
+import type { RecordFeedback } from "@/lib/habits/detail-record";
 import { HabitDetail } from "./habit-detail";
 import { TIME_GROUP_LABELS } from "@/lib/habits/time-tab";
 import { useState, useEffect, useMemo, useRef, type ReactNode } from "react";
@@ -658,6 +659,7 @@ function Inspection({
   const { id, weekly } = item;
   const current = weekStart(today);
   const [day, select] = useState(startDay);
+  const [feedback, setFeedback] = useState<RecordFeedback>();
   const start = weekStart(day);
   const week = weekly ? book.week(id, start, today) : undefined;
   const status = week && reviewStatus(book, week, today);
@@ -699,7 +701,12 @@ function Inspection({
             : schedule && formatReflectionSchedule(schedule)
         }
         day={day}
-        select={select}
+        select={(next) => {
+          setFeedback(undefined);
+          select(next);
+        }}
+        feedback={feedback}
+        haptic={context.haptic}
         pinned={pinned}
         pin={() => pin(id)}
         settings={canConfigure && settings ? () => settings(item) : undefined}
@@ -707,7 +714,10 @@ function Inspection({
         memo={row?.memo || daily?.memo}
         active={active}
         allowed={allowed}
-        edit={() => edit(true)}
+        edit={() => {
+          setFeedback(undefined);
+          edit(true);
+        }}
       />
       {week?.partial && week.phase === "open" && (
         <p>
@@ -741,7 +751,10 @@ function Inspection({
           )}
           week={week}
           daily={daily}
-          close={() => edit(false)}
+          close={(result) => {
+            setFeedback(result);
+            edit(false);
+          }}
         />
       )}
     </>

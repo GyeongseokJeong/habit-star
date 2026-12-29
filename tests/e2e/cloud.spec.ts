@@ -187,7 +187,7 @@ test("email confirmation, two-device offline sync, conflict resolution, import a
       .getByRole("heading", { name: "이전할 로컬 기록", exact: true })
       .click();
     await (await openRecord(page)).getByRole("textbox").fill("기기 A에서 쓴 메모");
-    await page.getByRole("button", { name: "메모 저장", exact: true }).click();
+    await page.getByRole("button", { name: "수정 완료", exact: true }).click();
     await backHome(page);
     await page.getByRole("button", { name: "계정 및 데이터 관리" }).click();
     await openRecords(page);
@@ -218,7 +218,7 @@ test("email confirmation, two-device offline sync, conflict resolution, import a
     const editMemo = async (device: typeof page, memo: string) => {
       await device.getByRole("heading", { name: "이전할 로컬 기록", exact: true }).click();
       await (await openRecord(device)).getByRole("textbox").fill(memo);
-      await device.getByRole("button", { name: "메모 저장", exact: true }).click();
+      await device.getByRole("button", { name: "수정 완료", exact: true }).click();
       await backHome(device);
       await expect(device.locator(".habit-card").filter({ hasText: "이전할 로컬 기록" })).toContainText(memo);
     };

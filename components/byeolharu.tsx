@@ -4,6 +4,7 @@ import { weeklyAlarms, WEEKLY_CLOSE } from "@/lib/habits/weekly-reminders";
 import { WeeklyBook, canConfirm, type WeeklyCommand } from "@/lib/habits/weekly";
 import { validRule, weekStart, type Rule } from "@/lib/habits/weekly-policy";
 import { same } from "@/lib/habits/domain";
+import { dailyRecordDefaults } from "@/lib/habits/record-defaults";
 import { addCalendarDays as shift } from "@/lib/habits/record-day";
 import { CompletedGroup } from "./completed-group";
 import { PracticeEffect, basicEffect, type EffectStore } from "./practice-effect";
@@ -1123,11 +1124,12 @@ function MonthlyMatrix({
 // Android resolves this at bundle time. Web keeps its existing feature set.
 const useAppPlus = process.env.NEXT_PUBLIC_ANDROID_STORE !== "off" ? usePlus : () => undefined;
 
-export default function Byeolharu({ plusPreview, nativeEffects, nativePlus, nativeUpdates, nativeReminders, nativeShare, nativeSave, nativeBackupExport, nativeAuthReturn, nativeReminderNavigation, nativeHabitNavigation }: {
+export default function Byeolharu({ nativeRecordHaptic, plusPreview, nativeEffects, nativePlus, nativeUpdates, nativeReminders, nativeShare, nativeSave, nativeBackupExport, nativeAuthReturn, nativeReminderNavigation, nativeHabitNavigation }: {
   plusPreview?: PlanPreview;
   nativeEffects?: EffectStore;
   nativePlus?: PlusBridge;
   nativeUpdates?: NativeUpdateControls;
+  nativeRecordHaptic?: () => Promise<void>;
   nativeReminders?: NativeReminderControls;
   nativeShare?: (png: Blob, filename: string) => Promise<void>;
   nativeSave?: NativeStarlightSave;
@@ -1290,6 +1292,7 @@ export default function Byeolharu({ plusPreview, nativeEffects, nativePlus, nati
     }
   };
   const { show: showToast, feedback, dismissUndo } = useHomeNotice(scope + ":" + app.snapshot?.day, !!celebration?.open);
+  const recordDefaults = useMemo(() => dailyRecordDefaults(scope, app.snapshot?.day ?? ""), [scope, app.snapshot?.day]);
   // Restore a rating on a same-day recheck without counting an unchecked record.
   const uncheckedRatings = useMemo(() => new Map<string, number>(), [scope, app.snapshot?.day]);
 
@@ -1461,6 +1464,7 @@ export default function Byeolharu({ plusPreview, nativeEffects, nativePlus, nati
         // A failed or superseded write must leave the rating available for retry.
         if (completed && completionOverridesRef.current.get(id) === override) uncheckedRatings.delete(id);
         if (completionOverridesRef.current.get(id) === override) {
+          if (!completed) recordDefaults.remember(id);
           const first = firstCompletion && markFirstPractice(scope);
           showToast(first ? FIRST_PRACTICE_MESSAGE : habit.title + (completed ? " 완료" : " 실천 취소"), async () => {
             if (completionOverridesRef.current.has(id)) throw Error("stale_record");
@@ -1473,7 +1477,7 @@ export default function Byeolharu({ plusPreview, nativeEffects, nativePlus, nati
             }));
             stopCheck(button);
             if (pending.completed) uncheckedRatings.delete(id);
-            else uncheckedRatings.set(id, rating);
+            else { uncheckedRatings.set(id, rating); recordDefaults.remember(id); }
             setCelebration(null);
           }, id);
         }
@@ -1671,8 +1675,10 @@ export default function Byeolharu({ plusPreview, nativeEffects, nativePlus, nati
       canCelebrateFirstPractice(snapshot, !!app.user, habit, true);
     // The repository checks record version, owner and 05:00 boundary before writing.
     await app.correctDaily(base, patch);
-    if (!habit || habit.completed === patch.completed || scope !== activeScope.current ||
+    if (!habit || scope !== activeScope.current ||
         recordDayKey(new Date(), recordTimezone) !== today) return;
+    if (!patch.completed) recordDefaults.remember(base.id);
+    if (habit.completed === patch.completed) return;
     uncheckedRatings.delete(base.id);
     if (!patch.completed) setCelebration(null);
     if (stage) showStageCelebration(stage, scope, today, collection.id);
@@ -2357,7 +2363,7 @@ export default function Byeolharu({ plusPreview, nativeEffects, nativePlus, nati
         ) : reflectionOpen && app.snapshot && today ? (
           <HabitReview comparison={reviewOrigin==="overview"||reviewOrigin==="notice"} key={JSON.stringify([scope,today,inspection?.id,inspection?.day,inspection?.weekly])} nav={reviewNav("습관")} book={book} history={allHistory}
             habits={visibleHabits} initial={inspection} pins={pins} pin={pin}
-            context={{state:app.snapshot.state,member:!!app.user,today,points:collectionGrowth.pointsByCollection,save:saveWeeklyRecord,correct:correctFromDetail,notify:showToast}}
+            context={{state:app.snapshot.state,member:!!app.user,today,points:collectionGrowth.pointsByCollection,save:saveWeeklyRecord,correct:correctFromDetail,notify:showToast,declined:recordDefaults.declined,haptic:nativeRecordHaptic}}
             confirm={()=>{welcome.mark();openWeekly({type:"confirm"})}}
             calendar={(item,date)=>{
               selectReview("달력");

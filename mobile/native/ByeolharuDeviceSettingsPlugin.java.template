@@ -42,6 +42,20 @@ public class ByeolharuDeviceSettingsPlugin extends Plugin {
         if(plugin!=null&&hasWidgetActivity()&&plugin.hasListeners("localDayRefresh"))
             plugin.notifyListeners("localDayRefresh",new JSObject());
     }
+    // One foreground confirmation. Respect the device's touch feedback setting.
+    @PluginMethod public void recordHaptic(PluginCall call) {
+        android.app.Activity activity = getActivity();
+        if (activity == null) { call.resolve(); return; }
+        activity.runOnUiThread(() -> {
+            if (!activity.isFinishing() && !activity.isDestroyed() && activity.hasWindowFocus()) {
+                activity.getWindow().getDecorView().performHapticFeedback(
+                    android.os.Build.VERSION.SDK_INT >= 30
+                        ? android.view.HapticFeedbackConstants.CONFIRM
+                        : android.view.HapticFeedbackConstants.VIRTUAL_KEY);
+            }
+            call.resolve();
+        });
+    }
     @PluginMethod public void updateBackgroundBackup(PluginCall call) {
         Boolean pending=call.getBoolean("pending");
         if(pending==null){call.reject("Invalid backup hint");return;}

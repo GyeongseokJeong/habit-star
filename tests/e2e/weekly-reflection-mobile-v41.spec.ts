@@ -128,7 +128,7 @@ for (const width of [320, 390, 430]) {
       await expect(sheet).toBeVisible();
       await sheet.getByRole("button",{name:"실천 완료",exact:true}).click();
       await expect(sheet.locator(".rv-credit")).toContainText("0 → 1점");
-      await sheet.getByRole("button",{name:"저장"}).click();
+      await sheet.getByRole("button",{name:"실천 완료하기",exact:true}).click();
       await expect(sheet).toHaveCount(0);
       await page.getByLabel("뒤로 가기").click();
       await expect(row).toContainText("미완료"); await page.locator(".rv-graph button").nth(1).click(); await expect(row).toContainText("20%");

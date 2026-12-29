@@ -23,7 +23,7 @@ export async function completeFromDetail(page: Page, complete = true) {
     .click();
   await sheet
     .getByRole("button", {
-      name: complete ? "기록 저장" : "실천 취소",
+      name: complete ? "실천 완료하기" : "실천 취소",
       exact: true,
     })
     .click();

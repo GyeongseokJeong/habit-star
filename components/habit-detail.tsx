@@ -4,8 +4,9 @@ import {
   recordAction,
   splitMemo,
   recordWords,
+  type RecordFeedback,
 } from "@/lib/habits/detail-record";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   CalendarDays,
   ChevronLeft,
@@ -37,49 +38,61 @@ function weekName(start: string, current: string) {
 }
 
 function Starlight({
+  feedback,
+  haptic,
   summary: s,
   title,
 }: {
+  feedback?: RecordFeedback;
+  haptic?: () => Promise<void>;
   summary: DetailWeek;
   title: string;
 }) {
   const unknown = s.cells.filter((v) => v === "unknown").length;
-  const previous = useRef(s);
-  const sky = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const old = previous.current;
-    previous.current = s;
-    if (
-      old.start !== s.start ||
-      old.kind !== s.kind ||
-      old.status === s.status ||
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    )
-      return;
-    if (
-      ["달성", "모두 실천", "준수"].includes(s.status) &&
-      !["달성", "모두 실천", "준수", "초과 달성"].includes(old.status)
-    ) {
-      sky.current?.querySelector(".hd-stars")?.animate(
-        [
-          { opacity: 0.85 },
-          {
-            opacity: 1,
-            filter: "brightness(1.7) drop-shadow(0 0 5px var(--hd-gold))",
-          },
-          { opacity: 0.85 },
-        ],
-        { duration: 1400 },
-      );
+  const arc = useRef<SVGCircleElement>(null);
+  const played = useRef<RecordFeedback | undefined>(undefined);
+
+  // Only a successful, local sheet submission can trigger feedback. A fresh
+  // snapshot (sync, navigation or widget refresh) must never replay it.
+  useLayoutEffect(() => {
+    if (!feedback || played.current === feedback) return;
+    played.current = feedback;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (feedback.kind === "complete") {
+      try {
+        if (haptic) void haptic().catch(() => {});
+        else navigator.vibrate?.(12);
+      } catch {
+        /* Haptics are optional, and the record is already saved. */
+      }
     }
-  }, [s]);
+    if (!arc.current || !s.target || feedback.kind === "increment") return;
+    const decrease = feedback.kind === "decrease";
+    const frame = (count: number) => ({
+      strokeDasharray: Math.min(100, (100 * count) / s.target) + " 100",
+      opacity: count ? 1 : 0,
+    });
+    const motion = arc.current.animate?.(
+      [
+        frame(feedback.from),
+        { opacity: 1, offset: decrease ? 0.9 : 0.06 },
+        frame(feedback.to),
+      ],
+      {
+        duration: decrease ? 375 : 600,
+        delay: decrease ? 0 : 200,
+        fill: "backwards",
+        easing: "cubic-bezier(.33,0,.24,1)",
+      },
+    );
+    return () => motion?.cancel();
+  }, [feedback, haptic, s.target]);
 
   const ring = s.kind !== "limit" && s.count !== null && s.target > 0;
   const amount = s.count === null ? "—" : s.count;
   return (
     <div
       className="hd-sky"
-      ref={sky}
       data-limit={s.kind === "limit"}
       data-over={s.status === "초과"}
       aria-live="polite"
@@ -152,19 +165,19 @@ function Starlight({
             strokeWidth="6.5"
           >
             <circle cx="50" cy="50" r="44" stroke="var(--hd-track)" />
-            {!!s.count && (
-              <circle
-                cx="50"
-                cy="50"
-                r="44"
-                stroke="var(--hd-gold)"
-                pathLength="100"
-                strokeDasharray={
-                  Math.min(100, (s.count / s.target) * 100) + " 100"
-                }
-                strokeLinecap="round"
-              />
-            )}
+            <circle
+              ref={arc}
+              opacity={s.count ? 1 : 0}
+              cx="50"
+              cy="50"
+              r="44"
+              stroke="var(--hd-gold)"
+              pathLength="100"
+              strokeDasharray={
+                Math.min(100, ((s.count ?? 0) / s.target) * 100) + " 100"
+              }
+              strokeLinecap="round"
+            />
           </svg>
         )}
         <span>
@@ -346,6 +359,8 @@ function SavedMemo({ memo, words }: { memo: string; words: string[] }) {
 }
 
 type Props = {
+  feedback?: RecordFeedback;
+  haptic?: () => Promise<void>;
   source: DetailSource;
   day: string;
   select: (day: string) => void;
@@ -377,6 +392,8 @@ type Props = {
 );
 
 export function HabitDetail({
+  feedback,
+  haptic,
   readOnly,
   source,
   day,
@@ -403,6 +420,7 @@ export function HabitDetail({
     current = weekStart(today);
   const days = dates(start);
   const summary = describeWeek(source, start);
+  const result = feedback?.to === summary.count ? feedback : undefined;
   const first = useMemo(() => {
     let min = today;
     if (item.weekly) {
@@ -506,6 +524,7 @@ export function HabitDetail({
         </div>
         <div
           className="hd-swipe"
+          data-record-effect={result?.kind}
           onTouchStart={(e) => {
             const t = e.touches[0];
             touch.current =
@@ -525,7 +544,12 @@ export function HabitDetail({
             }
           }}
         >
-          <Starlight summary={summary} title={title} />
+          <Starlight
+            summary={summary}
+            title={title}
+            feedback={result}
+            haptic={haptic}
+          />
           <div className="rv-days">
             {days.map((d, i) => {
               const n = summary.cells[i];
@@ -560,6 +584,13 @@ export function HabitDetail({
                       aria-hidden="true"
                       size={11}
                     />
+                  )}
+                  {d === day && result?.kind === "complete" && (
+                    <span aria-hidden="true" className="hd-sparkles">
+                      <i />
+                      <i />
+                      <i />
+                    </span>
                   )}
                   {weekday(d)}
                   <b>{+d.slice(-2)}</b>

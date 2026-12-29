@@ -65,6 +65,7 @@ const debugWidgetProbe = isAndroid && process.env.NEXT_PUBLIC_ANDROID_RELEASE !=
 if (debugWidgetProbe) void seedWidgetRuntimeProbe(window.location.origin).catch(() => {});
 type WidgetPracticeRequest = { requestId: string; actionKey: string; deadline: number };
 type DeviceSettings = {
+  recordHaptic(): Promise<void>;
   addListener(event: "widgetPracticeRequest", listener: (request: WidgetPracticeRequest) => void): Promise<PluginListenerHandle>;
   addListener(event: "localDayRefresh", listener: () => void): Promise<PluginListenerHandle>;
   updateBackgroundBackup: (hint: {pending: boolean}) => Promise<void>;
@@ -91,6 +92,7 @@ const effectsBridge = process.env.NEXT_PUBLIC_EFFECTS_PLAY === "true" && isAndro
   ? registerPlugin<EffectsBridge>("ByeolharuEffects") : undefined;
 const useEffects = process.env.NEXT_PUBLIC_EFFECTS_PLAY === "true" && isAndroid ? usePlayEffects : () => undefined;
 const deviceSettings = isAndroid ? registerPlugin<DeviceSettings>("ByeolharuDeviceSettings") : null;
+const nativeRecordHaptic = deviceSettings ? () => deviceSettings.recordHaptic() : undefined;
 
 function GuestNativeApp() {
   const plusPreview = usePlanPreview();
@@ -813,7 +815,7 @@ function GuestNativeApp() {
         onInspectPending, onAuditPending, onRepairPending, onEnabledChange, onSnapshot,
         registerWidgetPractice: widgetDirectPractice ? registerWidgetPractice : undefined }
     : undefined;
-  return <Byeolharu nativeReminders={nativeReminders} nativeUpdates={nativeUpdates} nativePlus={nativePlus} nativeEffects={nativeEffects} plusPreview={plusPreview} nativeShare={isAndroid ? shareStarlightPngOnAndroid : undefined} nativeSave={isAndroid ? saveStarlightPngOnAndroid : undefined} nativeBackupExport={isAndroid ? exportGuestBackupOnAndroid : undefined} nativeAuthReturn={isAndroid ? nativeAuthReturn : undefined} nativeReminderNavigation={isAndroid ? wrapupNavigation : null} nativeHabitNavigation={isAndroid ? habitNavigation : null} />;
+  return <Byeolharu nativeReminders={nativeReminders} nativeRecordHaptic={nativeRecordHaptic} nativeUpdates={nativeUpdates} nativePlus={nativePlus} nativeEffects={nativeEffects} plusPreview={plusPreview} nativeShare={isAndroid ? shareStarlightPngOnAndroid : undefined} nativeSave={isAndroid ? saveStarlightPngOnAndroid : undefined} nativeBackupExport={isAndroid ? exportGuestBackupOnAndroid : undefined} nativeAuthReturn={isAndroid ? nativeAuthReturn : undefined} nativeReminderNavigation={isAndroid ? wrapupNavigation : null} nativeHabitNavigation={isAndroid ? habitNavigation : null} />;
 }
 
 const root = document.getElementById("byeolharu-root");

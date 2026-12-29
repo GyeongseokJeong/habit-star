@@ -22,6 +22,8 @@ test("V5.2-A.1 daily memo, practice and undo are independent", async ({ page }) 
   const metric = page.locator(".hd-metric");
   await expect(metric).toContainText("0 / 7일");
   const dialog = await openRecord(page);
+  await expect(dialog.getByRole("button", {name:"실천 완료하기",exact:true})).toBeEnabled();
+  await dialog.getByRole("button",{name:"미완료",exact:true}).click();
   await expect(dialog.locator(".record-save button")).toBeDisabled();
   const memo = dialog.getByRole("textbox");
   await memo.fill("내가 쓴 뿌듯함의 기록");
@@ -40,7 +42,7 @@ test("V5.2-A.1 daily memo, practice and undo are independent", async ({ page }) 
   await openRecord(page);
   await expect(memo).toHaveValue("내가 쓴 뿌듯함의 기록");
   await dialog.getByRole("button", { name: "실천 완료", exact:true }).click();
-  await dialog.getByRole("button", { name: "기록 저장", exact:true }).click();
+  await dialog.getByRole("button", { name: "실천 완료하기", exact:true }).click();
   await expect(metric).toContainText("1 / 7일");
   await openRecord(page);
   await expect(memo).toHaveValue("내가 쓴 뿌듯함의 기록");
@@ -109,6 +111,7 @@ test("V5.2-A.1 500-character memo includes separators, preserves text and leaves
   const input = sheet.getByRole("textbox");
   const chip = sheet.getByRole("button", { name: "뿌듯함" });
   await expect(sheet.locator(".record-chips [aria-expanded]")).toHaveCSS("display", "flex");
+  await sheet.getByRole("button",{name:"미완료",exact:true}).click();
   const body = "가".repeat(494);
   await input.fill(body + "나");
   await chip.click();
