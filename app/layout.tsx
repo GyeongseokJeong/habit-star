@@ -27,7 +27,7 @@ const themeBootstrapScript = `
 export const metadata: Metadata = {
   title: "별하루 — 작은 실천, 반짝이는 하루",
   description:
-    "완벽함보다 꾸준함을. 하루의 루틴을 관리하고 1~5개의 별로 실천의 질과 몰입을 기록하는 나만의 습관 트래커, 별하루.",
+    "완벽함보다 꾸준함을. 하루의 루틴을 관리하고 작은 실천을 기록하며 나만의 별자리를 키우는 습관 트래커, 별하루.",
   applicationName: "별하루",
   manifest: "/manifest.webmanifest",
   appleWebApp: { capable: true, statusBarStyle: "default", title: "별하루" },
