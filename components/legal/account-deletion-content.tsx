@@ -42,7 +42,7 @@ export function AccountDeletionContent({ embedded = false, onLogin }: { embedded
       </section>
       <section>
         <AccountSectionTitle as={embedded ? "h3" : "h2"}>삭제되는 정보</AccountSectionTitle>
-        <p>회원 인증 정보, 습관, 실천 기록, 별점, 메모 및 관련 동기화 데이터</p>
+        <p>회원 인증 정보, 습관, 실천 기록, 주간 목표·제한 기록, 별자리 성장 정보, 메모, 이전 버전의 별점 및 관련 동기화 데이터</p>
       </section>
       <section>
         <AccountSectionTitle as={embedded ? "h3" : "h2"}>삭제 전 확인해 주세요</AccountSectionTitle>
