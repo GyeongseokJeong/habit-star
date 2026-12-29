@@ -172,6 +172,16 @@ test("short home keeps the scene at the bottom before, during and after add feed
   expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(784);
   await page.getByRole("tab", { name: "저녁", exact: true }).click();
   await expect.poll(inset).toBe(16);
+  await page.setViewportSize({ width: 320, height: 690 });
+  await page.getByRole("button", { name: "가벼운 운동 실천하기" }).click();
+  await expect(page.locator(".normal-done-toggle")).toBeVisible();
+  const undo = page.getByRole("button", { name: "실행 취소" });
+  await expect(undo).toBeInViewport({ ratio: 1 });
+  const bar = (await page.locator(".home-undo").boundingBox())!;
+  expect(bar.y + bar.height).toBeLessThan((await tail.boundingBox())!.y);
+  await undo.click();
+  await expect(page.locator(".daily-check")).toHaveAttribute("aria-pressed", "false");
+  await expect.poll(inset).toBe(16);
 });
 
 test("wrapped notice stays above the scene and a long home scrolls to its end", async ({ page }) => {

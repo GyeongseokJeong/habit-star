@@ -1882,11 +1882,12 @@ html[data-byeolharu-theme="dark"] .byeolharu.light .closing-copy p { color: #e1d
   flex-shrink: 0;
 }
 /* Stay visible on long lists and stop above the scene even for wrapped text. */
-.main-container > .toast:not(.home-undo) {
+.main-container > .toast {
   position: sticky;
   left: auto;
   transform: none;
   margin: 12px auto 0;
+  max-width: 100%;
 }
 /* Small, nonblocking sync notice. Persistent source status remains in the account hub. */
 .sync-notice {
@@ -5618,7 +5619,8 @@ html[data-byeolharu-theme="dark"] .byeolharu.light .closing-copy p { color: #e1d
   color: #dbc6ff;
   font-weight: 700;
 }
-.byeolharu:has(.home-undo) { padding-bottom: 80px; }
+/* Only a fixed undo bar outside main needs extra scroll clearance. */
+.byeolharu:has(> .home-undo) { padding-bottom: 80px; }
 @media (max-width: 1080px) {
   .header-inner { gap: 16px; }
   .home-date { font-size: 12px; }
