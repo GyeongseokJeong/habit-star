@@ -49,7 +49,7 @@ bash mobile/scripts/signing/setup-qa.sh
 ## Play 제출 파일 만들기
 
 1. Play Console에서 모든 트랙과 번들 기록의 최고 사용 버전 코드를 확인합니다. 병합한 main의 CI와 실기기 검증을 확인합니다. 게스트 기록 보존, 로그인·동기화, 위젯, 알림과 [백그라운드 백업 인수](../ANDROID_OFFLINE_FIRST_ACCEPTANCE.md)를 검증한 경우에만 `background_device_acceptance`를 선택합니다.
-2. [Android · Play AAB (manual upload)](https://github.com/GyeongseokJeong/habit-star/actions/workflows/android-play.yml)에서 main과 Run workflow를 선택합니다. `highest_play_version_code`에 최고 사용 번호를 입력합니다. Console에서 자동 조회하지 않습니다. 공개 저장소이므로 다른 GitHub 사용자도 1일간 서명된 AAB를 받을 수 있습니다. 이를 허용할 때만 `allow_repository_download`를 선택합니다. 파일에 서명 개인키가 들어가지는 않습니다. `version_name`은 선택 사항입니다.
+2. [Android · Play AAB (manual upload)](https://github.com/GyeongseokJeong/habit-star/actions/workflows/android-play.yml)에서 main과 Run workflow를 선택합니다. 무료판은 `effects_store=off`를 유지합니다. 이미 판매한 상품의 복원이나 내부 결제 테스트는 [모드별 절차](EFFECTS_INTERNAL.md)를 따릅니다. `highest_play_version_code`에 최고 사용 번호를 입력합니다. Console에서 자동 조회하지 않습니다. 공개 저장소이므로 다른 GitHub 사용자도 1일간 서명된 AAB를 받을 수 있습니다. 이를 허용할 때만 `allow_repository_download`를 선택합니다. 파일에 서명 개인키가 들어가지는 않습니다. `version_name`은 선택 사항입니다.
 3. 앱의 새 코드는 기준 코드에 Play 전용 실행 번호를 더한 값과 입력한 최고 번호의 다음 값 중 큰 값입니다. 기본 표시 버전은 기준 버전의 마지막 숫자에 코드 증가분을 더합니다. `mobile/release-version.json`의 기준이 9와 0.1.8이고 입력도 9라면 첫 실행은 10과 0.1.9입니다. 실패한 실행도 번호를 소비하며 재시도는 같은 번호입니다. `version_name`을 입력하면 해당 실행의 표시 버전만 바뀝니다. 새 버전 계열을 계속 사용할 때는 기준 파일도 조정하세요.
 4. GitHub의 `play-internal` 승인 화면에서 대상 커밋과 빌드 결과를 확인합니다. 승인 전 main이 변경되면 다시 실행합니다. 운영 키를 사용하기 전에 파일 해시, 커밋과 버전 코드를 대조하고 서명 후 전체 번들의 인증서 지문도 검증합니다.
 5. 해당 실행의 Artifacts에서 `byeolharu-play-번호`를 내려받아 압축을 풉니다. `byeolharu-버전-코드.aab` 한 파일만 Play Console의 기존 별하루 앱에 직접 올립니다. ZIP, APK 또는 미서명 중간 파일은 올리지 않습니다. 보관 기간이 끝나기 전에 본인 저장 공간에 원본과 검증 파일을 백업합니다.

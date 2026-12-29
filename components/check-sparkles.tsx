@@ -10,7 +10,7 @@ export function completionDelay(feedbackMs: number, elapsedMs = 0) {
 // Centre the light on the check itself, even when the hero is scrolled away.
 export function CheckSparkles() {
   const { id } = useContext(PracticeEffect);
-  if (id !== "basic") return <i className="fx-burst" data-effect={id} aria-hidden="true" />;
+  if (process.env.NEXT_PUBLIC_ANDROID_STORE !== "off" && id !== "basic") return <i className="fx-burst" data-effect={id} aria-hidden="true" />;
   return (
     <svg
       className="check-sparkles"
@@ -30,7 +30,8 @@ export function CheckSparkles() {
 // The visual layer must never turn a successful record into a failed write.
 export function playCheckSparkles(button: HTMLButtonElement) {
   stopCheck(button);
-  const id = button.querySelector<HTMLElement>(".fx-burst")?.dataset.effect as EffectId | undefined;
+  const id = process.env.NEXT_PUBLIC_ANDROID_STORE === "off" ? "basic"
+    : button.querySelector<HTMLElement>(".fx-burst")?.dataset.effect as EffectId | undefined;
   try {
     return playEffect(button, id ?? "basic");
   } catch {

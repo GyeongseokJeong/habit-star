@@ -89,7 +89,7 @@ export function StarlitHero({
             fetchPriority="high"
           />
           {art.stage === 6 && <StageSeal collectionId={collection.id} />}
-          {!celebratedStage && <EffectLayer />}
+          {process.env.NEXT_PUBLIC_ANDROID_STORE !== "off" && !celebratedStage && <EffectLayer />}
           {lights.length > 0 && !celebratedStage && (
             <svg ref={sky} key={art.homeSrc} className="practice-lights" viewBox={`0 0 ${art.homeWidth} ${art.homeHeight}`}
               preserveAspectRatio="xMaxYMid meet" aria-hidden="true" focusable="false">

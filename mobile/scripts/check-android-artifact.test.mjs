@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { buildInfoFor } from "./build-info.mjs";
 import { validateAuthReturnManifest, validateWidgetManifest } from "./check-guest-boot-manifest.mjs";
-import { parseApkBadging, parseBundleDebuggable, parseApkWidgetPractice, parseBundleWidgetPractice, verifyArtifactMetadata, verifyPackagedAssetBytes, validateBackgroundManifest, validateBackgroundBundleManifest, verifyNotificationIcon } from "./check-android-artifact.mjs";
+import { verifyBillingPermission, parseApkBadging, parseBundleDebuggable, parseApkWidgetPractice, parseBundleWidgetPractice, verifyArtifactMetadata, verifyPackagedAssetBytes, validateBackgroundManifest, validateBackgroundBundleManifest, verifyNotificationIcon } from "./check-android-artifact.mjs";
 
 import { WIDGET_RELEASE_META, WIDGET_LEGACY_CANDIDATE_META } from "./widget-practice-mode.mjs";
 import { CONSTELLATION_MASTER_ASSETS, CONSTELLATION_RUNTIME_ASSETS } from "./constellation-assets.mjs";
@@ -18,6 +18,26 @@ function fixture(variant, kind, mode = variant === "debug" ? "debug" : "release-
     assets: ["app.js", "app.css", "index.html", "build-info.json", "widget-cold-runtime.js", "offline-maintenance-runtime.js", ...CONSTELLATION_RUNTIME_ASSETS, ...(background !== "disabled" ? ["background-backup-runtime.js"] : [])].map(name => prefix + name),
   };
 }
+
+test("free APK and AAB exclude Billing and the analysis worker, paid modes require both", () => {
+  for (const kind of ["apk", "aab"]) {
+    const args = fixture("release", kind);
+    const permission = kind === "apk" ? 'A: android:name="com.android.vending.BILLING"'
+      : '<uses-permission android:name="com.android.vending.BILLING"/>';
+    verifyBillingPermission("<manifest/>", args.expected.effectsStore);
+    assert.throws(() => verifyBillingPermission(permission, args.expected.effectsStore), /Free package/);
+    const worker = (kind === "apk" ? "" : "base/") + "assets/public/insights-worker.js";
+    assert.throws(() => verifyArtifactMetadata({ ...args, assets: [...args.assets, worker] }), /worker/);
+    for (const mode of ["restore", "internal"]) {
+      verifyBillingPermission(permission, mode);
+      assert.throws(() => verifyBillingPermission("<manifest/>", mode), /missing/);
+      const expected = { ...args.expected, effectsStore: mode };
+      const paid = { ...args, expected, embedded: { ...expected } };
+      assert.throws(() => verifyArtifactMetadata(paid), /worker/);
+      verifyArtifactMetadata({ ...paid, assets: [...paid.assets, worker] });
+    }
+  }
+});
 
 test("compiled debug/release notification drawable and packaged plugin config are required", () => {
   for (const [variant, kind] of [["debug","apk"],["release","apk"],["release","aab"]]) {

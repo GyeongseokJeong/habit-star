@@ -82,15 +82,14 @@ function readReminderLedger(scope: string): {id:number; at:number}[] {
     return Array.isArray(value) ? value : [];
   } catch { return []; }
 }
-// Compile the preview out of the Play bundle. Never create a billing bridge in tests.
-const usePlanPreview = process.env.NEXT_PUBLIC_ANDROID_TEST_BUILD === "true" && isAndroid
+// The preview is a browser-only test fixture. Free installs have no billing bridges.
+const usePlanPreview = process.env.NEXT_PUBLIC_ANDROID_STORE === "preview" && isAndroid
   ? useQaPreview : () => undefined;
-const nativePlus = process.env.NEXT_PUBLIC_ANDROID_TEST_BUILD !== "true" && isAndroid
+const nativePlus = process.env.NEXT_PUBLIC_EFFECTS_PLAY === "true" && isAndroid
   ? registerPlugin<PlusBridge>("ByeolharuPlus") : undefined;
-const effectsBridge = process.env.NEXT_PUBLIC_ANDROID_TEST_BUILD !== "true" &&
-  process.env.NEXT_PUBLIC_EFFECTS_PLAY === "true" && isAndroid
+const effectsBridge = process.env.NEXT_PUBLIC_EFFECTS_PLAY === "true" && isAndroid
   ? registerPlugin<EffectsBridge>("ByeolharuEffects") : undefined;
-const useEffects = effectsBridge ? usePlayEffects : () => undefined;
+const useEffects = process.env.NEXT_PUBLIC_EFFECTS_PLAY === "true" && isAndroid ? usePlayEffects : () => undefined;
 const deviceSettings = isAndroid ? registerPlugin<DeviceSettings>("ByeolharuDeviceSettings") : null;
 
 function GuestNativeApp() {
