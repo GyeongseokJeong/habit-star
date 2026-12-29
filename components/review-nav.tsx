@@ -37,7 +37,7 @@ export function ReviewNav({
           <ArrowLeft size={21} />
         </button>
         <h1>돌아보기</h1>
-        {insights && <button className="in-entry" onClick={insights}><Sparkles size={16}/>상세 분석</button>}
+        {process.env.NEXT_PUBLIC_ANDROID_STORE !== "off" && insights && <button className="in-entry" onClick={insights}><Sparkles size={16}/>상세 분석</button>}
         <button
           aria-label={active === "달력" ? "달력 보는 법" : "돌아보기 안내"}
           onClick={help}

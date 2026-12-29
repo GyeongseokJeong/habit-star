@@ -3,6 +3,7 @@
  * whether esbuild emitted a nonempty JS asset. Loads exactly the packaged
  * HTML/CSS/JS via an isolated static origin in headless Chromium.
  */
+import { execFileSync } from "node:child_process";
 import { createServer } from "node:http";
 import assert from "node:assert/strict";
 import { readFileSync, statSync, existsSync, writeFileSync } from "node:fs";
@@ -15,6 +16,7 @@ import { assertOfflineIdentity, assertForegroundSync } from "./smoke-offline-ide
 import { assertOfflineMaintenance } from "./smoke-offline-maintenance.mjs";
 
 const dir = resolve(fileURLToPath(new URL("../www-packaged-guest/", import.meta.url)));
+let served = dir;
 const mime = { ".js":"application/javascript", ".html":"text/html; charset=utf-8", ".css":"text/css; charset=utf-8", ".svg":"image/svg+xml", ".png":"image/png", ".woff2":"font/woff2", ".webp":"image/webp", ".json":"application/json" };
 const errors = [];
 const requests = [];
@@ -26,8 +28,8 @@ const server = createServer((req,res)=>{
       res.end('<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><div id="root"></div></html>');
       return;
     }
-    const abs = resolve(dir,"."+rel,rel.endsWith("/")?"index.html":"");
-    if (!(abs===dir || abs.startsWith(dir+sep)) || !existsSync(abs) || !statSync(abs).isFile()) {
+    const abs = resolve(served,"."+rel,rel.endsWith("/")?"index.html":"");
+    if (!(abs===served || abs.startsWith(served+sep)) || !existsSync(abs) || !statSync(abs).isFile()) {
       requests.push(rel);
       res.writeHead(404).end("Not Found");
       return;
@@ -299,7 +301,14 @@ try {
   if(errors.length)throw new Error("Packaged app runtime exceptions: "+errors.join("\n")+"\nFailed resources: "+requests.join(", "));
   console.log("PASS: first-party guest UI mounted from packaged assets, no JS startup errors");
   if (JSON.parse(readFileSync(resolve(dir,"build-info.json"), "utf8")).variant === "debug") {
-    await assertStoreEffects(browser, localOrigin);
+    await assertFreePackage(browser, localOrigin);
+    // Exercise the previous mock purchase and stage controls without ever
+    // copying a preview into the normal directory consumed by Capacitor.
+    execFileSync(process.execPath, [fileURLToPath(new URL("./build-packaged-guest.mjs", import.meta.url)), "--store-preview"], {
+      env: { ...process.env, BYEOLHARU_POC_PACKAGED_GUEST: "1" }, stdio: "inherit",
+    });
+    served = resolve(dir, "../dist/store-preview");
+    try { await assertStoreEffects(browser, localOrigin); } finally { served = dir; }
   }
   // A fatal bundle must mark the *rendered* recovery surface for native
   // launch release, not just set a global error flag. Isolated page, no data.
@@ -322,4 +331,55 @@ try {
 } finally {
   if(browser)await browser.close();
   await new Promise(ok=>server.close(ok));
+}
+
+async function assertFreePackage(browser, origin) {
+  const page = await browser.newPage({ viewport: { width: 360, height: 780 }, isMobile: true });
+  const button = name => page.getByRole("button", { name, exact: true });
+  const absent = async () => {
+    assert.equal(await page.locator(".home-store, .in-entry, .insights, .fx-sheet, .store-root").count(), 0);
+    assert.equal(await page.getByRole("button", { name: /별빛 스토어|상세 분석|플러스|결제|구매 복원/ }).count(), 0);
+  };
+  const faults = [];
+  page.on("pageerror", error => faults.push(error.message));
+  page.setDefaultTimeout(8000);
+  try {
+    await page.route("**/*", route => route.request().url().startsWith(origin) ? route.continue() : route.abort());
+    await page.addInitScript(() => {
+      window.androidBridge = { postMessage() {} };
+      localStorage.setItem("byeolharu_play_effect_v1", "aurora");
+    });
+    await page.goto(origin);
+    await button("별빛 사슴").click();
+    await button("별빛 사슴으로 시작하기").click();
+    await button("새 습관 추가").waitFor();
+    await absent();
+    await button("계정 및 데이터 관리").click();
+    const account = page.getByRole("dialog", { name: "내 계정" });
+    await account.waitFor();
+    await absent();
+    await account.getByRole("button", { name: "닫기", exact: true }).click();
+    await account.waitFor({ state: "detached" });
+    for (let i = 1; i <= 6; i++) {
+      await button("새 습관 추가").click();
+      const editor = page.locator("dialog.modal:has(.habit-editor-form)");
+      await editor.getByPlaceholder("예: 하루 10분 책 읽기").fill("무료 습관 " + i);
+      await editor.getByRole("button", { name: "새 습관 추가하기" }).click();
+      await editor.waitFor({ state: "detached" });
+    }
+    await page.reload();
+    await page.getByRole("tab", { name: "전체", exact: true }).click();
+    await page.getByText("무료 습관 6", { exact: true }).first().waitFor();
+    assert.equal(await page.locator(".fx-sky, .fx-burst").count(), 0);
+    assert.ok(await page.locator(".check-sparkles").count() >= 6);
+    await page.locator("#home-review").click();
+    for (const name of ["달력", "습관", "보관함"]) {
+      const tab = page.getByRole("tab", { name, exact: true });
+      await tab.click();
+      await page.locator('.review-nav [aria-selected="true"]').filter({ hasText: name }).waitFor();
+      await absent();
+    }
+    assert.deepEqual(faults, []);
+    console.log("PASS: free home/account/review, six habits persist with basic sparkles and no store");
+  } finally { await page.close(); }
 }

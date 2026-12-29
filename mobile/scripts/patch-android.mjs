@@ -2,11 +2,11 @@
  * Patch the generated Capacitor Android project from versioned native templates.
  * Debug and release are generated in separate clean build directories.
  */
-import { readFileSync, writeFileSync, readdirSync, mkdirSync, copyFileSync } from "node:fs";
+import { readFileSync, writeFileSync, readdirSync, rmSync, mkdirSync, copyFileSync } from "node:fs";
 import { resolve, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
-import { renderPlayPlugin } from "./play-store.mjs";
+import { playStoreConfig, renderPlayPlugin } from "./play-store.mjs";
 import { applyLauncherIcons } from "./generate-launcher-icons.mjs";
 import { applyLaunchScreen } from "./patch-launch-screen.mjs";
 import { androidPackage, isQa, androidVariant, patchGradleVersion, readAndroidVersion } from "./android-release-version.mjs";
@@ -47,9 +47,19 @@ const qa = isQa(androidVariant());
 const withPackageGuard = source => qa
   ? source.replaceAll('"app.byeolharu.android"', JSON.stringify(targetPackage))
   : source;
+const withBilling = playStoreConfig(targetPackage).mode !== "off";
+const plugins = [
+  "registerPlugin(ByeolharuDeviceSettingsPlugin.class);",
+  "registerPlugin(ByeolharuAppUpdatePlugin.class);",
+  ...(withBilling ? [
+    "registerPlugin(ByeolharuPlusPlugin.class);",
+    "registerPlugin(ByeolharuEffectsPlugin.class);",
+  ] : []),
+  "registerPlugin(ByeolharuStarlightSavePlugin.class);",
+];
 const patched = withPackageGuard(template)
   .replace("__PACKAGE__", targetPackage)
-  .replace("__GUEST_SETTINGS_PLUGIN_REGISTER__", "registerPlugin(ByeolharuDeviceSettingsPlugin.class);\n        registerPlugin(ByeolharuAppUpdatePlugin.class);\n        registerPlugin(ByeolharuPlusPlugin.class);\n        registerPlugin(ByeolharuEffectsPlugin.class);\n        registerPlugin(ByeolharuStarlightSavePlugin.class);");
+  .replace("__GUEST_SETTINGS_PLUGIN_REGISTER__", plugins.join("\n        "));
 assert.ok(!patched.includes("__PACKAGE__"));
 assert.ok(!patched.includes("__GUEST_SETTINGS_PLUGIN_REGISTER__"));
 if (current !== patched) writeFileSync(path, patched);
@@ -63,16 +73,23 @@ writeFileSync(pluginPath, pluginTemplate.replaceAll("__PACKAGE__", targetPackage
 const updateTemplate = readFileSync(resolve(mobileRoot, "native/ByeolharuAppUpdatePlugin.java.template"), "utf8");
 assert.ok(updateTemplate.includes("__PACKAGE__"));
 writeFileSync(join(dirname(path), "ByeolharuAppUpdatePlugin.java"), updateTemplate.replaceAll("__PACKAGE__", targetPackage));
-const plusStart = process.env.BYEOLHARU_PLUS_START_MS || "0";
-const publicKey = process.env.BYEOLHARU_PLUS_PLAY_PUBLIC_KEY || "";
-assert.match(plusStart, /^(0|[1-9][0-9]{12})$/);
-assert.match(publicKey, /^[A-Za-z0-9+/=]*$/);
-assert.equal(plusStart === "0", !publicKey, "Configure both Plus settings or neither");
-const plusTemplate = readFileSync(resolve(mobileRoot, "native/ByeolharuPlusPlugin.java.template"), "utf8");
-writeFileSync(join(dirname(path), "ByeolharuPlusPlugin.java"), plusTemplate.replaceAll("__PACKAGE__", targetPackage)
-  .replace("__PLUS_START__", plusStart).replace("__PLUS_PUBLIC_KEY__", publicKey));
-const effectsTemplate = readFileSync(resolve(mobileRoot, "native/ByeolharuEffectsPlugin.java.template"), "utf8");
-writeFileSync(join(dirname(path), "ByeolharuEffectsPlugin.java"), renderPlayPlugin(effectsTemplate, targetPackage));
+if (withBilling) {
+  const plusStart = process.env.BYEOLHARU_PLUS_START_MS || "0";
+  const publicKey = process.env.BYEOLHARU_PLUS_PLAY_PUBLIC_KEY || "";
+  assert.match(plusStart, /^(0|[1-9][0-9]{12})$/);
+  assert.match(publicKey, /^[A-Za-z0-9+/=]*$/);
+  assert.equal(plusStart === "0", !publicKey, "Configure both Plus settings or neither");
+  const plusTemplate = readFileSync(resolve(mobileRoot, "native/ByeolharuPlusPlugin.java.template"), "utf8");
+  writeFileSync(join(dirname(path), "ByeolharuPlusPlugin.java"), plusTemplate.replaceAll("__PACKAGE__", targetPackage)
+    .replace("__PLUS_START__", plusStart).replace("__PLUS_PUBLIC_KEY__", publicKey));
+  const effectsTemplate = readFileSync(resolve(mobileRoot, "native/ByeolharuEffectsPlugin.java.template"), "utf8");
+  writeFileSync(join(dirname(path), "ByeolharuEffectsPlugin.java"), renderPlayPlugin(effectsTemplate, targetPackage));
+} else {
+  // A developer may sync the same generated project after an internal build.
+  for (const name of ["ByeolharuPlusPlugin.java", "ByeolharuEffectsPlugin.java"]) {
+    rmSync(join(dirname(path), name), { force: true });
+  }
+}
 const starlightTemplate = readFileSync(resolve(mobileRoot, "native/ByeolharuStarlightSavePlugin.java.template"), "utf8");
 assert.ok(starlightTemplate.includes("__PACKAGE__"));
 writeFileSync(join(dirname(path), "ByeolharuStarlightSavePlugin.java"), starlightTemplate.replaceAll("__PACKAGE__", targetPackage));
@@ -214,7 +231,10 @@ if (!versionedGradle.includes(updateDependency)) {
   versionedGradle = versionedGradle.replace(/^dependencies \{/m, `dependencies {\n    ${updateDependency}`);
 }
 const billingDependency = "implementation 'com.android.billingclient:billing:8.3.0'";
-if (!versionedGradle.includes(billingDependency)) {
+if (!withBilling) {
+  versionedGradle = versionedGradle.replaceAll(billingDependency, "");
+  assert.ok(!versionedGradle.includes("com.android.billingclient:"), "Unexpected Billing dependency");
+} else if (!versionedGradle.includes(billingDependency)) {
   assert.equal((versionedGradle.match(/^dependencies \{/gm) || []).length, 1);
   versionedGradle = versionedGradle.replace(/^dependencies \{/m, `dependencies {\n    ${billingDependency}`);
 }

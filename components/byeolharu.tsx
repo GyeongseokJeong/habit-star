@@ -1120,6 +1120,9 @@ function MonthlyMatrix({
   );
 }
 
+// Android resolves this at bundle time. Web keeps its existing feature set.
+const useAppPlus = process.env.NEXT_PUBLIC_ANDROID_STORE !== "off" ? usePlus : () => undefined;
+
 export default function Byeolharu({ plusPreview, nativeEffects, nativePlus, nativeUpdates, nativeReminders, nativeShare, nativeSave, nativeBackupExport, nativeAuthReturn, nativeReminderNavigation, nativeHabitNavigation }: {
   plusPreview?: PlanPreview;
   nativeEffects?: EffectStore;
@@ -1168,9 +1171,9 @@ export default function Byeolharu({ plusPreview, nativeEffects, nativePlus, nati
   const reflectionScroll=useRef(0);
   const [inspection,setInspection]=useState<Item & { day: string }>();
   const scope = app.user?.id ?? "guest";
-  const effectStore = plusPreview ? plusPreview.effects : nativeEffects;
-  const playPlus = usePlus(plusPreview ? undefined : nativePlus, app.user?.created_at);
-  const plus = plusPreview?.plus ?? playPlus;
+  const effectStore = process.env.NEXT_PUBLIC_ANDROID_STORE !== "off" ? (plusPreview ? plusPreview.effects : nativeEffects) : undefined;
+  const playPlus = useAppPlus(plusPreview ? undefined : nativePlus, app.user?.created_at);
+  const plus = process.env.NEXT_PUBLIC_ANDROID_STORE !== "off" ? plusPreview?.plus ?? playPlus : undefined;
   const [analysis, setAnalysis] = useState<{ owner: string; day: string; limit: boolean; store?: boolean | "effects" } | null>(null);
   useEffect(() => { setAnalysis(null); }, [scope, app.snapshot?.day]);
   const [pinList,setPinList]=useState<{scope:string;ids:string[]}>({scope:"",ids:[]});
@@ -1510,7 +1513,7 @@ export default function Byeolharu({ plusPreview, nativeEffects, nativePlus, nati
       setAnalysis({owner:scope,day:today,limit:true});
       throw Error("plus_limit");
     }
-    if (editing === "new" && plus.checking && atCapacity(true, habits, weeks)) throw Error("plus_checking");
+    if (editing === "new" && plus?.checking && atCapacity(true, habits, weeks)) throw Error("plus_checking");
     if (meta && editing && (meta.rule || (editing !== "new" && meta.revision))) {
       const id = editing==="new" ? uid() : editing.id;
       const fromDaily = editing!=="new" && habits.some(h=>h.id===id);
@@ -1587,7 +1590,7 @@ export default function Byeolharu({ plusPreview, nativeEffects, nativePlus, nati
   }, [activeTab]);
   useEffect(()=>{setReportOpen(false);setCalendarHelp(false);setPastDate(null);},[scope,activeTab,month.getTime()]);
   const weeks = today ? book.weeks(weekStart(today),today) : [];
-  const full = atCapacity(plus.limited, habits, weeks);
+  const full = !!plus && atCapacity(plus.limited, habits, weeks);
   const welcome=useWeekWelcome(book,today,scope);
   const weeklyOnly = !habits.length && weeks.length>0;
   const restoreCompletedGroup = useRef<string | null>(null);
@@ -2279,7 +2282,7 @@ export default function Byeolharu({ plusPreview, nativeEffects, nativePlus, nati
               <span className={storageWarning ? "warning-dot" : "saved-dot"} />
               {storageWarning ? "저장 확인 필요" : app.status}
             </span>
-            {onHome && today && routineReady && (
+            {process.env.NEXT_PUBLIC_ANDROID_STORE !== "off" && onHome && today && routineReady && (
               <button type="button" className="icon-button home-store" aria-label="별빛 스토어 열기"
                 onClick={() => setAnalysis({owner:scope,day:today,limit:false,store:"effects"})}>
                 <Store size={22} strokeWidth={1.85} aria-hidden="true" />
@@ -2718,7 +2721,7 @@ export default function Byeolharu({ plusPreview, nativeEffects, nativePlus, nati
           />
         </Modal>
       )}
-      {analysis && analysis.owner === scope && analysis.day === today && today && routineReady && (
+      {process.env.NEXT_PUBLIC_ANDROID_STORE !== "off" && plus && analysis && analysis.owner === scope && analysis.day === today && today && routineReady && (
         <Insights key={scope+":"+today} owner={scope} today={today} history={allHistory}
           habits={habits} book={book} plus={plus} preview={plusPreview} effectStore={effectStore} limit={analysis.limit}
           art={collectionArt(collection,getConstellationStage(growthPoints).stage).homeSrc}

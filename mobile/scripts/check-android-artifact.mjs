@@ -87,6 +87,15 @@ export function parseBundleWidgetPractice(names, xml) {
   return value[1]==="true";
 }
 
+export function verifyBillingPermission(manifest, mode) {
+  const permission = /com\.android\.vending\.BILLING\b/;
+  if (mode === "restore" || mode === "internal") {
+    assert.match(manifest, permission, "Play Billing permission missing");
+  } else {
+    assert.doesNotMatch(manifest, permission, "Free package contains the Play Billing permission");
+  }
+}
+
 export function verifyArtifactMetadata({ metadata, embedded, assets, expected, kind }) {
   assert.ok(kind === "apk" || kind === "aab");
   assert.ok(["debug", "release"].includes(expected.variant), "Invalid variant");
@@ -112,6 +121,8 @@ export function verifyArtifactMetadata({ metadata, embedded, assets, expected, k
   }
   assert.deepEqual(embedded, expected, "Embedded build-info does not match checked-out source/variant");
   const prefix = assetPrefix(kind);
+  assert.equal(assets.filter(name => name === prefix + "insights-worker.js").length,
+    expected.effectsStore ? 1 : 0, "Detailed analysis worker does not match store mode");
   for (const file of requiredAssets) {
     assert.equal(assets.filter(name => name === prefix + file).length, 1, "Missing or duplicate asset: " + file);
   }
@@ -194,6 +205,7 @@ function verifyArtifact(kind, filename, tool) {
   if (kind === "apk") {
     const tree = run(tool, ["dump", "xmltree", filename, "AndroidManifest.xml"]);
     validateBackgroundManifest(tree, expected.backgroundBackup);
+    verifyBillingPermission(tree, expected.effectsStore);
     metadata = { ...parseApkBadging(run(tool, ["dump", "badging", filename])),
       widgetReleaseDirectPractice: parseApkWidgetPractice(tree) };
   } else {
@@ -203,6 +215,7 @@ function verifyArtifact(kind, filename, tool) {
     const dump = path => run("java", ["-jar", tool, "dump", "manifest", "--bundle=" + filename, "--xpath=" + path]).trim();
     const xml = run("java", ["-jar", tool, "dump", "manifest", "--bundle=" + filename]);
     validateBackgroundBundleManifest(xml, expected.backgroundBackup);
+    verifyBillingPermission(xml, expected.effectsStore);
     if (expected.effectsStore) {
       assert.match(xml, /<uses-permission\b[^>]*android:name="com\.android\.vending\.BILLING"/, "Play Billing permission missing");
       assert.match(xml, /<uses-permission\b[^>]*android:name="android\.permission\.ACCESS_NETWORK_STATE"/);

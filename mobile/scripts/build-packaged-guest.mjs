@@ -16,10 +16,14 @@ assert.notEqual(process.env.BYEOLHARU_POC_REMOTE_DEBUG, "1", "Packaged Android m
 assert.notEqual(process.env.BYEOLHARU_POC_NOTIFICATIONS, "1", "STEP 9 is separate from notification demo packages");
 const mobile = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const root = resolve(mobile, "..");
-const out = resolve(mobile, "www-packaged-guest");
+// Keep the simulated store outside the directory Capacitor copies into the APK.
+const preview = process.argv.includes("--store-preview");
+const out = resolve(mobile, preview ? "dist/store-preview" : "www-packaged-guest");
 const provenance = sourceBuildInfo(root, true);
 const billing = playStoreConfig(provenance.applicationId);
 const testBuild = provenance.variant === "debug" || provenance.applicationId === QA_PACKAGE;
+if (preview) assert.equal(provenance.variant, "debug", "Store fixture requires Debug");
+const withStore = preview || billing.mode !== "off";
 const widgetDirectPractice = ["debug", "release-enabled"].includes(provenance.widgetPractice);
 // Public API settings only. Never package secret/service-role credentials.
 const publicAuth = JSON.parse(readFileSync(resolve(mobile, "public-auth-config.json"), "utf8"));
@@ -48,6 +52,16 @@ await build({
   platform: "browser",
   format: "iife",
   bundle: true,
+  // These modules only export React UI/hooks. Avoid retaining their catalogue
+  // initializers (Object.keys etc.) after eliminating the last free-build call.
+  plugins: withStore ? [] : [{
+    name: "omit-store",
+    setup(builder) {
+      builder.onResolve({ filter: /^\.\/(insights|qa-insights|play-effects)$/ }, args => ({
+        path: resolve(args.resolveDir, args.path + ".tsx"), sideEffects: false,
+      }));
+    },
+  }],
   // Browser-only compatibility for third-party modules using Node process.
   inject: [resolve(mobile, "packaged-guest/browser-process-shim.js")],
   minify: true,
@@ -56,6 +70,7 @@ await build({
     "process.env.NODE_ENV": '"production"',
     "process.env.NEXT_PUBLIC_APP_VERSION": JSON.stringify(provenance.version),
     "process.env.NEXT_PUBLIC_BUILD_SHA": JSON.stringify(provenance.sourceSha),
+    "process.env.NEXT_PUBLIC_ANDROID_STORE": JSON.stringify(preview ? "preview" : billing.mode),
     "process.env.NEXT_PUBLIC_EFFECTS_PLAY": JSON.stringify(billing.mode === "off" ? "false" : "true"),
     "process.env.NEXT_PUBLIC_ANDROID_TEST_BUILD": JSON.stringify(testBuild ? "true" : "false"),
     "process.env.NEXT_PUBLIC_ANDROID_RELEASE": JSON.stringify(provenance.variant === "release" ? "true" : "false"),
@@ -109,17 +124,25 @@ if (provenance.backgroundBackup !== "disabled") {
 }
 // Reuse the actual design CSS, not an invented look-alike.
 const cssPath = resolve(root, "app/globals.css");
+const css = readFileSync(cssPath, "utf8");
 const result = await postcss([tailwind({base:root})]).process(
-  readFileSync(cssPath, "utf8"),
+  withStore ? css : css.replace('@import "../components/insights.css";', ""),
   {from:cssPath,to:resolve(out,"app.css")},
 );
 writeFileSync(resolve(out,"app.css"), result.css);
 const js = readFileSync(resolve(out,"app.js"),"utf8");
-assert.equal(js.includes("stage-trial-v1"), testBuild, "Stage preview must only ship in QA and Debug");
-assert.equal(js.includes("qa-plan-switch-v1"), testBuild, "Plus preview must only ship in QA and Debug");
-assert.equal(js.includes("effect-trial-v1"), testBuild, "Mock effect purchases must only ship in QA and Debug");
-assert.equal(js.includes("ByeolharuPlus"), !testBuild, "Only the production shell can register Play Billing");
-assert.equal(js.includes("ByeolharuEffects"), billing.mode !== "off", "Play effects require explicit opt-in");
+for (const marker of ["stage-trial-v1", "qa-plan-switch-v1", "effect-trial-v1"]) {
+  assert.equal(js.includes(marker), preview, "Test controls must stay in the isolated fixture: " + marker);
+}
+for (const name of ["ByeolharuPlus", "ByeolharuEffects"]) {
+  assert.equal(js.includes(name), billing.mode !== "off", name + " requires Play opt-in");
+}
+if (!withStore) {
+  const strings = js.replace(/\\u([0-9a-f]{4})/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
+  const blocked = /store-root|fx-checkout|fx-spray|insights-worker\.js|home-store|별빛 스토어|상세 분석|별하루 플러스|별빛 소나기|오로라 물결/;
+  assert.equal(strings.match(blocked)?.[0], undefined, "Paid feature in the free app");
+  assert.doesNotMatch(result.css, /\.store-root|\.fx-checkout/);
+}
 assert.ok(js.length > 30000,"Actual application bundle appears empty");
 assert.ok(!js.includes("service_role"),"Do not embed server credentials");
 const html=readFileSync(resolve(out,"index.html"),"utf8");
@@ -127,7 +150,7 @@ assert.ok(!/https?:\/\/[^"'\s]+/.test(html),"Packaged shell may not load remote 
 console.log("Packaged Byeolharu guest UI: "+js.length+" bytes JS, "+result.css.length+" bytes CSS; source "+provenance.sourceSha.slice(0, 8));
 
 // No auth, storage, habit labels or network in the analysis worker.
-await build({
+if (withStore) await build({
   entryPoints: [resolve(mobile, "packaged-guest/insights-worker.ts")],
   outfile: resolve(out, "insights-worker.js"),
   platform: "browser", format: "iife", target: "es2022", bundle: true, minify: true,

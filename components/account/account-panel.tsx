@@ -470,7 +470,7 @@ export function AccountPanel({
           )}
           {storage.scope === "guest" && !cloudEnabled() && <p className="account-note">클라우드 연결이 아직 설정되지 않았습니다. 비회원 기록은 계속 사용할 수 있어요.</p>}
           <nav className="account-menu" aria-label="계정 메뉴">
-            {onStore && <button type="button" aria-label="별빛 스토어" onClick={onStore}><Store size={19} aria-hidden="true" /><span>별빛 스토어<small>별하루 플러스</small></span><ChevronRight size={17} aria-hidden="true" /></button>}
+            {process.env.NEXT_PUBLIC_ANDROID_STORE !== "off" && onStore && <button type="button" aria-label="별빛 스토어" onClick={onStore}><Store size={19} aria-hidden="true" /><span>별빛 스토어<small>별하루 플러스</small></span><ChevronRight size={17} aria-hidden="true" /></button>}
             <button type="button" aria-label="데이터 관리" onClick={() => navigate("records")}><Database size={19} /><span>데이터 관리<small>동기화 · 백업 · 복원</small></span><ChevronRight size={17} /></button>
             <button type="button" aria-label="앱 설정" onClick={() => navigate("settings")}><Settings2 size={19} /><span>앱 설정<small>{nativeReminders ? "알림 · 화면 · 기록" : "테마 · 간편 보기 · 시간대"}</small></span><ChevronRight size={17} /></button>
             {app.user && <button type="button" aria-label="계정 관리" onClick={() => navigate("security")}><UserRound size={19} /><span>계정 관리<small>로그인 정보 · 로그아웃 · 회원 탈퇴</small></span><ChevronRight size={17} /></button>}
