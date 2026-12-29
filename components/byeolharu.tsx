@@ -1686,6 +1686,7 @@ export default function Byeolharu({ plusPreview, nativeEffects, nativePlus, nati
   };
   const onHome = startup.kind === "ready" && activeTab !== "matrix" &&
     !reflectionOpen;
+  const showHomeFooter = onHome && !compactView;
   const homeScroll = useHomeScroll(onHome);
   const toWeek = () => {
     tabChosenManually.current=true;
@@ -2548,6 +2549,7 @@ export default function Byeolharu({ plusPreview, nativeEffects, nativePlus, nati
             </div>
           </section>
         </div>
+        {showHomeFooter && feedback}
         <StarlitClosingFooter kind="home" completed={summary.completed > 0} hidden={compactView} />
         </>
         )}
@@ -2752,7 +2754,7 @@ export default function Byeolharu({ plusPreview, nativeEffects, nativePlus, nati
             }}/>
         </Modal>
       )}
-      {feedback}
+      {!showHomeFooter && feedback}
       {validRise && canReveal && celebration?.open && (
         <StageCelebration collection={collection} stage={committedStage} onClose={() => setCelebration(null)} />
       )}

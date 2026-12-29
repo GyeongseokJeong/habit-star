@@ -1078,6 +1078,27 @@ button.monthly-footprint-row:hover { background: var(--soft); }
 .expanded .calendar-grid {
   gap: 5px;
 }
+/* The home scene ends the document. Only the gap after a short list grows.
+   The Android shell already accounts for system bars and its own 16px inset. */
+:where(.byeolharu[data-home]:not(.compact-view)) {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: max(16px, env(safe-area-inset-bottom));
+}
+.byeolharu[data-home]:not(.compact-view) > .site-header {
+  flex: none;
+}
+.byeolharu[data-home]:not(.compact-view) > .main-container {
+  display: flex;
+  flex-direction: column;
+  flex: 1 0 auto;
+  width: 100%;
+  margin-block: 0;
+}
+.byeolharu[data-home]:not(.compact-view) > .main-container > .dashboard-layout {
+  width: 100%;
+  margin-bottom: auto;
+}
 /* B4.3: keep the 122px ambient closing; add only a restrained central horizon glow.
    All waves, glow and edge fades remain background scenery, never a separate card. */
 .closing-footer {
@@ -1859,6 +1880,13 @@ html[data-byeolharu-theme="dark"] .byeolharu.light .closing-copy p { color: #e1d
   place-items: center;
   color: #dbc398;
   flex-shrink: 0;
+}
+/* Stay visible on long lists and stop above the scene even for wrapped text. */
+.main-container > .toast:not(.home-undo) {
+  position: sticky;
+  left: auto;
+  transform: none;
+  margin: 12px auto 0;
 }
 /* Small, nonblocking sync notice. Persistent source status remains in the account hub. */
 .sync-notice {

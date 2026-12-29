@@ -1,3 +1,4 @@
+import { seedLegacyFiveHabits } from "./fixtures/legacy-five-habits";
 import { openHome } from "./fixtures/open-home";
 import { expect, test } from "@playwright/test";
 
@@ -140,4 +141,82 @@ test("B3.4 closing does not claim completion before a habit is recorded", async 
   await expect(closing).toContainText(done
     ? "오늘도 한 걸음, 잘 해내고 있어요."
     : "작은 시작도 충분히 소중해요.");
+});
+
+test("short home keeps the scene at the bottom before, during and after add feedback", async ({ page }) => {
+  await page.setViewportSize({ width: 400, height: 932 });
+  await page.clock.setFixedTime(new Date(2026, 11, 29, 9));
+  await openHome(page);
+  await page.getByRole("button", { name: "다크 모드로 전환" }).click();
+  await page.getByRole("tab", { name: "전체", exact: true }).click();
+  const tail = page.locator("footer.closing-footer");
+  const inset = () => tail.evaluate(el => Math.round(innerHeight - el.getBoundingClientRect().bottom));
+  await expect.poll(inset).toBe(16);
+  await page.setViewportSize({ width: 400, height: 784 });
+  await page.getByRole("button", { name: "새 습관 추가", exact: true }).click();
+  const form = page.getByRole("dialog", { name: "나를 위한 새로운 습관" });
+  await form.getByRole("button", { name: "더 많은 템플릿 보기" }).click();
+  await form.getByRole("button", { name: "가벼운 운동 템플릿" }).click();
+  await form.getByRole("button", { name: "새 습관 추가하기" }).click();
+
+  const notice = page.locator(".toast");
+  await expect(notice).toHaveText("가벼운 운동 추가 완료");
+  await expect(notice).toBeInViewport({ ratio: 1 });
+  const box = (await notice.boundingBox())!;
+  const card = (await page.locator(".habit-card").boundingBox())!;
+  expect(box.y).toBeGreaterThanOrEqual(card.y + card.height);
+  expect(box.y + box.height).toBeLessThan((await tail.boundingBox())!.y);
+  expect(await inset()).toBe(16);
+  await expect(notice).toHaveCount(0, { timeout: 6500 });
+  expect(await inset()).toBe(16);
+  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(784);
+  await page.getByRole("tab", { name: "저녁", exact: true }).click();
+  await expect.poll(inset).toBe(16);
+});
+
+test("wrapped notice stays above the scene and a long home scrolls to its end", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.clock.setFixedTime(new Date(2026, 11, 29, 9));
+  await openHome(page);
+  await page.getByRole("button", { name: "독서 20분", exact: true }).click();
+  const form = page.getByRole("dialog", { name: "나를 위한 새로운 습관" });
+  await form.getByPlaceholder("예: 하루 10분 책 읽기").fill("매일 책 읽기 ".repeat(8).trim());
+  await form.getByRole("button", { name: "새 습관 추가하기" }).click();
+  const notice = page.locator(".toast");
+  const tail = page.locator("footer.closing-footer");
+  await expect(notice).toContainText("추가 완료");
+  await expect(notice).toBeInViewport({ ratio: 1 });
+  expect((await notice.boundingBox())!.height).toBeGreaterThan(60);
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  const box = (await notice.boundingBox())!;
+  expect(box.y + box.height).toBeLessThan((await tail.boundingBox())!.y);
+  await expect(tail).toBeInViewport({ ratio: 1 });
+  await expect(notice).toHaveCount(0, { timeout: 6500 });
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const list = (await page.locator(".dashboard-layout").boundingBox())!;
+  expect((await tail.boundingBox())!.y).toBeGreaterThanOrEqual(list.y + list.height + 10);
+  expect(await tail.evaluate(el => el.getBoundingClientRect().bottom)).toBeGreaterThan(568);
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await expect(tail).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+});
+
+test("the footer follows expanded habits, returns to the bottom on a short tab and stays hidden in compact view", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 780 });
+  await page.clock.setFixedTime(new Date(2026, 11, 29, 9));
+  await seedLegacyFiveHabits(page);
+  await openHome(page);
+  await page.getByRole("tab", { name: "전체", exact: true }).click();
+  await page.locator(".normal-done-toggle").click();
+  await expect(page.locator(".habit-card")).toHaveCount(5);
+  const tail = page.locator("footer.closing-footer");
+  const bottom = () => tail.evaluate(el => Math.round(el.getBoundingClientRect().bottom));
+  expect(await bottom()).toBeGreaterThan(780);
+  await page.locator(".normal-done-toggle").click();
+  await page.getByRole("tab", { name: "저녁", exact: true }).click();
+  await expect.poll(bottom).toBe(764);
+  await page.evaluate(() => localStorage.setItem("byeolharu_compact_view_v1", "1"));
+  await page.reload();
+  await expect(page.locator(".compact-view .starlit-card")).toBeVisible();
+  await expect(tail).toBeHidden();
 });
